@@ -1,7 +1,7 @@
 ---
 type: architecture
 title: Description model
-description: The approved design for describing songs, arrangements, performances, singers and instruments as data with minimal redundancy, and how the description reaches the engine; not yet built.
+description: The approved design for describing productions, songs, arrangements, performances, singers and instruments as data with minimal redundancy, and how the description reaches the engine; not yet built.
 ---
 
 # Description model
@@ -18,6 +18,8 @@ Today the song, its interpretation and its arrangement are Python code: the tune
 
 | Entity | Holds | Form |
 | --- | --- | --- |
+| Production | shared timeline and one or both of an audio script and a video script | a top-level definition, initially in the song folder |
+| Audio script | references to the score, arrangement, performance, singer profiles and mix settings | inputs selected by the production |
 | Song | tune, words set under the notes, chord line; lexicon entries for words the shared lexicon lacks | a score in ABC or MusicXML, in `songs/<name>/` |
 | Arrangement | the instrumental parts | scores in the same formats, in `songs/<name>/` |
 | Performance | casting (singer, accent, instruments), key, personas over spans, tempo map, rule weights, mood presets, overrides, player parameters, mix | a data file in `songs/<name>/`, anchored to score positions |
@@ -33,9 +35,11 @@ Scores are written in ABC 2.1 by an AI, or arrive as MusicXML from a notation pr
 
 Positions in the score are named by part, bar and beat, or by syllable index in the words. Overrides and persona spans use these anchors, never times or line-and-word keys.
 
-## Time
+## Production timeline
 
-The score is in metric time. The performance produces one tempo map from metric time to seconds, and the voice, band, mix and film timeline take every position through it ([decision 0018](../../decisions/0018-metric-clock.md)).
+The production is the build input. Its audio script selects the musical inputs. The audio build writes a mix and a resolved timeline. The existing Danny Boy page uses that audio and timing through its film adapter. A future video script can describe shots, cast, action and transitions, and a video-only production can use elapsed time. The video script format is deferred. [Decision 0024](../../decisions/0024-production-timeline.md)
+
+The score uses metric time. The performance supplies the tempo map from metric positions to seconds for the voice, band and mix ([decision 0018](../../decisions/0018-metric-clock.md)). The resolved production timeline gives consumers a common origin, duration and named cues. A beat cue uses the tempo map. A cue for a particular occurrence of a word uses its performed onset or end. A cue specified in elapsed time keeps that time.
 
 ```mermaid
 flowchart LR
@@ -50,16 +54,18 @@ flowchart LR
   tempo --> voice
   tempo --> band
   tempo --> mix
-  tempo --> film[film timeline]
+  tempo --> timeline[production timeline]
+  perf -->|performed word times| timeline
+  timeline --> film[film adapter]
 ```
 
-Caption: scores become one model, the performance interprets the model, and every stage finds its time through one tempo map.
+Caption: one performance supplies the tempo map and word timing used to resolve the production timeline.
 
 ## Performance
 
 A performance is rule weights, mood presets and explicit overrides ([decision 0019](../../decisions/0019-performance-rules.md)). The rules start from a subset of the KTH performance rules. An override is a performing-edition mark in the score where notation has one (tenuto, fermata, caesura, hairpin, *senza vibrato*), and an entry in the performance file otherwise. Each mood label is a preset of rule weights and voice colour. Instrumental parts are played by a player model per instrument family.
 
-Danny Boy is migrated first with its current values as overrides, and the page stays byte-identical. Rules then replace overrides, one listening verdict at a time. The number of overrides left is the measure of how much hand-tuning the model still needs.
+Danny Boy is migrated first with its current values as overrides. The migration compares timing and audio against a pinned reference, including whole-artifact bytes where the representation is preserved. Rules then replace overrides, one listening verdict at a time. The number of overrides left is the measure of how much hand-tuning the model still needs.
 
 ## Checks
 
