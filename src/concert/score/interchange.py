@@ -261,10 +261,11 @@ def _attribute_marks(element: Element, position: Position) -> list[Mark]:
     ]
     for metre in element.findall("time"):
         ratio = "+".join(
-            f"{beats.text}/{unit.text}"
+            f"{group}/{unit.text}"
             for beats, unit in zip(
                 metre.findall("beats"), metre.findall("beat-type"), strict=True
             )
+            for group in (beats.text or "").split("+")
         )
         marks.append(
             Mark(
@@ -325,7 +326,7 @@ def _part(element: Element, name: str) -> Part:
                         marks.append(
                             Mark(position, "tempo", entry.attrib["tempo"], staff)
                         )
-        bars.append(Bar(bar, suffix, maximum))
+        bars.append(Bar(bar, suffix, maximum, measure.get("implicit") == "yes"))
     return Part(
         element.attrib["id"],
         name,
