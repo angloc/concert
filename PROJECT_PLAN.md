@@ -1,18 +1,5 @@
 # Project plan
 
-## I12: Score check
-Benefit: a mistake in a written score, such as a bar of the wrong length or an accidental that carries too far, is reported before anything is rendered.
-Deliver:
-- A check over the score model, run before rendering: bar lengths against the metre; notes outside the key and outside the sounding chord, flagged; syllables per word against the lexicon; each part against the chord line.
-- Give each diagnostic a location and severity. Warn by default. Strict mode fails on structural errors and on other diagnostics designated as failures. Plausible passing notes and tensions can be advisories.
-Docs: none
-Publishes: none
-Acceptance:
-- Fixtures exercise a short bar, mismatched syllables, an accidental problem and a deliberate passing note or suspension. Verify the interpreted pitches across the barline for the accidental case. Reports name the place and severity. Strict mode fails on structural errors and can pass with musical advisories.
-- The Danny Boy fixture passes, or its warnings are accepted by the owner.
-- `make verify` passes.
-Read first: [description model](docs/knowledge/description/model.md), [score format evidence](docs/knowledge/description/score-format.md), [decision 0004](docs/decisions/0004-shortfall-default.md)
-
 ## I13: Shared production timeline
 Benefit: tempo and rubato can change while musical events and their cues stay in sync.
 Deliver:

@@ -69,7 +69,7 @@ Danny Boy is migrated first with its current values as overrides. The migration 
 
 ## Checks
 
-A score check runs before rendering: bar lengths against the metre, notes outside the key and the chord, syllables per word against the lexicon, each part against the chord line, and each part's range against its singer or instrument. It warns by default and refuses in strict mode, as preflight does. It is the safety net for scores written by an AI.
+`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part, bar and beat in quarter notes, with beat 1 at the start of the bar. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The package build checks the Danny Boy ABC fixture before rendering. The range check against a singer or instrument is not yet built.
 
 ## Relation to current code
 

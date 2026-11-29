@@ -69,6 +69,7 @@ verify: check
 # package builds every deliverable once, into dist/: the score is performed,
 # sung, played, mixed, encoded and assembled into one page.
 package:
+	$(STAGE) concert-score-check songs/danny-boy/i11-fixture.abc --lexicon songs/danny-boy/lexicon.txt --accent accents/irish/accent.json
 	rm -rf $(DIST)
 	mkdir -p $(DIST) $(BUILD)
 	$(STAGE) concert-perform

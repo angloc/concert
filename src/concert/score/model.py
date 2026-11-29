@@ -71,6 +71,7 @@ class Bar:
     number: int
     suffix: str
     duration: Fraction
+    implicit: bool = False
 
 
 @dataclass(frozen=True)

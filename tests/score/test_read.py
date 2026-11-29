@@ -254,9 +254,9 @@ def test_danny_boy_full_score_survives_round_trip(tmp_path):
         ).hexdigest()
         for part in score.parts
     ] == [
-        "7c3b2fe57583780c717b3c41b1787f236d23dd58612d945e300126a6785ec07b",
-        "da04ae1de7fe87c8a9313d3d6c71409cb97953d10462216f8c3467574d11c793",
-        "03520161cfee2a4ffb03e5c67c0a41d8d0e066dd5a522d3604acf47a4b0a0af3",
+        "7b45360ac132db0dd131feefd2cc3fe7f62217bbc70c8846ff12e00f81055a06",
+        "81ea3a73eab714b1683fc5adea2e85c4cb025d21f38b179079c71f8ed277b032",
+        "b2f35008b67bf883785682e55535aee5a31f8151003105eb5e9c4dc16a0ea1c1",
     ]
     first = tmp_path / "danny-boy.musicxml"
     second = tmp_path / "danny-boy-again.musicxml"
