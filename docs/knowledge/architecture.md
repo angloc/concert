@@ -64,7 +64,7 @@ Caption: one build, stage by stage, with the files each stage hands on.
 
 Hides what a particular song is: its words in lexical-set notation (`songs/<name>/lexicon.txt`) and the key it is sung in (`key.json`, a shift in semitones read by both voice and band). Song data only: no engine code. Decisions: [0006](../decisions/0006-lexical-sets.md), [0007](../decisions/0007-songs-and-singers-in-folders.md). Code: [songs/](../../songs/), [key.json](../../key.json).
 
-The tune, syllables and moods of Danny Boy still live in `src/concert/performance/score.py`, and the Danny Boy personas in `src/concert/voice/persona.py`; see [open questions](open-questions.md). In the approved design a song is a score, an arrangement and a performance file, all in `songs/<name>/` ([description model](description/model.md); not yet built).
+The tune, syllables and moods of Danny Boy still live in `src/concert/performance/score.py`, and the Danny Boy personas in `src/concert/voice/persona.py`; see [open questions](open-questions.md). In the approved design an audio production selects the song score, arrangement and performance from `songs/<name>/` ([description model](description/model.md); not yet built).
 
 ### Singers
 
@@ -78,9 +78,13 @@ Hides how an accent pronounces lexical sets: a map from each set to the phones t
 
 Not yet built (increment I11). Hides how a written score is read: ABC through abc2xml, MusicXML through music21, into one score model in metric time with parts, notes, words, marks and chord symbols; a chord-symbol parser of the project's own; MusicXML export; and the score check that runs before rendering. Interface: a score model for the performance and band. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md). Intended code: `score`, under `src/`. See [description model](description/model.md).
 
+### Production
+
+Not yet built (increments I13 and I14). A production selects audio and, in future, video scripts and gives them a shared timeline. The audio build produces the mix and resolved timing for reuse by the existing Danny Boy film adapter. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+
 ### Tempo map
 
-Not yet built (increment I13). Hides how metric time becomes seconds: one map, produced by the performance, through which the voice, band, mix and film timeline find every position. Decision: [0018](../decisions/0018-metric-clock.md). Intended code: `tempo`, under `src/`.
+Not yet built (increment I13). Hides how metric time becomes seconds: one map, produced by the performance, through which the voice, band and mix find musical positions and the production timeline resolves beat cues. Decision: [0018](../decisions/0018-metric-clock.md). Intended code: `tempo`, under `src/`.
 
 ### Diction
 
