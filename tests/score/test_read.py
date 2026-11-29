@@ -5,6 +5,7 @@ import json
 from dataclasses import asdict
 from fractions import Fraction
 from pathlib import Path
+from xml.etree.ElementTree import parse
 from zipfile import ZipFile
 
 import pytest
@@ -40,6 +41,8 @@ K:C
     score = read_score(abc)
     xml = tmp_path / "harmony.musicxml"
     write_musicxml(score, xml)
+    degrees = parse(xml).findall(".//harmony/degree")
+    assert degrees and all(degree.get("print-object") == "no" for degree in degrees)
     for read in (score, read_score(xml)):
         assert [
             (
@@ -182,6 +185,53 @@ def test_native_musicxml_reads_staves_offsets_and_structured_harmony(tmp_path):
     exported = tmp_path / "native.musicxml"
     write_musicxml(score, exported)
     assert read_score(exported) == score
+
+
+@pytest.fixture
+def musicxml_with_inline_marks(tmp_path):
+    path = tmp_path / "inline.musicxml"
+    path.write_text(
+        """<score-partwise version="4.0">
+        <part-list><score-part id="P"><part-name>Voice</part-name></score-part></part-list>
+        <part id="P"><measure number="1">
+          <attributes><divisions>4</divisions></attributes>
+          <harmony><root><root-step>G</root-step></root><kind text="7">dominant</kind>
+            <degree><degree-value>9</degree-value><degree-alter>-1</degree-alter>
+              <degree-type>add</degree-type></degree>
+          </harmony>
+          <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type>
+            <notations><dynamics><p/></dynamics></notations>
+          </note>
+          <sound tempo="80"><offset>-2</offset></sound>
+        </measure></part>
+      </score-partwise>""",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_musicxml_combines_kind_text_with_visible_degrees(musicxml_with_inline_marks):
+    (chord,) = read_score(musicxml_with_inline_marks).parts[0].chords
+    assert chord.symbol == "G7b9"
+    assert chord.pitch_classes == {2, 5, 7, 8, 11}
+
+
+def test_musicxml_reads_dynamics_attached_to_a_note(musicxml_with_inline_marks):
+    (mark,) = (
+        m
+        for m in read_score(musicxml_with_inline_marks).parts[0].marks
+        if m.kind == "dynamic"
+    )
+    assert (mark.position.beat, mark.value, mark.pitch) == (0, "p", 60)
+
+
+def test_musicxml_reads_standalone_playback_tempo(musicxml_with_inline_marks):
+    (mark,) = (
+        m
+        for m in read_score(musicxml_with_inline_marks).parts[0].marks
+        if m.kind == "tempo"
+    )
+    assert (mark.position.beat, mark.value) == (Fraction(1, 2), "80")
 
 
 def test_danny_boy_full_score_survives_round_trip(tmp_path):

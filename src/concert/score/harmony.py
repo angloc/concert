@@ -127,7 +127,8 @@ def harmony_element(symbol: str) -> Element:
             operation = "subtract"
         else:
             operation = "alter" if number in standard else "add"
-        degree = SubElement(harmony, "degree")
+        # The kind text already displays every change to the base chord.
+        degree = SubElement(harmony, "degree", {"print-object": "no"})
         SubElement(degree, "degree-value").text = str(number)
         SubElement(degree, "degree-alter").text = str(degrees.get(number, 0))
         SubElement(degree, "degree-type").text = operation
@@ -147,7 +148,8 @@ def read_harmony(harmony: Element, position: Position, staff: int) -> Chord | No
         return None
     if kind.text not in _KINDS and kind.text != "other":
         raise ValueError(f"Unsupported MusicXML harmony kind {kind.text!r}")
-    quality, standard = _KINDS.get(kind.text, ("", {1: 0}))
+    default_quality, standard = _KINDS.get(kind.text, ("", {1: 0}))
+    quality = kind.get("text", default_quality)
     degrees = standard.copy()
     for degree in harmony.findall("degree"):
         number = int(degree.findtext("degree-value"))
@@ -156,17 +158,17 @@ def read_harmony(harmony: Element, position: Position, staff: int) -> Chord | No
         accidental = "#" * alteration + "b" * -alteration
         if operation == "subtract":
             degrees.pop(number, None)
-            quality += f"no{number}"
+            degree_text = f"no{number}"
         else:
             degrees[number] = alteration
-            quality += (
+            degree_text = (
                 "add" if operation == "add" and not accidental else ""
             ) + f"{accidental}{number}"
+        if degree.get("print-object") != "no":
+            quality += degree_text
     root_name = _spelling(harmony, "root")
     bass_name = _spelling(harmony, "bass") if harmony.find("bass") is not None else ""
-    symbol = (
-        root_name + kind.get("text", quality) + (f"/{bass_name}" if bass_name else "")
-    )
+    symbol = root_name + quality + (f"/{bass_name}" if bass_name else "")
     root, bass = _pitch(root_name), _pitch(bass_name or root_name)
     pitches = {
         (root + _SCALE[(number - 1) % 7] + alteration) % 12

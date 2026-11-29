@@ -193,7 +193,30 @@ def _note_marks(element: Element, note: Note) -> list[Mark]:
                     pitch=note.pitch,
                 )
             )
+    marks.extend(
+        _dynamic_marks(
+            element.findall("notations/dynamics/*"), note.position, note.staff, note
+        )
+    )
     return marks
+
+
+def _dynamic_marks(
+    dynamics: list[Element], position: Position, staff: int, note: Note | None = None
+) -> list[Mark]:
+    return [
+        Mark(
+            position,
+            "dynamic",
+            (dynamic.text or "").strip()
+            if dynamic.tag == "other-dynamics"
+            else dynamic.tag,
+            staff,
+            voice=note.voice if note else None,
+            pitch=note.pitch if note else None,
+        )
+        for dynamic in dynamics
+    ]
 
 
 def _direction_marks(
@@ -203,8 +226,9 @@ def _direction_marks(
     wedges: dict[tuple[int, str], tuple[Position, str]],
     marks: list[Mark],
 ) -> None:
-    for dynamic in direction.findall("direction-type/dynamics/*"):
-        marks.append(Mark(position, "dynamic", dynamic.tag, staff))
+    marks.extend(
+        _dynamic_marks(direction.findall("direction-type/dynamics/*"), position, staff)
+    )
     tempo = direction.find("sound")
     metronome = direction.find("direction-type/metronome")
     if tempo is not None and "tempo" in tempo.attrib:
@@ -289,13 +313,18 @@ def _part(element: Element, name: str) -> Part:
                 case "forward":
                     beat += duration
                     maximum = max(maximum, beat)
-                case "direction" | "harmony":
+                case "direction" | "harmony" | "sound":
                     offset = Fraction(entry.findtext("offset", "0")) / divisions
                     position = Position(bar, beat + offset, suffix)
                     if entry.tag == "direction":
                         _direction_marks(entry, position, staff, wedges, marks)
-                    elif (chord := read_harmony(entry, position, staff)) is not None:
-                        chords.append(chord)
+                    elif entry.tag == "harmony":
+                        if (chord := read_harmony(entry, position, staff)) is not None:
+                            chords.append(chord)
+                    elif "tempo" in entry.attrib:
+                        marks.append(
+                            Mark(position, "tempo", entry.attrib["tempo"], staff)
+                        )
         bars.append(Bar(bar, suffix, maximum))
     return Part(
         element.attrib["id"],
