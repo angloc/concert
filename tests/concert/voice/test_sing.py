@@ -9,22 +9,14 @@ import wave
 from concert.voice import sing
 
 
-def test_sing_selected_lines_with_release_and_diphthong_options(tmp_path):
+def test_sing_selected_lines_with_release_and_articulation_options(tmp_path):
     out = tmp_path / "voice.wav"
     legato = {
         "release": True,
-        "relcoda": True,
-        "diphhold": True,
-        "tailglide": True,
         "artic": True,
         "tail": True,
         "fit": True,
-        "pricefront": 0.35,
         "finalrel": True,
-        "finalburst": 5,
-        "siblip": 0.7,
-        "fricrel": 1,
-        "frlp": 8000,
     }
     subprocess.run(
         [

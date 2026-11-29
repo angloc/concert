@@ -54,8 +54,6 @@ from concert.diction.opts import LEGATO
 LIPCON = bool(LEGATO.get("lipcon"))
 BURST = bool(LEGATO.get("burst"))
 BURSTGAIN = float(LEGATO.get("burstgain", 1.0))
-SIBGAIN = float(LEGATO.get("sibgain", 1.0))
-FRLP = float(LEGATO.get("frlp", 0) or 0)
 REL = bool(LEGATO.get("release"))
 
 
@@ -99,11 +97,7 @@ def render_line(
     rnd = random.Random(7000 + li * 13)
     t_on = segs[0]["t0"]
     t_off = segs[-1]["t1"]
-    t_fade = (
-        t_off - 0.20
-    )  # release: the voice starts to fade here; relcoda: not before a final consonant begins
-    if LEGATO.get("relcoda") and segs[-1].get("role") == "off":
-        t_fade = max(t_fade, segs[-1]["t0"])
+    t_fade = t_off - 0.20  # phrase-end fade when release is enabled
     T0 = (br[0]["t0"] if br else t_on) - 0.10
     T1 = t_off + 0.42
     sc = GE.Score(segs, perf, shapes)
@@ -221,14 +215,18 @@ def render_line(
     for i in range(nf + 1):
         x = (db[i] + 26) / 26
         Ps[i] = 6000 + 3800 * max(0, min(1, x))
-    # inhalation window
     inh = [0.0] * (nf + 1)
-    if br:
-        b0, b1, dep = br[0]["t0"], br[0]["t1"], br[0]["depth"]
+    phonation = [1.0] * (nf + 1)
+    for breath in br:
+        b0, b1, dep = breath["t0"], breath["t1"], breath["depth"]
         for i, t in enumerate(times):
             if b0 < t < b1:
                 u = (t - b0) / (b1 - b0)
                 inh[i] = dep * (math.sin(math.pi * u**0.75) ** 1.2)
+            # Suspend the outgoing airstream during an internal inhalation.
+            if b0 > t_on and b0 - 0.05 < t < b1 + 0.05:
+                u = min(1.0, max(0.0, (b0 - 0.03 - t) / 0.02, (t - b1 - 0.03) / 0.02))
+                phonation[i] = u * u * (3 - 2 * u)
     Pio = 0.0
     tr_env = 0.0
     prevAc = 9.0
@@ -360,10 +358,8 @@ def render_line(
         # transient at release
         if prevAc < 0.006 and Act >= 0.006 and Pio > 600:
             tr_env = (
-                ((Pio / 8000.0) ** 1.5 if BURST else math.sqrt(Pio / 8000.0))
-                * BURSTGAIN
-                * (1 + S["BG"][i])
-            )  # burst: same pressure law as frication
+                (Pio / 8000.0) ** 1.5 if BURST else math.sqrt(Pio / 8000.0)
+            ) * BURSTGAIN  # burst: same pressure law as frication
         prevAc = Act
         tr_env *= math.exp(-dtf / 0.0030)
         gains = [0.0] * len(sites)
@@ -381,7 +377,7 @@ def render_line(
                     amp *= a / 0.0012
                 if c == 0:  # tongue tip
                     if pl - LH > 14.8 and pl - LH < 15.12:
-                        ob, fc, trg = 2.1 * SIBGAIN, 4400.0, 0.6  # s z
+                        ob, fc, trg = 2.1, 4400.0, 0.6  # s z
                     elif pl - LH < 14.2:
                         ob, fc, trg = 1.25, 2700.0, 0.6  # sh
                     elif pl - LH < 14.8:
@@ -559,6 +555,7 @@ def render_line(
         amp = (
             lev
             * gate
+            * phonation[fi]
             * (trans**1.2)
             * AV[fi]
             * onset
@@ -622,10 +619,9 @@ def render_line(
         pn += 1
     # leak area + noises
     R = rnd.random
-    lp1 = lp2 = lp3 = lp4 = lp5 = lp6 = lp7 = 0.0
+    lp1 = lp2 = lp3 = lp4 = lp5 = 0.0
     a4 = 1 - math.exp(-2 * math.pi * 6000 * Ts[0])
     hp = 0.0
-    a6 = 1 - math.exp(-2 * math.pi * FRLP * Ts[0]) if FRLP else 0.0
     Ka = 4200.0 * cfg["Ka"]
     lk_p = None
     for k in range(nf):
@@ -640,6 +636,7 @@ def render_line(
         if REL:
             ub = min(1.0, max(0.0, (times[k] - t_off) / 0.35))
             vo = (1 - ub * ub * (3 - 2 * ub)) if t_on - 0.05 < times[k] else 0.0
+        vo *= phonation[k]
         dp15 = dP**1.5
         leak = 0.006 + 0.022 * bre[k] + ga
         # voiced breath noise (pulsing with the flow) + abduction noise
@@ -680,10 +677,6 @@ def render_line(
             lp3 += a2 * (lp2 - lp3)
             lp4 += a3 * (lp3 - lp4)
             v = cg * (lp3 - lp4) * (1.0 - fm * 0.65 * (1 - F))
-            if FRLP:
-                lp6 += a6 * (v - lp6)
-                lp7 += a6 * (lp6 - lp7)
-                v = lp7
             nfz[n] = v
     # inhaled air: turbulence also at lips/teeth handled by the same glottal/pharyngeal source
     gl = cfg["gload"]

@@ -36,7 +36,7 @@ WIDTH = {"harp": 1.15, "strings": 1.18, "whistle": 1.0, "other": 1.1}
 GHOST_LINE = 12
 GHOST_RAMP = 1.5
 GHOST = {
-    "dry": 0.30,
+    "dry": 0.0,
     "rev": 0.55,
     "t60": 4.6,
     "t60hi": 2.0,

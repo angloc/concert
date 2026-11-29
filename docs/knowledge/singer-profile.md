@@ -43,7 +43,7 @@ Transposition is not a singer property; it stays with the song key (`key.json`).
 
 ## Capacity today
 
-Capacity is not yet per singer. Every singer shares the same gesture time constants, and no profile states a range, registers or breath. Articulator approach speed is set per gesture by a stiffness (`dv`) and release curves (the `u**2.2` stop release, `fricrel`), and consonant durations by `src/concert/performance/perform.py`. These are the numbers an agility field would bound. The profile fields that could make capacity per singer are listed in [open questions](open-questions.md).
+Capacity is not yet per singer. Every singer shares the same gesture time constants, and no profile states a range, registers or breath. Articulator approach speed is set per gesture by a stiffness (`dv`) and release curves such as the `u**2.2` stop release, and consonant durations by `src/concert/performance/perform.py`. These are the numbers an agility field would bound. The profile fields that could make capacity per singer are listed in [open questions](open-questions.md).
 
 ## Measurable profile
 
@@ -55,4 +55,4 @@ Personas (middle-aged, ageing, ghost) stay separate from the profile. Each is an
 
 ## Calibration
 
-Values tuned on one profile do not automatically hold for another. The line 4 model-correction candidates ([model corrections](performance/model-corrections.md)) were set on the baritone; `siblip` in particular depends on tract length and must be checked on the female profile.
+Values tuned on one profile do not automatically hold for another. The [line 4 trials](performance/model-corrections.md#retired-trials) illustrate why calibrations such as sibilant aperture need listening checks at the target tract length.

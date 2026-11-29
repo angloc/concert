@@ -1,19 +1,5 @@
 # Project plan
 
-## I5: Model corrections settled
-Benefit: the female Danny Boy stays intelligible through the ghost verse at normal speed.
-Deliver:
-- Isolate the cause of the later-verse intelligibility loss (`burstgain` first): ghost lines with the five corrections on and off, and against the `dboh` build.
-- Check `relcoda`, `fricrel`, `siblip` and `diphhold` on the female singer at 1.0×, through the ageing and ghost personas; make each a default or remove it.
-- Remove switches not adopted.
-- Include the current per-singer vowel fit in the normal-speed comparison. Record each verdict with its source revision, singer, persona, line, options and an excerpt or reproducible render command. Reserve examples for I6 validation.
-Docs: none
-Publishes: change `bide_<version>.html`
-Acceptance:
-- The owner judges every verse of the full build intelligible at 1.0×.
-- Every remaining correction is on by default; unadopted switches are gone.
-Read first: [model corrections](docs/knowledge/performance/model-corrections.md), [listening verdicts](docs/knowledge/performance/listening-verdicts.md), [open questions](docs/knowledge/open-questions.md)
-
 ## I11: Score reading
 Benefit: a song or arrangement written as ordinary notation, in ABC or MusicXML, is read into one score model with nothing lost.
 Deliver:
