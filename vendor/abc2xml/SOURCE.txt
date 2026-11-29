@@ -1,0 +1,4 @@
+abc2xml by Willem G. Vree
+https://github.com/willem179/abc2xml
+Commit c1f460f8633c89d85563448e2ed0492ff3bd9752 (2026-11-22)
+GPL-3.0-only. Unmodified source. Concert calls it as a separate command.
