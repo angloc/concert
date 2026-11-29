@@ -9,27 +9,22 @@ def clock(t):
     return f"{m}:{s:02d}"
 
 
-def test_page_plays_offline_without_errors(visit):
-    """Loading and playing make no network request and log no error."""
-    visit.play()
-    time.sleep(2)
-    assert visit.remote() == []
-    assert visit.errors == []
+def test_built_page_plays_offline(visit, built):
+    """Check the packaged version, decoded audio, drawing and offline playback."""
+    shown = visit.page.locator("#version")
+    assert shown.is_visible()
+    assert shown.inner_text().strip() == built[1]
 
-
-def test_song_decodes_to_the_sample_accurate_clock(visit):
-    """The song decodes into an audio buffer as long as the film."""
     audio = visit.ev("BIDE.player.audio")
     assert audio["kind"] == "buffer"
     assert abs(audio["dur"] - visit.ev("BIDE.player.total")) < 0.05
 
-
-def test_film_keeps_drawing_while_playing(visit):
-    """While playing, the player draws the sheet again and again."""
     visit.play()
     drawn = visit.ev("BIDE.player.stats.drawn")
     time.sleep(3)
     assert visit.ev("BIDE.player.stats.drawn") > drawn
+    assert visit.remote() == []
+    assert visit.errors == []
 
 
 def test_keys_work_and_are_announced(visit):
@@ -56,10 +51,3 @@ def test_keys_work_and_are_announced(visit):
     visit.page.keyboard.press("f")
     visit.live("Full screen")
     assert visit.ev("!!document.fullscreenElement")
-
-
-def test_page_shows_its_version(visit, built):
-    """The version in the file name is shown on the page."""
-    shown = visit.page.locator("#version")
-    assert shown.is_visible()
-    assert shown.inner_text().strip() == built[1]
