@@ -1,7 +1,7 @@
 """score.py - Danny Boy (Weatherly 1913 / Londonderry Air, public domain).
 Pure standard library. Defines tempo, melody, syllables, phonemes, harmony and emotion.
 `python -m concert.performance.score` writes build/score.json.
-Times are seconds. Beat unit = one EIGHTH note. Key: E flat major (tonic Eb3 = MIDI 51).
+Beat unit = one eighth note. Key: E flat major (tonic Eb3 = MIDI 51).
 """
 
 import json
@@ -9,9 +9,9 @@ import os
 from pathlib import Path
 
 from concert import ROOT
+from concert.tempo import TempoMap
 
 BPM_Q = 69.0  # base quarter tempo
-E8 = 60.0 / BPM_Q / 2.0  # base eighth
 N = {
     "B,": 48,
     "C": 50,
@@ -381,88 +381,110 @@ CH = {
     16: [("Eb", "maj"), ("Eb", "add9")],
 }
 
-INTRO = 8.4  # seconds before the first sung pickup
-INTER = 8.2  # instrumental between verses (from end of "so" to next pickup)
-OUTRO = 12.5  # after the last "me" begins to fade
+# Written and performed lengths in eighths at the base tempo.
+INTRO = (16, 19.32)
+INTER = (16, 18.86)
+OUTRO = (24, 28.75)
+CADENCE_STRETCH = 1.15
 
 
-def build() -> dict:
-    """The score in seconds: lines, syllables, notes, bars and chords."""
-    t = INTRO
+def build(*, bpm: float = BPM_Q) -> dict:
+    """Resolve the written score against its performance tempo map."""
+    eighth = 60.0 / bpm / 2.0
+    spans = []
     lines = []
-    notes = []
     bars = []
-    allv = [("v1", V1), ("v2", V2)]
-    li = 0
-    for vname, V in allv:
-        if vname == "v2":
-            t += INTER
-        for k, L in enumerate(V):
+    line_positions = []
+    sections = {"intro": 0.0}
+    position = 0.0
+
+    def advance(beats: float, duration: float) -> None:
+        nonlocal position
+        spans.append((beats, duration))
+        position += beats
+
+    def instrumental(
+        length: int, performed: float, *, follows_voice: bool = False
+    ) -> None:
+        duration = performed * eighth
+        if follows_voice:
+            # The strings finish the sung cadence across the section boundary.
+            first = eighth * CADENCE_STRETCH
+            advance(1, first)
+            advance(length - 1, duration - first)
+        else:
+            advance(length, duration)
+
+    instrumental(*INTRO)
+    for verse, verse_lines in (("v1", V1), ("v2", V2)):
+        if verse == "v2":
+            sections["interlude"] = position
+            instrumental(*INTER, follows_voice=True)
+        for k, line in enumerate(verse_lines):
+            li = len(lines)
             pk, bd, ls, br = FEEL[li]
-            syl_out = []
-            t0 = t
+            line_positions.append(position)
+            syllables = []
             e = 0.0
-            nsyl = len(L["syl"])
-            for si, s in enumerate(L["syl"]):
-                last = si == nsyl - 1
-                stretch = pk if e < 3 - 1e-6 else (ls if last else bd)
-                ns = []
-                for nm, ei in s["notes"]:
-                    d = ei * E8 * stretch
-                    if abs(e - 3) < 1e-6:
+            for si, syllable in enumerate(line["syl"]):
+                last = si == len(line["syl"]) - 1
+                stretch = pk if e < 3 else (ls if last else bd)
+                notes = []
+                for name, beats in syllable["notes"]:
+                    if e in (3, 11):
                         bars.append(
-                            {"line": li, "bar": 2 * k + 1, "t": t, "verse": vname}
+                            {
+                                "line": li,
+                                "bar": 2 * k + (1 if e == 3 else 2),
+                                "t": position,
+                                "verse": verse,
+                            }
                         )
-                    if abs(e - 11) < 1e-6:
-                        bars.append(
-                            {"line": li, "bar": 2 * k + 2, "t": t, "verse": vname}
-                        )
-                    ns.append({"midi": N[nm], "t": round(t, 4), "d": round(d, 4)})
-                    t += d
-                    e += ei
-                syl_out.append(
-                    {
-                        "word": s["word"],
-                        "ph": s["ph"],
-                        "t": ns[0]["t"],
-                        "d": round(sum(n["d"] for n in ns), 4),
-                        "notes": ns,
-                    }
+                    notes.append({"midi": N[name], "t": position, "d": beats})
+                    advance(beats, beats * eighth * stretch)
+                    e += beats
+                syllables.append(
+                    {"word": syllable["word"], "ph": syllable["ph"], "notes": notes}
                 )
-                notes += ns
             lines.append(
                 {
                     "i": li,
-                    "verse": vname,
-                    "text": L["text"],
-                    "mood": L["mood"],
-                    "color": L["color"],
-                    "dyn": L["dyn"],
-                    "t0": round(t0, 4),
-                    "t1": round(t, 4),
-                    "syl": syl_out,
+                    "verse": verse,
+                    "text": line["text"],
+                    "mood": line["mood"],
+                    "color": line["color"],
+                    "dyn": line["dyn"],
+                    "t0": line_positions[-1],
+                    "t1": position,
+                    "syl": syllables,
                 }
             )
-            t += br * E8 * 1.0
-            li += 1
-    end = t + OUTRO
-    # chords with absolute times
+            if br:
+                advance(1, br * eighth)
+    sections["outro"] = position
+    instrumental(*OUTRO, follows_voice=True)
+    clock = TempoMap.from_spans(spans)
+    end = clock.at(position)
+    for line in lines:
+        for edge in ("t0", "t1"):
+            line[edge] = round(clock.at(line[edge]), 4)
+        for syllable in line["syl"]:
+            for note in syllable["notes"]:
+                start = clock.at(note["t"])
+                note["d"] = round(clock.at(note["t"] + note["d"]) - start, 4)
+                note["t"] = round(start, 4)
+            syllable["t"] = syllable["notes"][0]["t"]
+            syllable["d"] = round(sum(note["d"] for note in syllable["notes"]), 4)
     chords = []
-    for i, b in enumerate(bars):
-        nxt = None
-        for c in bars[i + 1 :]:
-            if c["t"] > b["t"]:
-                nxt = c["t"]
-                break
-        L = lines[b["line"]]
-        if nxt is None or (nxt - b["t"]) > 6.5:
-            nxt = b["t"] + 8 * E8 * 1.3
-        half = (nxt - b["t"]) / 2
-        for j, c in enumerate(CH[b["bar"]]):
+    for b in bars:
+        position = b["t"]
+        start, middle, end_bar = (clock.at(position + offset) for offset in (0, 4, 8))
+        b["t"] = start
+        for c, t, stop in zip(CH[b["bar"]], (start, middle), (middle, end_bar)):
             chords.append(
                 {
-                    "t": round(b["t"] + j * half, 4),
-                    "d": round(half, 4),
+                    "t": round(t, 4),
+                    "d": round(stop - t, 4),
                     "chord": c[0],
                     "kind": c[1],
                     "bar": b["bar"],
@@ -473,11 +495,10 @@ def build() -> dict:
         "title": "Danny Boy",
         "key": "Eb",
         "tonic_midi": 51,
-        "bpm": BPM_Q,
-        "e8": E8,
-        "intro": INTRO,
-        "inter": INTER,
-        "outro": OUTRO,
+        "bpm": bpm,
+        "tempo": {"positions": clock.positions, "times": clock.times},
+        "line_positions": line_positions,
+        "sections": sections,
         "total": round(end, 4),
         "lines": lines,
         "bars": bars,

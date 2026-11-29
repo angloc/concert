@@ -16,6 +16,7 @@ from concert.diction import connected as CS
 from concert.diction import lexicon as LX
 from concert.diction.opts import LEGATO
 from concert.performance import score as SC
+from concert.tempo import TempoMap
 
 REDLOG = []
 
@@ -222,18 +223,19 @@ def key(L, si):
     return (L["i"], w, sum(1 for x in L["syl"][:si] if x["word"] == w))
 
 
-def linger(sc):
+def linger(sc: dict, *, late: dict | None = None) -> dict:
     """rubato on a copy: the singer leans back on the words that matter; every other syllable breathes a little"""
     sc = copy.deepcopy(sc)
     rnd = random.Random(23)
+    offsets = {} if late is None else late
     for L in sc["lines"]:
         syl = L["syl"]
         for si in range(len(syl)):
-            d = LATE.get(key(L, si), 0.0)
+            identity = key(L, si)
+            d = LATE.get(identity, 0.0)
             if si > 0 and d == 0:
                 d = max(-0.03, min(0.035, rnd.gauss(0.004, 0.016)))
-            if si == 0:
-                d = 0
+            d = 0 if si == 0 else offsets.get(identity, d)
             a = syl[si]
             d = min(d, a["notes"][0]["d"] * 0.45)
             a["t"] += d
@@ -608,8 +610,8 @@ def breaths(sc, segs):
     return out
 
 
-def timeline(sc, segs, tr):
-    """The film's timeline: lines, words, bars, mouth shape, level and pitch per film frame."""
+def performed_words(sc: dict, segs: list[dict]) -> list[dict]:
+    """Combine performed syllable segments into timed words in score order."""
     words = []
     for L in sc["lines"]:
         cur = None
@@ -630,8 +632,41 @@ def timeline(sc, segs, tr):
             if not cont:
                 words.append(cur)
                 cur = None
+    return words
+
+
+def production_timeline(sc: dict, segs: list[dict], cues: dict) -> dict:
+    """Resolve named musical, sung-word and elapsed cues for a performance."""
+    clock = TempoMap(**sc["tempo"])
+    words = performed_words(sc, segs)
+    resolved = {}
+    for name, cue in cues.items():
+        if "beat" in cue:
+            anchor, offset = cue["beat"]
+            positions = (
+                sc["sections"] if isinstance(anchor, str) else sc["line_positions"]
+            )
+            resolved[name] = clock.at(offset, origin=positions[anchor])
+        elif "word" in cue:
+            occurrences = [
+                word for word in words if word["w"].casefold() == cue["word"].casefold()
+            ]
+            word = occurrences[cue["occurrence"] - 1]
+            resolved[name] = word[{"onset": "t0", "end": "t1"}[cue["edge"]]]
+        else:
+            resolved[name] = cue["elapsed"]
+    return {
+        "origin": clock.times[0],
+        "duration": sc["total"],
+        "cues": resolved,
+        "words": words,
+    }
+
+
+def timeline(sc: dict, segs: list[dict], tr: dict, production: dict) -> dict:
+    """Project resolved timing and performance tracks into the film's format."""
     fps = 24
-    n = int(sc["total"] * fps) + 1
+    n = int(production["duration"] * fps) + 1
     OPEN = {
         "AA": 0.95,
         "AE": 0.9,
@@ -690,7 +725,7 @@ def timeline(sc, segs, tr):
         lev.append(round(max(0, min(1, (tr["db"][j] + 24) / 24)), 3))
         f.append(round(tr["f0"][j], 1))
     return {
-        "total": sc["total"],
+        "total": production["duration"],
         "fps": fps,
         "lines": [
             {
@@ -710,7 +745,7 @@ def timeline(sc, segs, tr):
                 "t0": round(w["t0"], 3),
                 "t1": round(w["t1"], 3),
             }
-            for w in words
+            for w in production["words"]
         ],
         "bars": sc["bars"],
         "mouth": [round(x, 2) for x in mo],
@@ -721,21 +756,23 @@ def timeline(sc, segs, tr):
 
 
 def main() -> None:
-    """Command line: perform the score; write build/score.json, perf.json and timeline.json."""
+    """Perform the score and write the score, performance and timeline files."""
     sc0 = SC.build()
     sc = linger(sc0)
     segs = segments(sc)
     tr = tracks(sc, segs)
     br = breaths(sc, segs)
-    os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
-    Path(os.path.join(ROOT, "build", "score.json")).write_text(
-        json.dumps(sc0, indent=1)
-    )
-    Path(os.path.join(ROOT, "build", "perf.json")).write_text(
+    cues = json.loads(Path(ROOT, "songs", "danny-boy", "cues.json").read_text())
+    production = production_timeline(sc0, segs, cues)
+    build = Path(ROOT, "build")
+    build.mkdir(exist_ok=True)
+    (build / "production-timeline.json").write_text(json.dumps(production))
+    (build / "score.json").write_text(json.dumps(sc0, indent=1))
+    (build / "perf.json").write_text(
         json.dumps(
             {
                 "cr": CR,
-                "total": sc["total"],
+                "total": production["duration"],
                 "segs": segs,
                 "breaths": br,
                 "f0": [round(x, 3) for x in tr["f0"]],
@@ -745,13 +782,9 @@ def main() -> None:
             }
         )
     )
-    Path(os.path.join(ROOT, "build", "timeline.json")).write_text(
-        json.dumps(timeline(sc, segs, tr))
-    )
+    (build / "timeline.json").write_text(json.dumps(timeline(sc, segs, tr, production)))
     if LEGATO.get("reduce"):
-        Path(os.path.join(ROOT, "build", "reductions.json")).write_text(
-            json.dumps(REDLOG, indent=1)
-        )
+        (build / "reductions.json").write_text(json.dumps(REDLOG, indent=1))
     mn = min((g["t1"] - g["t0"], g["ph"], g["line"]) for g in segs)
     print("segs", len(segs), "shortest", mn, "total", sc["total"])
     for g in [g for g in segs if g["line"] == 0]:

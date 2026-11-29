@@ -1,0 +1,43 @@
+{
+  "intro": {
+    "beat": [
+      "intro",
+      0
+    ]
+  },
+  "first-vocal": {
+    "word": "oh",
+    "occurrence": 1,
+    "edge": "onset"
+  },
+  "interlude": {
+    "beat": [
+      "interlude",
+      0
+    ]
+  },
+  "outro": {
+    "beat": [
+      "outro",
+      0
+    ]
+  },
+  "ghost-line": {
+    "beat": [
+      12,
+      0
+    ]
+  },
+  "fade-start": {
+    "beat": [
+      "outro",
+      19.5166667
+    ]
+  },
+  "fade-end": {
+    "beat": [
+      "outro",
+      23.2541667
+    ]
+  }
+}

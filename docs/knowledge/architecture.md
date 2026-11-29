@@ -22,6 +22,8 @@ flowchart LR
   diction --> performance
   performance -->|perf.json| voice
   performance -->|score.json| band
+  performance -->|production-timeline.json| mix
+  performance -->|timeline.json| page
   diction --> voice
   voice -->|voice.wav| mix
   band -->|stems| mix
@@ -45,7 +47,7 @@ sequenceDiagram
   participant X as concert-mix + concert-flac
   participant T as concert-timeline + concert-page
   M->>P: score and lexicon to performance
-  P-->>M: build/perf.json, timeline.json
+  P-->>M: score.json, perf.json, production-timeline.json, timeline.json
   M->>V: render every line with personas
   V-->>M: build/voice.wav
   M->>B: render the band in the song's key
@@ -80,11 +82,11 @@ Hides how a written score is read. `read_score(path)` reads ABC through the abc2
 
 ### Production
 
-Not yet built (increments I13 and I14). A production selects audio and, in future, video scripts and gives them a shared timeline. The audio build produces the mix and resolved timing for reuse by the existing Danny Boy film adapter. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+The performance resolves the cues in [Danny Boy’s cue file](../../songs/danny-boy/cues.json) and writes `build/production-timeline.json`. The mix uses the resolved effect cues and the existing film adapter receives the resolved duration and performed words. The top-level production definition selecting the audio script is not yet built (I14). See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
 
 ### Tempo map
 
-Not yet built (increment I13). Hides how metric time becomes seconds: one map, produced by the performance, through which the voice, band and mix find musical positions and the production timeline resolves beat cues. Decision: [0018](../decisions/0018-metric-clock.md). Intended code: `tempo`, under `src/`.
+Hides how metric time becomes seconds. The performance builds a piecewise-linear map in eighth notes, with knots for the vocal notes, rests and instrumental passages. `build/score.json` carries the map and the resolved voice score. The band reads the map directly, and the production timeline uses it to resolve beat cues for consumers such as the mix. Decision: [0018](../decisions/0018-metric-clock.md). Code: [src/concert/tempo/](../../src/concert/tempo/).
 
 ### Diction
 
@@ -92,7 +94,7 @@ Hides the song-neutral language rules: turning lexicon words into sung syllables
 
 ### Performance
 
-Hides the score and how a human performs it. `score` holds tempo, melody, syllables, phonemes, harmony and a mood per line. `perform` (`concert-perform`) turns the score into a performance: glides, scoops, late and varied vibrato, breaths, rubato, and connected-speech reductions. Interface: `build/score.json`, `build/perf.json` (control tracks at 200 Hz, phoneme segments, breaths) and `build/timeline.json` for the film. Code: [src/concert/performance/](../../src/concert/performance/). Not yet built: a rule layer that derives the performance from the score through weighted rules, mood presets and overrides ([decision 0019](../decisions/0019-performance-rules.md)).
+Hides the score and how a human performs it. `score` holds tempo, melody, syllables, phonemes, harmony and a mood per line. `perform` (`concert-perform`) turns the score into a performance: glides, scoops, late and varied vibrato, breaths, rubato, and connected-speech reductions. Interface: `build/score.json`, `build/perf.json` (control tracks at 200 Hz, phoneme segments, breaths), `build/production-timeline.json` for shared cues and `build/timeline.json` for the film. Code: [src/concert/performance/](../../src/concert/performance/). Not yet built: a rule layer that derives the performance from the score through weighted rules, mood presets and overrides ([decision 0019](../decisions/0019-performance-rules.md)).
 
 ### Voice
 
@@ -100,11 +102,11 @@ Hides the physics of the singing voice. See [voice model](voice-model.md). Entry
 
 ### Band
 
-Hides the instruments: a plucked-string lever harp with sympathetic strings, bowed strings, a low wooden whistle and far-off pipe drones, each a physical model, placed by `arrange` on the singer's rubato clock. `dsp` is the shared signal toolbox. Key-aware decisions (which notes rub, which are bass) stay in the original key; only the synthesis calls are shifted. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` prepares the arrangement from `build/score.json` and writes the stems and events into `build/`. Code: [src/concert/band/](../../src/concert/band/). Not yet built: a player model for each instrument family that plays a part written as a score, and instrument instances as data in `instruments/<name>/` ([decision 0019](../decisions/0019-performance-rules.md)).
+Hides the instruments: a plucked-string lever harp with sympathetic strings, bowed strings, a low wooden whistle and far-off pipe drones, each a physical model, placed by `arrange` on the performance tempo map. `dsp` is the shared signal toolbox. Key-aware decisions (which notes rub, which are bass) stay in the original key; only the synthesis calls are shifted. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` prepares the arrangement from `build/score.json` and writes the stems and events into `build/`. Code: [src/concert/band/](../../src/concert/band/). Not yet built: a player model for each instrument family that plays a part written as a score, and instrument instances as data in `instruments/<name>/` ([decision 0019](../decisions/0019-performance-rules.md)).
 
 ### Mix
 
-Hides how the parts become one recording: a linear mix with slow gains and one stone-chapel room (`mix`, `room`; `concert-mix`), and a pure-Python FLAC encoder that requantises gently when the file must fit a size limit (`flac`; `concert-flac`). The mixer takes a voice file, stem directory, duration and optional effect timing. The package build reads `build/voice.wav` and the stems, then writes `build/mix.wav`, `build/report.json` and `build/song.flac`. Code: [src/concert/mix/](../../src/concert/mix/).
+Hides how the parts become one recording: a linear mix with slow gains and one stone-chapel room (`mix`, `room`; `concert-mix`), and a pure-Python FLAC encoder that requantises gently when the file must fit a size limit (`flac`; `concert-flac`). The mixer takes a voice file, stem directory, duration and optional effect timing. The package build takes its duration, ghost entrance and fade from the resolved production timeline. The package build reads `build/voice.wav` and the stems, then writes `build/mix.wav`, `build/report.json` and `build/song.flac`. Code: [src/concert/mix/](../../src/concert/mix/).
 
 ### Film
 
