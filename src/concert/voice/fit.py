@@ -154,5 +154,7 @@ def main(argv: list[str] | None = None) -> None:
             print(
                 f"{name!s:<3} cost {v:.3f}  tgt {TG[name]['formants']}  got {[f[:2] for f in F]}\n      { ({k: round(x, 2) for k, x in art.items()}) }"
             )
+        p.close()
+        p.join()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     Path(path).write_text(json.dumps(out, indent=1, sort_keys=True))

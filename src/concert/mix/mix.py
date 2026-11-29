@@ -16,13 +16,8 @@ from concert import ROOT
 from concert.band.dsp import *
 from concert.mix import room
 
-BUILD = os.path.join(ROOT, "build")
-sc = json.loads(Path(os.path.join(BUILD, "score.json")).read_text())
-TOTAL = sc["total"]
-N = int(TOTAL * SR)
 B = 64
 BR = SR / B
-NB = N // B + 1
 SEG = 256 * 2756
 PRE = B * 280
 TAIL = int(5.0 * SR)  # about 16 s, 0.4 s filter pre-roll
@@ -40,7 +35,6 @@ WIDTH = {"harp": 1.15, "strings": 1.18, "whistle": 1.0, "other": 1.1}
 # moving, slightly detuned copies spread wide.  Linear and time-varying only through a smooth envelope.
 GHOST_LINE = 12
 GHOST_RAMP = 1.5
-GHOST_ON = sc["lines"][GHOST_LINE]["t0"] - 0.5
 GHOST = {
     "dry": 0.30,
     "rev": 0.55,
@@ -54,12 +48,12 @@ GHOST = {
 }
 
 
-def ghost_env(s, n):
+def ghost_env(s: int, n: int, onset: float) -> list[float] | None:
     """Envelope 0..1 of the ghost verse's room change for `n` samples from `s`, per block."""
     e = []
     hi = 0.0
     for i in range(0, n, 64):
-        u = ((s + i) / SR - GHOST_ON) / GHOST_RAMP
+        u = ((s + i) / SR - onset) / GHOST_RAMP
         u = 0.0 if u < 0 else 1.0 if u > 1 else u * u * (3 - 2 * u)
         e.append(u)
         hi = max(hi, u)
@@ -283,18 +277,17 @@ def slab(path, s, n, pre):
     return a
 
 
-def stem(k):
-    """Path of the band stem `k` in build/."""
-    return os.path.join(BUILD, f"stem_{k}.wav")
+def _stem(build: Path, name: str) -> str:
+    return str(build / f"stem_{name}.wav")
 
 
 # ------------------------------------------------------------------ pass A: listen
 def _listen(a):
-    s, n, vp, gains = a
+    s, n, vp, gains, build = a
     v = [p / 32768.0 for p in slab(vp, s, n, PRE)]
     band = [0.0] * (n + PRE)
     for k, g in gains.items():
-        pcm = slab(stem(k), s, n, PRE)
+        pcm = slab(_stem(build, k), s, n, PRE)
         g *= 0.7071 / 32768
         band = [b + g * (p + q) for b, p, q in zip(band, pcm[0::2], pcm[1::2])]
     h = BQ(*V_HP)(v)
@@ -313,11 +306,17 @@ def _listen(a):
     )
 
 
-def plan(vp, pool, rep):
+def plan(vp, pool, rep, build: Path, frames: int, stage: dict) -> tuple:
     """decide every gain of the song from what the voice and the band do"""
     jobs = [
-        (s, min(SEG, N - s), vp, {k: STAGE[k][0] for k in ("harp", "strings")})
-        for s in range(0, N, SEG)
+        (
+            s,
+            min(SEG, frames - s),
+            vp,
+            {k: stage[k][0] for k in ("harp", "strings")},
+            build,
+        )
+        for s in range(0, frames, SEG)
     ]
     K, EX, EH, EP, EB = [], [], [], [], []
     for s, k, ex, eh, ep, eb in pool.imap(_listen, jobs):
@@ -390,7 +389,7 @@ def plan(vp, pool, rep):
 
 # ------------------------------------------------------------------ pass B: place everything in the chapel
 def _seg(a):
-    s, n, vp, gv, gd, gb, stage = a
+    s, n, vp, gv, gd, gb, stage, build, ghost_on = a
     L = [0.0] * (n + TAIL)
     R = [0.0] * (n + TAIL)
     lateL = [0.0] * n
@@ -408,7 +407,7 @@ def _seg(a):
         v = apply_gain([p - q for p, q in zip(x, hb)], gv[1:], gv[0])
         _, es, ls, pos = stage["voice"]
         any_ = True
-        ge = ghost_env(s, n)
+        ge = ghost_env(s, n, ghost_on) if ghost_on is not None else None
         if ge is not None:
             vx = hist + list(v)
             for (b_, dp_, rt_, ph_), pl, pr in (
@@ -442,7 +441,7 @@ def _seg(a):
         mix_into(lateL, v, 0, ls * 0.7071)
         mix_into(lateR, v, 0, ls * 0.7071)
     for k in STEMS:
-        pcm = slab(stem(k), s, n, PRE)
+        pcm = slab(_stem(build, k), s, n, PRE)
         if max(pcm) == 0 and min(pcm) == 0:
             continue
         g, es, ls, pos = stage[k]
@@ -487,8 +486,21 @@ def _seg(a):
     return s, array.array("f", L), array.array("f", R)
 
 
-def run(vpath, out, band_only=False):
-    """Mix the voice at `vpath` with the band stems into `out`; returns the mix report."""
+def run(
+    vpath: str,
+    out: str,
+    band_only: bool = False,
+    *,
+    build: Path,
+    duration: float,
+    ghost_on: float | None = None,
+    fade: tuple[float, float] | None = None,
+    target: float = TARGET,
+    stage: dict | None = None,
+) -> dict:
+    """Mix the supplied voice and stems and return the mix report."""
+    frames = int(duration * SR)
+    stage = STAGE if stage is None else stage
     rep = {}
     t0 = time.time()
     vp = None
@@ -507,16 +519,16 @@ def run(vpath, out, band_only=False):
             pk = max(max(v), -min(v), 1e-9)
             write_wav(tmp, [v], min(1.0, 0.98 / pk))
             del v
-    L = array.array("f", bytes(4 * N))
-    R = array.array("f", bytes(4 * N))
+    L = array.array("f", bytes(4 * frames))
+    R = array.array("f", bytes(4 * frames))
     with mp.Pool(WORKERS) as pool:
         gv = gd = gb = None
         if vp:
-            gv, gd, gb = plan(vp, pool, rep)
+            gv, gd, gb = plan(vp, pool, rep, build, frames, stage)
         rep["t_plan"] = round(time.time() - t0, 1)
         jobs = []
-        for s in range(0, N, SEG):
-            n = min(SEG, N - s)
+        for s in range(0, frames, SEG):
+            n = min(SEG, frames - s)
             b = s // B
             q = lambda x, b=b, n=n: (
                 None
@@ -529,10 +541,10 @@ def run(vpath, out, band_only=False):
                     ],
                 )
             )
-            jobs.append((s, n, vp, q(gv), q(gd), q(gb), STAGE))
+            jobs.append((s, n, vp, q(gv), q(gd), q(gb), stage, build, ghost_on))
         for s, l, r in pool.imap_unordered(_seg, jobs):
             for dst, x in ((L, l), (R, r)):
-                n = min(len(x), N - s)
+                n = min(len(x), frames - s)
                 dst[s : s + n] = array.array(
                     "f", [p + q for p, q in zip(dst[s : s + n], x[:n])]
                 )
@@ -541,13 +553,15 @@ def run(vpath, out, band_only=False):
                 file=sys.stderr,
                 flush=True,
             )
+        pool.close()
+        pool.join()
     if tmp:
         os.remove(tmp)
     rep["t_room"] = round(time.time() - t0, 1)
     if band_only:
-        fade_out(L, R)
+        fade_out(L, R, fade)
     else:
-        master(L, R, rep)
+        master(L, R, rep, target=target, fade=fade)
     rep["clipped"] = write_wav(out, [L, R])
     rep["t_total"] = round(time.time() - t0, 1)
     return rep
@@ -556,7 +570,7 @@ def run(vpath, out, band_only=False):
 # ------------------------------------------------------------------ master
 def scale(x, k):
     """Multiply `x` by `k` in place."""
-    for i in range(0, N, 1 << 18):
+    for i in range(0, len(x), 1 << 18):
         x[i : i + (1 << 18)] = array.array("f", [v * k for v in x[i : i + (1 << 18)]])
 
 
@@ -574,25 +588,34 @@ def gain_all(x, g):
         gp = g[min(b + m, len(g)) - 1]
 
 
-def fade_out(L, R):
-    """Fade the end of the song out in place."""
-    a, b = int(149.4 * SR), int(151.35 * SR)
+def fade_out(L, R, fade: tuple[float, float] | None) -> None:
+    """Apply the supplied fade interval in seconds to both channels in place."""
+    if fade is None:
+        return
+    a, b = (int(t * SR) for t in fade)
     for x in (L, R):
-        for i in range(a, b):
+        for i in range(a, min(b, len(x))):
             u = (b - i) / (b - a)
             x[i] *= u * u * (3 - 2 * u)
         for i in range(b, len(x)):
             x[i] = 0.0
 
 
-def master(L, R, rep, ceiling=-1.2):
+def master(
+    L,
+    R,
+    rep,
+    ceiling: float = -1.2,
+    *,
+    target: float = TARGET,
+    fade: tuple[float, float] | None = None,
+) -> None:
     """Master the stereo mix in place: tone, fade, loudness to the target and a true-peak ceiling."""
-    target = TARGET
     for x in (L, R):  # night-time top end
         f = BQ(("hs", 6500.0, 0.6, -1.5), ("hp", 28.0, 0.6))
-        for i in range(0, N, 1 << 18):
+        for i in range(0, len(x), 1 << 18):
             x[i : i + (1 << 18)] = array.array("f", f(x[i : i + (1 << 18)]))
-    fade_out(L, R)
+    fade_out(L, R, fade)
     sub = k_energy([L, R])
     d0 = target - integrate(sub)
     # macro level: the two climaxes stay climaxes, but they lean in instead of leaping out (gain follows 1.2 s loudness, very slowly)
@@ -607,7 +630,7 @@ def master(L, R, rep, ceiling=-1.2):
     ]
     gs = [gs[0]] * 6 + gs + [gs[-1]] * 12
     gg = []
-    for i in range(NB):
+    for i in range(len(L) // B + 1):
         x = i / BR * 10
         k = min(len(gs) - 2, int(x))
         gg.append(10 ** ((gs[k] + (gs[k + 1] - gs[k]) * (x - k)) / 20))
@@ -622,7 +645,7 @@ def master(L, R, rep, ceiling=-1.2):
     lim = 10 ** (ceiling / 20)
     if tp > lim:  # look-ahead gain (no clipping): 8 ms ahead, 160 ms back
         pk = []
-        for i in range(0, N, B):
+        for i in range(0, len(L), B):
             p, q = L[i : i + B], R[i : i + B]
             pk.append(max(max(p), -min(p), max(q), -min(q)) * 1.03)
         need = [min(1.0, lim / p) if p > 0 else 1.0 for p in pk]
@@ -651,9 +674,10 @@ def master(L, R, rep, ceiling=-1.2):
 
 def main() -> None:
     """Command line: concert-mix [voice.wav] [-o out.wav] [options]; writes the mix and build/report.json."""
-    global TARGET
+    build = Path(ROOT) / "build"
+    score = json.loads((build / "score.json").read_text())
     av = sys.argv[1:]
-    out = os.path.join(BUILD, "mix.wav")
+    out = str(build / "mix.wav")
     bo = "--band-only" in av
     trim = {}
     if bo:
@@ -668,11 +692,22 @@ def main() -> None:
             trim[o] = float(av[i + 1])
             del av[i : i + 2]
     kb, kw = 10 ** (trim.get("--band", 0) / 20), 10 ** (trim.get("--wet", 0) / 20)
-    for k, (g, e, l, p) in list(STAGE.items()):
-        STAGE[k] = (g if k == "voice" else g * kb, e * kw, l * kw, p)
-    TARGET = trim.get("--lufs", TARGET)
-    rep = run(av[0] if av else os.path.join(BUILD, "voice.wav"), out, bo)
+    stage = {
+        k: (g if k == "voice" else g * kb, e * kw, l * kw, p)
+        for k, (g, e, l, p) in STAGE.items()
+    }
+    rep = run(
+        av[0] if av else str(build / "voice.wav"),
+        out,
+        bo,
+        build=build,
+        duration=score["total"],
+        ghost_on=score["lines"][GHOST_LINE]["t0"] - 0.5,
+        fade=(149.4, 151.35),
+        target=trim.get("--lufs", TARGET),
+        stage=stage,
+    )
     print(json.dumps(rep))
-    Path(os.path.join(BUILD, "report_band.json" if bo else "report.json")).write_text(
+    (build / ("report_band.json" if bo else "report.json")).write_text(
         json.dumps(rep, indent=1)
     )

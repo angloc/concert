@@ -62,16 +62,16 @@ markers = [
 ]
 
 [tool.coverage.run]
-# Existing code under src/concert is exempt from the floor until increment I4 (decision 0015).
-source = ["src/repochecks", "src/concert/capture"]
-# Playwright's synchronous API runs the page in greenlets.
-concurrency = ["thread", "greenlet"]
+source = ["concert", "repochecks"]
+core = "sysmon"
+concurrency = ["thread", "multiprocessing"]
 branch = false
 parallel = true
 patch = ["subprocess"]
 
 [tool.coverage.report]
 fail_under = 95
+precision = 2
 show_missing = true
 
 [tool.doccheck]
