@@ -11,6 +11,10 @@ VERSION     := $(VERSION_TAG:v%=%)
 DIST        := dist
 BUILD       := build
 UV          := uv run --locked
+export COVERAGE_FILE := $(CURDIR)/.coverage
+# Test runs measure the Python stages that generate the page. The page contains
+# the same HTML, JavaScript and audio bytes as a normal package run.
+STAGE        = $(UV) $(if $(COVER_PACKAGE),sh -c 'exec coverage run "$$(command -v "$$0")" "$$@"')
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
@@ -57,21 +61,22 @@ verify:
 package:
 	rm -rf $(DIST)
 	mkdir -p $(DIST) $(BUILD)
-	$(UV) concert-perform
-	$(UV) concert-timeline
-	$(UV) concert-fit --singer female
-	$(UV) concert-sing --all --persona --out $(BUILD)/voice.wav
-	$(UV) concert-band
-	$(UV) concert-mix $(BUILD)/voice.wav -o $(BUILD)/mix.wav
-	$(UV) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000
-	$(UV) concert-page --version $(VERSION) --out $(BUILD)/bide.html
+	$(STAGE) concert-perform
+	$(STAGE) concert-timeline
+	$(STAGE) concert-fit --singer female
+	$(STAGE) concert-sing --all --persona --out $(BUILD)/voice.wav
+	$(STAGE) concert-band
+	$(STAGE) concert-mix $(BUILD)/voice.wav -o $(BUILD)/mix.wav
+	$(STAGE) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000
+	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
 	@if [ -n "$$(ls -A $(DIST))" ]; then (cd $(DIST) && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS); fi
 
 # test packages, then runs every test under coverage with the timeout of the
 # Python profile. A skipped test fails the run (tests/conftest.py).
-test: package
+test:
 	rm -f .coverage .coverage.*
+	$(MAKE) package COVER_PACKAGE=1
 	$(UV) coverage run -m pytest -p no:cacheprovider
 
 # export draws the whole film in headless Chromium and encodes it with the

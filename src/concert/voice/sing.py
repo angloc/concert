@@ -139,6 +139,8 @@ def render(lines, cfg=None, workers=2, singer=SG.DEFAULT):
     else:
         with Pool(min(workers, len(lines), 2)) as p:
             res = list(p.imap_unordered(job, [(l, cfg, singer) for l in lines]))
+            p.close()
+            p.join()
     return {r[0]: r for r in res}
 
 

@@ -1,19 +1,5 @@
 # Project plan
 
-## I4: Test coverage of the Python code
-Benefit: a regression in the voice, band, mix or page assembly is caught by a test before anyone has to listen for it.
-Deliver:
-- Explicit band and mix inputs in place of import-time score and build reads.
-- Tests through ordinary module interfaces on short fixtures in isolated output directories. Add excerpt rendering if the fixtures need it.
-- Apply the coverage floor to all Python and supersede the remaining exemption in decision 0015.
-Docs: none
-Publishes: none
-Acceptance:
-- Individual tests fit the 60-second limit and run independently of other build directories.
-- Statement coverage of all Python is at least 95%.
-- `make verify` passes.
-Read first: [architecture](docs/knowledge/architecture.md), [decision 0015](docs/decisions/0015-transitional-compliance.md)
-
 ## I5: Model corrections settled
 Benefit: the female Danny Boy stays intelligible through the ghost verse at normal speed.
 Deliver:

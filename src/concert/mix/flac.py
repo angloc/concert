@@ -483,6 +483,8 @@ def encode(
             size = sum(len(f[0]) for f in fr)
             if size <= max_bytes - 2000:
                 break
+        pool.close()
+        pool.join()
     pcm = array.array("h", bytes(4 * n))
     pcm[0::2] = L
     pcm[1::2] = R

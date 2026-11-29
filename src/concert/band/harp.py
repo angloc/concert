@@ -281,13 +281,14 @@ SYM = [
 
 
 def sympathetic(
-    x: Sequence[float], g: float = 0.0055
+    x: Sequence[float], g: float = 0.0055, *, shift: int = 0
 ) -> tuple[list[float], list[float]]:
     """each undamped string is a long comb loop fed by the board; stereo by string position"""
     L = [0.0] * len(x)
     R = [0.0] * len(x)
     r = random.Random(3)
-    for k, m in enumerate(SYM):
+    for k, note in enumerate(SYM):
+        m = note + shift
         f = mtof(m) * 2 ** (r.gauss(0, 1.2) / 1200)
         n, b, p, s, a = design(
             f, interp(T60, m) * 0.6, interp(T60HI, m) * 0.7, interp(STIFF, m)
