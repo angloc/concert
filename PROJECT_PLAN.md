@@ -1,21 +1,5 @@
 # Project plan
 
-## I13: Shared production timeline
-Benefit: tempo and rubato can change while musical events and their cues stay in sync.
-Deliver:
-- One performance-derived map from metric positions to elapsed time. Route musical timing for the voice, band and mix through it. Replace the band's separate clock and put the intro, interlude and outro on the musical timeline.
-- One resolved production timeline with a common time origin, duration and named cues. Beat cues resolve through the tempo map. Word cues resolve to the performed onset or end of an identified occurrence. A cue specified in elapsed time keeps that time.
-- Feed resolved timing to the existing Danny Boy film adapter.
-Docs: none
-Publishes: none
-Acceptance:
-- Musical timings in the score, performance, band and mix go through the tempo map.
-- A change to tempo moves a beat cue and its audio events together. A separate change to vocal entry moves the sung-word cue. A fixed elapsed-time cue holds its time, and repeated words resolve to the selected occurrences.
-- Pin the reference revision, build environment and version for I13–I15. At the original settings, compare resolved event and cue times, audio and the film adapter's timing against the reference. Check the existing page if its timing adapter or packaging changes.
-- Rebuilds are deterministic. Compare whole-artifact bytes where the representation is preserved. For an intentional representation change, verify resolved outputs and document any audible differences.
-- `make verify` passes.
-Read first: [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [decision 0018](docs/decisions/0018-metric-clock.md), [decision 0024](docs/decisions/0024-production-timeline.md)
-
 ## I14: Danny Boy as an audio production
 Benefit: Danny Boy builds from a production definition that another song can also use.
 Deliver:

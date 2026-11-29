@@ -33,7 +33,6 @@ STAGE = {
 WIDTH = {"harp": 1.15, "strings": 1.18, "whistle": 1.0, "other": 1.1}
 # the posthumous section (from "And I shall hear", line 12 to the end): she is further away, in a longer, darker room, and doubled by two slowly
 # moving, slightly detuned copies spread wide.  Linear and time-varying only through a smooth envelope.
-GHOST_LINE = 12
 GHOST_RAMP = 1.5
 GHOST = {
     "dry": 0.0,
@@ -675,7 +674,8 @@ def master(
 def main() -> None:
     """Command line: concert-mix [voice.wav] [-o out.wav] [options]; writes the mix and build/report.json."""
     build = Path(ROOT) / "build"
-    score = json.loads((build / "score.json").read_text())
+    timeline = json.loads((build / "production-timeline.json").read_text())
+    cues = timeline["cues"]
     av = sys.argv[1:]
     out = str(build / "mix.wav")
     bo = "--band-only" in av
@@ -701,9 +701,9 @@ def main() -> None:
         out,
         bo,
         build=build,
-        duration=score["total"],
-        ghost_on=score["lines"][GHOST_LINE]["t0"] - 0.5,
-        fade=(149.4, 151.35),
+        duration=timeline["duration"],
+        ghost_on=round(cues["ghost-line"], 4) - 0.5,
+        fade=(round(cues["fade-start"], 4), round(cues["fade-end"], 4)),
         target=trim.get("--lufs", TARGET),
         stage=stage,
     )

@@ -1,14 +1,13 @@
-"""Place the Danny Boy arrangement on the singer's rubato clock.
+"""Place the Danny Boy arrangement on the performance tempo map.
 
 Each line uses eighths 0–2 for the pickup, 3 and 11 for the downbeats,
 15 for the breath and 16 for the next pickup.
 """
 
-import itertools
 import random
 from dataclasses import dataclass
 
-from concert.performance import score as SC
+from concert.tempo import TempoMap
 
 
 @dataclass
@@ -26,36 +25,19 @@ class Arrangement:
 
 def from_score(sc: dict) -> Arrangement:
     """Build the Danny Boy parts from a performed score."""
-    E8 = sc["e8"]
-
-    MAP = []
-    for L, W in zip(sc["lines"], SC.V1 + SC.V2):
-        e = 0.0
-        pts = []
-        k = 0
-        flat = [n for s in L["syl"] for n in s["notes"]]
-        for s in W["syl"]:
-            for nm, ei in s["notes"]:
-                pts.append((e, flat[k]["t"]))
-                e += ei
-                k += 1
-        pts.append((e, L["t1"]))
-        MAP.append(pts)
+    clock = TempoMap(**sc["tempo"])
 
     def T(line, e):
-        """Time in seconds of eighth `e` of line `line` on the singer's rubato clock, extrapolated past the line's end."""
-        p = MAP[line]
-        end = p[-1][0]
-        if e > end:
-            if line + 1 < len(MAP) and end == 15:
-                if e >= 16:
-                    return T(line + 1, e - 16)
-                return p[-1][1] + (MAP[line + 1][0][1] - p[-1][1]) * (e - 15)
-            return p[-1][1] + (e - end) * E8 * 1.15
-        for (a, ta), (b, tb) in itertools.pairwise(p):
-            if e <= b:
-                return ta + (tb - ta) * (e - a) / (b - a)
-        return p[-1][1]
+        """Interpolate the arrangement at the score's published note-time precision."""
+        return clock.at(e, origin=sc["line_positions"][line], precision=4)
+
+    def section(name, offset):
+        """Resolve a section-relative eighth-note offset."""
+        return round(clock.at(offset, origin=sc["sections"][name]), 4)
+
+    def at_beat(line, offset):
+        """Resolve an arrangement timing mark to event precision."""
+        return round(clock.at(offset, origin=sc["line_positions"][line]), 4)
 
     # =================================================================== HARP
     harp = []  # (t, midi, vel, kind, ring-limit)
@@ -96,36 +78,37 @@ def from_score(sc: dict) -> Arrangement:
         for k, m in enumerate(mids):
             at(T(line, e0 + k * step) + lay, m, v0 + (v1 - v0) * k / max(1, n - 1))
 
+    # Subdivisions in the instrumental cue tables preserve the performed phrasing.
     # ---- intro: the first line of the tune, asked rather than stated; a 4-3 sigh hands the singer her D
-    for t, m, v in (
-        (0.40, 62, 0.42),
-        (0.96, 63, 0.46),
-        (1.50, 65, 0.50),
-        (2.08, 39, 0.50),
-        (2.10, 67, 0.62),
-        (2.36, 46, 0.34),
-        (2.62, 51, 0.32),
-        (2.90, 58, 0.32),
-        (3.20, 63, 0.28),
-        (3.56, 65, 0.44),
-        (4.02, 67, 0.50),
-        (4.04, 48, 0.42),
-        (4.30, 55, 0.30),
-        (4.50, 72, 0.60),
-        (4.78, 63, 0.28),
-        (5.03, 70, 0.52),
-        (5.05, 44, 0.42),
-        (5.30, 51, 0.28),
-        (5.56, 67, 0.46),
-        (5.84, 60, 0.28),
-        (6.12, 65, 0.42),
-        (6.62, 46, 0.40),
-        (6.82, 53, 0.30),
-        (7.00, 56, 0.30),
-        (7.24, 63, 0.33),
-        (7.78, 62, 0.25),
+    for e, m, v in (
+        (0.7619048, 62, 0.42),
+        (1.8285714, 63, 0.46),
+        (2.8571429, 65, 0.50),
+        (3.9619048, 39, 0.50),
+        (4.0, 67, 0.62),
+        (4.4952381, 46, 0.34),
+        (4.9904762, 51, 0.32),
+        (5.5238095, 58, 0.32),
+        (6.0952381, 63, 0.28),
+        (6.7809524, 65, 0.44),
+        (7.6571429, 67, 0.50),
+        (7.6952381, 48, 0.42),
+        (8.1904762, 55, 0.30),
+        (8.5714286, 72, 0.60),
+        (9.1047619, 63, 0.28),
+        (9.5809524, 70, 0.52),
+        (9.6190476, 44, 0.42),
+        (10.0952381, 51, 0.28),
+        (10.5904762, 67, 0.46),
+        (11.1238095, 60, 0.28),
+        (11.6571429, 65, 0.42),
+        (12.6095238, 46, 0.40),
+        (12.9904762, 53, 0.30),
+        (13.3333333, 56, 0.30),
+        (13.7904762, 63, 0.33),
+        (14.8190476, 62, 0.25),
     ):
-        at(t, m, v)
+        at(section("intro", e), m, v)
 
     # ---- line 0  Eb | Eb/Db | Ab/C | Abm6/Cb  : bass steps down by semitones under her, the harp speaks in her long notes
     h(
@@ -251,21 +234,21 @@ def from_score(sc: dict) -> Arrangement:
     h(7, (12.75, 67, 0.34))
     # ---- interlude: whistle has the closing phrase
     IT = {
-        "d": 68.98,
-        "e": 69.46,
-        "f": 69.94,
-        "g": 70.40,
-        "c": 71.12,
-        "b": 71.86,
-        "g2": 72.36,
-        "f2": 72.86,
-        "e2": 73.58,
-        "c2": 73.98,
-        "d2": 74.50,
-        "eb": 75.06,
+        "d": section("interlude", 1.3591191),
+        "e": section("interlude", 2.2941841),
+        "f": section("interlude", 3.229249),
+        "g": section("interlude", 4.1253529),
+        "c": section("interlude", 5.5279503),
+        "b": section("interlude", 6.9695088),
+        "g2": section("interlude", 7.9435347),
+        "f2": section("interlude", 8.9175607),
+        "e2": section("interlude", 10.3201581),
+        "c2": section("interlude", 11.0993789),
+        "d2": section("interlude", 12.1123659),
+        "eb": section("interlude", 13.203275),
     }
     for t, ms, v, sp in (
-        (68.55, (46, 53), 0.30, 0.12),
+        (section("interlude", 0.5086957), (46, 53), 0.30, 0.12),
         (IT["g"], (44, 51, 60, 63), 0.40, 0.09),
         (IT["b"], (43, 58, 63), 0.36, 0.09),
         (IT["f2"], (41, 56, 60, 63), 0.36, 0.09),
@@ -275,9 +258,9 @@ def from_score(sc: dict) -> Arrangement:
     ):
         for k, m in enumerate(ms):
             at(t + k * sp, m, v * (1 - 0.05 * k))
-    at(71.5, 67, 0.24)
-    at(72.6, 67, 0.2)
-    at(73.3, 67, 0.22)
+    at(section("interlude", 6.2682101), 67, 0.24)
+    at(section("interlude", 8.4110672), 67, 0.2)
+    at(section("interlude", 9.7747036), 67, 0.22)
     # ---- line 8  bare: low note, bell harmonics over the ghost of the pipes
     h(
         8,
@@ -402,30 +385,33 @@ def from_score(sc: dict) -> Arrangement:
         (19.0, 67, 0.18),
     )
     # ---- outro: the intro again, slower, and it lets the tune go unfinished
-    for t, m, v in (
-        (139.75, 62, 0.34),
-        (140.48, 63, 0.37),
-        (141.20, 65, 0.40),
-        (141.98, 39, 0.40),
-        (142.02, 67, 0.48),
-        (142.40, 46, 0.28),
-        (142.78, 51, 0.26),
-        (143.18, 58, 0.26),
-        (144.02, 65, 0.34),
-        (144.66, 67, 0.36),
-        (144.70, 44, 0.32),
-        (145.06, 60, 0.22),
-        (145.38, 72, 0.40),
-        (146.22, 70, 0.30),
-        (147.30, 39, 0.30),
-        (147.62, 46, 0.22),
-        (148.30, 75, 0.22),
+    for e, m, v in (
+        (1.0208333, 62, 0.34),
+        (2.42, 63, 0.37),
+        (3.8, 65, 0.40),
+        (5.295, 39, 0.40),
+        (5.3716667, 67, 0.48),
+        (6.1, 46, 0.28),
+        (6.8283333, 51, 0.26),
+        (7.595, 58, 0.26),
+        (9.205, 65, 0.34),
+        (10.4316667, 67, 0.36),
+        (10.5083333, 44, 0.32),
+        (11.1983333, 60, 0.22),
+        (11.8116667, 72, 0.40),
+        (13.4216667, 70, 0.30),
+        (15.4916667, 39, 0.30),
+        (16.105, 46, 0.22),
+        (17.4083333, 75, 0.22),
     ):
-        at(t, m, v, "harm" if m == 75 else "pluck")
+        at(section("outro", e), m, v, "harm" if m == 75 else "pluck")
 
     # =================================================================== STRINGS
     # part -> list of phrases; phrase = dict(players, notes[(t0,t1,midi,(a,b,c),opts)])
     strings = []
+    verse_one_climax = at_beat(5, 14.6272727), at_beat(7, 0.9137931)
+    verse_two_build = at_beat(12, 13.1568627), at_beat(13, 15.36)
+    verse_two_climax = verse_two_build[1], at_beat(15, 0.3333333)
 
     def phrase(part, kind, players, notes, gain=1.0):
         """Add one bowed phrase for `part`, played by `players`; every long tone breathes in loudness."""
@@ -448,7 +434,12 @@ def from_score(sc: dict) -> Arrangement:
             out.append(dict(t=n[0], d=n[1] - n[0], m=n[2], dyn=(a, b, c), **o))
         t = notes[0][0]
         gain *= (
-            0.80 if 50.5 < t < 59 or 119 < t < 127 else 0.92 if 111 < t < 119 else 1.0
+            0.80
+            if verse_one_climax[0] < t < verse_one_climax[1]
+            or verse_two_climax[0] < t < verse_two_climax[1]
+            else 0.92
+            if verse_two_build[0] < t < verse_two_build[1]
+            else 1.0
         )  # climaxes: weight from the bow, not from the fader
         strings.append(
             {"part": part, "kind": kind, "players": players, "notes": out, "gain": gain}
@@ -684,7 +675,13 @@ def from_score(sc: dict) -> Arrangement:
             (I["b"], I["f2"], 43, (0.20, 0.22, 0.20), S_),
             (I["f2"], I["c2"], 41, (0.20, 0.24, 0.20), S_),
             (I["c2"], I["eb"], 46, (0.20, 0.24, 0.20), P_()),
-            (I["eb"], 76.3, 39, (0.20, 0.18, 0.03), {"slur": True, "rel": 0.8}),
+            (
+                I["eb"],
+                section("interlude", 15.6188594),
+                39,
+                (0.20, 0.18, 0.03),
+                {"slur": True, "rel": 0.8},
+            ),
         ],
     )
     phrase(
@@ -696,7 +693,13 @@ def from_score(sc: dict) -> Arrangement:
             (I["b"], I["f2"], 51, (0.18, 0.20, 0.18)),
             (I["f2"], I["c2"], 51, (0.18, 0.22, 0.18)),
             (I["c2"], I["eb"], 53, (0.18, 0.22, 0.18), S_),
-            (I["eb"], 76.2, 55, (0.18, 0.16, 0.03), {"slur": True, "rel": 0.8}),
+            (
+                I["eb"],
+                section("interlude", 15.4240542),
+                55,
+                (0.18, 0.16, 0.03),
+                {"slur": True, "rel": 0.8},
+            ),
         ],
     )
     phrase(
@@ -708,7 +711,13 @@ def from_score(sc: dict) -> Arrangement:
             (I["b"], I["f2"], 58, (0.16, 0.18, 0.16), S_),
             (I["f2"], I["c2"], 56, (0.16, 0.20, 0.16), S_),
             (I["c2"], I["eb"], 56, (0.16, 0.20, 0.16)),
-            (I["eb"], 76.1, 58, (0.16, 0.14, 0.03), {"slur": True, "rel": 0.8}),
+            (
+                I["eb"],
+                section("interlude", 15.229249),
+                58,
+                (0.16, 0.14, 0.03),
+                {"slur": True, "rel": 0.8},
+            ),
         ],
     )
     # line 9: the cello only for the smile
@@ -1028,7 +1037,7 @@ def from_score(sc: dict) -> Arrangement:
             wn(I["d2"], I["eb"] - I["d2"], 62, (0.54, 0.60, 0.56), tongue=False, cut=3),
             wn(
                 I["eb"],
-                0.98,
+                round(section("interlude", 15.1123659) - I["eb"], 4),
                 63,
                 (0.56, 0.62, 0.22),
                 tongue=False,
@@ -1038,38 +1047,66 @@ def from_score(sc: dict) -> Arrangement:
             ),
         ]
     )
-    # last note: the fifth, left open over the harp's final low Eb
+    # Last note: the fifth, left open over the harp's final low Eb.
+    call, answer, release = (section("outro", e) for e in (13.575, 14.7633333, 19.2675))
     whistle.append(
         [
-            wn(146.30, 0.62, 72, (0.30, 0.42, 0.42), slide=-120, st=0.2),
-            wn(146.92, 2.35, 70, (0.42, 0.52, 0.10), tongue=False, slide=0, rel=1.1),
+            wn(
+                call,
+                round(answer - call, 4),
+                72,
+                (0.30, 0.42, 0.42),
+                slide=-120,
+                st=0.2,
+            ),
+            wn(
+                answer,
+                round(release - answer, 4),
+                70,
+                (0.42, 0.52, 0.10),
+                tongue=False,
+                slide=0,
+                rel=1.1,
+            ),
         ]
     )
 
     # =================================================================== OTHER
+    def drone(start, end, peak, seed, line, shape):
+        """Resolve the drone's envelope marks into offsets from its entry."""
+        return {
+            "t0": start,
+            "t1": end,
+            "peak": peak,
+            "seed": seed,
+            "shape": ((0, 0),)
+            + tuple((round(at_beat(line, e) - start, 4), gain) for e, gain in shape),
+        }
+
     drones = [
-        {
-            "t0": 9.2,
-            "t1": 22.6,
-            "peak": 1.0,
-            "shape": (
-                (0, 0),
-                (2.6, 0.55),
-                (4.2, 1.0),
-                (6.0, 0.75),
-                (8.2, 0.85),
-                (10.0, 0.5),
-                (13.0, 0),
+        drone(
+            at_beat(0, 1.6727273),
+            at_beat(2, 0.1372549),
+            1.0,
+            3,
+            0,
+            (
+                (7.52, 0.55),
+                (11.2, 1.0),
+                (15.34, 0.75),
+                (20.34, 0.85),
+                (24.48, 0.5),
+                (31.22, 0),
             ),
-            "seed": 3,
-        },
-        {
-            "t0": 75.2,
-            "t1": 86.0,
-            "peak": 0.7,
-            "shape": ((0, 0), (2.4, 0.7), (4.5, 0.8), (7.0, 0.6), (10.6, 0)),
-            "seed": 8,
-        },
+        ),
+        drone(
+            section("interlude", 13.4760023),
+            at_beat(9, 5.1568627),
+            0.7,
+            8,
+            8,
+            ((2.3090909, 0.7), (6.9901961, 0.8), (12.627451, 0.6), (20.7058824, 0)),
+        ),
     ]
     # footfalls under line 12: quarter notes, the weight alternating, coming nearer until "above me", one last step as she sings "me"
     feet = []
