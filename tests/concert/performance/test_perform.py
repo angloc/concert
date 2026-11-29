@@ -47,3 +47,25 @@ print(json.dumps({
         for syl in range(count)
     ]
     assert all(end > start for _, _, start, end in performance["nuclei"])
+
+
+def test_peace_has_a_short_catch_breath_before_until():
+    from concert.performance import perform, score
+
+    sc = perform.linger(score.build())
+    segs = perform.segments(sc)
+    line = sc["lines"][15]
+    peace = next(
+        i for i, syllable in enumerate(line["syl"]) if syllable["word"] == "peace"
+    )
+    coda = next(
+        g
+        for g in segs
+        if g["line"] == line["i"] and g["syl"] == peace and g["role"] == "off"
+    )
+    onset = next(g for g in segs if g["line"] == line["i"] and g["syl"] == peace + 1)
+    assert 0.15 <= onset["t0"] - coda["t1"] <= 0.18
+    assert any(
+        b["line"] == line["i"] and coda["t1"] < b["t0"] < b["t1"] < onset["t0"]
+        for b in perform.breaths(sc, segs)
+    )

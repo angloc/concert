@@ -232,8 +232,6 @@ def vowel_targets(sh, g, nxt, line):
     if p in DIPH:
         a, b, u = DIPH[p]
         A = opened(sh, a, fz)
-        if p == "AY" and LEGATO.get("pricefront"):
-            A = mix(A, opened(sh, "AE", fz), float(LEGATO["pricefront"]))
         return A, mix(A, opened(sh, b, fz), u)
     if p == "AH":
         s = opened(sh, "AX" if g.get("weak") else "AH", fz)
@@ -280,8 +278,8 @@ class Score:
             self.T[k] = Track(v)
         for k in ("cTT", "cTD", "cLI", "cLD"):
             self.T[k] = Bumps(OPEN, "min")
-        for k in ("GA", "VEL", "LAT", "VST", "BG"):
-            self.T[k] = Bumps(0.0, "max")  # BG: extra release-burst gain
+        for k in ("GA", "VEL", "LAT", "VST"):
+            self.T[k] = Bumps(0.0, "max")
         self.T["AV"] = Bumps(1.0, "mul")
         self.build()
 
@@ -300,8 +298,6 @@ class Score:
             g = S[i]
             nx = S[i + 1] if i + 1 < n else None
             v1, v2 = vowel_targets(self.sh, g, nx, None)
-            if v2 is not None and LEGATO.get("tailglide") and a == len(nuc) - 1:
-                v2 = mix(v1, v2, 0.5)
             j = i
             while (
                 j - 1 >= 0 and S[j - 1]["role"] == "on" and S[j - 1]["syl"] == g["syl"]
@@ -333,10 +329,6 @@ class Score:
                         dv = 2.5 + 1.8 * min(
                             1, max(0, (g["t1"] - g["t0"] - 0.15) / 0.25)
                         )
-                    if v2 is not None and LEGATO.get("diphhold"):
-                        dv = max(
-                            dv, 4.3
-                        )  # a diphthong must reach its first element before gliding
                     T[k].to(ts, te, v1[k], dv)
                 else:
                     T[k].to(ts, te, v1[k])
@@ -361,30 +353,13 @@ class Score:
                 # diphthong glide late, ending just into the next consonant
                 last = i + 1 >= n
                 te = g["t1"] + (0.02 if not last else -0.05)
-                if LEGATO.get(
-                    "diphhold"
-                ):  # reach the second element and hold it ~80 ms before what follows
-                    w = min(0.40, max(0.12, d * 0.52))
-                    te = g["t1"] - min(0.08, 0.25 * d)
-                    if d < 0.25 and not last:
-                        te = (
-                            g["t1"] + 0.02
-                        )  # a short note has no time to hold: the glide runs on into the next consonant
-                    w = min(
-                        w if d >= 0.25 else 1.0, te - (g["t0"] + 0.40 * d)
-                    )  # ...but the first element keeps at least 40% of the note
                 for k in BODY:
                     T[k].to(te - w * (1.0 if k not in ("LP",) else 1.15), te, v2[k])
         if LEGATO.get(
             "release"
         ):  # phrase end: the glottis opens as the breath is let go
             te = S[-1]["t1"]
-            if (
-                LEGATO.get("relcoda") and S[-1]["role"] == "off"
-            ):  # a final consonant is sung first; the breath goes after it
-                T["GA"].add(te - 0.01, te + 0.12, te + 0.30, te + 0.40, 0.16)
-            else:
-                T["GA"].add(te - 0.12, te + 0.10, te + 0.30, te + 0.40, 0.16)
+            T["GA"].add(te - 0.12, te + 0.10, te + 0.30, te + 0.40, 0.16)
         # legato vowel-vowel joins at word boundaries: tiny glottal dip so words stay separate
         for a in range(1, len(nuc)):
             i = nuc[a]
@@ -467,9 +442,10 @@ class Score:
                 cl = d * (0.55 if fin else 0.88)
             else:
                 cl = d * 0.96
-            T["cLI"].add(
-                t0 - 0.080, t0 + 0.012, t0 + cl - 0.003, t0 + cl + 0.080, -0.20
-            )
+            lip_start = t0 - 0.080
+            if p == "M" and prev is not None and prev["ph"] in ("F", "V"):
+                lip_start = max(lip_start, prev["t1"] - 0.020)
+            T["cLI"].add(lip_start, t0 + 0.012, t0 + cl - 0.003, t0 + cl + 0.080, -0.20)
             body({"J": vsh["J"] * 0.55}, lead=0.05, at=0.2)
         if p in ("T", "D", "N"):
             if p == "T":
@@ -504,8 +480,21 @@ class Score:
             body({"J": vsh["J"] * 0.7, "Y": vsh["Y"] * 0.6 + 0.22}, lead=0.07, at=0.3)
         if p in ("M", "N", "NG"):
             fin = p == "NG" and nxt is None
+            vel_start = t0 - (0.075 if on else 0.11)
+            if prev is not None and prev["ph"] in (
+                "F",
+                "V",
+                "TH",
+                "DH",
+                "S",
+                "Z",
+                "SH",
+                "ZH",
+            ):
+                # Retain oral pressure through a fricative before opening the velum.
+                vel_start = max(vel_start, prev["t1"] - 0.015)
             T["VEL"].add(
-                t0 - (0.075 if on else 0.11),
+                vel_start,
                 t0 + (0.0 if on else 0.008),
                 t1 - 0.012 + (0.4 if fin else 0),
                 t1 + 0.065 + (0.4 if fin else 0),
@@ -539,14 +528,6 @@ class Score:
                 for k, v in shape(self.sh, "AX").items():
                     if k in ("J", "X", "Y", "TR"):
                         T[k].to(t0 + cl, t0 + cl + 0.05, v)
-                if LEGATO.get("finalburst"):
-                    T["BG"].add(
-                        t0 + cl - 0.03,
-                        t0 + cl - 0.02,
-                        t0 + cl + 0.03,
-                        t0 + cl + 0.04,
-                        float(LEGATO["finalburst"]),
-                    )
             T["AV"].add(t0 - 0.01, t0 + 0.03, t0 + cl - 0.006, t0 + cl + 0.016, 0.55)
         # ---- fricatives
         if p in ("S", "Z"):
@@ -557,24 +538,17 @@ class Score:
                 t1 - 0.012,
                 t1 + 0.100,
                 0.30 if p == "S" else 0.33,
-                float(LEGATO.get("fricrel") or 2.2),
             )
             body(
                 {
                     "J": 0.10,
-                    "LA": float(LEGATO["siblip"])
-                    if LEGATO.get("siblip")
-                    else min(1.35, max(0.95, vsh["LA"])),
+                    "LA": min(1.35, max(0.95, vsh["LA"])),
                     "X": max(vsh["X"], 0.35) if vsh["X"] > 0 else vsh["X"] * 0.5 + 0.15,
                 },
                 lead=0.06,
                 at=0.3,
             )
-            if p == "S" and LEGATO.get("fricrel") and not nuv:
-                T["GA"].add(
-                    t0 - 0.035, t0 + 0.35 * d, t1 - 0.055, t1 - 0.005, 0.24
-                )  # voicing returns as the tongue lets go: the hiss tapers
-            elif p == "S":
+            if p == "S":
                 T["GA"].add(
                     t0 - 0.035,
                     t0 + 0.35 * d,

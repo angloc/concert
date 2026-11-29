@@ -8,9 +8,7 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 ## Voice model
 
-- **Ghost verse intelligibility and `burstgain`.** The full female build at 1.0× with the five model corrections lost intelligibility verse by verse, and the last verse was hardly intelligible; the original female build was acceptable. The first suspect is weaker stop releases (`burstgain` 0.3) under the ghost persona's extra breath noise. Test: compare the ghost lines with the corrections on and off, and against the `dboh` build that predates them. See [model corrections](performance/model-corrections.md). A second candidate is the persona overlays themselves: the ghost raises formants a further 9% (K 0.77), raises Rd by 1.0 (the female profile adds 0.3) and raises breath noise on every word, with no awareness of which words are at the margin. A singer protects the consonants and the vowels in trouble while keeping the colour elsewhere; an overlay should perhaps face the same feasibility test as everything else. See [singer profile](singer-profile.md).
-- **Line 4 candidates on the female singer.** `relcoda`, `fricrel`, `siblip` and `diphhold` were set on line 4 at 1.75× with the default male voice. They are off by default until confirmed on the female singer at 1.0×, including the ageing and ghost personas. The `siblip` value needs checking on the shorter female tract; the 40% and 250 ms `diphhold` thresholds are judgements from one line.
-- **Switches not adopted.** `frlp` may be redundant with the microphone stage's 11 kHz low-pass; check before adopting. `finalburst` is a candidate for removal. `tailglide` exists only for comparison.
+- **Persona overlays and feasibility.** The ghost persona raises formants (K 0.77), uses Rd 1.0 and adds breath noise. Whether a persona overlay should face the same feasibility test as other performance choices remains open. See [singer profile](singer-profile.md).
 - **`keepcons` as default timing.** Optional until the feasibility measures show where it matters. See [consonant timing](performance/consonant-timing.md).
 
 ## Singer profile
