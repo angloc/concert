@@ -76,7 +76,7 @@ Hides how an accent pronounces lexical sets: a map from each set to the phones t
 
 ### Score
 
-Not yet built (increment I11). Hides how a written score is read: ABC through abc2xml, MusicXML through music21, into one score model in metric time with parts, notes, words, marks and chord symbols; a chord-symbol parser of the project's own; MusicXML export; and the score check that runs before rendering. Interface: a score model for the performance and band. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md). Intended code: `score`, under `src/`. See [description model](description/model.md).
+Hides how a written score is read. `read_score(path)` reads ABC through the abc2xml command or reads MusicXML directly, using music21 to interpret notation. The read-only score exposes parts, bars, notes, lyric syllables, marks and chord symbols. Beat offsets and durations use exact fractions of a quarter note. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The score check and the connection to rendering are planned in increments I12 and I14. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
 
 ### Production
 

@@ -6,7 +6,7 @@ description: The approved design for describing productions, songs, arrangements
 
 # Description model
 
-Not yet built. This is the approved design; the build plan is increments I11 to I17 in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
+Score import and export are built. The production and performance descriptions are the approved design, with remaining work in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
 
 ## Aim
 

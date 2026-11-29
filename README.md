@@ -48,6 +48,8 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | Target | What it does |
 |---|---|
 | `make install` | installs uv and the locked Python environment, Playwright's Chromium, Firefox and WebKit, PulseAudio, and the pinned Node toolchain of the Baseline check; refuses to run outside CI, a container or a dedicated machine |
+| `make check` | checks formatting, lint and dependency advisories |
+| `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check of the page, coverage and the documentation check |
 | `make package` | builds the page from nothing into `dist/bide_<version>.html` with `SHA256SUMS`; takes a few minutes |
 | `make test` | packages, then runs the tests |

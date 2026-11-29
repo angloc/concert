@@ -29,7 +29,9 @@ tagcheck = "repochecks.tagcheck:main"
 [dependency-groups]
 dev = [
     "coverage==7.17.5",
+    "defusedxml==0.7.1",
     "imageio-ffmpeg==0.6.0",
+    "music21==10.5.2",
     "numpy==2.5.5",
     "pip-audit==2.10.1",
     "playwright==1.63.0",
@@ -50,6 +52,9 @@ expression = "PACKAGE_VERSION"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/concert", "src/repochecks"]
+
+[tool.ruff]
+extend-exclude = ["vendor/abc2xml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,5 +1,6 @@
 # Tool pins. The ecosystem pins (.python-version, pyproject.toml and uv.lock) are not repeated here.
 UV_VERSION := 0.13.10
+INSTALL_BROWSERS ?= 1
 # Node, the secondary toolchain, is pinned by .node-version and baseline/package-lock.json.
 NODE_VERSION := $(shell cat .node-version)
 NODE_DIR     := $(CURDIR)/.tools/node-v$(NODE_VERSION)-linux-x64
@@ -19,7 +20,7 @@ STAGE        = $(UV) $(if $(COVER_PACKAGE),sh -c 'exec coverage run "$$(command 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := verify
-.PHONY: install verify package test fmt docs-check export
+.PHONY: install check verify package test test-fast fmt docs-check export
 
 # install sets up the programs that the other targets call. It changes the
 # machine, so it refuses to run outside a CI runner, a container or a
@@ -31,8 +32,10 @@ install:
 	fi
 	python3 -m pip install --disable-pip-version-check --quiet "uv==$(UV_VERSION)"
 	uv sync --locked --no-install-project
+ifeq ($(INSTALL_BROWSERS),1)
 	uv run --no-sync playwright install --with-deps chromium firefox webkit
 	$(SUDO) apt-get install -y --no-install-recommends pulseaudio
+endif
 	@if [ ! -x $(NODE_DIR)/bin/node ]; then \
 		mkdir -p .tools && cd .tools && \
 		curl -fsSLO https://nodejs.org/dist/v$(NODE_VERSION)/node-v$(NODE_VERSION)-linux-x64.tar.xz && \
@@ -41,15 +44,22 @@ install:
 	fi
 	npm ci --prefix baseline
 
-# verify is the check to run before finishing any change. It never rewrites
-# tracked files. The coverage floor is fail_under in pyproject.toml.
-verify:
+# Static checks used by both verification tiers.
+check:
 	$(UV) ruff format --check
 	$(UV) ruff check
 	$(UV) pip-audit --skip-editable --progress-spinner off
 	cd baseline && npm exec --no -- prettier --check .
 	cd baseline && npm exec --no -- eslint --max-warnings 0 eslint.config.js
 	npm audit --prefix baseline
+
+# Fast feedback for the tests that can run directly from a clean checkout.
+test-fast: check
+	$(UV) pytest -q --durations=10 tests/score tests/repochecks tests/concert/diction tests/concert/performance
+
+# verify is the check to run before finishing any change. It never rewrites
+# tracked files. The coverage floor is fail_under in pyproject.toml.
+verify: check
 	$(MAKE) test
 	$(UV) baselinecheck $(DIST)/bide_$(VERSION).html
 	$(UV) coverage combine --quiet
@@ -77,7 +87,7 @@ package:
 test:
 	rm -f .coverage .coverage.*
 	$(MAKE) package COVER_PACKAGE=1
-	$(UV) coverage run -m pytest -p no:cacheprovider
+	$(UV) coverage run -m pytest -p no:cacheprovider --durations=20
 
 # export draws the whole film in headless Chromium and encodes it with the
 # song as an MP4 in build/. It is slow without a GPU.

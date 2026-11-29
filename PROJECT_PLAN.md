@@ -1,22 +1,5 @@
 # Project plan
 
-## I11: Score reading
-Benefit: a song or arrangement written as ordinary notation, in ABC or MusicXML, is read into one score model with nothing lost.
-Deliver:
-- A `score` module under `src/` that reads ABC through abc2xml, and MusicXML through music21, into one score model in metric time: parts, notes, ties, words and their syllables, dynamics, hairpins, articulations, breath marks, fermatas, harmonics, tempo, key, metre and chord symbols.
-- The project's own chord-symbol parser, which turns chord text into a root, a bass and a set of pitch classes. Preserve the written symbol and its score position through the converter and the MusicXML round trip.
-- MusicXML export of a score model.
-- The Danny Boy melody, words, chords and harp part in ABC as a test fixture.
-Docs: none
-Publishes: none
-Acceptance:
-- The Danny Boy fixture reads back with every note's pitch, onset and duration, every syllable on its note, and every dynamic, hairpin, breath mark, fermata, harmonic and chord symbol, both from ABC and after a round trip through MusicXML.
-- Tests through ABC import and MusicXML round trip verify the location, written symbol and musical meaning for `add9`, `6/9`, `7b9`, `#11`, `sus2`, `sus4`, `7sus4` and slash chords.
-- music21's ABC reader is not called anywhere.
-- The pull request records the licence, packaging and maintenance state of abc2xml, and the alternatives considered, partitura among them.
-- `make verify` passes.
-Read first: [description model](docs/knowledge/description/model.md), [score format evidence](docs/knowledge/description/score-format.md), [decision 0016](docs/decisions/0016-score-format.md), [decision 0017](docs/decisions/0017-chord-symbols.md)
-
 ## I12: Score check
 Benefit: a mistake in a written score, such as a bar of the wrong length or an accidental that carries too far, is reported before anything is rendered.
 Deliver:

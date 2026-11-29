@@ -8,19 +8,102 @@ on:
 permissions:
   contents: read
 
+env:
+  VERSION_TAG: v0.0.0
+
 jobs:
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: github.event_name == 'pull_request'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - if: github.event_name == 'pull_request'
+        run: make install INSTALL_BROWSERS=0
+      - if: github.event_name == 'pull_request'
+        run: make test-fast
+      - if: github.event_name == 'push'
+        run: echo "The verify job covers this push."
+
   verify:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-      - run: make install
-      - run: make verify
+      - name: Identify the checkout and toolchain
+        id: inputs
+        shell: bash
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          python=$(python -VV)
+          if [[ -n ${ImageOS:-} && -n ${ImageVersion:-} ]]; then
+            fingerprint=$(printf '%s\n' "$tree" "$VERSION_TAG" "$python" "$ImageOS" "$ImageVersion" "$RUNNER_ARCH" | sha256sum)
+            echo "fingerprint=${fingerprint%% *}" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$tree" "$VERSION_TAG" "$python" "$ImageOS" "$ImageVersion" "$RUNNER_ARCH" > "$RUNNER_TEMP/verified-ci.txt"
+          fi
+      - name: Look for successful verification of the same inputs
+        id: reuse
+        if: github.event_name == 'push' && steps.inputs.outputs.fingerprint != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINGERPRINT: ${{ steps.inputs.outputs.fingerprint }}
+        run: |
+          # Direct landing or the PR parent of a two-parent merge.
+          read -ra parents <<< "$(git show -s --format=%P "$GITHUB_SHA")"
+          heads=("$GITHUB_SHA")
+          if [[ ${#parents[@]} == 2 ]]; then
+            heads+=("${parents[1]}")
+          fi
+          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
+          for head in "${heads[@]}"; do
+            if [[ $(git rev-parse "$head^{tree}") != "$tree" ]]; then
+              continue
+            fi
+            if ! runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+                -f event=pull_request -f status=success -f "head_sha=$head" -F per_page=20 \
+                --jq '.workflow_runs[] | [.id, .run_attempt] | @tsv'); then
+              break
+            fi
+            while read -r run attempt; do
+              [[ -n "$run" && -n "$attempt" ]] || continue
+              if evidence=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+                  -F per_page=100 --jq '.artifacts[] | select(.expired == false) | .name') &&
+                  grep -Fxq "verified-ci-$FINGERPRINT-$attempt" <<< "$evidence"; then
+                echo "Reuse successful PR run $run for the same verification inputs."
+                echo 'reuse=true' >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done <<< "$runs"
+          done
+          echo "No matching successful PR verification. Run the full check."
+      - if: steps.reuse.outputs.reuse != 'true'
+        run: make install
+      - if: steps.reuse.outputs.reuse != 'true'
+        run: make verify
+      - name: Record the inputs verified by this PR run
+        if: github.event_name == 'pull_request' && steps.inputs.outputs.fingerprint != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-ci-${{ steps.inputs.outputs.fingerprint }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verified-ci.txt
+          if-no-files-found: error
 
   ci:
-    needs: [verify]
+    needs: [fast, verify]
     if: always()
     runs-on: ubuntu-latest
     steps:

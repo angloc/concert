@@ -1,0 +1,206 @@
+%abc-2.1
+X:1
+T:Danny Boy
+C:Traditional (Londonderry Air)
+M:4/4
+L:1/32
+Q:1/4=69
+%%score V {R L} H
+V:V name="Voice"
+V:R name="Harp" clef=treble
+V:L clef=bass
+V:H name="Chords"
+K:Eb
+% Score-reading fixture. The harp onsets are rounded to sixteenth notes.
+% The two verses use the original key, with the vocal note lengths as written.
+[V:V]
+x32 |
+x32 |
+x20 !p!!<(!=D,4 _E,4 =F,4 |
+w: Oh Dan- ny
+=G,12 =F,4 =G,4 =C4 _B,4 =G,4 |
+w: boy, the pipes, the pipes are
+=F,4 _E,4 !<)!!breath!=C,8 x4 !mp!!<(!_E,4 =G,4 _A,4 |
+w: call- _ ing From glen to
+_B,12 =C4 _B,4 =G,4 _E,4 =G,4 |
+w: glen, and down the moun- tain
+!<)!!breath!=F,16 x4 !p!!<(!=D,4 _E,4 =F,4 |
+w: side The sum- mer's
+=G,12 =F,4 =G,4 =C4 _B,4 =G,4 |
+w: gone, and all the ro- ses
+=F,4 _E,4 !<)!!breath!=C,8 x4 !p!!>(!=D,4 _E,4 =F,4 |
+w: fall- _ ing 'Tis you, 'tis
+=G,12 _A,4 =G,4 =F,4 _E,4 =F,4 |
+w: you must go and I must
+!>)!!breath!_E,16 x4 !mp!!<(!_B,4 =C4 =D4 |
+w: bide But come ye
+_E12 =D4 =D4 =C4 _B,4 =C4 |
+w: back when sum- mer's in the
+_B,4 =G,4 !<)!!breath!_E,8 x4 !mp!!>(!_B,4 =C4 =D4 |
+w: mea- _ dow Or when the
+_E12 =D4 =D4 =C4 _B,4 =G,4 |
+w: val- ley's hushed and white with
+!>)!!breath!=F,16 x4 !mp!!<(!_B,4 _B,4 _B,4 |
+w: snow 'Tis I'll be
+=G12 =F4 =F4 _E4 =C4 _E4 |
+w: here in sun- shine or in
+_B,4 =G,4 !<)!!breath!_E,8 x4 !p!!>(!=D,4 _E,4 =F,4 |
+w: sha- _ dow Oh Dan- ny
+=G,6 =C6 _B,4 =G,4 =F,6 _E,3 =C,3- |
+w: boy, oh Dan- ny boy, I love
+=C,1 =D,4 !>)!_E,20 x7 |
+w: _ you so
+x32 |
+x20 !p!!<(!=D,4 _E,4 =F,4 |
+w: But when ye
+=G,12 =F,4 =G,4 =C4 _B,4 =G,4 |
+w: come, and all the flow'rs are
+=F,4 _E,4 !<)!!breath!=C,8 x4 !mp!!>(!_E,4 =G,4 _A,4 |
+w: dy- _ ing If I am
+_B,12 =C4 _B,4 =G,4 _E,4 =G,4 |
+w: dead, as dead I well may
+!>)!!breath!=F,16 x4 !p!!<(!=D,4 _E,4 =F,4 |
+w: be Ye'll come and
+=G,12 =F,4 =G,4 =C4 _B,4 =G,4 |
+w: find the place where I am
+=F,4 _E,4 !<)!!breath!=C,8 x4 !p!!>(!=D,4 _E,4 =F,4 |
+w: ly- _ ing And kneel and
+=G,12 _A,4 =G,4 =F,4 _E,4 =F,4 |
+w: say an A- ve there for
+!>)!!breath!_E,16 x4 !mp!!<(!_B,4 =C4 =D4 |
+w: me And I shall
+_E12 =D4 =D4 =C4 _B,4 =C4 |
+w: hear, though soft you tread a-
+_B,4 =G,4 !<)!!breath!_E,8 x4 !mp!_B,4 =C4 =D4 |
+w: bove _ me And all my
+_E12 =D4 =D4 =C4 _B,4 =G,4 |
+w: grave will warm- er, sweet- er
+!breath!=F,16 x4 !mp!_B,4 _B,4 _B,4 |
+w: be For you will
+=G12 =F4 =F4 _E4 =C4 _E4 |
+w: bend and tell me that you
+_B,4 =G,4 !breath!_E,8 x4 !p!=D,4 _E,4 =F,4 |
+w: love _ me And I shall
+=G,6 =C6 _B,6 =G,3 =F,4 _E,3 =C,4- |
+w: sleep in peace un- til you come
+=C,1 =D,4 _E,27- |
+w: _ to me
+!fermata!_E,5 x27 |
+w: _
+[V:R]
+x4 =D2 x4 _E2 x4 =F2 x2 =G2 x8 _B,2 |
+_E2 x2 =F2 x2 =G2 x4 =c2 _E2 _B2 x4 =G2 =C2 x2 =F2 |
+x8 _E2 x4 =D2 x16 |
+x8 _E2 =G2 x8 _B,2 x2 _E2 x2 =G2 x2 |
+x8 =C2 x2 _E2 =G2 x4 _E2 =F2 x8 |
+x8 _E2 x2 =G2 x10 =D2 x2 _E2 x2 |
+x12 =G2 x10 _E2 =D2 x4 |
+x8 _E2 x2 =G2 x8 _E2 x8 |
+x8 =C2 x2 =G2 x4 =B,2 _E2 x2 =F2 x6 |
+x8 _B,2 x2 _E2 x14 =D2 x2 |
+x10 =G2 x10 =C2 =F2 _A2 _B2 =c2 |
+x6 =C2 _E2 =G2 _B2 =G2 x4 _B,2 =D2 =F2 _B2 =F2 =D2 |
+x4 _B,2 _E2 =G2 _B2 _e2 _B2 x4 _B,2 =F2 =D2 _B,2 x4 |
+x4 _B,2 x2 =G2 x10 !harmonic!=d2 x6 !harmonic!=g2 x2 |
+x4 !harmonic!=c'2 x2 !harmonic!_a2 !harmonic!_e2 x2 !harmonic!=g2 x2 !harmonic!=c2 x4 _B,2 _E2 _A2 _B,2 |
+[_E=G_B]2 _E2 =G2 _B2 _e2 _B2 =G2 x2 =C2 _E2 =G2 =c2 x2 =A,2 _E2 ^F2 |
+x4 _B,2 _E2 =G2 _B2 x10 _E2 x8 |
+x32 |
+x6 =G2 x24 |
+x10 [=C_E]2 x4 =G2 x2 [_B,_E]2 x2 =G2 x2 [=C_E]2 =G2 |
+x4 _E2 =D2 x4 _B,2 x18 |
+x6 !harmonic!_B2 x4 !harmonic!_e2 x8 !harmonic!=g2 x4 !harmonic!=d2 x2 |
+x4 !harmonic!=c2 x4 !harmonic!_e2 x8 _B,2 x2 =F2 x6 |
+x6 _B,2 x2 =F2 x10 =D2 x2 _E2 x4 |
+x10 =C2 x2 =c2 x6 _E2 x2 =D2 x4 |
+x4 [_E=G]2 x6 [=D=F]2 x6 [_E=G]2 x6 [_B,_E]2 x2 |
+x4 [=C=G]2 x6 [_B,_E]2 x6 _E2 x6 =D2 x2 |
+x4 [_B,_E]2 x6 [_B,_E]2 x6 [=C=F]2 x6 =D2 x2 |
+_B,2 _E2 x4 =C2 _E2 x4 _B,2 _E2 x8 =D2 x2 |
+x32 |
+x10 _B,2 x12 _B,2 x2 =D2 x2 |
+x6 =C2 _E2 =G2 _E2 =C2 x6 _B,2 x4 _E2 =G2 |
+x6 =C2 _E2 =G2 _A2 =c2 x4 =C2 [=D=F]2 _A2 [_B=d]2 x2 _B,2 |
+[_E=G_B]2 _E2 =G2 _B2 x2 _B,2 _E2 =G2 =C2 _E2 _A2 =c2 x2 =A,2 _E2 =A2 |
+_B,2 _E2 =G2 _e2 _B2 =G2 x10 _E2 x8 |
+=C2 =G2 x2 _E2 x4 [_B,_E]2 x4 =G2 x2 =C2 x6 =C2 |
+x2 =D2 x2 _E2 x12 =C2 x2 =B,2 x4 _B,2 |
+=G2 x4 =D2 [_E=F]2 =G2 _B,2 [=F=G=C]2 [=c_B]2 x2 !harmonic!_e2 x10 |
+[V:L]
+x20 _E,,2 x2 _B,,2 _E,2 x4 |
+x8 =C,2 =G,2 x6 _A,,2 _E,2 x10 |
+x2 _B,,2 =F,2 _A,2 x24 |
+_E,,2 x2 _B,,2 x10 _D,2 x14 |
+=C,2 x2 _A,2 x10 =B,,2 _A,2 x12 |
+_B,,2 x2 =G,2 x10 =C,2 x2 =G,2 x10 |
+=F,,2 x2 =C,2 x2 _A,2 x6 _B,,2 =F,2 _A,2 x10 |
+=C,2 x2 =G,2 x10 _B,,2 x14 |
+_A,,2 x2 _E,2 x10 =F,2 x14 |
+=G,,2 x2 _E,2 x10 =F,,2 x2 _A,2 x2 _B,,2 =F,2 x4 |
+_E,,2 _B,,2 x14 _B,,2 _A,2 x10 |
+_A,,2 _E,2 =G,2 x10 _A,,2 =F,2 x12 |
+=G,,2 _E,2 x12 =D,2 =F,2 x12 |
+=C,2 =G,2 x28 |
+=F,,2 x18 _B,,2 x8 [=G,,_E,=G,]2 |
+x16 [_A,,_E,_A,]2 x6 =A,,2 x6 |
+_B,,2 =G,2 x8 _B,,2 _A,2 =C,2 =G,2 x12 |
+x32 |
+x26 _B,,2 =F,2 x2 |
+x8 [_A,,_E,]2 x8 =G,,2 x6 [=F,,_A,]2 x4 |
+x2 [_B,,_A,]2 x6 [_E,,_B,,]2 =G,2 x18 |
+_E,,2 x30 |
+_E,2 x14 _B,,2 x14 |
+=G,,2 x14 =C,2 x14 |
+_D,2 x2 _A,2 x12 _B,,2 _A,2 x10 |
+_E,2 x6 =D,2 x6 =C,2 x6 _B,,2 x6 |
+_A,,2 x6 =G,,2 x6 =F,,2 x2 _A,2 x2 _B,,2 x2 _A,2 x2 |
+_E,,2 x6 =G,,2 x6 _A,,2 x6 _B,,2 x2 _A,2 x2 |
+[_E,,_B,,=G,]2 x6 [_E,_A,]2 x6 [_E,,=G,]2 x6 _B,,2 _A,2 x4 |
+=C,2 x4 =G,,2 x8 _A,,2 x4 _E,2 x8 |
+=G,,2 x4 _E,2 x8 =D,2 x2 =F,2 x10 |
+_A,,2 _E,2 =G,2 x10 =G,,2 =D,2 =F,2 x2 =C,2 =G,2 x4 |
+=F,,2 =C,2 _A,2 x10 _B,,2 [=F,_A,]2 x8 _E,,2 [_B,,_E,=G,]2 |
+x8 _D,2 x6 [=C,_A,]2 x6 =A,,2 x6 |
+[_B,,=G,]2 x10 _B,,2 _A,2 =C,2 =G,2 x12 |
+[_A,,_E,]2 x10 =G,,2 x6 =F,,2 _A,2 x4 [_B,,_A,]2 x2 |
+x4 [_E,,_B,,]2 =G,2 x8 _E,2 _A,2 x12 |
+x10 [_E,,_B,,_E,]2 x2 _A,,2 x2 _E,,2 _B,,2 x10 |
+[V:H]
+x32 |
+x32 |
+x32 |
+"Eb"x16 "Eb7/Db"x16 |
+"Ab"x16 "Abm6"x16 |
+"Eb/G"x16 "Cm"x16 |
+"Fm7"x16 "Bb7"x16 |
+"Eb"x16 "Eb7/Db"x16 |
+"Ab"x16 "Fm"x16 |
+"Eb/Bb"x16 "Bb7"x16 |
+"Eb"x16 "Bb7sus4"x16 |
+"Cm"x16 "Ab"x16 |
+"Eb"x16 "Bb/D"x16 |
+"Cm"x16 "Gm"x16 |
+"Fm7"x16 "Bb7"x16 |
+"Eb/G"x16 "Abmaj7"x16 |
+"Eb/Bb"x16 "Cm"x16 |
+"Fm7"x16 "Bb7sus4"x16 |
+"Eb"x16 "Ebadd9"x16 |
+x32 |
+x32 |
+"Eb"x16 "Eb7/Db"x16 |
+"Ab"x16 "Abm6"x16 |
+"Eb/G"x16 "Cm"x16 |
+"Fm7"x16 "Bb7"x16 |
+"Eb"x16 "Eb7/Db"x16 |
+"Ab"x16 "Fm"x16 |
+"Eb/Bb"x16 "Bb7"x16 |
+"Eb"x16 "Bb7sus4"x16 |
+"Cm"x16 "Ab"x16 |
+"Eb"x16 "Bb/D"x16 |
+"Cm"x16 "Gm"x16 |
+"Fm7"x16 "Bb7"x16 |
+"Eb/G"x16 "Abmaj7"x16 |
+"Eb/Bb"x16 "Cm"x16 |
+"Fm7"x16 "Bb7sus4"x16 |
+"Eb"x16 "Ebadd9"x16 |
+x32 |
