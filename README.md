@@ -58,7 +58,9 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make fmt` | formats the Python code |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
 
-The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance and cues. The audio build checks the selected score and stops on score errors. `make package` builds the illustrated Danny Boy page.
+The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance, cues and instrumental parts. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page.
+
+[Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`.
 
 To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Add `--strict` to fail on score errors.
 

@@ -565,11 +565,14 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     selected = Production.load(args.production)
     diagnostics = check_score(selected.score, selected.lexicon, selected.accent)
+    if selected.arrangement is not None:
+        diagnostics += check_score(selected.arrangement)
     for diagnostic in diagnostics:
         print(diagnostic, file=sys.stderr)
     if any(diagnostic.severity == "error" for diagnostic in diagnostics):
         parser.exit(1, "The production score has errors.\n")
     sc0 = score.build(production=selected)
+    sc0["production"] = str(args.production.resolve())
     sc = linger(sc0)
     segs = segments(sc, lex=selected.lexicon, accent=selected.accent)
     tr = tracks(sc, segs)

@@ -1,0 +1,301 @@
+%abc-2.1
+X:1
+T:Danny Boy (instrumental parts)
+M:4/4
+L:1/32
+%%score H B T A S W P
+V:H name="Harp"
+V:B name="Bass"
+V:T name="Tenor"
+V:A name="Alto"
+V:S name="Soprano"
+V:W name="Whistle"
+V:P name="Pipes"
+K:Eb
+[V:H]
+z3 !mp!=D z3 _E z3 !mf!=F z4 !arpeggio![_E,,=G] z !p!_B,, z _E, z _B, z _E z2 !mp!=F z3 !mf!!arpeggio![=G=C,] |
+z !p!=G, !mf!=c z !p!_E z !mf!!arpeggio![_B_A,,] z !p!_E, z !mp!=G z !p!=C z2 !mp!=F z2 _B,, z !p!=F, _A, z _E z3 !pp!=D z4 |
+z12 !mf!_E,, z3 !p!_B,, z3 _E z =G z5 !mp!^C, z3 |
+!p!_B, z3 _E z3 !pp!=G z3 !mp!=C, z3 !p!_A, z3 =C z3 _E z !pp!=G z !mp!=B,, z !p!_A, z |
+_E z2 !pp!=F z8 !mp!_B,, z3 !p!=G, z3 _E z3 =G z3 !mp!=C, z3 |
+!p!=G, z3 =D z3 !pp!_E z3 !mp!=F,, z3 !p!=C, z4 _A, z3 =G z3 !mp!_B,, z !p!=F, |
+z _A, z _E z3 !pp!=D z4 !mp!=C, z3 !p!=G, z3 _E z3 =G z3 !mp!_B,, z3 |
+z2 !pp!_E z9 !mp!_A,, z3 !p!_E, z3 =C z3 =G z3 =F, z =B, z |
+_E z2 !pp!=F z8 !mp!=G,, z3 !p!_E, z3 _B, z3 !pp!_E z3 !mp!=F,, z3 |
+!pp!_A, z3 !mp!_B,, z !pp!=F, z2 =D z2 !mp!_E,, z !p!_B,, z7 !pp!=G z7 !mp!_B,, z |
+!p!_A, z =C z !mp!=F z _A z _B z =c z !mf!_A,, z _E, z =G, z !mp!=C z _E z =G z _B z =G z _A,, z =F, z |
+_B, z =D z =F z _B z =F z !p!=D z !mf!=G,, z _E, z !mp!_B, z _E z =G z _B z _e z _B z2 =D, z =F, |
+_B, z =F z !p!=D z _B, z5 !mp!=C, z !p!=G, z2 _B, z2 !pp!=G z11 |
+!p!!harmonic!=d z7 !pp!!harmonic!=g z3 =F,, z3 !p!!harmonic!=c' z2 !pp!!harmonic!_a z2 !harmonic!_e z2 !ppp!!harmonic!=g z3 !pp!!harmonic!=c z2 |
+z !p!_B,, z2 !mp!_B, z _E z _A =G,, !mf!!arpeggio![_E,=G,] !arpeggio![_B,_E=G] !f!_B z !mp!_E z =G z _B z _e z _B z =G z2 !mf!!arpeggio![_A,,_E,] !arpeggio![_A,=C] z _E z |
+=G z !mp!=c z !mf!=A,, z =A, z _E z !mp!^F z !mf!_B,, z =G, z _B, z !mp!_E z =G z _B z _B,, z !p!_A, z =C, z2 !pp!=G, |
+z2 _E z29 |
+z19 !p!=G z12 |
+z7 _B,, =F, z13 !mp!!arpeggio![_A,,_E,] =C !p!_E z5 !pp!=G z |
+z !p!=G,, !arpeggio![_B,_E] z4 !ppp!=G z !p!!arpeggio![=F,,_A,] =C _E !pp!=G z4 !p!_B,, _A, _E z !pp!=D z4 !p!_E,, _B,, =G, _B, z2 |
+z17 _E,, z5 !harmonic!_B z6 !pp!!harmonic!_e z |
+z7 !harmonic!=g z6 !ppp!!harmonic!=d z2 !p!_E, z4 !harmonic!=c z4 !pp!!harmonic!_e z4 |
+z2 !p!_B,, z2 !pp!_B, z3 !ppp!=F z7 !mp!=G,, z5 !pp!_B, z3 =F z4 |
+z !mp!=C, z5 !pp!=D z3 _E z5 !mp!^C, z3 !p!_A, z5 =C z3 !pp!=c |
+z2 !mp!_B,, z2 !p!_A, z _E z3 !pp!=D z5 !mp!_E, z3 !p![_E=G] z3 !mp!=D, z3 !p![=D=F] z2 |
+z !mp!=C, z3 !p![_E=G] z3 !mp!_B,, z3 !p![_B,_E] z3 !mp!_A,, z3 !p![=C=G] z3 !mp!=G,, z3 !p![_B,_E] z2 |
+z !mp!=F,, z3 !p![_A,_E] z3 !mp!_B,, z3 !p![_A,=D] z3 !mp!_E,, z3 !pp![_B,_E] z3 !mp!=G,, z3 !pp![_B,_E] z2 |
+z !mp!_A,, z3 !pp![=C=F] z3 !mp!_B,, z3 !pp![_A,=D] z2 _E,, !arpeggio![_B,,=G,] !p!_B, _E z4 !pp!_E, _A, !arpeggio![=C_E] z5 |
+!ppp!_E,, !pp!=G, !arpeggio![_B,_E] z6 !p!_B,, z !pp!_A, z2 =D z2 !p!=C, z5 !pp!=G,, z8 |
+z !p!_A,, z5 !pp!_E, z9 !p!=G,, z5 !pp!_E, z3 _B, z4 |
+z !p!=D, z3 !pp!=F, z3 !p!_B, z3 =D z3 !mp!_A,, z _E, z =G, z =C z _E z =G z _E z =C |
+z =G,, z =D, z =F, z _B, z =C, z =G, z _E z =G z !mf!=F,, z =C, z _A, z =C z _E z =G z _A z =c |
+z !mp!_B,, =F, z !mf!_A, =C =D z =F _A _B z =d z !arpeggio![_E,,_B,,] !arpeggio![_E,=G,] !f!!arpeggio![_B,_E=G] _B z !mp!_E z =G z _B z ^C, z _B, z _E z =G |
+!mf!=C, !arpeggio![_A,=C] z _E z _A z !mp!=c z !mf!=A,, z =A, z _E z !mp!=A !mf!_B,, !arpeggio![=G,_B,] z _E z !mp!=G z _e z _B z =G z _B,, z !p!_A, |
+z !mp!=C, z2 !p!=G, z2 !pp!_E z8 !p!_A,, _E, !arpeggio![=C=G] z4 !pp!_E z5 !p!!arpeggio![=G,,_B,] _E z |
+z3 !pp!=G z =F,, !p!_A, =C z4 !pp!_B,, !p!_A, =C z3 !pp!=D z2 _E,, !p!_B,, =G, _E z7 |
+z !pp!_E, _A, z2 =C z4 =B, z4 !ppp!_B, z =G z8 !p!=D z5 |
+!mp!_E z4 =F z5 !arpeggio![_E,,=G] z2 !p!_B,, z2 !pp!_E, z2 _B, z6 !p!=F z4 |
+!arpeggio![=G_A,,] z2 !pp!=C z !mp!=c z6 !p!_B z7 _E,, z !pp!_B,, z5 !harmonic!_e z3 |
+z32 |
+[V:B]
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z29 (!ppp!_B,,3- |
+_B,,11 z !mp!=C,16 !p!_B,,4-) |
+_B,,12 (!mp!_A,,17 !ppp!_A,,3-) |
+_A,,10 z2 (!mp!=G,,16 !p!=F,,4- |
+=F,,4 !mp!_B,,8) !p!_E,,18 z2 |
+_B,,12 !mf!_A,,16 _A,,4- |
+_A,,12 (=G,,16 !mp!=D,4-) |
+=D,12 !p!=C,17 z3 |
+z32 |
+_B,,12 !fff!=G,,16 (!ff!_A,,4- |
+_A,,4 !f!=A,,8) (_B,,10 !mp!_B,,6 !p!=C,4-) |
+=C,10 z2 (=C,6 !mp!_A,,6 =G,,8 |
+!p!=F,,9 !mp!_B,,8) !p!_E,,15- |
+_E,,6 z16 (!pp!_A,,10- |
+_A,, =G,,8 =F,,8 _B,,9 !ppp!_E,,6-) |
+_E,,3 z29 |
+z32 |
+z32 |
+z17 (!pp!^C,15- |
+^C,2 !ppp!_B,,12) z18 |
+z32 |
+z17 !pp!_E,15- |
+_E, (!p!_A,,8 _B,,8) _E,,8 (_A,,7- |
+_A,, !ppp!_E,,9) (!pp!=C,,22- |
+=C,, !p!_A,,16 !mp!=G,,15-) |
+=G,, !p!=D,16 (!mp!_A,,15- |
+_A,, =G,,8 !mf!=C,8) (=F,,15- |
+=F,, _B,,16) !fff!_E,,8 (!ff!^C,7- |
+^C, =C,8 =A,,8) (_B,,10 !mp!_B,,5- |
+_B,, !p!=C,14) z2 (_A,,12 =G,,3- |
+=G,,6 =F,,7 _B,,9) (!pp!_E,,10- |
+_E,, !ppp!_E,,22) z9 |
+z32 |
+z32 |
+z32 |
+[V:T]
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+!p!=F,12 (!mf!_E,16 !mp!=F,4-) |
+=F,12 (!mf!_E,16 !mp!=F,4-) |
+=F,12 !p!=G,16 z4 |
+z32 |
+=F,12 (!ff!_B,16 !f!=G,4- |
+=G,4 ^F,8) (=G,10 !mp!_A,6 !pp!=G,4-) |
+=G,9 z23 |
+z32 |
+z22 !ppp!_E,10- |
+_E, _E,8 (!pp!_E,8 =F,9 !ppp!=G,6-) |
+=G,3 z29 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z17 !pp!_B,15- |
+_B, (!p!_E,8 =F,8 =G,8) (_A,7- |
+_A, !ppp!=G,10) !p!=C,21- |
+=C, (=C,16 _E,15- |
+_E, =F,16) (!mp!_E,15- |
+_E, =D,8 _E,8 !mf!_A,15- |
+_A, =F,8 !f!_A,8) (!fff!_B,15- |
+_B, !ff!_A,8 ^F,8) (!f!=G,10 !mp!_A,5- |
+_A, !p!=G,13) z3 _E,12 (_E,3- |
+_E,6 _E,7 =F,9 !ppp!=G,10- |
+=G, _A,9) (_A,5 =G,8) z9 |
+z32 |
+z32 |
+z32 |
+[V:A]
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z4 (!pp!_A,16 !ppp!=G,12) |
+z2 (!pp!_A,10 !mf!=C16) (!mp!_B,4- |
+_B,4 =C8) !mf!_B,16 !p!_B,4- |
+_B,12 !pp!_B,14 z6 |
+z32 |
+(_B,4 !mp!=C4 !mf!=D4 !ff!_E16) !f!=C4- |
+=C4 =C8 (_B,10 !mp!_B,6 !pp!_E4-) |
+_E8 z24 |
+z32 |
+z22 (!ppp!=C10- |
+=C _B,8 _A,8) (_A,9 _B,6-) |
+_B,2 z30 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z17 (_E15- |
+_E !p!=C8 !pp!_E4 =D4 !p!_E15- |
+_E !ppp!_E11) z3 (_B,,10 !pp!_E,7-) |
+_E, (!p!_E,16 =G,15- |
+=G, _B,16) (!mp!=C15- |
+=C _B,8 _E8) (!mf!_E15- |
+_E =C8 !f!=D8) !fff!_E15- |
+_E !ff!=C8 =C8 (!f!_B,10 !mp!_B,5- |
+_B, !p!_E12) z4 (=C12 !pp!_B,3- |
+_B,6 _A,12) (!ppp!_A,4 _B,10- |
+_B, =C9 =B,5 _B,7) z10 |
+z32 |
+z32 |
+z32 |
+[V:S]
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z12 (!mf!=G16 !mp!=F4-) |
+=F12 (_E8 =G8 !p!=F4-) |
+=F10 z2 (!pp!_E12 !ppp!=G8- |
+=G12 _A18) z2 |
+z8 (!mf!=F4 !fff!_B16 !ff!=c4-) |
+=c4 (=c8 !f!_B10 !mp!_A6 !pp!=G4-) |
+=G6 z26 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z17 =G,15- |
+=G, (!p!=G,16 _B,15- |
+_B, =D16) z15 |
+z (=F8 !mp!=G8 !mf!_A8 =G7- |
+=G =F8 !f!_A8) (!fff!_B8 ^c7- |
+^c !ff!=c8 !fff!_e18 !mf!=c5- |
+=c !p!_B11) z20 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+[V:W]
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z10 (!mf!=D4 _E4 !f!=F4 !ff!=G5 =c5- |
+=c _B4 !f!=G3) z (=F5 !mf!_E3 =C4 =D5 _E6-) |
+_E z31 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z12 (!mp!=c5 !mf!_B15-) |
+_B3 z29 |
+[V:P]
+z32 |
+z32 |
+z7 !mf![_E,,_B,,_E,]25- |
+[_E,,_B,,_E,]32- |
+[_E,,_B,,_E,]32- |
+[_E,,_B,,_E,]32- |
+[_E,,_B,,_E,] z31 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z27 [_E,,_B,,_E,]5- |
+[_E,,_B,,_E,]32- |
+[_E,,_B,,_E,]32- |
+[_E,,_B,,_E,]26 z6 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |
+z32 |

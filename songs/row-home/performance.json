@@ -1,0 +1,31 @@
+{
+  "colour": {"plain": [0.42, 0.32]},
+  "phrases": [
+    {
+      "start": "2:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "dynamics": [0.5, 0.55, 0.6],
+      "arc": [0.4, 0.5, 0.4, 0.5, 0, 0],
+      "tempo": {"pickup": 0, "pickup_stretch": 1, "body_stretch": 1, "final_stretch": 1}
+    },
+    {
+      "start": "4:0",
+      "verse": 2,
+      "mood": "plain",
+      "colour": "plain",
+      "dynamics": [0.55, 0.50, 0.4],
+      "arc": [0.4, 0.5, 0.4, 0.5, 0, 0],
+      "tempo": {"pickup": 0, "pickup_stretch": 1, "body_stretch": 1, "final_stretch": 1}
+    }
+  ],
+  "instrumental_sections": [
+    {"name": "intro", "before": "2:0", "eighths": 6, "performed_eighths": 6},
+    {"name": "interlude", "before": "4:0", "eighths": 6, "performed_eighths": 6},
+    {"name": "outro", "eighths": 6, "performed_eighths": 6}
+  ],
+  "players": {
+    "Harp": {"seed": 4, "lay_back": 0.025, "timing_spread": 0.006, "velocity_spread": 0.012}
+  }
+}

@@ -224,7 +224,6 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
         "bpm": bpm,
         "singer": production.audio["singer"],
         "transpose": production.audio.get("transpose", 0),
-        "arrangement": production.audio.get("arrangement"),
         "mix": production.audio.get("mix", {}),
         "colour": perf["colour"],
         "tempo": {"positions": clock.positions, "times": clock.times},

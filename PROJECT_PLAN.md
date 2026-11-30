@@ -1,40 +1,5 @@
 # Project plan
 
-## I14: Danny Boy as an audio production
-Benefit: Danny Boy builds from a production definition that another song can also use.
-Deliver:
-- A production definition in `songs/danny-boy/` selects the score, lexicon, casting and performance through its audio script. The audio build writes a mix and resolved timeline independently of the browser and film scenes. The existing illustrated page uses the resulting audio and timing.
-- `songs/danny-boy/` holds the song as a score (melody, words and chord line) and a performance file: casting, personas over spans, the tempo map's data, and the current interpretation tables (`FEEL`, `LATE`, `CUT`, `VIB`, `ARC`, `COL`) as overrides anchored to score positions.
-- Words take their phones from the lexicon and accent only; the phones and the `CH` table leave the score code.
-- The Danny Boy tables, personas, line-specific code and paths removed from the music, voice and mix code.
-Docs: change README.md
-Publishes: none
-Acceptance:
-- The ordinary audio build selects Danny Boy through its production definition. Score, diction, interpretation, casting and timing come from the declared inputs. I15 completes the arrangement migration.
-- Compare with the pinned reference from I13. List the pronunciation differences and obtain the owner’s listening acceptance. The existing illustrated page still builds.
-- The ABC preserves the written vocal note values at both verse endings. Check its chord line against the existing accompaniment in each verse and use the ABC as the single source of chord symbols. Compare the accompaniment with the pinned I13 reference.
-- `make verify` passes.
-Read first: [description model](docs/knowledge/description/model.md), [open questions](docs/knowledge/open-questions.md), [decision 0019](docs/decisions/0019-performance-rules.md), [decision 0007](docs/decisions/0007-songs-and-singers-in-folders.md), [decision 0028](docs/decisions/0028-danny-boy-performing-edition.md)
-
-## I15: Arrangement as scores and a player model
-Benefit: the band's parts are ordinary instrumental scores, so an arrangement can be written and changed like the song.
-Deliver:
-- The harp, strings, whistle and pipes parts of Danny Boy as scores in `songs/danny-boy/`.
-- A player model for each instrument family that turns a part into events: lay-back, timing spread, roll spread, velocity from dynamics, ring and damping. The player parameters live in the performance file.
-- Instrument instances as data in `instruments/<name>/`, like singers; each instrument family stays code.
-- What the player model does not produce, held as per-note overrides in the performance file; the build reports how many there are for each part.
-- Remove the Danny Boy arrangement code from the band.
-- A short second audio production with a different singer, metre and duration, a repeated lyric and an instrumental passage.
-Docs: none
-Publishes: none
-Acceptance:
-- Compare instrumental onsets, roll spreads, velocities, damping and rendered audio against the pinned reference.
-- All Danny Boy-specific audio data comes from `songs/danny-boy/`. The production can select declared reusable assets.
-- The second production builds through the ordinary score-to-mix path using only its own production inputs and declared reusable assets.
-- The build reports the number of per-note overrides for each part.
-- `make verify` passes.
-Read first: [description model](docs/knowledge/description/model.md), [score format evidence](docs/knowledge/description/score-format.md), [decision 0019](docs/decisions/0019-performance-rules.md)
-
 ## I6: Feasibility measures
 Benefit: problems a listener would hear are predicted from the plan before anything is rendered.
 Deliver:

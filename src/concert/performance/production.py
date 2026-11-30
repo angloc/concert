@@ -34,10 +34,21 @@ class Production:
         """Read a named JSON input."""
         return json.loads(self.path(name).read_text())
 
+    def instrument(self, part: str) -> dict:
+        """Load the reusable instrument selected for a written part."""
+        return json.loads((self.folder / self.audio["instruments"][part]).read_text())
+
     @cached_property
     def score(self) -> Score:
         """Read the selected ABC or MusicXML score."""
         return read_score(self.path("score"))
+
+    @cached_property
+    def arrangement(self) -> Score | None:
+        """Read the selected instrumental score when the production has one."""
+        if self.audio.get("arrangement"):
+            return read_score(self.path("arrangement"))
+        return None
 
     @cached_property
     def lexicon(self) -> dict[str, list[str]]:

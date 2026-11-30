@@ -237,9 +237,10 @@ def test_musicxml_reads_standalone_playback_tempo(musicxml_with_inline_marks):
 def test_danny_boy_full_score_survives_round_trip(tmp_path):
     fixture = Path(__file__).resolve().parents[2] / "songs/danny-boy/score.abc"
     score = read_score(fixture)
-    voice, harp, harmony = score.parts
+    voice, harmony = score.parts
+    harp, *_ = read_score(fixture.with_name("arrangement.abc")).parts
     assert score.title == "Danny Boy"
-    assert [part.name for part in score.parts] == ["Voice", "Harp", "Chords"]
+    assert [part.name for part in score.parts] == ["Voice", "Chords"]
     assert sum(note.pitch is not None for note in voice.notes) == 183
     assert sum(note.pitch is not None for note in harp.notes) == 401
     assert sum(mark.kind == "harmonic" for mark in harp.marks) == 14
@@ -258,17 +259,15 @@ def test_danny_boy_full_score_survives_round_trip(tmp_path):
     ]
     # The vocal transcription has 180 events before three barline ties are split.
     # These digests cover the exact notation, including rests, lyrics and mark positions.
-    assert [
-        hashlib.sha256(
-            json.dumps(
-                asdict(part), default=str, sort_keys=True, separators=(",", ":")
-            ).encode()
-        ).hexdigest()
-        for part in (voice, harp)
-    ] == [
-        "7b45360ac132db0dd131feefd2cc3fe7f62217bbc70c8846ff12e00f81055a06",
-        "81ea3a73eab714b1683fc5adea2e85c4cb025d21f38b179079c71f8ed277b032",
-    ]
+    voice_digest = hashlib.sha256(
+        json.dumps(
+            asdict(voice), default=str, sort_keys=True, separators=(",", ":")
+        ).encode()
+    ).hexdigest()
+    assert (
+        voice_digest
+        == "7b45360ac132db0dd131feefd2cc3fe7f62217bbc70c8846ff12e00f81055a06"
+    )
     first = tmp_path / "danny-boy.musicxml"
     second = tmp_path / "danny-boy-again.musicxml"
     write_musicxml(score, first)

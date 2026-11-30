@@ -1,18 +1,30 @@
-"""Place the Danny Boy arrangement on the performance tempo map.
-
-Each line uses eighths 0–2 for the pickup, 3 and 11 for the downbeats,
-15 for the breath and 16 for the next pickup.
-"""
+"""Play written instrumental parts on the production tempo map."""
 
 import random
-from dataclasses import dataclass
+from collections import defaultdict
+from dataclasses import dataclass, field, replace
+from fractions import Fraction
+from itertools import groupby
 
+from concert.performance.production import Production
+from concert.score.model import Note, Part, Position
 from concert.tempo import TempoMap
+
+DYNAMICS = {
+    "ppp": 0.18,
+    "pp": 0.24,
+    "p": 0.30,
+    "mp": 0.42,
+    "mf": 0.55,
+    "f": 0.72,
+    "ff": 0.88,
+    "fff": 1.0,
+}
 
 
 @dataclass
 class Arrangement:
-    """Timed parts and the vocal notes used by the harp for damping."""
+    """Timed parts, player settings and the vocal notes used for harp damping."""
 
     duration: float
     score_lines: list[dict]
@@ -21,1101 +33,263 @@ class Arrangement:
     whistle: list[list[dict]]
     drones: list[dict]
     feet: list[tuple[float, float]]
+    harp_tuning: float = 0.0
+    sympathetic_strings: tuple[int, ...] = ()
+    damp_pitch_classes: frozenset[int] = frozenset()
+    overrides: dict[str, int] = field(default_factory=dict)
 
 
-def from_score(sc: dict) -> Arrangement:
-    """Build the Danny Boy parts from a performed score."""
+def _anchor(position: Position) -> str:
+    return f"{position.bar}{position.suffix}:{position.beat}"
+
+
+@dataclass(frozen=True)
+class _Entry:
+    note: Note
+    beat: Fraction
+    dynamic: float
+    marks: frozenset[str]
+    override: dict
+
+    @property
+    def pitch(self) -> int:
+        return int(self.note.pitch)
+
+    def time(self, clock: TempoMap, *, end: bool = False) -> float:
+        beat = (self.beat + (self.note.duration if end else 0)) * 2
+        name = "end" if end else "start"
+        offset, correction = self.override.get(name, (0, 0))
+        return round(clock.at(float(beat) + offset), 12) + correction
+
+
+def _entries(part: Part, overrides: dict) -> list[_Entry]:
+    bars = {}
+    beat = Fraction(0)
+    for bar in part.bars:
+        bars[bar.number, bar.suffix] = beat
+        beat += bar.duration
+
+    marks = defaultdict(list)
+    for mark in part.marks:
+        marks[mark.position].append(mark)
+    entries: list[_Entry] = []
+    ties: dict[tuple, int] = {}
+    dynamics = defaultdict(lambda: DYNAMICS["mp"])
+    slurs = defaultdict(int)
+    seen = set()
+    for note in sorted(part.notes, key=lambda n: n.position):
+        if note.rest:
+            continue
+        if note.pitch is None or note.pitch.denominator != 1:
+            raise ValueError(
+                f"{part.name}: expected a semitone pitch at {_anchor(note.position)}"
+            )
+        voice = (note.staff, note.voice)
+        kinds = {"slur"} if slurs[voice] else set()
+        for mark in marks[note.position]:
+            if mark.staff != note.staff or mark.voice not in (None, note.voice):
+                continue
+            if mark.pitch not in (None, note.pitch):
+                continue
+            if mark.kind == "slur":
+                if mark.value == "start":
+                    slurs[voice] += 1
+                elif mark.value == "stop":
+                    slurs[voice] = max(0, slurs[voice] - 1)
+            else:
+                kinds.add(mark.kind)
+            if mark.kind == "dynamic" and mark.value in DYNAMICS:
+                dynamics[note.staff] = DYNAMICS[mark.value]
+
+        tie = (*voice, note.pitch)
+        if note.tie in ("continue", "stop"):
+            index = ties[tie]
+            original = entries[index]
+            entries[index] = replace(
+                original,
+                note=replace(
+                    original.note, duration=original.note.duration + note.duration
+                ),
+            )
+            if note.tie == "stop":
+                del ties[tie]
+            continue
+        if note.tie == "start":
+            ties[tie] = len(entries)
+        key = f"{_anchor(note.position)}:{int(note.pitch)}"
+        if key in overrides:
+            seen.add(key)
+        entries.append(
+            _Entry(
+                note,
+                bars[note.position.bar, note.position.suffix] + note.position.beat,
+                dynamics[note.staff],
+                frozenset(kinds),
+                overrides.get(key, {}),
+            )
+        )
+    if stray := overrides.keys() - seen:
+        raise ValueError(
+            f"{part.name}: overrides without score notes: {', '.join(sorted(stray))}"
+        )
+    return entries
+
+
+def _harp(entries: list[_Entry], clock: TempoMap, settings: dict) -> list[tuple]:
+    rolls = []
+    for _, notes in groupby(entries, key=lambda entry: entry.beat):
+        notes = list(notes)
+        spread = (
+            settings.get("roll_spread", 0.055)
+            if any("arpeggiate" in note.marks for note in notes)
+            else 0.0
+        )
+        for rank, note in enumerate(notes):
+            onset = note.time(clock) + settings.get("lay_back", 0)
+            onset += (rank - (len(notes) - 1) * settings.get("roll_centre", 0)) * spread
+            rolls.append((note, onset))
+    rng = random.Random(settings.get("seed", 0))
+    ordered = sorted(
+        enumerate(rolls), key=lambda pair: pair[1][0].override.get("order", pair[0])
+    )
+    result = []
+    for _, (note, onset) in ordered:
+        spec = note.override
+        velocity = spec.get("velocity", note.dynamic)
+        onset += rng.gauss(0, settings.get("timing_spread", 0))
+        velocity += rng.gauss(0, settings.get("velocity_spread", 0))
+        result.append(
+            (
+                onset,
+                note.pitch,
+                max(0.08, min(0.95, velocity)),
+                spec.get("kind", "harm" if "harmonic" in note.marks else "pluck"),
+                spec.get("ring", settings.get("ring")),
+            )
+        )
+    return result
+
+
+def _phrases(entries: list[_Entry], settings: dict) -> list[tuple[dict, list[_Entry]]]:
+    starts = settings.get("phrases", {})
+    phrases = []
+    for entry in entries:
+        anchor = _anchor(entry.note.position)
+        if anchor in starts or not phrases:
+            phrases.append((starts.get(anchor, {}), []))
+        phrases[-1][1].append(entry)
+    return phrases
+
+
+def _sustained(
+    entries: list[_Entry],
+    clock: TempoMap,
+    settings: dict,
+    instrument: dict,
+) -> list:
+    bowed = instrument["family"] == "bowed"
+    envelope = "dyn" if bowed else "b"
+    phrases = []
+    for phrase, written in _phrases(entries, settings):
+        notes = []
+        for entry in written:
+            t = entry.time(clock)
+            dynamic = entry.dynamic
+            controls = {envelope: (dynamic * 0.8, dynamic, dynamic * 0.8)}
+            if "slur" in entry.marks:
+                controls["slur" if bowed else "tongue"] = bowed
+            controls.update(entry.override.get("controls", {}))
+            controls[envelope] = tuple(controls[envelope])
+            duration = entry.time(clock, end=True) - t
+            if "duration_precision" in entry.override:
+                duration = round(duration, entry.override["duration_precision"])
+            tuning = instrument.get("tuning_cents", 0)
+            pitch = entry.pitch + tuning / 100 if tuning else entry.pitch
+            notes.append(dict(t=t, d=duration, m=pitch, **controls))
+        if bowed:
+            phrases.append(
+                {
+                    "part": settings["seat"],
+                    "kind": instrument["body"],
+                    "players": phrase.get("players", settings.get("players", 1)),
+                    "notes": notes,
+                    "gain": phrase.get("gain", settings.get("gain", 1.0)),
+                    "order": phrase.get("order", len(phrases)),
+                }
+            )
+        else:
+            phrases.append(notes)
+    return phrases
+
+
+def _pipes(
+    entries: list[_Entry], clock: TempoMap, settings: dict, instrument: dict
+) -> list[dict]:
+    drones = []
+    for _, chord in groupby(entries, key=lambda entry: entry.beat):
+        chord = list(chord)
+        first = chord[0]
+        t = first.time(clock)
+        end = first.time(clock, end=True)
+        pitches = sorted(note.pitch for note in chord)
+        controls = first.override.get("controls", {})
+        drones.append(
+            {
+                "t0": t,
+                "t1": end,
+                "notes": [
+                    (pitches[i] + detune, gain)
+                    for i, detune, gain in instrument["voices"]
+                ],
+                "peak": controls.get("peak", first.dynamic),
+                "seed": controls.get("seed", settings.get("seed", 0) + len(drones)),
+                "shape": [(0, 0)]
+                + [
+                    (round(clock.at(float(first.beat * 2) + offset) - t, 4), gain)
+                    for offset, gain in controls.get("shape", ())
+                ]
+                if "shape" in controls
+                else [(0, 0), ((end - t) * 0.25, 1), (end - t, 0)],
+            }
+        )
+    return drones
+
+
+def from_score(sc: dict, *, production: Production | None = None) -> Arrangement:
+    """Resolve the selected arrangement scores, instruments and player settings."""
+    selected = production or Production.load()
+    band = Arrangement(sc["total"], sc["lines"], [], [], [], [], [])
+    if selected.arrangement is None:
+        return band
     clock = TempoMap(**sc["tempo"])
-
-    def T(line, e):
-        """Interpolate the arrangement at the score's published note-time precision."""
-        return clock.at(e, origin=sc["line_positions"][line], precision=4)
-
-    def section(name, offset):
-        """Resolve a section-relative eighth-note offset."""
-        return round(clock.at(offset, origin=sc["sections"][name]), 4)
-
-    def at_beat(line, offset):
-        """Resolve an arrangement timing mark to event precision."""
-        return round(clock.at(offset, origin=sc["line_positions"][line]), 4)
-
-    # =================================================================== HARP
-    harp = []  # (t, midi, vel, kind, ring-limit)
-    rh = random.Random(21)
-
-    def at(t, m, v, kind="pluck", ring=None):
-        """Add one harp note at time `t` (MIDI `m`, velocity `v`) with a little human timing and velocity spread."""
-        harp.append(
-            (
-                t + rh.gauss(0, 0.007),
-                m,
-                max(0.08, min(0.95, v + rh.gauss(0, 0.022))),
-                kind,
-                ring,
-            )
-        )
-
-    def h(line, *ev, dv=0.0, lay=0.0):
-        """ev: (e, midi, vel[, kind]). `lay` = lay-back in seconds (sits a hair behind the singer)"""
-        for x in ev:
-            kind = x[3] if len(x) > 3 else "pluck"
-            ring = x[4] if len(x) > 4 else None
-            at(T(line, x[0]) + lay, x[1], x[2] + dv, kind, ring)
-
-    def roll(line, e, mids, v, spread=0.055, lay=0.0, dv=0.0):
-        """Add a rolled harp chord at eighth `e` of `line`, the notes spread around the beat."""
-        t = T(line, e) + lay
-        for k, m in enumerate(mids):
-            at(
-                t + (k - (len(mids) - 1) * 0.35) * spread,
-                m,
-                v * (0.82 + 0.18 * k / max(1, len(mids) - 1)) + dv,
-            )
-
-    def flow(line, e0, step, mids, v0, v1, lay=0.0):
-        """Add harp notes one `step` of eighths apart from eighth `e0`, with velocity moving from `v0` to `v1`."""
-        n = len(mids)
-        for k, m in enumerate(mids):
-            at(T(line, e0 + k * step) + lay, m, v0 + (v1 - v0) * k / max(1, n - 1))
-
-    # Subdivisions in the instrumental cue tables preserve the performed phrasing.
-    # ---- intro: the first line of the tune, asked rather than stated; a 4-3 sigh hands the singer her D
-    for e, m, v in (
-        (0.7619048, 62, 0.42),
-        (1.8285714, 63, 0.46),
-        (2.8571429, 65, 0.50),
-        (3.9619048, 39, 0.50),
-        (4.0, 67, 0.62),
-        (4.4952381, 46, 0.34),
-        (4.9904762, 51, 0.32),
-        (5.5238095, 58, 0.32),
-        (6.0952381, 63, 0.28),
-        (6.7809524, 65, 0.44),
-        (7.6571429, 67, 0.50),
-        (7.6952381, 48, 0.42),
-        (8.1904762, 55, 0.30),
-        (8.5714286, 72, 0.60),
-        (9.1047619, 63, 0.28),
-        (9.5809524, 70, 0.52),
-        (9.6190476, 44, 0.42),
-        (10.0952381, 51, 0.28),
-        (10.5904762, 67, 0.46),
-        (11.1238095, 60, 0.28),
-        (11.6571429, 65, 0.42),
-        (12.6095238, 46, 0.40),
-        (12.9904762, 53, 0.30),
-        (13.3333333, 56, 0.30),
-        (13.7904762, 63, 0.33),
-        (14.8190476, 62, 0.25),
-    ):
-        at(section("intro", e), m, v)
-
-    # ---- line 0  Eb | Eb/Db | Ab/C | Abm6/Cb  : bass steps down by semitones under her, the harp speaks in her long notes
-    h(
-        0,
-        (3, 39, 0.50),
-        (4, 46, 0.34),
-        (5, 63, 0.34),
-        (5.6, 67, 0.30),
-        (7, 49, 0.42),
-        (8, 58, 0.28),
-        (9, 63, 0.28),
-        (10.1, 67, 0.24),
-        (11, 48, 0.46),
-        (12, 56, 0.30),
-        (13, 60, 0.32),
-        (14, 63, 0.33),
-        (14.6, 67, 0.26),
-        (15.1, 47, 0.42),
-        (15.6, 56, 0.30),
-        (16.1, 63, 0.28),
-        (16.7, 65, 0.24),
-    )
-    # ---- line 1  Eb/Bb | Cm9 | Fm9 | Bb7sus-7
-    h(
-        1,
-        (3, 46, 0.48),
-        (4, 55, 0.32),
-        (5, 63, 0.34),
-        (6, 67, 0.32),
-        (7, 48, 0.44),
-        (8, 55, 0.30),
-        (9, 62, 0.30),
-        (10, 63, 0.26),
-        (11, 41, 0.46),
-        (12, 48, 0.32),
-        (13.2, 56, 0.30),
-        (14.2, 67, 0.32),
-        (15.2, 46, 0.42),
-        (15.7, 53, 0.30),
-        (16.2, 56, 0.30),
-        (16.8, 63, 0.28),
-        (17.7, 62, 0.22),
-    )
-    # ---- line 2  Cm7 | Cm7/Bb | Abmaj9 | Abm6
-    h(
-        2,
-        (3, 48, 0.44),
-        (4, 55, 0.30),
-        (5, 63, 0.30),
-        (6, 67, 0.27),
-        (7, 46, 0.40),
-        (8.5, 63, 0.26),
-        (11, 44, 0.46),
-        (12, 51, 0.30),
-        (13, 60, 0.30),
-        (14, 67, 0.30),
-        (15.05, 53, 0.34),
-        (15.5, 59, 0.33),
-        (16.1, 63, 0.28),
-        (16.8, 65, 0.22),
-    )
-    # ---- line 3  Eb/G | Fm9 Bb7 | Eb (4-3 in the strings) | Bb9sus
-    h(
-        3,
-        (3, 43, 0.44),
-        (4, 51, 0.30),
-        (5, 58, 0.32),
-        (6, 63, 0.26),
-        (7, 41, 0.40),
-        (8, 56, 0.26),
-        (9, 46, 0.40),
-        (9.6, 53, 0.26),
-        (10.2, 62, 0.26),
-        (11, 39, 0.40),
-        (11.6, 46, 0.28),
-        (13.6, 67, 0.24),
-        (15.4, 46, 0.42),
-        (15.9, 56, 0.34),
-        (16.4, 60, 0.36),
-        (16.9, 65, 0.40),
-        (17.4, 68, 0.42),
-        (17.9, 70, 0.43),
-        (18.4, 72, 0.42),
-    )
-    # ---- line 4  Abmaj9 | Bb/Ab | Eb/G | Bb/D : open flowing
-    flow(4, 3, 0.5, (44, 51, 55, 60, 63, 67, 70, 67), 0.54, 0.40)
-    flow(4, 7, 0.5, (44, 53, 58, 62, 65, 70, 65, 62), 0.48, 0.36)
-    flow(4, 11, 0.5, (43, 51, 58, 63, 67, 70, 75, 70), 0.52, 0.38)
-    flow(4, 15.15, 0.48, (50, 53, 58, 65, 62, 58), 0.42, 0.34)
-    # ---- line 5  Cm9, then nothing but flakes
-    h(
-        5,
-        (3, 48, 0.42),
-        (3.6, 55, 0.28),
-        (4.2, 58, 0.27),
-        (5.0, 67, 0.26),
-        (8.1, 74, 0.30, "harm"),
-        (9.9, 79, 0.24, "harm"),
-        (11.1, 41, 0.24),
-        (12.0, 84, 0.27, "harm"),
-        (12.75, 80, 0.24, "harm"),
-        (13.45, 75, 0.25, "harm"),
-        (14.35, 79, 0.20, "harm"),
-        (15.25, 72, 0.22, "harm"),
-    )
-    h(5, (16.2, 46, 0.36), (16.9, 58, 0.40), (17.5, 63, 0.44), (18.1, 68, 0.48))
-    # ---- line 6  Eb/G | Abmaj7 | A dim7 | Eb/Bb | Bb7sus | Cm
-    flow(6, 2.30, 0.115, (43, 51, 55, 58, 63, 67, 70), 0.46, 0.68)
-    flow(6, 3.6, 0.48, (63, 67, 70, 75, 70, 67), 0.44, 0.38)
-    flow(6, 6.75, 0.09, (44, 51, 56), 0.60, 0.58)
-    flow(6, 7.1, 0.48, (60, 63, 67, 72), 0.54, 0.48)
-    flow(6, 9, 0.48, (45, 57, 63, 66), 0.56, 0.46)
-    flow(6, 11, 0.48, (46, 55, 58, 63, 67, 70), 0.56, 0.40)
-    h(
-        6,
-        (13.9, 46, 0.40),
-        (14.5, 56, 0.30),
-        (15.1, 48, 0.36),
-        (15.7, 55, 0.26),
-        (16.4, 63, 0.22),
-    )
-    # ---- line 7  one cello, one harp note
-    h(7, (12.75, 67, 0.34))
-    # ---- interlude: whistle has the closing phrase
-    IT = {
-        "d": section("interlude", 1.3591191),
-        "e": section("interlude", 2.2941841),
-        "f": section("interlude", 3.229249),
-        "g": section("interlude", 4.1253529),
-        "c": section("interlude", 5.5279503),
-        "b": section("interlude", 6.9695088),
-        "g2": section("interlude", 7.9435347),
-        "f2": section("interlude", 8.9175607),
-        "e2": section("interlude", 10.3201581),
-        "c2": section("interlude", 11.0993789),
-        "d2": section("interlude", 12.1123659),
-        "eb": section("interlude", 13.203275),
-    }
-    for t, ms, v, sp in (
-        (section("interlude", 0.5086957), (46, 53), 0.30, 0.12),
-        (IT["g"], (44, 51, 60, 63), 0.40, 0.09),
-        (IT["b"], (43, 58, 63), 0.36, 0.09),
-        (IT["f2"], (41, 56, 60, 63), 0.36, 0.09),
-        (IT["c2"], (46, 56, 63), 0.34, 0.10),
-        (IT["d2"], (62,), 0.24, 0),
-        (IT["eb"], (39, 46, 55, 58), 0.34, 0.15),
-    ):
-        for k, m in enumerate(ms):
-            at(t + k * sp, m, v * (1 - 0.05 * k))
-    at(section("interlude", 6.2682101), 67, 0.24)
-    at(section("interlude", 8.4110672), 67, 0.2)
-    at(section("interlude", 9.7747036), 67, 0.22)
-    # ---- line 8  bare: low note, bell harmonics over the ghost of the pipes
-    h(
-        8,
-        (3, 39, 0.36),
-        (4.6, 70, 0.31, "harm"),
-        (6.2, 75, 0.26, "harm"),
-        (8.6, 79, 0.26, "harm"),
-        (10.2, 74, 0.20, "harm"),
-        (11, 51, 0.30),
-        (12.2, 72, 0.27, "harm"),
-        (13.6, 75, 0.24, "harm"),
-        (15.2, 46, 0.32),
-        (16.0, 58, 0.22),
-        (16.9, 65, 0.2),
-    )
-    # ---- line 9  Gm7 | Cm9 | Dbmaj9 (the dry smile) | Bb7sus
-    h(
-        9,
-        (3, 43, 0.38),
-        (4.4, 58, 0.26),
-        (5.4, 65, 0.26),
-        (7, 48, 0.38),
-        (8.5, 62, 0.26),
-        (9.6, 63, 0.24),
-        (11, 49, 0.42),
-        (12, 56, 0.30),
-        (13.4, 60, 0.28),
-        (14.6, 72, 0.24),
-        (15.3, 46, 0.40),
-        (15.9, 56, 0.30),
-        (16.5, 63, 0.28),
-        (17.6, 62, 0.22),
-    )
-    # ---- line 10 walking, hand in hand
-    for e, b in (
-        (3, 51),
-        (5, 50),
-        (7, 48),
-        (9, 46),
-        (11, 44),
-        (13, 43),
-        (15, 41),
-        (17, 46),
-    ):
-        h(10, (e, b, 0.46))
-    for e, d in (
-        (4, (63, 67)),
-        (6, (62, 65)),
-        (8, (63, 67)),
-        (10, (58, 63)),
-        (12, (60, 67)),
-        (14, (58, 63)),
-        (16, (56, 63)),
-        (18, (56, 62)),
-    ):
-        for k, m in enumerate(d):
-            h(10, (e + 0.03 * k, m, 0.30))
-    # ---- line 11 walking slower, then the Amen
-    for e, b in ((3, 39), (5, 43), (7, 44), (9, 46)):
-        h(11, (e, b, 0.38))
-    for e, d in ((4, (58, 63)), (6, (58, 63)), (8, (60, 65)), (10, (56, 62))):
-        for k, m in enumerate(d):
-            h(11, (e + 0.03 * k, m, 0.22))
-    roll(11, 11, (39, 46, 55, 58, 63), 0.31, 0.075)
-    roll(11, 13, (51, 56, 60, 63), 0.28, 0.08)
-    roll(11, 15, (39, 55, 58, 63), 0.25, 0.09)
-    h(11, (17, 46, 0.30), (17.6, 56, 0.26), (18.2, 62, 0.25))
-    # ---- line 12 under the ground: only low strings
-    h(
-        12,
-        (3, 48, 0.32),
-        (4.5, 43, 0.26),
-        (7, 44, 0.32),
-        (8.5, 51, 0.25),
-        (11, 43, 0.32),
-        (12.5, 51, 0.25),
-        (13.6, 58, 0.24),
-        (15.1, 50, 0.30),
-        (16, 53, 0.26),
-        (17, 58, 0.28),
-        (18, 62, 0.30),
-    )
-    # ---- line 13 rising
-    flow(13, 3, 0.5, (44, 51, 55, 60, 63, 67, 63, 60), 0.42, 0.38)
-    flow(13, 7, 0.5, (43, 50, 53, 58), 0.42, 0.42)
-    flow(13, 9, 0.5, (48, 55, 63, 67), 0.44, 0.46)
-    flow(13, 11, 0.5, (41, 48, 56, 60, 63, 67, 68, 72), 0.50, 0.50)
-    flow(13, 15, 0.33, (46, 53, 56, 60, 62, 65, 68, 70, 74), 0.46, 0.58)
-    # ---- line 14 second climax
-    flow(14, 2.25, 0.10, (39, 46, 51, 55, 58, 63, 67, 70), 0.50, 0.74)
-    flow(14, 3.5, 0.5, (63, 67, 70), 0.46, 0.44)
-    flow(14, 5, 0.5, (49, 58, 63, 67), 0.48, 0.44)
-    flow(14, 6.8, 0.08, (48, 56), 0.54, 0.52)
-    flow(14, 7.1, 0.48, (60, 63, 68, 72), 0.50, 0.48)
-    flow(14, 9, 0.48, (45, 57, 63, 69), 0.52, 0.48)
-    flow(14, 10.8, 0.08, (46, 55), 0.56, 0.54)
-    flow(14, 11.1, 0.48, (58, 63, 67, 75, 70, 67), 0.52, 0.38)
-    h(
-        14,
-        (14, 46, 0.40),
-        (14.6, 56, 0.30),
-        (15.1, 48, 0.38),
-        (15.7, 55, 0.28),
-        (16.4, 63, 0.24),
-    )
-    # ---- line 15 dissolving. melody eighths: sleep 3, in 4.5, peace 6, un 7.5, til 8.25, you 9.25, come 10, to 11.25, me 12.25
-    roll(15, 3, (44, 51, 60, 67), 0.38, 0.09)
-    h(15, (4.6, 63, 0.26))
-    roll(15, 6, (43, 58, 63), 0.34, 0.10)
-    h(15, (7.4, 67, 0.24))
-    roll(15, 8.25, (41, 56, 60), 0.32, 0.11)
-    roll(15, 10, (46, 56, 60), 0.30, 0.12)
-    h(15, (11.25, 62, 0.24))
-    roll(15, 12.25, (39, 46, 55, 63), 0.32, 0.16)
-    h(
-        15,
-        (14.9, 51, 0.24),
-        (15.3, 56, 0.24),
-        (15.9, 60, 0.24),
-        (17.2, 59, 0.22),
-        (18.4, 58, 0.20),
-        (19.0, 67, 0.18),
-    )
-    # ---- outro: the intro again, slower, and it lets the tune go unfinished
-    for e, m, v in (
-        (1.0208333, 62, 0.34),
-        (2.42, 63, 0.37),
-        (3.8, 65, 0.40),
-        (5.295, 39, 0.40),
-        (5.3716667, 67, 0.48),
-        (6.1, 46, 0.28),
-        (6.8283333, 51, 0.26),
-        (7.595, 58, 0.26),
-        (9.205, 65, 0.34),
-        (10.4316667, 67, 0.36),
-        (10.5083333, 44, 0.32),
-        (11.1983333, 60, 0.22),
-        (11.8116667, 72, 0.40),
-        (13.4216667, 70, 0.30),
-        (15.4916667, 39, 0.30),
-        (16.105, 46, 0.22),
-        (17.4083333, 75, 0.22),
-    ):
-        at(section("outro", e), m, v, "harm" if m == 75 else "pluck")
-
-    # =================================================================== STRINGS
-    # part -> list of phrases; phrase = dict(players, notes[(t0,t1,midi,(a,b,c),opts)])
-    strings = []
-    verse_one_climax = at_beat(5, 14.6272727), at_beat(7, 0.9137931)
-    verse_two_build = at_beat(12, 13.1568627), at_beat(13, 15.36)
-    verse_two_climax = verse_two_build[1], at_beat(15, 0.3333333)
-
-    def phrase(part, kind, players, notes, gain=1.0):
-        """Add one bowed phrase for `part`, played by `players`; every long tone breathes in loudness."""
-        out = []
-        for n in notes:
-            o = dict(n[4]) if len(n) > 4 else {}
-            a, b, c = n[3]
-            if (
-                b > 0.2 and n[1] - n[0] > 0.8
-            ):  # every long tone breathes: a little less, more, less
-                a *= 0.86
-                b = min(1.0, b * 1.10)
-                c *= 0.90
-            if players > 1 and o.get("port", 0) > 0.07:
-                o["port"] *= (
-                    0.6  # a section slides less than a soloist, or it sings like a saw
+    performance = selected.data("performance")
+    for part in selected.arrangement.parts:
+        settings = performance.get("players", {}).get(part.name, {})
+        instrument = selected.instrument(part.name)
+        overrides = settings.get("overrides", {})
+        band.overrides[part.name] = len(overrides)
+        entries = _entries(part, overrides)
+        match instrument["family"]:
+            case "harp":
+                band.harp.extend(_harp(entries, clock, settings))
+                band.harp_tuning = instrument["tuning_cents"]
+                band.sympathetic_strings = tuple(
+                    instrument.get("sympathetic_strings", ())
                 )
-            if part == "S":
-                o["vib"] = o.get("vib", 22) * 0.72
-            out.append(dict(t=n[0], d=n[1] - n[0], m=n[2], dyn=(a, b, c), **o))
-        t = notes[0][0]
-        gain *= (
-            0.80
-            if verse_one_climax[0] < t < verse_one_climax[1]
-            or verse_two_climax[0] < t < verse_two_climax[1]
-            else 0.92
-            if verse_two_build[0] < t < verse_two_build[1]
-            else 1.0
-        )  # climaxes: weight from the bow, not from the fader
-        strings.append(
-            {"part": part, "kind": kind, "players": players, "notes": out, "gain": gain}
-        )
-
-    def seq(line, *ev):
-        """ev: (e0,e1,midi,dyn3[,opts]) -> absolute"""
-        return [
-            (T(line, x[0]), T(line, x[1]), x[2], x[3]) + ((x[4],) if len(x) > 4 else ())
-            for x in ev
-        ]
-
-    S_ = {"slur": True}
-
-    def P_(p=0.11, **k):
-        """Options for a slurred note with portamento `p` seconds."""
-        return dict(slur=True, port=p, **k)
-
-    SOLO = {"vib": 26}
-
-    # one held cello, lines 2-3
-    phrase(
-        "B",
-        "cello",
-        1,
-        seq(1, (15.2, 18.8, 46, (0.05, 0.16, 0.22), {"att": 0.5, "vib": 14}))
-        + seq(
-            2,
-            (3, 7, 48, (0.20, 0.34, 0.28), {"slur": True, "port": 0.12, "vib": 24}),
-            (7, 11, 46, (0.28, 0.32, 0.28), S_),
-            (11, 15.2, 44, (0.28, 0.38, 0.26), {"att": 0.14}),
-            (15.2, 18.6, 44, (0.24, 0.20, 0.14), S_),
-        ),
+                band.damp_pitch_classes = frozenset(
+                    settings.get("damp_pitch_classes", [])
+                )
+            case "bowed":
+                band.strings.extend(_sustained(entries, clock, settings, instrument))
+            case "whistle":
+                band.whistle.extend(_sustained(entries, clock, settings, instrument))
+            case "pipes":
+                band.drones.extend(_pipes(entries, clock, settings, instrument))
+            case family:
+                raise ValueError(f"{part.name}: unknown instrument family {family!r}")
+    band.strings.sort(key=lambda phrase: phrase.pop("order"))
+    band.feet.extend(
+        (round(clock.at(beat), 12) + offset, weight)
+        for beat, offset, weight in performance.get("footfalls", [])
     )
-    phrase(
-        "B",
-        "cello",
-        1,
-        seq(
-            3,
-            (3, 7, 43, (0.22, 0.34, 0.30)),
-            (7, 9, 41, (0.30, 0.30, 0.28), S_),
-            (9, 11, 46, (0.28, 0.34, 0.30), P_()),
-            (11, 15.6, 39, (0.30, 0.26, 0.10), {"rel": 0.7}),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        1,
-        seq(
-            3,
-            (9, 13, 56, (0.05, 0.22, 0.24), {"att": 0.45, "vib": 10}),
-            (
-                13,
-                16.0,
-                55,
-                (0.22, 0.16, 0.04),
-                {"slur": True, "port": 0.07, "rel": 0.7},
-            ),
-        ),
-    )
-    # line 4 opens
-    phrase(
-        "B",
-        "cello",
-        2,
-        seq(3, (16, 19, 46, (0.12, 0.28, 0.38), {"att": 0.3}))
-        + seq(
-            4,
-            (3, 7, 44, (0.42, 0.52, 0.46)),
-            (7, 11, 44, (0.42, 0.46, 0.42)),
-            (11, 15, 43, (0.42, 0.50, 0.40)),
-            (15, 19, 50, (0.34, 0.36, 0.40), P_()),
-        ),
-    )
-    phrase(
-        "T",
-        "cello",
-        2,
-        seq(3, (16, 19, 53, (0.10, 0.26, 0.36), {"att": 0.35}))
-        + seq(
-            4,
-            (3, 7, 51, (0.40, 0.50, 0.44)),
-            (7, 11, 53, (0.42, 0.44, 0.40), S_),
-            (11, 15, 51, (0.40, 0.48, 0.38)),
-            (15, 19, 53, (0.34, 0.34, 0.36), S_),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        seq(3, (16.5, 19, 56, (0.08, 0.24, 0.34), {"att": 0.35}))
-        + seq(
-            4,
-            (3, 7, 60, (0.40, 0.50, 0.44), S_),
-            (7, 9, 58, (0.42, 0.42, 0.42)),
-            (9, 11, 60, (0.42, 0.44, 0.40), S_),
-            (11, 15, 58, (0.40, 0.46, 0.36)),
-            (15, 19, 58, (0.30, 0.32, 0.34)),
-        ),
-    )
-    phrase(
-        "S",
-        "viola",
-        2,
-        seq(
-            4,
-            (3, 7, 67, (0.30, 0.48, 0.42), {"att": 0.25}),
-            (7, 11, 65, (0.40, 0.42, 0.38), S_),
-            (11, 13, 63, (0.36, 0.38, 0.38)),
-            (13, 15, 67, (0.38, 0.44, 0.34), P_(0.13)),
-            (15, 18.6, 65, (0.30, 0.30, 0.30), S_),
-        ),
-    )
-    # line 5: vanish
-    phrase("B", "cello", 2, seq(5, (3, 7.2, 48, (0.40, 0.30, 0.06), {"rel": 0.8})))
-    phrase("T", "cello", 2, seq(5, (3, 6.9, 55, (0.36, 0.26, 0.05), {"rel": 0.8})))
-    phrase("A", "viola", 2, seq(5, (3, 6.6, 58, (0.34, 0.22, 0.05), {"rel": 0.8})))
-    phrase(
-        "S",
-        "viola",
-        1,
-        seq(
-            5,
-            (3, 6, 63, (0.30, 0.22, 0.14)),
-            (6, 11, 67, (0.12, 0.10, 0.08), {"slur": True, "vib": 0}),
-            (11, 15.6, 68, (0.08, 0.09, 0.03), {"slur": True, "vib": 0, "rel": 0.9}),
-        ),
-    )
-    # swell into the vow
-    phrase(
-        "B",
-        "cello",
-        2,
-        seq(5, (15.9, 19, 46, (0.08, 0.30, 0.62), {"att": 0.5}))
-        + seq(
-            6,
-            (3, 6.9, 43, (0.72, 0.86, 0.70), {"att": 0.10}),
-            (6.9, 9, 44, (0.70, 0.74, 0.66)),
-            (9, 11, 45, (0.66, 0.72, 0.68), S_),
-            (11, 13.4, 46, (0.70, 0.66, 0.54)),
-            (13.4, 15, 46, (0.50, 0.42, 0.34), S_),
-            (15, 18.6, 48, (0.34, 0.28, 0.12), {"slur": True, "rel": 0.6}),
-        ),
-    )
-    phrase(
-        "T",
-        "cello",
-        2,
-        seq(5, (16, 19, 53, (0.06, 0.28, 0.58), {"att": 0.5}))
-        + seq(
-            6,
-            (3, 6.9, 58, (0.68, 0.80, 0.66), {"att": 0.10}),
-            (6.9, 9, 55, (0.64, 0.70, 0.62), P_()),
-            (9, 11, 54, (0.62, 0.68, 0.64), S_),
-            (11, 13.4, 55, (0.66, 0.62, 0.50)),
-            (13.4, 15, 56, (0.48, 0.40, 0.32), S_),
-            (15, 18.2, 55, (0.30, 0.24, 0.08), {"slur": True, "rel": 0.6}),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        seq(
-            5,
-            (16, 17, 58, (0.10, 0.22, 0.30), {"att": 0.35}),
-            (17, 18, 60, (0.30, 0.38, 0.46), S_),
-            (18, 19, 62, (0.46, 0.56, 0.62), S_),
-        )
-        + seq(
-            6,
-            (3, 6.9, 63, (0.70, 0.84, 0.66), P_(0.10)),
-            (6.9, 9, 60, (0.62, 0.68, 0.62)),
-            (9, 11, 60, (0.62, 0.68, 0.64)),
-            (11, 13.4, 58, (0.64, 0.60, 0.48)),
-            (13.4, 15, 58, (0.46, 0.38, 0.30), S_),
-            (
-                15,
-                18.0,
-                63,
-                (0.28, 0.22, 0.06),
-                {"slur": True, "port": 0.12, "rel": 0.6},
-            ),
-        ),
-    )
-    phrase(
-        "S",
-        "viola",
-        3,
-        seq(
-            6,
-            (2, 3, 65, (0.30, 0.52, 0.66), {"att": 0.16}),
-            (3, 7, 70, (0.70, 0.88, 0.72), P_(0.13)),
-            (7, 9, 72, (0.74, 0.82, 0.74), P_(0.10)),
-            (9, 11, 72, (0.72, 0.76, 0.70)),
-            (11, 13.4, 70, (0.70, 0.64, 0.52), P_(0.10)),
-            (13.4, 15, 68, (0.48, 0.40, 0.30), S_),
-            (15, 17.6, 67, (0.28, 0.22, 0.05), {"slur": True, "rel": 0.7}),
-        ),
-    )
-    # line 7: the one cello
-    phrase(
-        "B",
-        "cello",
-        1,
-        seq(
-            7,
-            (3, 4.5, 48, (0.22, 0.30, 0.32), dict(att=0.2, **SOLO)),
-            (4.5, 6, 44, (0.32, 0.38, 0.34), {"slur": True, "port": 0.08}),
-            (6, 8, 43, (0.34, 0.34, 0.30), {"slur": True, "port": 0.10}),
-            (8, 10.25, 41, (0.30, 0.32, 0.28), S_),
-            (
-                10.25,
-                12.25,
-                46,
-                (0.28, 0.34, 0.30),
-                {"slur": True, "port": 0.05, "vib": 24},
-            ),
-            (12.25, 17.6, 39, (0.30, 0.26, 0.05), {"att": 0.16, "rel": 1.2, "vib": 20}),
-        ),
-    )
-    # interlude: a hush of strings under the whistle
-    I = IT
-    phrase(
-        "B",
-        "cello",
-        1,
-        [
-            (I["g"], I["b"], 44, (0.12, 0.22, 0.20), {"att": 0.4}),
-            (I["b"], I["f2"], 43, (0.20, 0.22, 0.20), S_),
-            (I["f2"], I["c2"], 41, (0.20, 0.24, 0.20), S_),
-            (I["c2"], I["eb"], 46, (0.20, 0.24, 0.20), P_()),
-            (
-                I["eb"],
-                section("interlude", 15.6188594),
-                39,
-                (0.20, 0.18, 0.03),
-                {"slur": True, "rel": 0.8},
-            ),
-        ],
-    )
-    phrase(
-        "T",
-        "cello",
-        1,
-        [
-            (I["g"], I["b"], 51, (0.10, 0.20, 0.18), {"att": 0.4}),
-            (I["b"], I["f2"], 51, (0.18, 0.20, 0.18)),
-            (I["f2"], I["c2"], 51, (0.18, 0.22, 0.18)),
-            (I["c2"], I["eb"], 53, (0.18, 0.22, 0.18), S_),
-            (
-                I["eb"],
-                section("interlude", 15.4240542),
-                55,
-                (0.18, 0.16, 0.03),
-                {"slur": True, "rel": 0.8},
-            ),
-        ],
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        [
-            (I["g"], I["b"], 60, (0.08, 0.18, 0.16), {"att": 0.45}),
-            (I["b"], I["f2"], 58, (0.16, 0.18, 0.16), S_),
-            (I["f2"], I["c2"], 56, (0.16, 0.20, 0.16), S_),
-            (I["c2"], I["eb"], 56, (0.16, 0.20, 0.16)),
-            (
-                I["eb"],
-                section("interlude", 15.229249),
-                58,
-                (0.16, 0.14, 0.03),
-                {"slur": True, "rel": 0.8},
-            ),
-        ],
-    )
-    # line 9: the cello only for the smile
-    phrase(
-        "B",
-        "cello",
-        1,
-        seq(
-            9,
-            (11, 15.2, 49, (0.05, 0.24, 0.20), {"att": 0.5}),
-            (15.2, 18.2, 46, (0.18, 0.16, 0.05), {"slur": True, "rel": 0.7}),
-        ),
-    )
-    # line 11: chorale for a prayer
-    CH = (0.16, 0.26, 0.22)
-    phrase(
-        "B",
-        "cello",
-        2,
-        seq(
-            11,
-            (3, 7, 51, (0.06, 0.24, 0.22), {"att": 0.5}),
-            (7, 9, 44, CH, {"att": 0.12}),
-            (9, 11, 46, CH, S_),
-            (11, 13, 39, (0.22, 0.26, 0.22)),
-            (13, 15, 44, CH),
-            (15, 18.2, 39, (0.18, 0.16, 0.04), {"slur": True, "rel": 0.8}),
-        ),
-    )
-    phrase(
-        "T",
-        "cello",
-        1,
-        seq(
-            11,
-            (3, 7, 58, (0.06, 0.22, 0.20), {"att": 0.5, "vib": 14}),
-            (7, 9, 51, CH),
-            (9, 11, 53, CH, S_),
-            (11, 13, 55, CH, S_),
-            (13, 15, 56, CH),
-            (15, 18.0, 55, (0.18, 0.14, 0.04), {"slur": True, "rel": 0.8}),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        seq(
-            11,
-            (3, 7, 63, (0.05, 0.20, 0.18), {"att": 0.5, "vib": 12}),
-            (7, 9, 60, CH, S_),
-            (9, 10, 63, CH, S_),
-            (10, 11, 62, CH, S_),
-            (11, 15, 63, CH, S_),
-            (15, 17.8, 63, (0.16, 0.12, 0.03), {"slur": True, "rel": 0.8}),
-        ),
-    )
-    # line 12: low and glowing
-    phrase(
-        "B",
-        "cello",
-        1,
-        seq(
-            12,
-            (1.2, 7, 36, (0.06, 0.24, 0.22), {"att": 0.9, "vib": 10}),
-            (7, 11, 44, (0.26, 0.32, 0.28), P_(0.05)),
-            (11, 15, 43, (0.28, 0.34, 0.28), S_),
-            (15, 18.9, 50, (0.26, 0.30, 0.34), {"vib": 14}),
-        ),
-    )
-    phrase(
-        "T",
-        "cello",
-        2,
-        seq(
-            12,
-            (1.6, 7, 48, (0.05, 0.28, 0.26), {"att": 0.9, "vib": 14}),
-            (7, 11, 48, (0.26, 0.30, 0.26)),
-            (11, 15, 51, (0.26, 0.32, 0.26), S_),
-            (15, 18.9, 53, (0.26, 0.28, 0.32), S_),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        seq(
-            12,
-            (2.4, 5, 46, (0.05, 0.20, 0.24), {"att": 0.8, "vib": 10}),
-            (5, 7, 51, (0.24, 0.24, 0.22), S_),
-            (7, 11, 51, (0.22, 0.28, 0.24)),
-            (11, 15, 55, (0.24, 0.30, 0.24), S_),
-            (15, 18.9, 58, (0.24, 0.26, 0.32), S_),
-        ),
-    )
-    phrase(
-        "S",
-        "viola",
-        2,
-        seq(
-            12,
-            (3, 7, 55, (0.06, 0.24, 0.24), {"att": 0.8, "vib": 12}),
-            (7, 11, 55, (0.22, 0.26, 0.22)),
-            (11, 15, 58, (0.24, 0.30, 0.24), S_),
-            (15, 18.9, 62, (0.22, 0.26, 0.32), {"slur": True}),
-        ),
-    )
-    # line 13: warmth rising, voice by voice
-    phrase(
-        "B",
-        "cello",
-        2,
-        seq(
-            13,
-            (3, 7, 44, (0.36, 0.44, 0.40)),
-            (7, 9, 43, (0.38, 0.42, 0.40), S_),
-            (9, 11, 48, (0.40, 0.46, 0.42), S_),
-            (11, 15, 41, (0.44, 0.52, 0.48), {"att": 0.12}),
-            (15, 19, 46, (0.46, 0.56, 0.70), S_),
-        ),
-    )
-    phrase(
-        "T",
-        "cello",
-        2,
-        seq(
-            13,
-            (3, 7, 51, (0.34, 0.42, 0.38)),
-            (7, 9, 50, (0.36, 0.40, 0.38), S_),
-            (9, 11, 51, (0.38, 0.44, 0.40), S_),
-            (11, 15, 56, (0.42, 0.50, 0.46), P_()),
-            (15, 17, 53, (0.44, 0.50, 0.52), S_),
-            (17, 19, 56, (0.52, 0.60, 0.68), S_),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        seq(
-            13,
-            (3, 7, 60, (0.32, 0.42, 0.38)),
-            (7, 9, 58, (0.36, 0.40, 0.38), S_),
-            (9, 11, 63, (0.38, 0.44, 0.42), P_()),
-            (11, 15, 63, (0.42, 0.50, 0.46)),
-            (15, 17, 60, (0.44, 0.50, 0.52), S_),
-            (17, 19, 62, (0.52, 0.60, 0.68), S_),
-        ),
-    )
-    phrase(
-        "S",
-        "viola",
-        2,
-        seq(
-            13,
-            (7, 9, 65, (0.14, 0.32, 0.36), {"att": 0.35}),
-            (9, 11, 67, (0.38, 0.44, 0.44), S_),
-            (11, 13, 68, (0.46, 0.54, 0.52), S_),
-            (13, 15, 67, (0.50, 0.50, 0.46), S_),
-            (15, 17, 65, (0.46, 0.50, 0.54), S_),
-            (17, 19, 68, (0.54, 0.64, 0.72), P_(0.10)),
-        ),
-    )
-    # line 14: second climax. top line Bb - Db - C - Eb (held over the 6-4) - C - Bb
-    phrase(
-        "B",
-        "cello",
-        2,
-        seq(
-            14,
-            (3, 5, 39, (0.80, 0.92, 0.80), {"att": 0.10}),
-            (5, 7, 49, (0.76, 0.80, 0.76)),
-            (7, 9, 48, (0.74, 0.78, 0.74), S_),
-            (9, 11, 45, (0.74, 0.80, 0.78), S_),
-            (11, 13.4, 46, (0.78, 0.74, 0.60)),
-            (13.4, 15, 46, (0.56, 0.48, 0.38), S_),
-            (15, 18.4, 48, (0.38, 0.30, 0.12), {"slur": True, "rel": 0.6}),
-        ),
-    )
-    phrase(
-        "T",
-        "cello",
-        2,
-        seq(
-            14,
-            (3, 7, 58, (0.74, 0.86, 0.74), {"att": 0.10}),
-            (7, 9, 56, (0.70, 0.74, 0.70), S_),
-            (9, 11, 54, (0.70, 0.76, 0.74), S_),
-            (11, 13.4, 55, (0.74, 0.70, 0.56)),
-            (13.4, 15, 56, (0.54, 0.46, 0.36), S_),
-            (15, 18.2, 55, (0.34, 0.28, 0.10), {"slur": True, "rel": 0.6}),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        seq(
-            14,
-            (3, 7, 63, (0.74, 0.88, 0.74), P_(0.10)),
-            (7, 9, 60, (0.70, 0.74, 0.70)),
-            (9, 11, 60, (0.70, 0.76, 0.74)),
-            (11, 13.4, 58, (0.74, 0.68, 0.54)),
-            (13.4, 15, 58, (0.52, 0.44, 0.34), S_),
-            (
-                15,
-                18.0,
-                63,
-                (0.32, 0.26, 0.08),
-                {"slur": True, "port": 0.12, "rel": 0.6},
-            ),
-        ),
-    )
-    phrase(
-        "S",
-        "viola",
-        3,
-        seq(
-            14,
-            (3, 5, 70, (0.76, 0.88, 0.80), P_(0.13)),
-            (5, 7, 73, (0.80, 0.86, 0.80), P_(0.10)),
-            (7, 9, 72, (0.76, 0.80, 0.78), S_),
-            (9, 13.4, 75, (0.84, 0.94, 0.74), P_(0.14)),
-            (13.4, 15, 72, (0.62, 0.50, 0.38), {"slur": True, "port": 0.06}),
-            (15, 17.8, 70, (0.34, 0.26, 0.06), {"slur": True, "rel": 0.8}),
-        ),
-    )
-    # line 15: dissolving
-    phrase(
-        "B",
-        "cello",
-        1,
-        seq(
-            15,
-            (3, 6, 44, (0.22, 0.30, 0.26), {"att": 0.3}),
-            (6, 8.25, 43, (0.26, 0.28, 0.26), S_),
-            (8.25, 10, 41, (0.26, 0.28, 0.24), S_),
-            (10, 12.25, 46, (0.24, 0.28, 0.24), P_()),
-            (12.25, 15, 39, (0.24, 0.22, 0.18), {"att": 0.2}),
-            (15, 20.6, 39, (0.18, 0.14, 0.02), {"slur": True, "rel": 1.4}),
-        ),
-    )
-    phrase(
-        "T",
-        "cello",
-        1,
-        seq(
-            15,
-            (3, 6, 51, (0.20, 0.28, 0.24), {"att": 0.3}),
-            (6, 8.25, 51, (0.22, 0.26, 0.22)),
-            (8.25, 10, 51, (0.22, 0.26, 0.22), S_),
-            (10, 12.25, 53, (0.22, 0.26, 0.22), S_),
-            (12.25, 14.9, 55, (0.20, 0.20, 0.16), S_),
-            (14.9, 17.2, 56, (0.16, 0.16, 0.14), S_),
-            (17.2, 18.6, 56, (0.14, 0.12, 0.10)),
-            (18.6, 20.4, 55, (0.10, 0.08, 0.02), {"slur": True, "rel": 0.9}),
-        ),
-    )
-    phrase(
-        "A",
-        "viola",
-        2,
-        seq(
-            15,
-            (3, 6, 60, (0.18, 0.26, 0.22), {"att": 0.3}),
-            (6, 8.25, 58, (0.20, 0.24, 0.20), S_),
-            (8.25, 11.25, 56, (0.20, 0.22, 0.20), S_),
-            (11.25, 12.25, 56, (0.20, 0.20, 0.18)),
-            (12.25, 14.9, 58, (0.18, 0.18, 0.14), S_),
-            (14.9, 17.2, 60, (0.14, 0.15, 0.13), S_),
-            (17.2, 18.6, 59, (0.13, 0.12, 0.10), S_),
-            (18.6, 20.2, 58, (0.09, 0.07, 0.02), {"slur": True, "rel": 0.9}),
-        ),
-    )
-
-    # =================================================================== WHISTLE
-    whistle = []
-
-    def wn(t, d, m, b, **k):
-        """One whistle note: time, duration, MIDI pitch and breath, plus options."""
-        return dict(t=t, d=d, m=m, b=b, **k)
-
-    whistle.append(
-        [
-            wn(I["d"], I["e"] - I["d"], 62, (0.40, 0.58, 0.58), slide=-70, st=0.16),
-            wn(I["e"], I["f"] - I["e"], 63, (0.58, 0.60, 0.60), tongue=False),
-            wn(I["f"], I["g"] - I["f"], 65, (0.60, 0.64, 0.66), tongue=False),
-            wn(
-                I["g"],
-                I["c"] - I["g"],
-                67,
-                (0.66, 0.80, 0.74),
-                tongue=False,
-                slide=-130,
-                st=0.15,
-            ),
-            wn(I["c"], I["b"] - I["c"], 72, (0.78, 0.90, 0.82), tongue=False, cut=2),
-            wn(I["b"], I["g2"] - I["b"], 70, (0.78, 0.80, 0.74), tongue=False),
-            wn(
-                I["g2"],
-                I["f2"] - I["g2"] - 0.05,
-                67,
-                (0.70, 0.70, 0.60),
-                tongue=False,
-                rel=0.07,
-            ),
-            wn(I["f2"], I["e2"] - I["f2"], 65, (0.58, 0.74, 0.66), cut=2),
-            wn(I["e2"], I["c2"] - I["e2"], 63, (0.60, 0.60, 0.56), tongue=False),
-            wn(
-                I["c2"],
-                I["d2"] - I["c2"],
-                60,
-                (0.50, 0.58, 0.54),
-                tongue=False,
-                slide=-60,
-            ),
-            wn(I["d2"], I["eb"] - I["d2"], 62, (0.54, 0.60, 0.56), tongue=False, cut=3),
-            wn(
-                I["eb"],
-                round(section("interlude", 15.1123659) - I["eb"], 4),
-                63,
-                (0.56, 0.62, 0.22),
-                tongue=False,
-                slide=-90,
-                st=0.18,
-                rel=0.40,
-            ),
-        ]
-    )
-    # Last note: the fifth, left open over the harp's final low Eb.
-    call, answer, release = (section("outro", e) for e in (13.575, 14.7633333, 19.2675))
-    whistle.append(
-        [
-            wn(
-                call,
-                round(answer - call, 4),
-                72,
-                (0.30, 0.42, 0.42),
-                slide=-120,
-                st=0.2,
-            ),
-            wn(
-                answer,
-                round(release - answer, 4),
-                70,
-                (0.42, 0.52, 0.10),
-                tongue=False,
-                slide=0,
-                rel=1.1,
-            ),
-        ]
-    )
-
-    # =================================================================== OTHER
-    def drone(start, end, peak, seed, line, shape):
-        """Resolve the drone's envelope marks into offsets from its entry."""
-        return {
-            "t0": start,
-            "t1": end,
-            "peak": peak,
-            "seed": seed,
-            "shape": ((0, 0),)
-            + tuple((round(at_beat(line, e) - start, 4), gain) for e, gain in shape),
-        }
-
-    drones = [
-        drone(
-            at_beat(0, 1.6727273),
-            at_beat(2, 0.1372549),
-            1.0,
-            3,
-            0,
-            (
-                (7.52, 0.55),
-                (11.2, 1.0),
-                (15.34, 0.75),
-                (20.34, 0.85),
-                (24.48, 0.5),
-                (31.22, 0),
-            ),
-        ),
-        drone(
-            section("interlude", 13.4760023),
-            at_beat(9, 5.1568627),
-            0.7,
-            8,
-            8,
-            ((2.3090909, 0.7), (6.9901961, 0.8), (12.627451, 0.6), (20.7058824, 0)),
-        ),
-    ]
-    # footfalls under line 12: quarter notes, the weight alternating, coming nearer until "above me", one last step as she sings "me"
-    feet = []
-    for k, e in enumerate((3, 5, 7, 9, 11, 13, 15)):
-        feet.append(
-            (
-                T(12, e) + (-0.004, 0.012)[k % 2],
-                (0.45, 0.55, 0.80, 0.70, 1.0, 0.82, 0.60)[k]
-                * (1.0 if k % 2 == 0 else 0.84),
-            )
-        )
-    return Arrangement(sc["total"], sc["lines"], harp, strings, whistle, drones, feet)
+    return band
