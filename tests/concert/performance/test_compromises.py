@@ -91,13 +91,35 @@ def test_permission_precedence(
     written["lines"][0]["syl"][0]["word_settings"] = {"permissions": {rule: word_state}}
     accent = {"permissions": {rule: accent_state}} if accent_state else None
     trace = []
+    diagnostics = {}
     segments = perform.segments(
-        written, accent=accent, shapes=prior_shapes("female"), reductions=trace
+        written,
+        accent=accent,
+        shapes=prior_shapes("female"),
+        reductions=trace,
+        diagnostics=diagnostics,
     )
     assert any(segment["ph"] == "D" for segment in segments) == (governing is None)
     decisions = [row["permission"] for row in trace if row["rule"] == rule]
     if governing is None:
         assert decisions == []
+        (remedy,) = diagnostics[0][0]["remedies"]
+        expected_source = (
+            "accent"
+            if accent_state
+            else "singer"
+            if singer_state
+            else "performance word"
+        )
+        assert remedy.pop("what")
+        assert remedy == {
+            "rule": rule,
+            "syl": 0,
+            "cost": 4,
+            "source": expected_source,
+            "remaining_deficits": {},
+            "requires_consent": True,
+        }
     else:
         source, setting = governing
         assert decisions == [{"source": source, "setting": setting}]

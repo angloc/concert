@@ -62,7 +62,9 @@ The default audio production is [Danny Boy](songs/danny-boy/production.json). Se
 
 [Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`.
 
-The audio build plans vocal compromises before synthesis and records its choices in `build/reductions.json`. To inspect every syllable before rendering, run `uv run concert-perform --fit`, then `uv run concert-feasibility build` for `build/feasibility.json`. See the [report fields and calibration](docs/knowledge/performance/feasibility.md#plan-measurements).
+The audio build plans vocal compromises and checks the whole vocal plan before synthesis. It records its choices in `build/reductions.json` and writes unresolved syllables and ranked remedies to `build/plan-check.json`. The build warns and continues by default. Use `make audio STRICT_PREFLIGHT=1` to stop on unresolved shortfalls.
+
+To check a production without synthesising it, run `uv run concert-perform --fit` with optional `--production PATH` and `--strict`. After a successful plan, `uv run concert-feasibility build` writes the measurements for every syllable to `build/feasibility.json`. See the [report fields](docs/knowledge/performance/feasibility.md#shortfall).
 
 To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Add `--strict` to fail on score errors.
 

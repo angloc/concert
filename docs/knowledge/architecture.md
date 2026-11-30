@@ -46,8 +46,8 @@ sequenceDiagram
   participant B as concert-band
   participant X as concert-mix + concert-flac
   participant T as concert-timeline + concert-page
-  M->>P: check and perform the selected audio production
-  P-->>M: score.json, perf.json, production-timeline.json
+  M->>P: check the score, plan the performance, and run preflight
+  P-->>M: plan-check.json and, if accepted, score.json, perf.json, production-timeline.json
   M->>V: render every line with personas
   V-->>M: build/voice.wav
   M->>B: render the band in the song's key
@@ -92,7 +92,7 @@ Hides the song-neutral language rules: turning lexicon words into sung syllables
 
 ### Performance
 
-Hides the score and how a human performs it. `score` resolves the declared score, pronunciation and phrase settings onto one tempo map. `perform` (`concert-perform`) turns the score into a performance: glides, scoops, late and varied vibrato, breaths, rubato, and vocal compromises selected using the cast singer’s fitted shapes and the accent, singer and performance [permissions](performance/feasibility.md#permission-layers). Interface: `build/reductions.json` for the selected compromises, `build/score.json`, `build/perf.json` (control tracks at 200 Hz, phoneme segments, breaths) and `build/production-timeline.json` for shared cues. Code: [src/concert/performance/](../../src/concert/performance/). Not yet built: a rule layer that derives the performance from the score through weighted rules, mood presets and overrides ([decision 0019](../decisions/0019-performance-rules.md)).
+Hides the score and how a human performs it. `score` resolves the declared score, pronunciation and phrase settings onto one tempo map. `perform` (`concert-perform`) turns the score into a performance: glides, scoops, late and varied vibrato, breaths, rubato, and vocal compromises selected using the cast singer’s fitted shapes and the accent, singer and performance [permissions](performance/feasibility.md#permission-layers). The [preflight check](performance/feasibility.md#shortfall) measures the completed plan before synthesis. Interface: `build/plan-check.json` for unresolved shortfalls and remedies, `build/reductions.json` for the selected compromises, `build/score.json`, `build/perf.json` (control tracks at 200 Hz, phoneme segments, breaths) and `build/production-timeline.json` for shared cues. Code: [src/concert/performance/](../../src/concert/performance/). Not yet built: a rule layer that derives the performance from the score through weighted rules, mood presets and overrides ([decision 0019](../decisions/0019-performance-rules.md)).
 
 ### Voice
 
@@ -116,7 +116,7 @@ Hides how the film and song become one self-contained page with nothing fetched.
 
 ### Review and capture tools
 
-- `concert-preflight <build dir>` ([src/concert/review/](../../src/concert/review/)): a read-only review of a render against the voice's physical limits (pitch against F1, harmonic spacing, presence, level over the band, consonant energy) per vowel nucleus. Writes no audio; writes its rows to `preflight_rows.json` in the build directory. Preflight before synthesis is planned.
+- `concert-preflight <build dir>` ([src/concert/review/](../../src/concert/review/)): a read-only review of a render against the voice's physical limits (pitch against F1, harmonic spacing, presence, level over the band, consonant energy) per vowel nucleus. Writes no audio; writes its rows to `preflight_rows.json` in the build directory.
 - `concert-feasibility <build dir>` ([src/concert/performance/](../../src/concert/performance/)) reads the vocal plan and fitted shapes, samples the model's gestures and writes one row of measurements per syllable to `feasibility.json`. See [performance feasibility](performance/feasibility.md).
 - Capture ([src/concert/capture/](../../src/concert/capture/)) hides how the film is drawn in a headless browser: `film/dev.html` open in Chromium through Playwright at 1920×1080, with SwiftShader where there is no GPU.
   - `concert-shot` draws chosen times (`--at`, `--strip`) or test sheets (`--fn`, `--k`) as one captioned contact sheet, JPEG or PNG.

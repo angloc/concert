@@ -1,17 +1,5 @@
 # Project plan
 
-## I9: Preflight plan check
-Benefit: before a render, the user sees each unresolved shortfall and the remedies ranked by the search policy.
-Deliver:
-- Run the solver over the whole song. Report each shortfall’s place, size, attempted compromises, reason for the outcome and remedies ranked under the search policy. Identify remedies that require consent.
-- Warn by default; a strict mode that refuses.
-Docs: none
-Publishes: none
-Acceptance:
-- A deliberately infeasible test score reports a shortfall and a remedy in both modes. Strict mode exits with failure.
-- The Danny Boy build passes preflight, or its warnings are accepted by the owner.
-Read first: [performance feasibility](docs/knowledge/performance/feasibility.md), [decision 0004](docs/decisions/0004-shortfall-default.md), [decision 0005](docs/decisions/0005-plan-check-listen.md)
-
 ## I16: Performance rules
 Benefit: a performance comes from a few rule weights and the score's own marks, so a new song sounds performed without hand-tuned tables.
 Deliver:

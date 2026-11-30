@@ -16,4 +16,4 @@ By default preflight warns, reports the shortfall with remedies cheapest first, 
 
 ## Consequences
 
-Encapsulated by preflight's plan check (not yet built).
+Encapsulated by the [preflight plan check](../knowledge/performance/feasibility.md#shortfall).

@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from shutil import copytree
 
 import pytest
 
@@ -188,12 +189,13 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shape
     out = tmp_path / "out"
     plan_shapes(out, "baritone")
 
-    perform.main(["--production", str(production), "--out", str(out)])
+    perform.main(["--production", str(production), "--out", str(out), "--strict"])
 
     score = json.loads((out / "score.json").read_text())
     timing = json.loads((out / "production-timeline.json").read_text())
     first, second = score["lines"][0]["syl"]
     assert json.loads((out / "reductions.json").read_text()) == []
+    assert json.loads((out / "plan-check.json").read_text()) == []
     assert score["singer"] == "baritone"
     assert score["transpose"] == -2
     assert first["notes"][0]["midi"] == 60
@@ -207,5 +209,44 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shape
         "perf.json",
         "production-timeline.json",
         "reductions.json",
+        "plan-check.json",
         "baritone",
     }
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_preflight_reports_infeasible_score(tmp_path, plan_shapes, strict):
+    production = tmp_path / "songs" / "row-home" / "production.json"
+    copytree(Path(ROOT, "songs", "row-home"), production.parent)
+    copytree(Path(ROOT, "accents", "irish"), tmp_path / "accents" / "irish")
+    score = production.with_name("score.abc")
+    score.write_text(score.read_text().replace("1/4=90", "1/4=1200"))
+    out = tmp_path / "out"
+    plan_shapes(out, "baritone")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from concert.performance.perform import main; main()",
+            "--production",
+            str(production),
+            "--out",
+            str(out),
+            *(["--strict"] if strict else []),
+        ],
+        cwd=tmp_path,
+        env=dict(os.environ, BIDE_LEGATO="{}"),
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == int(strict), result.stderr
+    assert "Preflight" in result.stderr
+    assert "change-timing" in result.stderr
+    shortfalls = json.loads((out / "plan-check.json").read_text())
+    assert {row["line"] for row in shortfalls} == {0, 1}
+    assert any(row["attempts"] for row in shortfalls)
+    assert all(row["deficits"] and row["reason"] for row in shortfalls)
+    assert all(row["remedies"][-1]["requires_consent"] for row in shortfalls)
+    assert (out / "perf.json").exists() is not strict
