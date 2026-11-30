@@ -44,3 +44,21 @@ def test_internal_breath_breaks_the_sustained_vowel():
 
     # Inhalation may be audible. The sustained vowel should still drop away.
     assert rms(middle - 0.02) < 0.10 * rms(breath["t0"] - 0.32)
+
+
+def test_breath_initial_frication_builds_before_sustaining_f():
+    perf, trace, _, _ = render(1)
+    onset = next(g for g in perf["segs"] if g["line"] == 1 and g["ph"] == "F")
+
+    def mean_friction(begin, end):
+        frames = [
+            fr
+            for t, fr in zip(trace["times"], trace["info"]["fr"])
+            if onset["t0"] + begin <= t < onset["t0"] + end
+        ]
+        return sum(frames) / len(frames)
+
+    early = mean_friction(-0.008, 0.008)
+    sustained = mean_friction(0.034, 0.050)
+    assert 0 < early < 0.25 * sustained
+    assert sustained > 0.1

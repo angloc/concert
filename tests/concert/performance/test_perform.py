@@ -250,3 +250,19 @@ def test_preflight_reports_infeasible_score(tmp_path, plan_shapes, strict):
     assert all(row["deficits"] and row["reason"] for row in shortfalls)
     assert all(row["remedies"][-1]["requires_consent"] for row in shortfalls)
     assert (out / "perf.json").exists() is not strict
+
+
+def test_danny_boy_uses_the_full_vowel_in_and_down(tmp_path, plan_shapes):
+    from concert.performance import perform
+
+    plan_shapes(tmp_path, "female")
+    perform.main(["--out", str(tmp_path)])
+    perf = json.loads((tmp_path / "perf.json").read_text())
+    assert (
+        next(
+            g["ph"]
+            for g in perf["segs"]
+            if g["line"] == 1 and g["syl"] == 4 and g["role"] == "nuc"
+        )
+        == "AE"
+    )

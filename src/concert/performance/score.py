@@ -5,6 +5,7 @@ from itertools import pairwise
 
 from concert.diction import lexicon, singer
 from concert.performance.production import Production
+from concert.performance.rules import RuleSet
 from concert.score.model import Note, Part, Position
 from concert.tempo import TempoMap
 
@@ -65,7 +66,12 @@ def _set_phones(
     return display
 
 
-def build(*, bpm: float | None = None, production: Production | None = None) -> dict:
+def build(
+    *,
+    bpm: float | None = None,
+    production: Production | None = None,
+    rule_scales: dict[str, float] | None = None,
+) -> dict:
     """Resolve the production's score, lyrics and interpretation against one clock."""
     production = production or Production.load()
     written = production.score
@@ -119,20 +125,29 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
         else:
             advance(length, duration)
 
-    def written_at(note: Note) -> float:
-        p = note.position
+    def written_at(p: Position) -> float:
         return float(written_positions[p.bar, p.suffix] + p.beat * 2)
 
+    rules = (
+        RuleSet(perf, part, written.chord_line, written_at, rule_scales or {})
+        if "rules" in perf
+        else None
+    )
+    remaining = 0
     first_bars = {}
     for i, phrase in enumerate(phrases):
         start = phrase["start"]
         if start in instrumental:
             add_section(instrumental[start])
         verse = phrase["verse"]
-        tempo = phrase["tempo"]
+        tempo = phrase.get("tempo", {})
         line_positions.append(position)
         entries = syllables[indices[i] : indices[i + 1]]
-        origin = written_at(entries[0][0])
+        interpretation = rules.phrase(phrase, entries) if rules else None
+        rest_stretch = tempo.get("rest_stretch", 1)
+        if interpretation:
+            remaining += interpretation.overrides
+        origin = written_at(entries[0][0].position)
         first_bars.setdefault(verse, entries[0][0].position.bar)
         pieces = [syl for _, syl in entries]
         text = _set_phones(pieces, lex, accent)
@@ -145,12 +160,15 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
             ):
                 syllable["word_settings"] = settings
             syllable["interpretation"] = phrase.get("syllables", {}).get(anchor, {})
-            relative = written_at(written_note) - origin
+            relative = written_at(written_note.position) - origin
             if relative > elapsed:
                 rest = relative - elapsed
-                advance(rest, rest * eighth * tempo.get("rest_stretch", 1))
+                advance(rest, rest * eighth * rest_stretch)
                 elapsed = relative
-            if elapsed < tempo["pickup"]:
+            if interpretation:
+                stretch = interpretation.stretches[j]
+                syllable["melodic_charge"] = interpretation.charge[j]
+            elif elapsed < tempo["pickup"]:
                 stretch = tempo["pickup_stretch"]
             elif j == len(entries) - 1:
                 stretch = tempo["final_stretch"]
@@ -176,15 +194,18 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
                 f"Word settings in phrase {start} must start a word: {anchors}"
             )
         spellings = phrase.get("display_spellings", {})
+        arc = interpretation.arc if interpretation else phrase["arc"]
+        colour = interpretation.colour if interpretation else phrase["colour"]
         lines.append(
             {
                 "i": i,
                 "verse": verse,
                 "text": " ".join(spellings.get(word, word) for word in text),
                 "mood": phrase["mood"],
-                "color": phrase["colour"],
-                "dyn": phrase["dynamics"],
-                "arc": phrase["arc"],
+                "color": colour,
+                "dyn": phrase.get("dynamics", arc[:3]),
+                "arc": arc,
+                **({"high_loud": interpretation.high_loud} if interpretation else {}),
                 "t0": line_positions[-1],
                 "t1": position,
                 "syl": pieces,
@@ -204,9 +225,10 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
             }
         )
         if i + 1 < len(phrases) and phrases[i + 1]["start"] not in instrumental:
-            rest = written_at(syllables[indices[i + 1]][0]) - origin - elapsed
+            next_start = written_at(syllables[indices[i + 1]][0].position)
+            rest = next_start - origin - elapsed
             if rest:
-                advance(rest, rest * eighth * tempo.get("rest_stretch", 1))
+                advance(rest, rest * eighth * rest_stretch)
     if None in instrumental:
         add_section(instrumental[None])
 
@@ -230,7 +252,14 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
             syllable["d"] = round(sum(note["d"] for note in syllable["notes"]), 4)
     for bar in bars:
         bar["t"] = clock.at(bar["t"])
+    report = {}
+    if rules:
+        report["remaining"] = remaining
+        if baseline := perf["rules"].get("baseline"):
+            report["baseline"] = baseline
+            report["replaced"] = baseline["overrides"] - remaining
     return {
+        **({"rule_report": report} if rules else {}),
         "title": written.title,
         "bpm": bpm,
         "singer": production.audio["singer"],

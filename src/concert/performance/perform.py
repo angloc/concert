@@ -401,6 +401,7 @@ def tracks(sc, segs):
                         "syl": si,
                         "mel": k > 0,
                         "word": s["word"],
+                        "charge": s.get("melodic_charge", 0),
                         "interpretation": s["interpretation"],
                     }
                 )
@@ -430,6 +431,7 @@ def tracks(sc, segs):
         ten0, bre0 = sc["colour"][
             LEGATO.get("color") or L["color"]
         ]  # "color": diagnostic override for every line
+        high_loud = L.get("high_loud", 0.18)
         i0, i1 = int(t0 * CR), min(n - 1, int(t1 * CR))
         for i in range(i0, i1 + 1):
             t = i / CR
@@ -501,7 +503,8 @@ def tracks(sc, segs):
                 else (A[1] + (A[2] - A[1]) * sstep((u - pk) / (1 - pk)))
             )
             lev = -13.5 * (1 - dy)
-            lev += 0.18 * (nt["m"] - 57)
+            lev += high_loud * (nt["m"] - 57)
+            lev += nt["charge"]
             x = (t - nt["t"]) / max(0.1, nt["dur"])
             if nt["dur"] > 0.8:
                 pos = L.get("swell_peak", 0.45)
@@ -632,7 +635,9 @@ def production_timeline(sc: dict, segs: list[dict], cues: dict) -> dict:
     }
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(
+    argv: list[str] | None = None, *, rule_scales: dict[str, float] | None = None
+) -> None:
     """Check and perform a production, writing its audio controls and shared timeline."""
     from concert.performance.feasibility import measure, report_shortfalls
 
@@ -652,7 +657,7 @@ def main(argv: list[str] | None = None) -> None:
         print(diagnostic, file=sys.stderr)
     if any(diagnostic.severity == "error" for diagnostic in diagnostics):
         parser.exit(1, "The production score has errors.\n")
-    sc0 = score.build(production=selected)
+    sc0 = score.build(production=selected, rule_scales=rule_scales)
     sc0["production"] = str(args.production.resolve())
     build = args.out
     table = build / sc0["singer"] / "shapes.json"
@@ -691,6 +696,17 @@ def main(argv: list[str] | None = None) -> None:
         )
     )
     (build / "reductions.json").write_text(json.dumps(reductions, indent=2) + "\n")
+    if report := sc0.get("rule_report"):
+        if "baseline" in report:
+            print(
+                f"Performance rules replaced {report['replaced']} of "
+                f"{report['baseline']['overrides']} comparable overrides "
+                f"({report['remaining']} remain)."
+            )
+        else:
+            print(
+                f"Performance rules: {report['remaining']} explicit phrase overrides."
+            )
     print(
         f"Performed {sc0['title']} ({sc0['total']:.2f} s, {len(segs)} phoneme segments)"
     )

@@ -1,23 +1,19 @@
 {
+  "rules": {},
   "colour": {"plain": [0.42, 0.32]},
+  "mood_presets": {"plain": {"colour": "plain"}},
   "phrases": [
     {
       "start": "2:0",
       "verse": 1,
       "mood": "plain",
-      "colour": "plain",
-      "dynamics": [0.5, 0.55, 0.6],
-      "arc": [0.4, 0.5, 0.4, 0.5, 0, 0],
-      "tempo": {"pickup": 0, "pickup_stretch": 1, "body_stretch": 1, "final_stretch": 1}
+      "tempo": {"final_stretch": 1}
     },
     {
       "start": "4:0",
       "verse": 2,
       "mood": "plain",
-      "colour": "plain",
-      "dynamics": [0.55, 0.50, 0.4],
-      "arc": [0.4, 0.5, 0.4, 0.5, 0, 0],
-      "tempo": {"pickup": 0, "pickup_stretch": 1, "body_stretch": 1, "final_stretch": 1}
+      "tempo": {"final_stretch": 1}
     }
   ],
   "instrumental_sections": [
