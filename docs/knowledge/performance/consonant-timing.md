@@ -10,7 +10,7 @@ People sing at speed by shrinking vowels while their consonants stay close to sp
 
 By default the plan does the opposite on short notes: it guarantees the vowel 42% of the syllable and squeezes codas to as little as 35% of their table length. The `cons` switch shrinks them further.
 
-The `keepcons` switch reverses this: consonants keep at least 70% of their table length, and the vowel absorbs the tempo down to a floor of 50 ms or 15% of the syllable. If `keepcons` proves itself it becomes the default timing, and consonant shrinkage below that floor becomes an explicit compromise with a cost ([compromise inventory](compromise-inventory.md)). With the model corrections in place, experiments G1 and G2 (with and without `keepcons`) were both intelligible at 1.75× and differed little; `keepcons` stays optional until the feasibility measures show where it matters.
+The `keepcons` switch reverses this: consonants keep at least 70% of their table length, and the vowel absorbs the tempo down to a floor of 50 ms or 15% of the syllable. `keepcons` stays optional. The [compromise inventory](compromise-inventory.md) includes shortening consonants below that floor. With the model corrections in place, the recorded 1.75× listening found both settings intelligible. The [plan comparison](listening-verdicts.md#plan-measurements-and-listening) shows the longer consonants substantially reduce open vowel time in short syllables.
 
 ## Rates
 

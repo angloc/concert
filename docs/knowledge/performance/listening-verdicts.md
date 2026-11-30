@@ -6,7 +6,7 @@ description: The owner's listening judgements on Danny Boy builds and experiment
 
 # Listening verdicts
 
-Feasibility thresholds and compromise costs are set from listening verdicts, not chosen once by eye. Each verdict is recorded with the plan measures for its line, so a threshold change can be checked against every earlier judgement. Recording the plan measures beside each verdict is not yet built.
+Listening verdicts supply evidence for feasibility thresholds and compromise costs. The comparisons below pair recorded judgements with the measurements that can be reconstructed.
 
 Build and experiment labels (E1, E2, G1, G2, V1, `dbfix`, `dboh`) name renders made during the experiments.
 
@@ -31,4 +31,39 @@ Build and experiment labels (E1, E2, G1, G2, V1, `dbfix`, `dboh`) name renders m
   - To reproduce B at that revision, run `uv run --locked concert-perform` and `uv run --locked concert-fit --singer female` in a clean build, then `BIDE_LEGATO='{"burstgain":1.0}' uv run --locked concert-sing --lines 12,13,14,15 --persona --out build/i5-b.wav`.
   - Keep the ghost lines and B as listening references for I6. The accepted full mix used none of the four optional corrections. The comparison clips carry their source revision and render commands.
 - In the follow-up with `burstgain` 1.0, delayed nasal preparation and suspended phonation during internal breaths, the owner heard an improvement in the V in “above” and “love”. The owner heard an abrupt transition before “until” and asked for a little more ghost vocal in the mix. The follow-up used the same female singer, fitted vowel table and ghost persona as B. Its timing left 240 ms after “peace” and its fully engaged ghost effect retained 90% of the direct vocal.
-- The owner accepted the full 1.0× female performance after shortening the gap after “peace” from 240 to 160 ms and lifting the direct ghost voice by a further 0.9 dB at full effect. The render uses the I5 defaults, the middle-aged, ageing and ghost personas, and the current per-singer vowel fit. To reproduce from the revision containing this verdict, run `make package` with the default settings. The accepted `build/mix.wav` SHA-256 is `e22d706b2cb2a66c861bce2ca353e79ab82e864a1045d8c4968654d51a48e375`. Use “above me”, “love me” and “peace until” in lines 12, 14 and 15 (score indices) for I6 validation.
+- The owner accepted the full 1.0× female performance after shortening the gap after “peace” from 240 to 160 ms and lifting the direct ghost voice by a further 0.9 dB at full effect. The render uses the I5 defaults, the middle-aged, ageing and ghost personas, and the current per-singer vowel fit. To reproduce from the revision containing this verdict, run `make package` with the default settings. The accepted `build/mix.wav` SHA-256 is `e22d706b2cb2a66c861bce2ca353e79ab82e864a1045d8c4968654d51a48e375`. The reserved passages for validation are “above me”, “love me” and “peace until” in lines 12, 14 and 15 (score indices).
+
+## Plan measurements and listening
+
+### Calibration on the fast lines
+
+The original fast renders have no recorded build commands. This comparison reconstructs their plans from Git revision `6e64cee`, dividing the notated eighth-note duration by 1.75 before running its planner. It samples that revision's gesture tracks with the [current measurements](feasibility.md#plan-measurements). The early variant disables `lipcon`, `burst`, `codaasp` and `place`. The corrected variant uses that revision's defaults. Line numbers in this table follow the one-based listening notes.
+
+| Line | Early listening | Minimum open time, early or corrected (ms) | Largest target error, early or corrected | Syllables below a consonant floor, early or corrected | Minimum open time with corrections and `keepcons` (ms) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Intelligible | 70 | 0.925 | 2 | 20 |
+| 2 | Intelligible | 58 | 0.791 | 4 | 8 |
+| 4 | Unintelligible | 70 | 0.473 | 2 | 20 |
+| 7 | Intelligible | 53 | 0.891 | 4 | 15 |
+| 12 | Unintelligible | 25 | 0.527 | 3 | 0 |
+| 13 | Unintelligible | 54 | 1.005 | 1 | 25 |
+
+A 50 ms floor falls between the shortest accepted early line (53 ms) and the early shortfall on “and” in line 12 (25 ms). Against early intelligibility it flags one of three failed lines, misses two and flags none of the three intelligible lines. It still flags line 12 with the model corrections, although that version was intelligible. The consonant and target probes each flag all six early lines, including all three intelligible lines. Both remain diagnostic probes. These reconstructions establish no threshold that separates acceptable from unacceptable takes.
+
+At 1.0× (E1), the reconstructed lines 4, 12 and 13 have minimum open times of 188, 134 and 182 ms. They have no consonant-floor flags. The target probe flags only the glide in “I” on line 13 (0.414). All three recorded lines were intelligible. The fast warm-colour variant (E2) produces the same measurements as the early fast plan. The original switches and input files for the separate line 4 clips and the earlier `dbfix` full build are insufficiently recorded to pair each judgement with a measured plan.
+
+On “moun-”, the separate `fit` comparison raises open time from 58 to 91 ms and reduces the glide error from 0.655 to 0.473. This agrees with the direction of the reported clipping repair without implying that 58 ms is always insufficient. Across the six listed lines, adding `keepcons` to the corrected plan reduces the number of syllables below a consonant floor from 16 to 1 and increases the number below 50 ms open time from 1 to 15. The listening records no improvement in intelligibility, so keep the option off by default.
+
+### Reserved passages at normal speed
+
+The B plan comes from `e6d8b64` with `burstgain` set to 1.0. The accepted plan comes from `cbe6132` with its defaults. Both were measured with their own gesture code and the same fitted female table, which is reproducible from the unchanged fitting inputs and algorithm. Values below are for the affected syllables. Line indices start at zero.
+
+| Passage | Measured syllable | B open time (ms) | Accepted open time (ms) | B / accepted target error | Relevant consonant duration / floor (ms) | Listening result |
+| --- | --- | ---: | ---: | --- | --- | --- |
+| “above me”, line 12 | “bove” | 679 | 679 | 0.004 / 0.004 | V 78.1 / 56.0 | V dropped out in B. Articulation improved in the follow-up. |
+| “love me”, line 14 | “love” | 687 | 687 | 0.016 / 0.016 | V 84.6 / 56.0 | V dropped out in B. Articulation improved in the follow-up. |
+| “peace until”, line 15 | “peace” | 468 | 548 | 0.042 / 0.032 | S 121.4 / 80.5 | B sounded like “pee-cee”. The accepted take also shortened the gap before “until” from 240 to 160 ms. |
+
+None of the three passages raises a flag in either plan. Against the audible B faults, that is three misses. Against the accepted take, it is zero false alarms. The V faults and the sound of “peace” belong with synthesis diagnostics. The gap is visible in the plan as the elapsed time from the end of the S to the beginning of “un-”, outside the within-syllable tests. The faint ghost voice is a mix fault, likewise outside their scope.
+
+I5 records approval of the final render. It records no minimum accuracy for predicting listening verdicts. The measurements distinguish concrete kinds of timing pressure and show the direction of the `fit` correction. The fast and held-out results do not support using the flags alone to decide whether a take will sound intelligible.

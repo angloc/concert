@@ -1,18 +1,5 @@
 # Project plan
 
-## I6: Feasibility measures
-Benefit: problems a listener would hear are predicted from the plan before anything is rendered.
-Deliver:
-- The per-syllable feasibility test over `build/perf.json`: open time, target attainment and consonant floors.
-- Plan measures recorded beside each listening verdict.
-- Calibration on one set of I5 listening examples and validation on reserved examples. Report misses and false alarms. Record synthesis and mix faults separately from timing shortfalls.
-Docs: none
-Publishes: none
-Acceptance:
-- The report relates syllable findings to the reserved line verdicts, describes the failures the check detects and evaluates the result against the minimum agreed after I5.
-- Whether `keepcons` becomes the default timing is decided from the measures.
-Read first: [performance feasibility](docs/knowledge/performance/feasibility.md), [consonant timing](docs/knowledge/performance/consonant-timing.md), [listening verdicts](docs/knowledge/performance/listening-verdicts.md)
-
 ## I7: Compromise inventory in data
 Benefit: every reduction the singer makes is chosen by cost and explained, instead of firing at fixed gates.
 Deliver:

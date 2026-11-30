@@ -62,6 +62,8 @@ The default audio production is [Danny Boy](songs/danny-boy/production.json). Se
 
 [Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`.
 
+To measure vocal timing before synthesis, run `uv run concert-perform`, `uv run concert-fit --casting build/score.json`, then `uv run concert-feasibility build`. The report is `build/feasibility.json`. See the [report fields and calibration](docs/knowledge/performance/feasibility.md#plan-measurements).
+
 To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Add `--strict` to fail on score errors.
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.

@@ -256,12 +256,13 @@ class Score:
         self.segs = segs
         self.sh = shapes
         # a final -ing is sung ON the ng: the tongue closes early and the note hums
-        a, b = segs[-2], segs[-1]
-        if b["ph"] == "NG" and a["ph"] == "IH":
-            tot = b["t1"] - a["t0"]
-            m = a["t0"] + max(0.24, 0.46 * tot)
-            a["t1"] = m
-            b["t0"] = m
+        if len(segs) >= 2:
+            a, b = segs[-2], segs[-1]
+            if b["ph"] == "NG" and a["ph"] == "IH":
+                tot = b["t1"] - a["t0"]
+                m = a["t0"] + max(0.24, 0.46 * tot)
+                a["t1"] = m
+                b["t0"] = m
         for g in segs:
             if g["role"] == "nuc":
                 cr = perf["cr"]
