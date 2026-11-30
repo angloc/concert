@@ -31,8 +31,7 @@ STAGE = {
     "other": (0.55, 0.30, 0.80, (6.6, 12.0, 1.5)),
 }
 WIDTH = {"harp": 1.15, "strings": 1.18, "whistle": 1.0, "other": 1.1}
-# the posthumous section (from "And I shall hear", line 12 to the end): she is further away, in a longer, darker room, and doubled by two slowly
-# moving, slightly detuned copies spread wide.  Linear and time-varying only through a smooth envelope.
+# Room-change effect: longer, darker reverb and two slowly moving doubles.
 GHOST_RAMP = 1.5
 GHOST = {
     "dry": 0.0,
@@ -676,6 +675,9 @@ def main() -> None:
     build = Path(ROOT) / "build"
     timeline = json.loads((build / "production-timeline.json").read_text())
     cues = timeline["cues"]
+    settings = json.loads((build / "score.json").read_text())["mix"]
+    room_change = settings.get("room_change")
+    fade = settings.get("fade")
     av = sys.argv[1:]
     out = str(build / "mix.wav")
     bo = "--band-only" in av
@@ -702,8 +704,12 @@ def main() -> None:
         bo,
         build=build,
         duration=timeline["duration"],
-        ghost_on=round(cues["ghost-line"], 4) - 0.5,
-        fade=(round(cues["fade-start"], 4), round(cues["fade-end"], 4)),
+        ghost_on=(
+            round(cues[room_change["cue"]], 4) + room_change.get("offset_seconds", 0)
+            if room_change
+            else None
+        ),
+        fade=(round(cues[fade[0]], 4), round(cues[fade[1]], 4)) if fade else None,
         target=trim.get("--lufs", TARGET),
         stage=stage,
     )

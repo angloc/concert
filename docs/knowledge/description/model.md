@@ -1,18 +1,18 @@
 ---
 type: architecture
 title: Description model
-description: The approved design for describing productions, songs, arrangements, performances, singers and instruments as data with minimal redundancy, and how the description reaches the engine; not yet built.
+description: The approved design for describing productions, songs, arrangements, performances, singers and instruments as data with minimal redundancy, and how the description reaches the engine.
 ---
 
 # Description model
 
-Score import and export are built. The production and performance descriptions are the approved design, with remaining work in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
+Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the arrangement, rule and video work.
 
 ## Aim
 
 Each thing that varies between renders is described once, as data, at the weight of ordinary musical notation. A song is marked-up words and a tune, plus zero or more instrumental scores. Nothing in a song file is there only because the engine needs it. The engine, voice, band and mix stay song-neutral ([decision 0007](../../decisions/0007-songs-and-singers-in-folders.md)).
 
-Today the song, its interpretation and its arrangement are Python code: the tune, syllables, phones, chords and moods in `src/concert/performance/score.py`; the interpretation tables in `src/concert/performance/perform.py`; the personas in `src/concert/voice/persona.py`; the arrangement in `src/concert/band/arrange.py`. The engine is mostly song-neutral; this description layer is what is missing.
+Danny Boy uses its [production definition](../../../songs/danny-boy/production.json), [ABC score](../../../songs/danny-boy/score.abc) and [performance settings](../../../songs/danny-boy/performance.json). The instrumental events still come from [the band arrangement](../../../src/concert/band/arrange.py) pending I15.
 
 ## Entities
 
@@ -37,7 +37,7 @@ Positions in the score are named by part, bar and beat, or by syllable index in 
 
 ## Production timeline
 
-The production definition and its audio script are not yet built (I14). The audio script will select the musical inputs. The current build writes a mix and a resolved timeline. The existing Danny Boy page uses that audio and timing through its film adapter. A future video script can describe shots, cast, action and transitions, and a video-only production can use elapsed time. The video script format is deferred. [Decision 0024](../../decisions/0024-production-timeline.md)
+The production definition contains an audio script. File references resolve relative to the definition. `make audio` uses it to write a mix and a resolved timeline. The Danny Boy package uses these files and the performance controls through its film adapter. A future video script can describe shots, cast, action and transitions. A video-only production can use elapsed time. [Decision 0024](../../decisions/0024-production-timeline.md)
 
 The score uses metric time. The performance supplies the tempo map from metric positions to seconds for the voice, band and mix ([decision 0018](../../decisions/0018-metric-clock.md)). The resolved production timeline gives consumers a common origin, duration and named cues. A beat cue uses the tempo map. A cue for a particular occurrence of a word uses its performed onset or end. A cue specified in elapsed time keeps that time.
 
@@ -67,26 +67,19 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 A performance is rule weights, mood presets and explicit overrides ([decision 0019](../../decisions/0019-performance-rules.md)). The rules start from a subset of the KTH performance rules. An override is a performing-edition mark in the score where notation has one (tenuto, fermata, caesura, hairpin, *senza vibrato*), and an entry in the performance file otherwise. Each mood label is a preset of rule weights and voice colour. Instrumental parts are played by a player model per instrument family.
 
-Danny Boy is migrated first with its current values as overrides. The reference for the timeline, production and arrangement increments is [`cd3ac1e15294266954640e3171ce698d545480a2`](https://github.com/angloc/concert/commit/cd3ac1e15294266954640e3171ce698d545480a2), packaged as `VERSION_TAG=v0.0.0` on Debian 13 x86-64 with glibc 2.41, CPython 3.13.5, uv 0.13.9 and the revision’s `uv.lock`. Compare timing and audio, including whole-artifact bytes where the representation is preserved. The intermediate chord list resolves its half-bar marks through the tempo map. Those timestamps differ from the reference list, which divided elapsed bar time in half. The arrangement and film do not consume the intermediate chord list.
+Danny Boy is migrated first with its current values as overrides. The reference for the timeline, production and arrangement increments is [`cd3ac1e15294266954640e3171ce698d545480a2`](https://github.com/angloc/concert/commit/cd3ac1e15294266954640e3171ce698d545480a2), packaged as `VERSION_TAG=v0.0.0` on Debian 13 x86-64 with glibc 2.41, CPython 3.13.5, uv 0.13.9 and the revision’s `uv.lock`. Compare timing and audio, including whole-artifact bytes where the representation is preserved. The ABC chord line describes the existing accompaniment in each verse. The played notes remain in the arrangement during I14, as specified in [decision 0028](../../decisions/0028-danny-boy-performing-edition.md).
 
 | Reference output | SHA-256 |
 | --- | --- |
 | `build/timeline.json` | `eb8806b2746a1d835a9ae96a4b36dfeccafd4925da011403341df179a3070f36` |
 | `build/mix.wav` | `e22d706b2cb2a66c861bce2ca353e79ab82e864a1045d8c4968654d51a48e375` |
 | `build/song.flac` | `3111fbae39863ef073a3088a369a6d77550ebc5b139814c16586d9bd06c4fec1` |
-| `dist/bide_0.0.0.html` | `5863751e2deb5adc4ef1f316574cc38ec7094b3781b2112567e93113dcc8588a` | Rules then replace overrides, one listening verdict at a time. The number of overrides left is the measure of how much hand-tuning the model still needs.
+| `dist/bide_0.0.0.html` | `5863751e2deb5adc4ef1f316574cc38ec7094b3781b2112567e93113dcc8588a` |
 
 ## Checks
 
-`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part, bar and beat in quarter notes, with beat 1 at the start of the bar. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The package build checks the Danny Boy ABC fixture before rendering. The range check against a singer or instrument is not yet built.
+`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part, bar and beat in quarter notes, with beat 1 at the start of the bar. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. The range check against a singer or instrument is not yet built.
 
-## Relation to current code
+## Performance inputs
 
-| Now | In the description model |
-| --- | --- |
-| `src/concert/performance/score.py`: tune, syllables, ARPAbet phones, `CH`, moods, `FEEL` | song score; phones from the lexicon; chord line in the score; moods and stretches in the performance |
-| `src/concert/performance/perform.py`: `LATE`, `CUT`, `VIB`, `ARC`, `COL`, line-specific code | rules, presets and overrides in the performance |
-| `src/concert/voice/persona.py` | personas as presets over the singer, spans in the performance |
-| `src/concert/band/arrange.py` | arrangement scores, player model and player parameters |
-| the tempo map in `build/score.json` and the cues in `build/production-timeline.json` | one performance clock and one resolved production timeline |
-| `singers/<name>/profile.json` engine settings | measurable quantities; engine settings derived ([decision 0020](../../decisions/0020-measurable-singer-profiles.md)) |
+`performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase sets its tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. The rule layer and the instrument player models are planned in [decision 0019](../../decisions/0019-performance-rules.md).

@@ -78,11 +78,11 @@ def main(argv: list[str] | None = None) -> None:
         band = s * g if band is None else band[: len(s)] + s[: len(band)] * g
     P = json.loads(Path(os.path.join(BUILD, "perf.json")).read_text())
     SC = json.loads(Path(os.path.join(BUILD, "score.json")).read_text())
-    SHIFT = PS.SHIFT
+    SHIFT = PS.transpose(SC)
     VOICE_GAIN_DB = 3.0  # mix.py raises the dry voice to -18 LUFS (measured +3.03 dB on this render)
 
     # predicted formants per vowel (tract coordinates), via the same solver the tuning uses
-    SH = json.loads(Path(BUILD, PS.SINGER, "shapes.json").read_text())
+    SH = json.loads(Path(BUILD, SC["singer"], "shapes.json").read_text())
     FM = {}
     for v in set(TU.MAP.values()):
         if v not in SH:
@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> None:
         if not fv:
             continue
         f0 = float(np.median(fv)) * 2 ** (SHIFT / 12.0)
-        K = PS.line_cfg(li)["K"]
+        K = PS.line_cfg(SC, li)["K"]
         base = TU.MAP.get(ph, ph)
         fm = FM.get(base)
         if fm is None:

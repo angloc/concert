@@ -8,22 +8,22 @@ description: The modules of bide, the design decision each one hides, its interf
 
 bide renders a song from nothing: a score, a physical model of a singing voice, modelled instruments, a mix, and a hand-drawn film, all assembled into one HTML file that plays offline. Every random choice is seeded, so a build is reproducible byte for byte.
 
-The Python code is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`, `key.json`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
+The Python code is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
 ## Structure
 
-The build is a pipeline of files. Data folders (songs, singers, accents, key) are read by the modules that need them.
+The build is a pipeline of files. The selected production identifies the score, diction and performance data.
 
 ```mermaid
 flowchart LR
-  song[songs/ + key.json] --> performance
+  song[songs/] --> performance
   accents --> diction
   singers --> diction
   diction --> performance
   performance -->|perf.json| voice
   performance -->|score.json| band
   performance -->|production-timeline.json| mix
-  performance -->|timeline.json| page
+  performance -->|shared timing and controls| page
   diction --> voice
   voice -->|voice.wav| mix
   band -->|stems| mix
@@ -46,8 +46,8 @@ sequenceDiagram
   participant B as concert-band
   participant X as concert-mix + concert-flac
   participant T as concert-timeline + concert-page
-  M->>P: score and lexicon to performance
-  P-->>M: score.json, perf.json, production-timeline.json, timeline.json
+  M->>P: check and perform the selected audio production
+  P-->>M: score.json, perf.json, production-timeline.json
   M->>V: render every line with personas
   V-->>M: build/voice.wav
   M->>B: render the band in the song's key
@@ -64,9 +64,7 @@ Caption: one build, stage by stage, with the files each stage hands on.
 
 ### Song data
 
-Hides what a particular song is: its words in lexical-set notation (`songs/<name>/lexicon.txt`) and the key it is sung in (`key.json`, a shift in semitones read by both voice and band). Song data only: no engine code. Decisions: [0006](../decisions/0006-lexical-sets.md), [0007](../decisions/0007-songs-and-singers-in-folders.md). Code: [songs/](../../songs/), [key.json](../../key.json).
-
-The tune, syllables and moods of Danny Boy still live in `src/concert/performance/score.py`, and the Danny Boy personas in `src/concert/voice/persona.py`; see [open questions](open-questions.md). In the approved design an audio production selects the song score, arrangement and performance from `songs/<name>/` ([description model](description/model.md); not yet built).
+A song supplies written melody, lyrics and harmony, a lexicon in lexical-set notation and a performance definition. The [Danny Boy production](../../songs/danny-boy/production.json) selects these inputs from the [song folder](../../songs/danny-boy/), along with the singer, accent, transposition and cues. See [decision 0007](../decisions/0007-songs-and-singers-in-folders.md) and [description model](description/model.md).
 
 ### Singers
 
@@ -78,11 +76,11 @@ Hides how an accent pronounces lexical sets: a map from each set to the phones t
 
 ### Score
 
-Hides how a written score is read. `read_score(path)` reads ABC through the abc2xml command or reads MusicXML directly, using music21 to interpret notation. The read-only score exposes parts, bars, notes, lyric syllables, marks and chord symbols. Beat offsets and durations use exact fractions of a quarter note. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The production definition that feeds the checked score into audio rendering is planned in I14. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
+Hides how a written score is read. `read_score(path)` reads ABC through the abc2xml command or reads MusicXML directly, using music21 to interpret notation. The read-only score exposes parts, bars, notes, lyric syllables, marks and chord symbols. Beat offsets and durations use exact fractions of a quarter note. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The audio build checks the production score before rendering. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
 
 ### Production
 
-The performance resolves the cues in [Danny Boy’s cue file](../../songs/danny-boy/cues.json) and writes `build/production-timeline.json`. The mix uses the resolved effect cues and the existing film adapter receives the resolved duration and performed words. The top-level production definition selecting the audio script is not yet built (I14). See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+The production definition selects the audio script for `make audio`. The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
 
 ### Tempo map
 
@@ -94,11 +92,11 @@ Hides the song-neutral language rules: turning lexicon words into sung syllables
 
 ### Performance
 
-Hides the score and how a human performs it. `score` holds tempo, melody, syllables, phonemes, harmony and a mood per line. `perform` (`concert-perform`) turns the score into a performance: glides, scoops, late and varied vibrato, breaths, rubato, and connected-speech reductions. Interface: `build/score.json`, `build/perf.json` (control tracks at 200 Hz, phoneme segments, breaths), `build/production-timeline.json` for shared cues and `build/timeline.json` for the film. Code: [src/concert/performance/](../../src/concert/performance/). Not yet built: a rule layer that derives the performance from the score through weighted rules, mood presets and overrides ([decision 0019](../decisions/0019-performance-rules.md)).
+Hides the score and how a human performs it. `score` resolves the declared score, pronunciation and phrase settings onto one tempo map. `perform` (`concert-perform`) turns the score into a performance: glides, scoops, late and varied vibrato, breaths, rubato, and connected-speech reductions. Interface: `build/score.json`, `build/perf.json` (control tracks at 200 Hz, phoneme segments, breaths) and `build/production-timeline.json` for shared cues. Code: [src/concert/performance/](../../src/concert/performance/). Not yet built: a rule layer that derives the performance from the score through weighted rules, mood presets and overrides ([decision 0019](../decisions/0019-performance-rules.md)).
 
 ### Voice
 
-Hides the physics of the singing voice. See [voice model](voice-model.md). Entry point `concert-sing` renders lines or the whole song to a WAV file, with `--persona` for the per-line Danny Boy personas and `--singer` for a plain profile. Interface: `build/perf.json` and `build/<singer>/shapes.json` in, `build/voice.wav` out; a render without `--persona` or `--singer` uses the `baritone` shapes. `concert-fit --singer <name>` fits the singer's vowel and approximant shapes from `singers/<name>/targets.json` into `build/<name>/shapes.json`, before the voice is rendered ([decision 0023](../decisions/0023-shapes-fitted-per-singer.md)). Code: [src/concert/voice/](../../src/concert/voice/).
+Hides the physics of the singing voice. See [voice model](voice-model.md). Entry point `concert-sing` renders lines or the whole song to a WAV file, with `--persona` for the cast singer and declared persona overlays and `--singer` for a plain profile. Interface: `build/perf.json` and `build/<singer>/shapes.json` in, `build/voice.wav` out; a render without `--persona` or `--singer` uses the `baritone` shapes. `concert-fit --singer <name>` fits the singer's vowel and approximant shapes from `singers/<name>/targets.json` into `build/<name>/shapes.json`, before the voice is rendered ([decision 0023](../decisions/0023-shapes-fitted-per-singer.md)). Code: [src/concert/voice/](../../src/concert/voice/).
 
 ### Band
 
@@ -106,7 +104,7 @@ Hides the instruments: a plucked-string lever harp with sympathetic strings, bow
 
 ### Mix
 
-Hides how the parts become one recording: a linear mix with slow gains and one stone-chapel room (`mix`, `room`; `concert-mix`), and a pure-Python FLAC encoder that requantises gently when the file must fit a size limit (`flac`; `concert-flac`). The mixer takes a voice file, stem directory, duration and optional effect timing. The package build takes its duration, ghost entrance and fade from the resolved production timeline. The package build reads `build/voice.wav` and the stems, then writes `build/mix.wav`, `build/report.json` and `build/song.flac`. Code: [src/concert/mix/](../../src/concert/mix/).
+Hides how the parts become one recording: a linear mix with slow gains and one stone-chapel room (`mix`, `room`; `concert-mix`), and a pure-Python FLAC encoder that requantises gently when the file must fit a size limit (`flac`; `concert-flac`). The mixer takes a voice file, stem directory, duration and optional effect timing. The audio build takes its duration and the declared effect timings from the resolved timeline, then writes `build/mix.wav` and `build/report.json`. The page build encodes the mix as `build/song.flac`. Code: [src/concert/mix/](../../src/concert/mix/).
 
 ### Film
 
@@ -114,7 +112,7 @@ Hides how the picture is drawn: a WebGL2 and Canvas2D engine that paints pastel,
 
 ### Page assembly
 
-Hides how the film and song become one self-contained page with nothing fetched. `build` (`concert-page`) inlines the film code and the song (as base64 FLAC), and writes the version (`--version`, which `make package` takes from `VERSION_TAG`) as visible text in the page shell ([decision 0014](../decisions/0014-version-on-page.md)). `timeline` (`concert-timeline`) turns the performance timeline into film data. Interface: `build/` in, one HTML file out. Code: [src/concert/page/](../../src/concert/page/).
+Hides how the film and song become one self-contained page with nothing fetched. `build` (`concert-page`) inlines the film code and the song (as base64 FLAC), and writes the version (`--version`, which `make package` takes from `VERSION_TAG`) as visible text in the page shell ([decision 0014](../decisions/0014-version-on-page.md)). `timeline` (`concert-timeline`) projects the shared timing and controls into `build/timeline.json` and `build/timeline.js`. Interface: `build/` in, one HTML file out. Code: [src/concert/page/](../../src/concert/page/).
 
 ### Review and capture tools
 

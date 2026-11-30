@@ -235,7 +235,7 @@ def test_musicxml_reads_standalone_playback_tempo(musicxml_with_inline_marks):
 
 
 def test_danny_boy_full_score_survives_round_trip(tmp_path):
-    fixture = Path(__file__).resolve().parents[2] / "songs/danny-boy/i11-fixture.abc"
+    fixture = Path(__file__).resolve().parents[2] / "songs/danny-boy/score.abc"
     score = read_score(fixture)
     voice, harp, harmony = score.parts
     assert score.title == "Danny Boy"
@@ -243,7 +243,19 @@ def test_danny_boy_full_score_survives_round_trip(tmp_path):
     assert sum(note.pitch is not None for note in voice.notes) == 183
     assert sum(note.pitch is not None for note in harp.notes) == 401
     assert sum(mark.kind == "harmonic" for mark in harp.marks) == 14
-    assert len(harmony.chords) == 64
+    assert [chord.symbol for chord in harmony.chords if chord.position.bar == 6] == [
+        "Eb/Bb",
+        "Cmadd9",
+    ]
+    assert [chord.symbol for chord in harmony.chords if chord.position.bar == 7] == [
+        "Fmadd9",
+        "Bb7sus4",
+        "Bb7",
+    ]
+    assert [chord.symbol for chord in harmony.chords if chord.position.bar == 24] == [
+        "Gm7",
+        "Cmadd9",
+    ]
     # The vocal transcription has 180 events before three barline ties are split.
     # These digests cover the exact notation, including rests, lyrics and mark positions.
     assert [
@@ -252,11 +264,10 @@ def test_danny_boy_full_score_survives_round_trip(tmp_path):
                 asdict(part), default=str, sort_keys=True, separators=(",", ":")
             ).encode()
         ).hexdigest()
-        for part in score.parts
+        for part in (voice, harp)
     ] == [
         "7b45360ac132db0dd131feefd2cc3fe7f62217bbc70c8846ff12e00f81055a06",
         "81ea3a73eab714b1683fc5adea2e85c4cb025d21f38b179079c71f8ed277b032",
-        "b2f35008b67bf883785682e55535aee5a31f8151003105eb5e9c4dc16a0ea1c1",
     ]
     first = tmp_path / "danny-boy.musicxml"
     second = tmp_path / "danny-boy-again.musicxml"

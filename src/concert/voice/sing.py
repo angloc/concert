@@ -28,19 +28,24 @@ def load(persona=False):
     """The performance from build/, with its tracks as arrays; shaped by the personas when `persona` is set."""
     p = os.path.join(ROOT, "build", "perf.json")
     if not os.path.exists(p):
-        PF.main()
+        PF.main([])
     perf = json.loads(Path(p).read_text())
     sc = json.loads(Path(os.path.join(ROOT, "build", "score.json")).read_text())
-    for k in ("f0", "db", "tension", "breath"):
-        perf[k] = array.array("d", perf[k])
+    for name, digits in (("f0", 3), ("db", 2), ("tension", 3), ("breath", 3)):
+        perf[name] = array.array("d", (round(value, digits) for value in perf[name]))
     if persona:
-        PS.shape_perf(perf)
-    perf["_color"] = {L["i"]: L["color"] for L in sc["lines"]}
-    perf["_dyn"] = {L["i"]: L["dyn"] for L in sc["lines"]}
+        PS.shape_perf(perf, sc)
+    perf["_score"] = sc
+    perf["_voice"] = {line["i"]: line.get("voice", {}) for line in sc["lines"]}
     return perf
 
 
 _P = None
+
+
+def _set_performance(perf):
+    global _P
+    _P = perf
 
 
 def job(a):
@@ -51,7 +56,7 @@ def job(a):
         _P = load(bool(cfg.get("persona")))
     if cfg.get("persona"):
         user = {k: v for k, v in cfg.items() if k != "persona"}
-        cfg = PS.line_cfg(li, user)
+        cfg = PS.line_cfg(_P["_score"], li, user)
     with contextlib.suppress(OSError):
         os.nice(10)
     t = time.time()
@@ -132,12 +137,15 @@ def EN_post(y, fem=0):
     return y
 
 
-def render(lines, cfg=None, workers=2, singer=SG.DEFAULT):
+def render(lines, cfg=None, workers=2, singer=SG.DEFAULT, *, perf=None):
     """Render `lines` with settings `cfg` and the shapes of `singer`, in up to two processes; returns line -> job result."""
+    _set_performance(perf)
     if len(lines) == 1 or workers == 1:
         res = [job((l, cfg, singer)) for l in lines]
     else:
-        with Pool(min(workers, len(lines), 2)) as p:
+        with Pool(
+            min(workers, len(lines), 2), initializer=_set_performance, initargs=(perf,)
+        ) as p:
             res = list(p.imap_unordered(job, [(l, cfg, singer) for l in lines]))
             p.close()
             p.join()
@@ -178,12 +186,14 @@ def main() -> None:
         cfg = dict(SG.load(a.singer), **cfg)
     if a.xpose is not None:
         cfg["xpose"] = a.xpose
-    singer = PS.SINGER if a.persona else (a.singer or SG.DEFAULT)
+    perf = load(a.persona)
+    singer = perf["_score"]["singer"] if a.persona else (a.singer or SG.DEFAULT)
     # fail before rendering when the singer's shapes have not been fitted
     SH.load(singer)
-    perf = load(a.persona)
     if a.all:
-        R = render(list(range(16)), cfg, a.workers, singer)
+        R = render(
+            list(range(len(perf["_score"]["lines"]))), cfg, a.workers, singer, perf=perf
+        )
         y = array.array("d", bytes(8 * math.ceil(perf["total"] * SR)))
         for li, n0, s, dt in R.values():
             for i, v in enumerate(s):
@@ -192,7 +202,7 @@ def main() -> None:
                     y[k] += v
     else:
         ls = [int(x) for x in a.lines.split(",")]
-        R = render(sorted(set(ls)), cfg, a.workers, singer)
+        R = render(sorted(set(ls)), cfg, a.workers, singer, perf=perf)
         y = array.array("d")
         i = 0
         while i < len(ls):

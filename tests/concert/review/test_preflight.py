@@ -8,7 +8,7 @@ import pytest
 
 from concert.band.dsp import SR, write_wav
 from concert.review import preflight
-from concert.voice import persona, shapes
+from concert.voice import shapes
 
 
 def test_preflight_reports_vowel_and_onset_levels(tmp_path):
@@ -30,11 +30,13 @@ def test_preflight_reports_vowel_and_onset_levels(tmp_path):
     }
     (tmp_path / "perf.json").write_text(json.dumps(performance))
     (tmp_path / "score.json").write_text(
-        json.dumps({"lines": [{"syl": [{"word": "test"}]}]})
+        json.dumps(
+            {"singer": "female", "transpose": 4, "lines": [{"syl": [{"word": "test"}]}]}
+        )
     )
-    singer = tmp_path / persona.SINGER
+    singer = tmp_path / "female"
     singer.mkdir()
-    table = shapes.load(persona.SINGER)
+    table = shapes.load("female")
     (singer / "shapes.json").write_text(json.dumps({"EH": table["EH"]}))
 
     output = tmp_path / "review.csv"

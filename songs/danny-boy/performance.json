@@ -1,0 +1,582 @@
+{
+  "colour": {
+    "warm": [0.45, 0.3],
+    "open": [0.5, 0.24],
+    "soft": [0.36, 0.42],
+    "plain": [0.42, 0.32],
+    "bright": [0.56, 0.2],
+    "hushed": [0.16, 0.8],
+    "full": [0.72, 0.12],
+    "breaking": [0.4, 0.46],
+    "worn": [0.26, 0.58],
+    "wonder": [0.42, 0.44],
+    "rest": [0.32, 0.52]
+  },
+  "phrases": [
+    {
+      "start": "3:5/2",
+      "verse": "v1",
+      "mood": "tender, a little held breath; she hears it before he does",
+      "dynamics": [0.42, 0.5],
+      "colour": "warm",
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.1,
+        "body_stretch": 1.0,
+        "final_stretch": 1.0,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.42, 0.55, 0.46, 0.45, 0.9, 0.5],
+      "breath_length": 0.46,
+      "syllables": {
+        "4:0": {
+          "late": 0.04
+        }
+      }
+    },
+    {
+      "start": "5:5/2",
+      "verse": "v1",
+      "mood": "the sound travelling; wide, looking far away",
+      "dynamics": [0.44, 0.52],
+      "colour": "open",
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.02,
+        "body_stretch": 1.0,
+        "final_stretch": 1.04,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.44, 0.6, 0.48, 0.4, 0.6, 0.45],
+      "syllables": {
+        "7:0": {
+          "late": 0.05
+        }
+      }
+    },
+    {
+      "start": "7:5/2",
+      "verse": "v1",
+      "mood": "regret, softer, head down",
+      "dynamics": [0.4, 0.46],
+      "colour": "soft",
+      "swell_peak": 0.25,
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.02,
+        "body_stretch": 1.02,
+        "final_stretch": 1.04,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.38, 0.46, 0.32, 0.35, 0.8, 0.6],
+      "syllables": {
+        "8:0": {
+          "late": 0.05
+        }
+      }
+    },
+    {
+      "start": "9:5/2",
+      "verse": "v1",
+      "mood": "plain truth, almost spoken, 'I must bide' swallowed",
+      "dynamics": [0.46, 0.36],
+      "colour": "plain",
+      "voice": {"fry_bias": 0.35},
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.02,
+        "body_stretch": 1.06,
+        "final_stretch": 1.12,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.46, 0.5, 0.3, 0.38, 0.4, 0.9],
+      "syllables": {
+        "10:2": {
+          "late": 0.08
+        },
+        "11:0": {
+          "late": 0.1,
+          "vibrato": [0, 1]
+        }
+      }
+    },
+    {
+      "start": "11:5/2",
+      "verse": "v1",
+      "mood": "hope opening, brighter, forward",
+      "dynamics": [0.54, 0.62],
+      "colour": "bright",
+      "swell_peak": 0.65,
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.0,
+        "body_stretch": 0.98,
+        "final_stretch": 1.0,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.5, 0.68, 0.56, 0.42, 0.5, 0],
+      "breath_length": 0.4,
+      "syllables": {
+        "12:0": {
+          "late": 0.04
+        }
+      }
+    },
+    {
+      "start": "13:5/2",
+      "verse": "v1",
+      "mood": "hushed, breathy, a whisper of snow",
+      "dynamics": [0.52, 0.34],
+      "colour": "hushed",
+      "voice": {"fry_bias": 0.3},
+      "swell_peak": 0.25,
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.0,
+        "body_stretch": 1.02,
+        "final_stretch": 1.1,
+        "rest_stretch": 1.1
+      },
+      "arc": [0.34, 0.37, 0.16, 0.22, 0.8, 0.5],
+      "breath_depth": 0.45,
+      "syllables": {
+        "14:2": {
+          "late": 0.05
+        },
+        "15:0": {
+          "late": 0.09,
+          "cut": 0.14
+        }
+      }
+    },
+    {
+      "start": "15:5/2",
+      "verse": "v1",
+      "mood": "CLIMAX: the vow, full voice, unguarded",
+      "dynamics": [0.66, 0.9],
+      "colour": "full",
+      "swell_peak": 0.65,
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.06,
+        "body_stretch": 1.06,
+        "final_stretch": 1.1,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.55, 1.0, 0.55, 0.4, 0.3, 0],
+      "breath_length": 0.5,
+      "breath_depth": 0.95,
+      "syllables": {
+        "16:0": {
+          "late": 0.1,
+          "vibrato": [0.6, 0.12]
+        },
+        "16:2": {
+          "late": 0.03
+        },
+        "17:0": {
+          "vibrato": [0.42, 0.2]
+        }
+      }
+    },
+    {
+      "start": "17:5/2",
+      "verse": "v1",
+      "mood": "coming down from the vow; 'I love you so' nearly breaks",
+      "dynamics": [0.58, 0.34],
+      "colour": "breaking",
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.16,
+        "body_stretch": 1.32,
+        "final_stretch": 1.35
+      },
+      "arc": [0.56, 0.6, 0.24, 0.18, 1.6, 0.9],
+      "breath_length": 0.4,
+      "breath_depth": 0.6,
+      "voice": {
+        "fry_bias": 1.0,
+        "instability": [5.2608999999999995, 1.2, 17.0, 1.1, 0.08]
+      },
+      "syllables": {
+        "18:0": {
+          "late": 0.06
+        },
+        "18:5/2": {
+          "late": 0.1,
+          "cut": 0.26,
+          "catch_breath": true
+        },
+        "18:13/4": {
+          "late": 0.06
+        },
+        "18:29/8": {
+          "late": 0.12,
+          "pitch_break": [1.1, 0.055, 0.028]
+        },
+        "19:1/8": {
+          "late": 0.16
+        },
+        "19:5/8": {
+          "late": 0.2,
+          "vibrato": [0.2, 1.1]
+        }
+      }
+    },
+    {
+      "start": "21:5/2",
+      "verse": "v2",
+      "mood": "older, emptier, very close to the ear",
+      "dynamics": [0.36, 0.42],
+      "colour": "worn",
+      "voice": {"fry_bias": 0.8},
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.1,
+        "body_stretch": 1.02,
+        "final_stretch": 1.02,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.26, 0.34, 0.28, 0.42, 1.0, 0.6],
+      "breath_length": 0.46,
+      "breath_depth": 0.5,
+      "quiet_vibrato": [0.12, 0.55],
+      "display_spellings": {
+        "flow'rs": "flowers"
+      },
+      "syllables": {
+        "23:0": {
+          "late": 0.06
+        }
+      }
+    },
+    {
+      "start": "23:5/2",
+      "verse": "v2",
+      "mood": "said simply, no self pity, a small dry smile",
+      "dynamics": [0.4, 0.38],
+      "colour": "plain",
+      "voice": {"fry_bias": 0.35},
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.04,
+        "body_stretch": 1.02,
+        "final_stretch": 1.04,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.34, 0.38, 0.28, 0.36, 0.4, 0.35],
+      "quiet_vibrato": [0.12, 0.55],
+      "syllables": {
+        "24:0": {
+          "late": 0.05
+        },
+        "24:3": {
+          "late": 0.05
+        },
+        "25:0": {
+          "late": 0.06
+        }
+      }
+    },
+    {
+      "start": "25:5/2",
+      "verse": "v2",
+      "mood": "leading him by the hand",
+      "dynamics": [0.42, 0.46],
+      "colour": "warm",
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.02,
+        "body_stretch": 1.0,
+        "final_stretch": 1.02,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.46, 0.55, 0.46, 0.42, 0.7, 0.45],
+      "syllables": {
+        "27:0": {
+          "late": 0.05
+        }
+      }
+    },
+    {
+      "start": "27:5/2",
+      "verse": "v2",
+      "mood": "reverent, still",
+      "dynamics": [0.4, 0.36],
+      "colour": "soft",
+      "swell_peak": 0.25,
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.02,
+        "body_stretch": 1.06,
+        "final_stretch": 1.12,
+        "rest_stretch": 1.1
+      },
+      "arc": [0.28, 0.31, 0.16, 0.3, 0.8, 0.5],
+      "breath_depth": 0.4,
+      "syllables": {
+        "29:0": {
+          "late": 0.09,
+          "vibrato": [0, 1]
+        }
+      }
+    },
+    {
+      "start": "29:5/2",
+      "verse": "v2",
+      "mood": "waking under the earth, wonder, hushed but lit",
+      "dynamics": [0.46, 0.54],
+      "colour": "wonder",
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.0,
+        "body_stretch": 1.0,
+        "final_stretch": 1.02,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.42, 0.58, 0.48, 0.4, 0.8, 0],
+      "syllables": {
+        "30:0": {
+          "late": 0.08
+        },
+        "30:2": {
+          "late": 0.05
+        }
+      }
+    },
+    {
+      "start": "31:5/2",
+      "verse": "v2",
+      "mood": "warmth rising, growing",
+      "dynamics": [0.54, 0.62],
+      "colour": "warm",
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.0,
+        "body_stretch": 1.0,
+        "final_stretch": 1.04,
+        "rest_stretch": 1.0
+      },
+      "arc": [0.52, 0.72, 0.6, 0.36, 0.5, 0.3],
+      "syllables": {
+        "32:3": {
+          "late": 0.04
+        },
+        "33:0": {
+          "late": 0.04,
+          "cut": 0.25
+        }
+      }
+    },
+    {
+      "start": "33:5/2",
+      "verse": "v2",
+      "mood": "CLIMAX: the answer comes; joy and grief at once",
+      "dynamics": [0.7, 0.94],
+      "colour": "full",
+      "swell_peak": 0.65,
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.06,
+        "body_stretch": 1.08,
+        "final_stretch": 1.14,
+        "rest_stretch": 1.1
+      },
+      "arc": [0.58, 1.1, 0.55, 0.3, 0.3, 0],
+      "breath_length": 0.52,
+      "breath_depth": 1.0,
+      "syllables": {
+        "34:0": {
+          "late": 0.14,
+          "vibrato": [0.6, 0.12]
+        },
+        "35:0": {
+          "late": 0.07,
+          "vibrato": [0.46, 0.2]
+        }
+      }
+    },
+    {
+      "start": "35:5/2",
+      "verse": "v2",
+      "mood": "rest; slower and slower; the last note thins to breath",
+      "dynamics": [0.48, 0.26],
+      "colour": "rest",
+      "swell_peak": 0.25,
+      "tempo": {
+        "pickup": 3,
+        "pickup_stretch": 1.2,
+        "body_stretch": 1.4,
+        "final_stretch": 1.5
+      },
+      "arc": [0.46, 0.47, 0.13, 0.14, 0.9, 0.2],
+      "breath_length": 0.4,
+      "breath_depth": 0.5,
+      "voice": {
+        "fry_bias": 0.6,
+        "long_note_decay": [15.0, 0.5]
+      },
+      "syllables": {
+        "36:0": {
+          "late": 0.05
+        },
+        "36:3/2": {
+          "late": 0.05,
+          "cut": 0.16,
+          "catch_breath": true
+        },
+        "36:7/2": {
+          "late": 0.08
+        },
+        "37:1/8": {
+          "late": 0.14
+        },
+        "37:5/8": {
+          "late": 0.25,
+          "vibrato": [0.2, 0.9],
+          "vibrato_fade": [1.9782999999999902, 1.2],
+          "drift": 0.35
+        }
+      }
+    }
+  ],
+  "instrumental_sections": [
+    {
+      "name": "intro",
+      "before": "3:5/2",
+      "eighths": 16,
+      "performed_eighths": 19.32
+    },
+    {
+      "name": "interlude",
+      "before": "21:5/2",
+      "eighths": 16,
+      "performed_eighths": 18.86,
+      "cadence_stretch": 1.15
+    },
+    {
+      "name": "outro",
+      "eighths": 24,
+      "performed_eighths": 28.75,
+      "cadence_stretch": 1.15
+    }
+  ],
+  "personas": {
+    "21:5/2": {
+      "name": "age",
+      "voice": {
+        "nv": 0.8625,
+        "flut": 15.5,
+        "rd": 0.38749999999999996,
+        "jit": 1.275,
+        "shim": 1.6,
+        "K": 0.845,
+        "aflut": 0.325,
+        "xam": 0.15,
+        "xvib": 0.0275
+      },
+      "tracks": [-0.1, 0.025, -0.0125]
+    },
+    "23:5/2": {
+      "name": "age",
+      "voice": {
+        "nv": 0.925,
+        "flut": 22.0,
+        "rd": 0.475,
+        "jit": 1.65,
+        "shim": 2.0,
+        "K": 0.85,
+        "aflut": 0.65,
+        "xam": 0.3,
+        "xvib": 0.055
+      },
+      "tracks": [-0.2, 0.05, -0.025]
+    },
+    "25:5/2": {
+      "name": "age",
+      "voice": {
+        "nv": 0.9875,
+        "flut": 28.5,
+        "rd": 0.5625,
+        "jit": 2.025,
+        "shim": 2.4000000000000004,
+        "K": 0.855,
+        "aflut": 0.9750000000000001,
+        "xam": 0.44999999999999996,
+        "xvib": 0.0825
+      },
+      "tracks": [-0.30000000000000004, 0.07500000000000001, -0.037500000000000006]
+    },
+    "27:5/2": {
+      "name": "age",
+      "voice": {
+        "nv": 1.05,
+        "flut": 35.0,
+        "rd": 0.6499999999999999,
+        "jit": 2.4,
+        "shim": 2.8,
+        "K": 0.86,
+        "aflut": 1.3,
+        "xam": 0.6,
+        "xvib": 0.11
+      },
+      "tracks": [-0.4, 0.1, -0.05]
+    },
+    "29:5/2": {
+      "name": "ghost",
+      "voice": {
+        "nv": 1.35,
+        "nu": 0.7,
+        "flut": 5,
+        "rd": 1.0,
+        "jit": 0.5,
+        "shim": 0.7,
+        "K": 0.77,
+        "aflut": 0.4
+      },
+      "tracks": [-2.0, 0.3, -0.18]
+    },
+    "31:5/2": {
+      "name": "ghost",
+      "voice": {
+        "nv": 1.35,
+        "nu": 0.7,
+        "flut": 5,
+        "rd": 1.0,
+        "jit": 0.5,
+        "shim": 0.7,
+        "K": 0.77,
+        "aflut": 0.4
+      },
+      "tracks": [-2.0, 0.3, -0.18]
+    },
+    "33:5/2": {
+      "name": "ghost",
+      "voice": {
+        "nv": 1.35,
+        "nu": 0.7,
+        "flut": 5,
+        "rd": 1.0,
+        "jit": 0.5,
+        "shim": 0.7,
+        "K": 0.77,
+        "aflut": 0.4
+      },
+      "tracks": [-2.0, 0.3, -0.18]
+    },
+    "35:5/2": {
+      "name": "ghost",
+      "voice": {
+        "nv": 1.35,
+        "nu": 0.7,
+        "flut": 5,
+        "rd": 1.0,
+        "jit": 0.5,
+        "shim": 0.7,
+        "K": 0.77,
+        "aflut": 0.4
+      },
+      "tracks": [-2.0, 0.3, -0.18]
+    }
+  }
+}

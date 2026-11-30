@@ -7,6 +7,7 @@ from pathlib import Path
 
 from concert import ROOT
 from concert.diction import singer as SG
+from concert.performance import score
 from concert.voice import engine as EN
 from concert.voice import persona as PS
 
@@ -26,8 +27,9 @@ class SingerProfiles(unittest.TestCase):
         self.assertEqual(dict(EN.CFG, **b), SNAP["engine_CFG"])
 
     def test_persona_lines_unchanged(self):
+        written = score.build()
         for li in range(16):
-            got = dict(EN.CFG, **PS.line_cfg(li))
+            got = dict(EN.CFG, **PS.line_cfg(written, li))
             self.assertEqual(got, SNAP["persona_line_cfg"][str(li)], f"line {li + 1:d}")
             for (
                 k,

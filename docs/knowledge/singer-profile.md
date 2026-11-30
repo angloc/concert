@@ -22,7 +22,7 @@ The profile supplies two things to the design for planning a performance within 
 - `baritone`: the original bide singer, a 16.3 cm male tract (K 1.0) with the source calibrated for male pitch;
 - `female`: the Danny Boy re-casting, a uniformly scaled male tract (K 0.84), a lighter source and formant tuning (`ftune` 1.2). It is not female anatomy.
 
-Transposition is not a singer property; it stays with the song key (`key.json`). Personas are overlays on a profile: [src/concert/voice/persona.py](../../src/concert/voice/persona.py) builds the Danny Boy singer from `singers/female` and changes it by line for the middle-aged, ageing and ghost sections.
+The audio production selects a singer and a transposition in semitones. [Danny Boy’s performance](../../songs/danny-boy/performance.json) declares the middle-aged, ageing and ghost overlays. [The voice module](../../src/concert/voice/persona.py) applies them to the selected profile.
 
 ## What the model fixes today
 
