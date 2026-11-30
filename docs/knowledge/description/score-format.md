@@ -38,6 +38,6 @@ The score check is meant to catch errors of this kind.
 
 ## Other findings
 
-- The chord table in `src/concert/performance/score.py` and the arrangement's own comments disagree in places: line 1 is `Eb/G … Fm7 Bb7` in one and `Eb/Bb … Fm9 Bb7sus` in the other. See [open questions](../open-questions.md).
+- The spike copied the same legacy chord table into both verses. Its labels differ in places from the played accompaniment. The production score will describe the existing arrangement, checking each verse against its own parts ([decision 0028](../../decisions/0028-danny-boy-performing-edition.md)).
 - Lines 7 and 15 have rubato written into the note lengths: dotted sixteenths, and notes that cross the barline. See [open questions](../open-questions.md).
 - Research on language models and music mostly uses ABC, and also reports that models make rhythm and format errors in it.

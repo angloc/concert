@@ -41,8 +41,6 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 ## Description model
 
-- **Rubato written into the notes.** The last line of each verse has rubato written into its note lengths: dotted sixteenths, and notes that cross the barline. Either the song keeps these lengths as written, as an editor's transcription might, or the song gets the plain tune and the rubato moves into the tempo map. The owner decides before the Danny Boy score is final (increment I14).
-- **Two chord tables.** The chord table in `src/concert/performance/score.py` and the arrangement's own comments disagree in places; line 1 is `Eb/G … Fm7 Bb7` in one and `Eb/Bb … Fm9 Bb7sus` in the other. The owner decides which is right before the chord line becomes the one source (increment I14).
 - **Harp residual.** The harp's timings in `src/concert/band/arrange.py` are not on a sixteenth grid. A byte-identical migration therefore needs per-note offsets as overrides, and how many the player model leaves is not known until increment I15.
 - **Breadth across genres.** Only Western tonal folk song has been round-tripped. Drum kit and other unpitched percussion, guitar tablature, microtonal pitch, swing feel and chart-only music are untested (deferred increment I19).
 - **Vocal techniques.** Belting, growl, rap delivery and throat singing are outside what the tract and glottis models can do; songs in genres that need them are limited by the voice model, not by the score format.

@@ -12,9 +12,9 @@ Publishes: none
 Acceptance:
 - The ordinary audio build selects Danny Boy through its production definition. Score, diction, interpretation, casting and timing come from the declared inputs. I15 completes the arrangement migration.
 - Compare with the pinned reference from I13. List the pronunciation differences and obtain the owner’s listening acceptance. The existing illustrated page still builds.
-- The owner has settled the written-rubato and chord-table questions, and both are removed from open questions.
+- The ABC preserves the written vocal note values at both verse endings. Check its chord line against the existing accompaniment in each verse and use the ABC as the single source of chord symbols. Compare the accompaniment with the pinned I13 reference.
 - `make verify` passes.
-Read first: [description model](docs/knowledge/description/model.md), [open questions](docs/knowledge/open-questions.md), [decision 0019](docs/decisions/0019-performance-rules.md), [decision 0007](docs/decisions/0007-songs-and-singers-in-folders.md)
+Read first: [description model](docs/knowledge/description/model.md), [open questions](docs/knowledge/open-questions.md), [decision 0019](docs/decisions/0019-performance-rules.md), [decision 0007](docs/decisions/0007-songs-and-singers-in-folders.md), [decision 0028](docs/decisions/0028-danny-boy-performing-edition.md)
 
 ## I15: Arrangement as scores and a player model
 Benefit: the band's parts are ordinary instrumental scores, so an arrangement can be written and changed like the song.
