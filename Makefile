@@ -10,6 +10,7 @@ SUDO         := $(shell [ "$$(id -u)" = 0 ] || echo sudo)
 VERSION_TAG ?= v0.0.0
 VERSION     := $(VERSION_TAG:v%=%)
 PRODUCTION  ?= songs/danny-boy/production.json
+STRICT_PREFLIGHT ?= 0
 DIST        := dist
 BUILD       := build
 UV          := uv run --locked
@@ -69,7 +70,7 @@ verify: check
 
 # Build the selected audio production and its shared timing without film tooling.
 audio:
-	$(STAGE) concert-perform --fit --production "$(PRODUCTION)"
+	$(STAGE) concert-perform --fit --production "$(PRODUCTION)" $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
 	$(STAGE) concert-sing --all --persona --out $(BUILD)/voice.wav
 	$(STAGE) concert-band
 	$(STAGE) concert-mix $(BUILD)/voice.wav -o $(BUILD)/mix.wav

@@ -1,12 +1,12 @@
 ---
 type: architecture
 title: Performance feasibility
-description: Vocal timing measurements and cost-based compromise selection, with permission layers and the planned preflight.
+description: Vocal timing measurements and cost-based compromise selection, with permission layers and the preflight report.
 ---
 
 # Performance feasibility
 
-The audio build chooses vocal compromises before synthesis and writes `build/reductions.json`. Use `concert-feasibility` to inspect the full resulting plan. Integrated preflight is planned in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
+The audio build chooses vocal compromises before synthesis and writes `build/reductions.json`. Use `concert-feasibility` to inspect the full resulting plan. The [preflight report](#shortfall) records unresolved shortfalls before synthesis.
 
 ## Plan measurements
 
@@ -80,16 +80,18 @@ Set `"emphasis": true` in a word entry to rule out weak forms and allow at most 
 
 ## Shortfall
 
-Integrated preflight is not yet built.
+Preflight checks the completed vocal plan and writes `plan-check.json` even when the check refuses a performance. The report contains one row per unresolved syllable, or an empty list if the plan passes. Each row includes the following fields.
 
-If the permitted compromises cannot make a syllable feasible, preflight reports:
+- The line and syllable (zero-based in the file, one-based in the terminal), word and nucleus phone. The consonant measurements give the affected consonants and their duration floors.
+- The measurements and `deficits`, expressed as fractions of the thresholds used by the solver. The measurements retain milliseconds and vowel target error, so the timing or shape deficit can be read in its original units.
+- The applicable compromises the solver tried, the outcome of each, and why a shortfall remains.
+- The measured remedies that improve the syllable without worsening another. These are ordered by compromise cost, including the stacking premium, with ties broken by syllable and rule ID. Each remedy records the governing permission source and the deficits that would remain. A suggestion to change timing follows these remedies because the solver does not price moving a beat. Both a permission change and a timing change require consent.
 
-- the place: line, syllable and phone;
-- the size of the shortfall, for example milliseconds missing, or a target missed by a given amount;
-- the compromises tried;
-- the remedies, cheapest first: a forbidden compromise that would rescue the syllable, or a performance change to the beat.
+By default the audio build warns and uses the best plan the solver found. Strict mode reports the same shortfalls and stops the build before synthesis ([decision 0004](../../decisions/0004-shortfall-default.md)).
 
-The user can then permit the compromise, change the demand (the tempo or the note), or accept the result. By default preflight warns and renders the best feasible version; a strict mode refuses ([decision 0004](../../decisions/0004-shortfall-default.md)).
+### Danny Boy acceptance
+
+The owner accepted the 13 vowel-glide warnings for the default [Danny Boy production](../../../songs/danny-boy/production.json) at its written tempo on 30 November 2026. Every syllable met the vowel-open-time and consonant-duration floors. The performance retains the final D in “and I must bide”.
 
 ## Prerequisites
 

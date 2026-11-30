@@ -301,6 +301,7 @@ def segments(
     accent: dict | None = None,
     shapes: dict | None = None,
     reductions: list[dict] | None = None,
+    diagnostics: dict[int, dict[int, dict]] | None = None,
 ) -> list[dict]:
     """Plan phoneme times, choosing measured compromises when fitted shapes are supplied."""
     rnd = random.Random(11)
@@ -339,6 +340,9 @@ def segments(
             accent,
             assess,
             only=selection if isinstance(selection, list) else None,
+            diagnostics=None
+            if diagnostics is None
+            else diagnostics.setdefault(line["i"], {}),
             permissions=Permissions(
                 accent=(accent or {}).get("permissions", {}),
                 singer=sc.get("singer_permissions", {}),
@@ -630,10 +634,15 @@ def production_timeline(sc: dict, segs: list[dict], cues: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> None:
     """Check and perform a production, writing its audio controls and shared timeline."""
+    from concert.performance.feasibility import measure, report_shortfalls
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--production", type=Path, default=DEFAULT)
     parser.add_argument("--out", type=Path, default=Path(ROOT, "build"))
     parser.add_argument("--fit", action="store_true", help="refit the cast singer")
+    parser.add_argument(
+        "--strict", action="store_true", help="refuse unresolved vocal shortfalls"
+    )
     args = parser.parse_args(argv)
     selected = Production.load(args.production)
     diagnostics = check_score(selected.score, selected.lexicon, selected.accent)
@@ -651,14 +660,21 @@ def main(argv: list[str] | None = None) -> None:
         fit_shapes(sc0["singer"], table)
     sc = linger(sc0)
     reductions = []
+    search = {}
+    shapes = json.loads(table.read_text())
     segs = segments(
         sc,
         lex=selected.lexicon,
         accent=selected.accent,
-        shapes=json.loads(table.read_text()),
+        shapes=shapes,
         reductions=reductions,
+        diagnostics=search,
     )
     tr = tracks(sc, segs)
+    rows = measure({"cr": CR, "segs": segs, **tr}, sc, shapes)
+    unresolved = report_shortfalls(rows, search, build, strict=args.strict)
+    if args.strict and unresolved:
+        parser.exit(1, "Preflight refused the performance.\n")
     br = breaths(sc, segs)
     production = production_timeline(sc0, segs, selected.data("cues"))
     (build / "production-timeline.json").write_text(json.dumps(production))

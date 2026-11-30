@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -148,6 +149,62 @@ def measure(perf: dict, score: dict, shapes: dict) -> list[dict]:
                 }
             )
     return rows
+
+
+def report_shortfalls(
+    rows: list[dict], search: dict[int, dict[int, dict]], build: Path, *, strict: bool
+) -> bool:
+    """Write unresolved syllables and print their ranked remedies before synthesis."""
+    report = []
+    severity = "error" if strict else "warning"
+    for row in rows:
+        deficits = shortfalls(row)
+        if not deficits:
+            continue
+        line, syl = row["line"], row["syl"]
+        diagnostic = search.get(line, {}).get(syl, {})
+        remedies = [
+            *diagnostic.get("remedies", []),
+            {
+                "rule": "change-timing",
+                "what": "Review the note or phrase timing and run preflight again",
+                "requires_consent": True,
+            },
+        ]
+        reason = (
+            "The search found no further permitted improvement"
+            if line in search
+            else "Compromise search is disabled"
+        )
+        report.append(
+            row
+            | {
+                "deficits": deficits,
+                "attempts": diagnostic.get("attempts", []),
+                "reason": reason,
+                "remedies": remedies,
+            }
+        )
+        flags = ", ".join(
+            f"{flag} ({value:.0%} of threshold)" for flag, value in deficits.items()
+        )
+        ranked = ", ".join(
+            f"{item['rule']} ({item['source']}, cost {item['cost']:g})"
+            if "cost" in item
+            else item["rule"]
+            for item in remedies
+        )
+        print(
+            f"Preflight {severity}, line {line + 1}, syllable {syl + 1}, "
+            f"{row['word']!r} [{row['ph']}]: {flags}. {reason}. "
+            f"Remedies requiring consent: {ranked}.",
+            file=sys.stderr,
+        )
+    path = build / "plan-check.json"
+    path.write_text(json.dumps(report, indent=2) + "\n")
+    if report:
+        print(f"Preflight details: {path}", file=sys.stderr)
+    return bool(report)
 
 
 def main(argv: list[str] | None = None) -> None:

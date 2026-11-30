@@ -29,6 +29,15 @@ def _transform(syllables, index, rule, accent):
     return rule["does"]
 
 
+def _deltas(
+    before: list[dict[str, float]], after: list[dict[str, float]]
+) -> list[float]:
+    return [
+        sum(new.values()) - sum(old.values())
+        for old, new in zip(before, after, strict=True)
+    ]
+
+
 def choose(
     syllables: list[dict],
     inventory: dict,
@@ -36,8 +45,12 @@ def choose(
     assess: Callable[[list[dict]], list[dict]],
     only: list[str] | None = None,
     permissions: Permissions | None = None,
+    diagnostics: dict[int, dict] | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    """Return the measured, lowest-cost improvements and a trace of the choices."""
+    """Return the lowest-cost improvements and a trace of the choices.
+
+    If requested, collect attempts and measured remedies by syllable index.
+    """
     implemented = connected.RULES.keys() | _GESTURES | _TIMING
     permissions = permissions or Permissions()
     permissions.validate(implemented)
@@ -52,10 +65,22 @@ def choose(
     used_emphasis = set()
     mandated_phones = set()
     trace = []
+
+    def record(index, rule, outcome, affected):
+        if diagnostics is not None:
+            for syllable in sorted(affected | {index}):
+                attempts = diagnostics.setdefault(
+                    syllable, {"attempts": [], "remedies": []}
+                )["attempts"]
+                attempt = {"syl": index, "rule": rule, "outcome": outcome}
+                if attempt not in attempts:
+                    attempts.append(attempt)
+
     while True:
         missing = [shortfalls(row) for row in rows]
         pressured = any(missing)
         candidates = []
+        forbidden = []
         for index in range(len(syllables)):
             for order, rule in enumerate(rules):
                 name = rule["id"]
@@ -78,7 +103,7 @@ def choose(
                 if emphasis and (name == "weak-forms" or emphasis & used_emphasis):
                     continue
                 source, setting = permissions.resolve(name, scope)
-                if setting == "forbidden" or (setting == "permitted" and not pressured):
+                if setting != "mandated" and not pressured:
                     continue
                 mandated = setting == "mandated"
                 premium = (
@@ -87,6 +112,10 @@ def choose(
                     else inventory["stacking_cost"] * sum(stacking[w] for w in words)
                 )
                 cost = 0 if mandated else rule["cost"] + premium
+                if setting == "forbidden":
+                    if diagnostics is not None:
+                        forbidden.append((cost, index, name, source, what, proposed))
+                    continue
                 candidates.append(
                     (
                         (not mandated, order if mandated else cost, index, name),
@@ -115,15 +144,28 @@ def choose(
             _, _, index, name = priority
             after = assess(proposed)
             remaining = [shortfalls(row) for row in after]
-            deltas = [
-                sum(new.values()) - sum(old.values())
-                for old, new in zip(missing, remaining, strict=True)
-            ]
-            if setting != "mandated" and (
-                any(delta > 1e-9 for delta in deltas)
-                or not any(delta < -1e-9 for delta in deltas)
-            ):
+            deltas = _deltas(missing, remaining)
+            affected = {
+                i
+                for i, (old, new) in enumerate(zip(missing, remaining, strict=True))
+                if old != new
+            }
+            worsens = any(delta > 1e-9 for delta in deltas)
+            improves = any(delta < -1e-9 for delta in deltas)
+            if setting != "mandated" and (worsens or not improves):
+                record(
+                    index,
+                    name,
+                    "increases a syllable’s shortfall" if worsens else "no improvement",
+                    affected,
+                )
                 continue
+            record(
+                index,
+                name,
+                "mandated" if setting == "mandated" else "applied",
+                affected,
+            )
             changed = [
                 (old, new) for old, new in zip(rows, after, strict=True) if old != new
             ]
@@ -160,5 +202,28 @@ def choose(
             used.add((index, name))
             break
         else:
+            for cost, index, name, source, what, proposed in sorted(
+                forbidden, key=lambda candidate: candidate[:3]
+            ):
+                remaining = [shortfalls(row) for row in assess(proposed)]
+                deltas = _deltas(missing, remaining)
+                if any(delta > 1e-9 for delta in deltas):
+                    continue
+                for syl, delta in enumerate(deltas):
+                    if delta < -1e-9:
+                        diagnostic = diagnostics.setdefault(
+                            syl, {"attempts": [], "remedies": []}
+                        )
+                        diagnostic["remedies"].append(
+                            {
+                                "rule": name,
+                                "syl": index,
+                                "cost": cost,
+                                "source": source,
+                                "what": what,
+                                "remaining_deficits": remaining[syl],
+                                "requires_consent": True,
+                            }
+                        )
             break
     return syllables, trace
