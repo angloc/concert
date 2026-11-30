@@ -1,12 +1,12 @@
 ---
 type: architecture
 title: Performance feasibility
-description: The approved design for judging whether a planned performance can be sung, choosing compromises by cost under permission layers, and reporting shortfalls; not yet built.
+description: Vocal timing measurements and cost-based compromise selection, with the planned permission layers and preflight.
 ---
 
 # Performance feasibility
 
-The plan measurements are available through `concert-feasibility`. The compromise solver, permissions and integrated preflight are planned in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
+The audio build chooses vocal compromises before synthesis and writes `build/reductions.json`. Use `concert-feasibility` to inspect the full resulting plan. Permission layers and integrated preflight are planned in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
 
 ## Plan measurements
 
@@ -16,7 +16,7 @@ The plan measurements are available through `concert-feasibility`. The compromis
 - `target_error` gives the smallest root-mean-square distance from the vowel's articulator target on an open frame, scaled by the fitter's per-articulator scales. For a diphthong it reports the nucleus and glide in the first and second halves respectively. A window with no open frames returns null. A measured error above 0.35 raises `vowel-target`.
 - `consonants` gives the planned duration and reference floor of each onset and coda in milliseconds. The floor is 70% of the nominal consonant duration after the planner's cluster shortening. Any value below its floor raises `consonant-floor`.
 
-These flags locate timing pressure. The threshold comparisons with recorded listening are in [listening verdicts](listening-verdicts.md#plan-measurements-and-listening). The checker writes no audio.
+A syllabic sonorant has a `carrier_ms` field. An interval shorter than 50 ms raises `carrier-time`. These flags locate timing pressure. The threshold comparisons with recorded listening are in [listening verdicts](listening-verdicts.md#plan-measurements-and-listening). The checker writes no audio.
 
 ## Idea
 
@@ -24,7 +24,7 @@ Register is the ideal a performance aims at, not a setting. A singer at speed do
 
 The accent, the singer and the performance can each restrict which compromises are allowed, or require some. A demand that cannot be met with the permitted compromises is reported, not quietly mangled.
 
-This replaces the fixed gates in `src/concert/diction/connected_speech.json` (for example `max_syl_d: .35`), which are a crude stand-in for "the ideal is under pressure here".
+The solver checks the fitted singer and the performed timing, so the same cluster may be kept on one note and reduced on another.
 
 ## Terms
 
@@ -52,9 +52,13 @@ Cost approximates the loss of intelligibility or style. Compromises that listene
 
 Stacking cost is superadditive and counted per word: two compromises on one short word cost more than the sum of their costs, so the solver prefers to spread them. This stops a weak "you" from also coalescing into "it-shuh".
 
-Selection is per line: the cheapest set of permitted compromises that makes every syllable feasible. A greedy pass is the starting point: apply the cheapest compromise first and re-test feasibility after each one. Selection is deterministic, so builds stay reproducible.
+Selection is per line. The solver tries applicable candidates in order of total cost, syllable index and rule id. It accepts the first candidate that reduces measured shortfall without increasing it on any syllable, then recalculates candidates and stacking costs. Each deficit is measured as a fraction of its threshold. The pass stops when the line is feasible or no remaining candidate improves it.
+
+`reductions.json` records each choice with its cost, the stacking premium, the measured shortfall it addressed and the before-and-after measurements of every syllable affected by that choice. Indices start at zero.
 
 ## Permission layers
+
+Not yet built.
 
 Each layer may mark a compromise as:
 
@@ -67,6 +71,8 @@ The layers are the catalogue defaults; the accent (`accents/<name>/accent.json`)
 Precedence: accent over singer over performance ([decision 0003](../../decisions/0003-permission-precedence.md)). The performance decides only what the other two leave open.
 
 ## Shortfall
+
+Integrated preflight is not yet built.
 
 If the permitted compromises cannot make a syllable feasible, preflight reports:
 
@@ -83,6 +89,4 @@ Feasibility is only meaningful if the model renders the ideal correctly; see [mo
 
 ## Relation to current code
 
-- `src/concert/diction/connected.py` applies catalogue rules in order with a log. Each rule's gate becomes a call to the feasibility test, and the log gains the cost and the reason for each compromise.
-- The `BIDE_LEGATO` switches are experiments. Those that prove themselves become compromises in the inventory or model defaults, and stop being global switches.
-- Integrated preflight will use these measurements with the solver. The existing `concert-preflight` reviews a finished render.
+[The compromise solver](../../../src/concert/performance/compromises.py) uses the [phonetic transformations](../../../src/concert/diction/connected.py) and the same [measurement code](../../../src/concert/performance/feasibility.py) as the checker. It evaluates only the candidate line using the score's pitch track and the cast singer's fitted shapes. The chosen phone and gesture changes are written into `perf.json` and used by synthesis. The existing `concert-preflight` reviews a finished render.

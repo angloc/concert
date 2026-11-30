@@ -52,10 +52,11 @@ def test_plays_written_dynamics_roll_and_harmonic_on_the_shared_clock(tmp_path):
     assert band.overrides == {"Harp": 1}
 
 
-def test_second_production_plays_during_the_instrumental_passage(tmp_path):
+def test_second_production_plays_during_the_instrumental_passage(tmp_path, plan_shapes):
     from concert.performance import perform
 
     path = Path(ROOT, "songs/row-home/production.json")
+    plan_shapes(tmp_path, "baritone")
     perform.main(["--production", str(path), "--out", str(tmp_path)])
     played = json.loads((tmp_path / "score.json").read_text())
     timeline = json.loads((tmp_path / "production-timeline.json").read_text())

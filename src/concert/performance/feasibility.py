@@ -75,6 +75,28 @@ def _consonants(segments: list[dict]) -> list[dict]:
     return result
 
 
+def shortfalls(row: dict) -> dict[str, float]:
+    """Express each flagged deficit in units of its threshold."""
+    sustained = row.get("carrier_ms", row["open_ms"])
+    time_flag = "carrier-time" if "carrier_ms" in row else "open-time"
+    duration = max(0, MIN_OPEN_MS - sustained) / MIN_OPEN_MS
+    target = sum(
+        max(0, value - MAX_TARGET_ERROR) / MAX_TARGET_ERROR
+        for value in row["target_error"].values()
+        if value is not None
+    )
+    consonants = sum(
+        max(0, item["floor_ms"] - item["duration_ms"]) / item["floor_ms"]
+        for item in row["consonants"]
+    )
+    measured = {
+        time_flag: duration,
+        "vowel-target": target,
+        "consonant-floor": consonants,
+    }
+    return {flag: measured[flag] for flag in row["flags"]}
+
+
 def measure(perf: dict, score: dict, shapes: dict) -> list[dict]:
     """Return measurements and provisional timing flags in score syllable order."""
     by_line = defaultdict(list)
@@ -88,14 +110,22 @@ def measure(perf: dict, score: dict, shapes: dict) -> list[dict]:
         li = line["i"]
         segments = by_line[li]
         trajectory = gest.Score(segments, perf, shapes)
-        for i, nucleus in enumerate(segments):
-            if nucleus["role"] != "nuc":
-                continue
+        nuclei = [(i, g) for i, g in enumerate(segments) if g["role"] == "nuc"]
+        for i, nucleus in sorted(nuclei, key=lambda item: item[1]["syl"]):
             si = nucleus["syl"]
-            open_ms, error = _vowel(trajectory, segments, i)
-            consonants = _consonants(by_syllable[li, si])
+            syllable = by_syllable[li, si]
+            carrier_ms = None
+            if nucleus.get("syllabic"):
+                carrier = next(g for g in syllable if g["role"] == "off")
+                carrier_ms = max(0, round(1000 * (carrier["t1"] - carrier["t0"])))
+                open_ms, error = None, {}
+            else:
+                open_ms, error = _vowel(trajectory, segments, i)
+            consonants = _consonants(syllable)
             flags = []
-            if open_ms < MIN_OPEN_MS:
+            if carrier_ms is not None and carrier_ms < MIN_OPEN_MS:
+                flags.append("carrier-time")
+            if open_ms is not None and open_ms < MIN_OPEN_MS:
                 flags.append("open-time")
             if any(
                 value is not None and value > MAX_TARGET_ERROR
@@ -114,6 +144,7 @@ def measure(perf: dict, score: dict, shapes: dict) -> list[dict]:
                     "target_error": error,
                     "consonants": consonants,
                     "flags": flags,
+                    **({"carrier_ms": carrier_ms} if carrier_ms is not None else {}),
                 }
             )
     return rows

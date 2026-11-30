@@ -1,15 +1,13 @@
-"""connected.py - connected-speech processes (elision, assimilation, linking, weak forms), song-neutral.
+"""Connected-speech transformations and the shared vocal compromise inventory.
 
-The rules are data in connected_speech.json (catalogue order = application order); this module holds one function
-per rule id and applies them to a line of sung syllables once note durations are known. Every firing is logged, so
-the plan check and the listener can see what was reduced and where. Standard library only.
+The transformations propose changes to the phones. Performance feasibility decides which
+proposals are worth applying.
 
 A syllable is a dict: w (word index in the line), word (text or None), winit/wfin (first/last syllable of its word),
 on/nuc/off (phones), st (stress 0/1/2), d (note duration, s), on_mult/off_mult (duration factors per consonant),
 syllabic (vowel lost, the first coda sonorant carries the note), brk (a phrase break - punctuation - follows this
 syllable's word: no rule acts across it)."""
 
-import copy
 import json
 import os
 
@@ -95,7 +93,7 @@ def from_score(
     return out
 
 
-def parse(text: str, d: float = 0.3, words: list[str] | None = None) -> list[dict]:
+def parse(text: str, d: float = 0.3, words: str | None = None) -> list[dict]:
     """'M AW1 N . T IH0 N # S AY1 D' -> syllables (for the catalogue's worked examples)"""
     wl = (words or "").split()
     out = []
@@ -157,13 +155,6 @@ def _join(sylls, words):
     return out
 
 
-def _gate(rule, s):
-    g = rule.get("gate") or {}
-    if "max_syl_d" in g and not s["d"] < g["max_syl_d"]:
-        return False
-    return not ("stress" in g and s["st"] not in g["stress"])
-
-
 def _next_word_start(sy, i):
     """the next syllable if syllable i ends its word and the next word follows in this line"""
     return (
@@ -175,7 +166,7 @@ def _next_word_start(sy, i):
 
 # ---- one function per rule id: (syllables, index, rule, accent) -> description of the change, or None
 def weak_forms(sy, i, R, accent):
-    """Rule weak-forms: an unstressed monosyllabic function word on a short note takes its weak form."""
+    """Rule weak-forms: an unstressed monosyllabic function word takes its weak form."""
     s = sy[i]
     if (
         not (s["winit"] and s["wfin"])
@@ -187,7 +178,7 @@ def weak_forms(sy, i, R, accent):
     n = syllable(s["w"], s["word"], True, True, ph, s["st"], s["d"])
     if (n["on"], n["nuc"], n["off"]) == (s["on"], s["nuc"], s["off"]):
         return None
-    sy[i] = n
+    s.update({key: n[key] for key in ("on", "nuc", "off", "on_mult", "off_mult")})
     return "{} -> weak form {}".format(s["word"], " ".join(ph))
 
 
@@ -212,7 +203,7 @@ def td_deletion(sy, i, R, accent):
 
 
 def td_prevocalic(sy, i, R, accent):
-    """Rule td-prevocalic: on a short note, a final D or T after a homorganic N or L drops before a vowel."""
+    """Rule td-prevocalic: a final D or T after a homorganic N or L drops before a vowel."""
     s = sy[i]
     nx = _next_word_start(sy, i)
     if (
@@ -232,7 +223,13 @@ def degemination(sy, i, R, accent):
     """Rule degemination: two identical consonants across a word boundary become one longer consonant."""
     s = sy[i]
     nx = _next_word_start(sy, i)
-    if nx is None or not s["off"] or not nx["on"] or s["off"][-1] != nx["on"][0]:
+    if (
+        nx is None
+        or not s["off"]
+        or (s["syllabic"] and len(s["off"]) == 1)
+        or not nx["on"]
+        or s["off"][-1] != nx["on"][0]
+    ):
         return None
     p = s["off"].pop()
     s["off_mult"].pop()
@@ -284,6 +281,8 @@ def syllabic_sonorant(sy, i, R, accent):
         or s["off"][0] not in P["before"]
     ):
         return None
+    if s["syllabic"]:
+        return None
     s["syllabic"] = True
     return "{}: {} lost, syllabic {}".format(s["word"], s["nuc"], s["off"][0])
 
@@ -315,24 +314,10 @@ RULES = {
 }
 
 
-def apply(
-    sylls: list[dict],
-    catalogue: dict,
-    accent: dict | None = None,
-    only: list[str] | None = None,
-    line: int | None = None,
-) -> tuple[list[dict], list[dict]]:
-    """apply the catalogue's rules in order; returns (new syllables, log of firings)"""
-    sy = copy.deepcopy(sylls)
-    log = []
-    for R in catalogue["rules"]:
-        if only is not None and R["id"] not in only:
-            continue
-        fn = RULES[R["id"]]
-        for i in range(len(sy)):
-            if not _gate(R, sy[i]):
-                continue
-            what = fn(sy, i, R, accent)
-            if what:
-                log.append({"rule": R["id"], "line": line, "syl": i, "what": what})
-    return sy, log
+def transform(
+    syllables: list[dict], index: int, rule: dict, accent: dict | None
+) -> str | None:
+    """Apply a phonetic transformation in place if its linguistic conditions hold."""
+    if "stress" in rule and syllables[index]["st"] not in rule["stress"]:
+        return None
+    return RULES[rule["id"]](syllables, index, rule, accent)

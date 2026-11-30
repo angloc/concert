@@ -306,6 +306,9 @@ class Score:
                 j -= 1
             c0 = S[j]["t0"]
             hi = j == i  # vowel-initial syllable
+            artic = LEGATO.get("artic") or "vowel-undershoot" in g.get(
+                "compromises", {}
+            )
             for k in BODY:
                 ld, se = LEAD[k], SETT[k]
                 if a == 0 and hi:
@@ -320,11 +323,9 @@ class Score:
                     pg = S[nuc[a - 1]]
                     ts = max(
                         ts,
-                        pg["t0"]
-                        + (0.15 if LEGATO.get("artic") else 0.45)
-                        * (pg["t1"] - pg["t0"]),
+                        pg["t0"] + (0.15 if artic else 0.45) * (pg["t1"] - pg["t0"]),
                     )
-                if LEGATO.get("artic"):
+                if artic:
                     dv = 2.5
                     if LEGATO.get("tail"):
                         dv = 2.5 + 1.8 * min(
@@ -375,8 +376,9 @@ class Score:
         p = g["ph"]
         t0, t1 = g["t0"], g["t1"]
         d = t1 - t0
-        if LEGATO.get("fit"):
-            q = 0.30
+        fit = g.get("compromises", {}).get("fit")
+        if fit is not None or LEGATO.get("fit"):
+            q = fit["overlap"] if fit is not None else 0.30
             pv = (
                 next((h for h in S[i - 1 :: -1] if h["role"] == "nuc"), None)
                 if i > 0
@@ -422,7 +424,7 @@ class Score:
         cl = d
         # finalrel: a line-final voiced stop is released into a short schwa, as singers do ("bide-uh")
         fin = (
-            bool(LEGATO.get("finalrel"))
+            (LEGATO.get("finalrel") or "final-stop-release" in g.get("compromises", {}))
             and nxt is None
             and not on
             and p in ("B", "D", "G")

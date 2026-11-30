@@ -69,8 +69,7 @@ verify: check
 
 # Build the selected audio production and its shared timing without film tooling.
 audio:
-	$(STAGE) concert-perform --production "$(PRODUCTION)"
-	$(STAGE) concert-fit --casting $(BUILD)/score.json
+	$(STAGE) concert-perform --fit --production "$(PRODUCTION)"
 	$(STAGE) concert-sing --all --persona --out $(BUILD)/voice.wav
 	$(STAGE) concert-band
 	$(STAGE) concert-mix $(BUILD)/voice.wav -o $(BUILD)/mix.wav

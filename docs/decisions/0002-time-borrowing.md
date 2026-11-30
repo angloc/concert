@@ -20,4 +20,4 @@ Three kinds:
 
 ## Consequences
 
-Encapsulated by the compromise solver and the performance layer of `music/` (not yet built; see [performance feasibility](../knowledge/performance/feasibility.md)).
+Encapsulated by the compromise solver and the [performance layer](../knowledge/performance/feasibility.md).

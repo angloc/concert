@@ -4,15 +4,10 @@ import json
 
 import pytest
 
-from concert.voice import shapes
-
 
 @pytest.fixture(scope="module")
-def shape_table():
-    return {
-        phone: {"art": data["prior"], "F": [[value] for value in data["formants"]]}
-        for phone, data in shapes.targets("female").items()
-    }
+def shape_table(prior_shapes):
+    return prior_shapes("female")
 
 
 def test_feasibility_reports_open_time_targets_and_consonant_floors(

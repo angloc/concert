@@ -1,18 +1,5 @@
 # Project plan
 
-## I7: Compromise inventory in data
-Benefit: every reduction the singer makes is chosen by cost and explained, instead of firing at fixed gates.
-Deliver:
-- One declared inventory merging the connected-speech catalogue, the timing and phonation compromises and the singing habits, each with id, source, cost and examples.
-- Replace fixed gates with the feasibility test. Use a per-word stacking cost and a deterministic greedy solver that selects the lowest-cost permitted candidate at each step with a stable tie-break.
-Docs: none
-Publishes: change `bide_<version>.html`
-Acceptance:
-- No fixed gate remains in `src/concert/diction/connected_speech.json`.
-- Every compromise applied in a build is logged with its cost, reason and resulting feasibility.
-- The build is reproducible byte for byte.
-Read first: [compromise inventory](docs/knowledge/performance/compromise-inventory.md), [performance feasibility](docs/knowledge/performance/feasibility.md), [decision 0001](docs/decisions/0001-feasibility-units.md), [decision 0002](docs/decisions/0002-time-borrowing.md)
-
 ## I8: Permission layers
 Benefit: an accent, a singer or a performance can forbid, permit or require a compromise, and the result is predictable.
 Deliver:
