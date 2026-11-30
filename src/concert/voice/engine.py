@@ -96,6 +96,7 @@ def render_line(
     br = [b for b in perf["breaths"] if b["line"] == li]
     rnd = random.Random(7000 + li * 13)
     t_on = segs[0]["t0"]
+    initial_f = segs[0]["ph"] == "F"
     t_off = segs[-1]["t1"]
     t_fade = t_off - 0.20  # phrase-end fade when release is enabled
     T0 = (br[0]["t0"] if br else t_on) - 0.10
@@ -402,6 +403,10 @@ def render_line(
                     * ((2.2 if 4300 < fc < 4500 else 0.7) if ga < 0.08 else 1.0)
                     + tr_env * trg
                 )
+                if initial_f and c == 2 and times[i] < t_on + 0.032:
+                    # Establish the air jet gradually after the phrase break.
+                    u = max(0.0, (times[i] - t_on + 0.012) / 0.044)
+                    g *= u * u * (3 - 2 * u)
                 if g > gbest:
                     gbest = g
                     fcut = fc

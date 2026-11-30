@@ -6,7 +6,7 @@ description: The approved design for describing productions, songs, arrangements
 
 # Description model
 
-Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the rule and video work.
+Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the remaining audio and video work.
 
 ## Aim
 
@@ -82,7 +82,19 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Performance inputs
 
-`performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase sets its tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. The rule layer is planned in [decision 0019](../../decisions/0019-performance-rules.md).
+`performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase selects a mood and can set explicit tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start.
+
+### Performance rules
+
+The production's `rules.weights` adjust six expressive rules. The planner takes dynamics and hairpin direction from the vocal score for the phrase arch. Final ritard lengthens a phrase's last syllable. Punctuation and breath marks lengthen their syllable, and duration contrast lengthens longer notes and shortens shorter ones relative to the phrase median. High-loud varies level with pitch. Melodic charge adds level according to the note's circle-of-fifths distance from the written chord root, or the tonic when no chord has appeared.
+
+A `mood_presets` entry selects a voice `colour` and can supply its own `weights` over the production weights. A phrase selects the preset by its `mood` or explicit `preset` name. It can set its own `colour` and override individual `arc` values with `start`, `peak`, `end`, `peak_at`, `scoop` and `fall`. Phrase tempo overrides set the base stretch for the pickup, body, final syllable or rest. Punctuation and duration contrast still act locally on syllables. Performance files without `rules` use their explicit phrase settings.
+
+`build/score.json` records the number of remaining comparable overrides under `rule_report`. A pinned baseline lets the build also report how many fields were replaced. The count covers six vocal arc components and four phrase tempo stretch fields. Syllable, diction, persona, colour, instrumental and structural settings fall outside that comparison.
+
+The Danny Boy calibration uses the handwritten settings at [2741754](https://github.com/angloc/concert/commit/274175431a8c7eb09c257ce1869e824926667ee2). Bounded least squares fits the phrase arch against the three envelope levels, and fits the three timing weights against the performed syllable lengths before the closing phrase. The high-loud coefficient carries over at 0.18 dB per semitone. Chord tension adds up to 0.36 dB, with half that emphasis in hushed, worn and rest moods. The performance file keeps arc and tempo values that fall outside the comparison tolerances or control the closing cadence.
+
+### Instrumental performance
 
 The audio script names an `arrangement` score and maps its part names to reusable `instruments` file references. Each reference resolves against the production definition. The arrangement starts at the production origin. Its metric positions include the intro, any interludes and the outro. A vocal score can omit written instrumental music while still supplying those spans to the shared clock.
 

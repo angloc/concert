@@ -1,21 +1,5 @@
 # Project plan
 
-## I16: Performance rules
-Benefit: a performance comes from a few rule weights and the score's own marks, so a new song sounds performed without hand-tuned tables.
-Deliver:
-- A rule layer in the performance: phrase arch, final ritard, punctuation, duration contrast, high-loud and melodic charge, each scaled by a weight.
-- Weights fitted to the Danny Boy overrides. What the rules cannot reproduce stays as overrides, and the build reports how many remain against the number they replace.
-- Mood presets: each mood label maps to rule weights and voice colour.
-- A listening aid that renders a line with one rule at zero, at its weight and exaggerated.
-Docs: none
-Publishes: change `bide_<version>.html`
-Acceptance:
-- The owner judges the rule-driven Danny Boy at least as good as the previous release at 1.0×, and the verdict is recorded in listening verdicts.
-- The build report shows fewer comparable overrides than the pinned baseline. The second production responds to a change in score markings or rule weights.
-- The build is reproducible byte for byte.
-- `make verify` passes.
-Read first: [description model](docs/knowledge/description/model.md), [listening verdicts](docs/knowledge/performance/listening-verdicts.md), [decision 0019](docs/decisions/0019-performance-rules.md)
-
 ## I17: Singer profiles in measurable quantities
 Benefit: a singer is described by quantities that can be measured from a real voice, and the description stays valid when the engine changes.
 Deliver:

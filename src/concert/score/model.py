@@ -93,3 +93,13 @@ class Score:
     title: str
     parts: tuple[Part, ...]
     _musicxml: bytes = field(repr=False, compare=False)
+
+    @property
+    def chord_line(self) -> tuple[Chord, ...]:
+        """Return the written harmony, preferring a part dedicated to chords."""
+        parts = [part for part in self.parts if part.chords]
+        reference = next(
+            (part for part in parts if all(note.rest for note in part.notes)),
+            parts[0] if parts else None,
+        )
+        return reference.chords if reference else ()

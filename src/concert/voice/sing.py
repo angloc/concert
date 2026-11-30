@@ -9,14 +9,18 @@ import contextlib
 import json
 import math
 import os
+import shutil
 import time
 import wave
 from multiprocessing import Pool
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from concert import ROOT
 from concert.diction import singer as SG
 from concert.performance import perform as PF
+from concert.performance.production import DEFAULT, Production
+from concert.performance.rules import WEIGHTS
 from concert.voice import engine as EN
 from concert.voice import persona as PS
 from concert.voice import shapes as SH
@@ -24,13 +28,14 @@ from concert.voice import shapes as SH
 SR = EN.SR
 
 
-def load(persona=False):
-    """The performance from build/, with its tracks as arrays; shaped by the personas when `persona` is set."""
-    p = os.path.join(ROOT, "build", "perf.json")
-    if not os.path.exists(p):
+def load(persona=False, *, build: Path | None = None):
+    """Load control tracks and apply the score's personas if selected."""
+    folder = Path(ROOT, "build") if build is None else build
+    p = folder / "perf.json"
+    if build is None and not p.exists():
         PF.main([])
-    perf = json.loads(Path(p).read_text())
-    sc = json.loads(Path(os.path.join(ROOT, "build", "score.json")).read_text())
+    perf = json.loads(p.read_text())
+    sc = json.loads((folder / "score.json").read_text())
     for name, digits in (("f0", 3), ("db", 2), ("tension", 3), ("breath", 3)):
         perf[name] = array.array("d", (round(value, digits) for value in perf[name]))
     if persona:
@@ -60,7 +65,8 @@ def job(a):
     with contextlib.suppress(OSError):
         os.nice(10)
     t = time.time()
-    n0, y = EN.render_line(_P, li, cfg, shapes=SH.load(singer))
+    shapes = _P["_shapes"] if "_shapes" in _P else SH.load(singer)
+    n0, y = EN.render_line(_P, li, cfg, shapes=shapes)
     y = EN_post(y, (cfg or {}).get("mic", 0))
     return li, n0, y, time.time() - t
 
@@ -152,18 +158,61 @@ def render(lines, cfg=None, workers=2, singer=SG.DEFAULT, *, perf=None):
     return {r[0]: r for r in res}
 
 
-def write(path, y, peak_db=-3.0):
-    """Write `y` to a 16-bit mono WAV at `path`, normalised to `peak_db`."""
-    pk = max(max(y), -min(y)) or 1.0
+def write(path, y, peak_db=-3.0, *, reference_peak: float | None = None):
+    """Write a 16-bit WAV normalised to its own or a shared reference peak."""
+    pk = (max(max(y), -min(y)) if reference_peak is None else reference_peak) or 1.0
     g = 10 ** (peak_db / 20) / pk
     d = os.path.dirname(os.path.abspath(path))
     os.makedirs(d, exist_ok=True)
     a = array.array("h", (int(max(-1, min(1, v * g)) * 32767) for v in y))
-    with wave.open(path, "wb") as w:
+    with wave.open(os.fspath(path), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes(a.tobytes())
+
+
+def audition(
+    production: Path,
+    rule: str,
+    line: int,
+    out: Path,
+    build: Path,
+    *,
+    exaggeration: float = 2,
+) -> None:
+    """Render a line with one rule off, fitted and exaggerated."""
+    if not math.isfinite(exaggeration) or exaggeration <= 1:
+        raise ValueError("Audition scale must be a finite number greater than one")
+    selected = Production.load(production)
+    settings = selected.data("performance")
+    if "rules" not in settings:
+        raise ValueError("The selected production has no performance rules")
+    if line not in range(len(settings["phrases"])):
+        raise ValueError(f"Line {line} is outside the selected production")
+    singer = selected.audio["singer"]
+    table = build / singer / "shapes.json"
+    cached = Path(SH.path(singer))
+    if not table.exists() and cached.exists():
+        table.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cached, table)
+
+    clips = {}
+    for scale in (0, 1, exaggeration):
+        PF.main(
+            ["--production", str(production), "--out", str(build)],
+            rule_scales={rule: scale},
+        )
+        perf = load(True, build=build)
+        perf["_shapes"] = json.loads(table.read_text())
+        result = render([line], {"persona": 1}, singer=singer, perf=perf)
+        clips[scale] = result[line][2]
+
+    peak = max(max(max(clip), -min(clip)) for clip in clips.values())
+    for scale, clip in clips.items():
+        path = out.with_name(f"{out.stem}-{scale:g}x.wav")
+        write(path, clip, reference_peak=peak)
+        print(f"wrote {path}")
 
 
 def main() -> None:
@@ -177,7 +226,32 @@ def main() -> None:
     ap.add_argument("--singer")
     ap.add_argument("--xpose", type=float)
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--audition-rule", choices=WEIGHTS)
+    ap.add_argument(
+        "--audition-scale", type=float, help="exaggerated rule multiplier (default: 2)"
+    )
+    ap.add_argument("--production", type=Path, help="production for a rule audition")
     a = ap.parse_args()
+    if a.audition_rule:
+        if a.all or a.lines is None or not a.lines.isdecimal():
+            ap.error("--audition-rule requires one zero-based line number in --lines")
+        with TemporaryDirectory(prefix="concert-audition-") as folder:
+            try:
+                audition(
+                    a.production or DEFAULT,
+                    a.audition_rule,
+                    int(a.lines),
+                    Path(a.out),
+                    Path(folder),
+                    exaggeration=2 if a.audition_scale is None else a.audition_scale,
+                )
+            except ValueError as error:
+                ap.error(str(error))
+        return
+    if a.audition_scale is not None:
+        ap.error("--audition-scale requires --audition-rule")
+    if a.production:
+        ap.error("--production requires --audition-rule")
     t = time.time()
     cfg = json.loads(a.cfg)
     if a.persona:

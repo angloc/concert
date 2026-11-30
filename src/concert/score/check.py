@@ -216,15 +216,8 @@ def check_score(
     accent: dict | None = None,
 ) -> tuple[Diagnostic, ...]:
     """Report score errors and advisories, using a lexicon and accent for lyrics."""
-    chord_parts = [part for part in score.parts if part.chords]
-    reference = next(
-        (part for part in chord_parts if all(note.rest for note in part.notes)),
-        chord_parts[0] if chord_parts else None,
-    )
-    chords = (
-        tuple(sorted(reference.chords, key=lambda chord: _position(chord.position)))
-        if reference
-        else ()
+    chords = tuple(
+        sorted(score.chord_line, key=lambda chord: _position(chord.position))
     )
 
     diagnostics = []

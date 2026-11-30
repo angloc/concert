@@ -16,6 +16,7 @@ A model correction fixes the physics or timing of the voice, so it applies to ev
 - `place`: a tongue-tip fricative holds its place until its last 30 ms, so the first S of "pipes" does not drift to a TH. An S followed by T stays at the S place ("must").
 
 - Nasals after a fricative hold back the velum opening so the fricative retains oral pressure. M also holds back the lip closure after F or V.
+- A phrase-initial F builds labiodental friction gradually as the airstream starts. The sustained F keeps its friction.
 - Scheduled internal inhalations briefly suspend phonation so a vowel cannot resume after its coda and fill the breath.
 
 Optional: `comma` adds phrase-final lengthening at punctuation. It had little audible effect.

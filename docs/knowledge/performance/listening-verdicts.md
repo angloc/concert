@@ -70,4 +70,11 @@ I5 records approval of the final render. It records no minimum accuracy for pred
 
 ### Compromise solver comparison
 
-At normal tempo the Danny Boy solver chooses 33 adjustments, eight with a stacking premium. Vowel-target flags fall from 16 to 13 across the 172 syllables. The measurements for “above me”, “love me” and “peace until” are unchanged. These figures describe the vocal plan. Listening acceptance for the solver render is pending.
+At normal tempo the Danny Boy solver chooses 33 adjustments, eight with a stacking premium. Vowel-target flags fall from 16 to 13 across the 172 syllables. The measurements for “above me”, “love me” and “peace until” are unchanged. These figures describe the vocal plan. The owner accepted the 13 vowel-target warnings on the I9 performance.
+
+
+### Rule-driven performance at normal speed
+
+The owner accepted the revised I16 mix at 1.0× against the pinned comparison at `2741754`. The rule demonstrations at their fitted weights were mostly subtle. The revised mix uses the full vowel in “and down”. The gradual F onset reduced the crackle in “From glen”, which remains perceptible. The owner set that residual issue aside.
+
+The rules replace 77 of 158 comparable phrase overrides. Preflight flags the same 13 syllables as the pinned comparison. The accepted `build/mix.wav` SHA-256 is `d3d2e500805a768581c3e57ccd1dbfb613a4d49c23924ac3ec99fbd70dd28c96`.
