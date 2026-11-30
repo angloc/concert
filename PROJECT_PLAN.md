@@ -1,20 +1,5 @@
 # Project plan
 
-## I17: Singer profiles in measurable quantities
-Benefit: a singer is described by quantities that can be measured from a real voice, and the description stays valid when the engine changes.
-Deliver:
-- Singer profiles state a formant table per vowel, pitch range, register transitions, vibrato rate and extent, breathiness and agility.
-- Units and tolerances for measurable fields. Derive engine settings by extending the vowel-shape fit and document the settings that require explicit defaults.
-- Personas as presets of named perceptual controls, such as tension, breathiness and age, over a profile.
-- The score check tests each part's range against its singer or instrument.
-Docs: none
-Publishes: none
-Acceptance:
-- Steady vowels and vowel transitions meet the agreed fit tolerances and listening criteria. Settle any requirement for exact legacy regeneration before implementation.
-- A test score with a note outside the singer's range gets a range report from the score check.
-- `make verify` passes.
-Read first: [singer profile](docs/knowledge/singer-profile.md), [description model](docs/knowledge/description/model.md), [decision 0020](docs/decisions/0020-measurable-singer-profiles.md)
-
 ## I21: Pub-band instruments for Wild Rover
 Benefit: the Wild Rover arrangement has the sound and playing of a small Irish pub band.
 Deliver:

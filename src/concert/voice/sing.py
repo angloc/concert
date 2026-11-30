@@ -160,16 +160,24 @@ def render(lines, cfg=None, workers=2, singer=SG.DEFAULT, *, perf=None):
 
 def write(path, y, peak_db=-3.0, *, reference_peak: float | None = None):
     """Write a 16-bit WAV normalised to its own or a shared reference peak."""
-    pk = (max(max(y), -min(y)) if reference_peak is None else reference_peak) or 1.0
-    g = 10 ** (peak_db / 20) / pk
     d = os.path.dirname(os.path.abspath(path))
     os.makedirs(d, exist_ok=True)
-    a = array.array("h", (int(max(-1, min(1, v * g)) * 32767) for v in y))
-    with wave.open(os.fspath(path), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes(a.tobytes())
+    with open(path, "wb") as output:
+        write_wav(output, y, peak_db=peak_db, reference_peak=reference_peak)
+
+
+def write_wav(output, samples, *, peak_db=-3.0, reference_peak: float | None = None):
+    """Encode mono PCM at the render rate into a binary stream."""
+    peak = (
+        max(max(samples), -min(samples)) if reference_peak is None else reference_peak
+    ) or 1.0
+    gain = 10 ** (peak_db / 20) / peak
+    pcm = array.array("h", (int(max(-1, min(1, v * gain)) * 32767) for v in samples))
+    with wave.open(output, "wb") as stream:
+        stream.setnchannels(1)
+        stream.setsampwidth(2)
+        stream.setframerate(SR)
+        stream.writeframes(pcm.tobytes())
 
 
 def audition(

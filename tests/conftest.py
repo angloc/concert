@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from concert.voice import shapes
+from concert.diction import singer as voices
 
 
 @pytest.hookimpl(trylast=True)
@@ -21,9 +21,13 @@ def prior_shapes():
     """Return the posture priors for tests that exercise planning without audio."""
 
     def load(singer):
+        scale = voices.describe(singer).tract_scale
         return {
-            phone: {"art": target["prior"], "F": [[f] for f in target["formants"]]}
-            for phone, target in shapes.targets(singer).items()
+            phone: {
+                "art": target["prior"],
+                "F": [[round(f * scale, 6)] for f in target["formants"]],
+            }
+            for phone, target in voices.targets(singer).items()
         }
 
     return load

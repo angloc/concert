@@ -1,4 +1,4 @@
-"""fit.py - fit articulator settings so that the tube resonances match a singer's target formants (16.3 cm tract).
+"""fit.py - fit articulator settings so that the scaled tube matches a singer's target formants.
 Reads singers/<name>/targets.json and writes build/<name>/shapes.json.   concert-fit --singer <name> [sound ...]"""
 
 import argparse
@@ -10,6 +10,7 @@ import zlib
 from multiprocessing import Pool
 from pathlib import Path
 
+from concert.diction import singer as SG
 from concert.voice import shapes as SH
 from concert.voice import tract as T
 
@@ -148,11 +149,23 @@ def main(argv: list[str] | None = None) -> None:
 
 def fit_shapes(singer: str, path: str | Path, sounds: list[str] | None = None) -> None:
     """Fit the cast singer's vowel and approximant shapes and write the table."""
-    TG = SH.targets(singer)
+    profile = SG.describe(singer)
+    TG = SG.targets(singer)
     names = sounds or list(TG)
     out = json.loads(Path(path).read_text()) if os.path.exists(path) and sounds else {}
     with Pool(2) as p:
-        jobs = [(n, TG[n]["formants"], TG[n]["prior"]) for n in names]
+        # Solve in the reference tract so personas can use the same shape table.
+        jobs = [
+            (
+                name,
+                [
+                    round(hz * profile.tract_scale, 6)
+                    for hz in profile.formants_hz[name]
+                ],
+                TG[name]["prior"],
+            )
+            for name in names
+        ]
         for name, art, v, F in p.imap_unordered(job, jobs):
             out[name] = {
                 "art": {k: round(x, 4) for k, x in art.items()},
@@ -161,7 +174,7 @@ def fit_shapes(singer: str, path: str | Path, sounds: list[str] | None = None) -
                 "cost": round(v, 4),
             }
             print(
-                f"{name!s:<3} cost {v:.3f}  tgt {TG[name]['formants']}  got {[f[:2] for f in F]}\n      { ({k: round(x, 2) for k, x in art.items()}) }"
+                f"{name!s:<3} cost {v:.3f}  target Hz {[round(hz) for hz in profile.formants_hz[name]]}  fitted Hz {[round(f[0] / profile.tract_scale) for f in F[:4]]}\n      { ({k: round(x, 2) for k, x in art.items()}) }"
             )
         p.close()
         p.join()

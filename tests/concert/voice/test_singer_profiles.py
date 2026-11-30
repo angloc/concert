@@ -44,3 +44,23 @@ class SingerProfiles(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_profile_exposes_capabilities_and_actual_vowel_targets():
+    profile = SG.describe("female")
+    assert profile.pitch_range.low < profile.comfortable_range.low
+    assert profile.comfortable_range.high < profile.pitch_range.high
+    assert profile.register_transitions
+    assert profile.vibrato_rate_hz == (4.7, 5.8)
+    assert profile.agility_semitones_per_second > 0
+    assert profile.formants_hz["IY"][0] > 330
+
+
+def test_danny_boy_personas_declare_perceptual_controls():
+    casting = score.build()
+    age, ghost = [p for line in casting["lines"] if (p := line["persona"])][::4]
+    assert age == {"name": "age", "controls": {"age": 0.25}}
+    assert ghost == {
+        "name": "ghost",
+        "controls": {"breathiness": 1, "tension": -1, "lightness": 1, "steadiness": 1},
+    }

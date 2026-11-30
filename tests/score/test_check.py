@@ -1,5 +1,6 @@
 """Check written scores through the pre-render command and score interface."""
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import pytest
 
 from concert.diction.lexicon import load_accent, load_lexicon
 from concert.score import read_score
-from concert.score.check import check_score
+from concert.score.check import PitchRange, check_score
 
 ROOT = Path(__file__).resolve().parents[2]
 DANNY_BOY = ROOT / "songs/danny-boy"
@@ -145,3 +146,35 @@ def test_unknown_word_is_a_located_error(abc):
     assert diagnostic.code == "unknown-word"
     assert diagnostic.severity == "error"
     assert str(diagnostic).endswith("verse 1: 'missing' is missing from the lexicon")
+
+
+def test_check_reports_the_sounding_range_of_the_cast_part(abc):
+    written = read_score(abc("C4 | d4 |]\n"))
+    part = written.parts[0]
+    report = check_score(
+        written, ranges={part.name or part.id: PitchRange(60, 74, transpose=2)}
+    )
+    assert [(item.code, item.position.bar) for item in report] == [("out-of-range", 2)]
+    assert "76" in report[0].message
+
+
+def test_production_check_uses_voice_and_instrument_cast(tmp_path):
+    source = ROOT / "songs" / "row-home"
+    audio = json.loads((source / "production.json").read_text())["audio"]
+    for name in ("score", "lexicon", "accent", "arrangement"):
+        audio[name] = str((source / audio[name]).resolve())
+    (tmp_path / "harp.json").write_text(json.dumps({"pitch_range_midi": [100, 110]}))
+    audio["instruments"] = {"Harp": "harp.json"}
+    audio["transpose"] = 12
+    production = tmp_path / "production.json"
+    production.write_text(json.dumps({"audio": audio}))
+
+    result = subprocess.run(
+        ["concert-score-check", "--production", str(production), "--strict"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Voice, bar 2, beat 1: advisory [out-of-range]" in result.stderr
+    assert "Harp, bar 1, beat 1: advisory [out-of-range]" in result.stderr

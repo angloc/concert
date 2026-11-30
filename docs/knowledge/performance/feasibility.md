@@ -30,7 +30,7 @@ The solver checks the fitted singer and the performed timing, so the same cluste
 
 - **Ideal.** Each syllable in its careful form: citation phones from the lexicon and accent, full consonant durations, vowel targets reached, and the line's voice colour.
 - **Demand.** What the score and the interpretation ask of the syllable: note length, pitch, loudness and colour.
-- **Capacity.** What the singer can do: the minimum duration of each gesture (set by the articulator time constants in `src/concert/voice/gest.py`), the singer's range, and how far phonation can move at a given pitch and loudness. It is to come from the [singer profile](../singer-profile.md); capacity is not yet per singer.
+- **Capacity.** What the singer can do: the minimum duration of each gesture (set by the articulator time constants in `src/concert/voice/gest.py`), the singer's range, and how far phonation can move at a given pitch and loudness. The [singer profile](../singer-profile.md) declares pitch range and slide agility. Gesture time constants and phonation limits are shared by the model.
 - **Feasible.** A syllable is feasible when its realisation fits within the demand, given the singer's capacity. The test is computed from the plan (`build/perf.json`) before rendering. The current diagnostics measure open time, vowel target attainment and consonant duration floors.
 - **Compromise.** A transformation that moves a syllable away from the ideal to make it feasible. Each compromise has a cost. The inventory is in [compromise inventory](compromise-inventory.md).
 

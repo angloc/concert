@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from itertools import pairwise
 from pathlib import Path
 from shutil import copytree
 
@@ -219,6 +220,9 @@ def test_preflight_reports_infeasible_score(tmp_path, plan_shapes, strict):
     production = tmp_path / "songs" / "row-home" / "production.json"
     copytree(Path(ROOT, "songs", "row-home"), production.parent)
     copytree(Path(ROOT, "accents", "irish"), tmp_path / "accents" / "irish")
+    copytree(
+        Path(ROOT, "instruments", "lever-harp"), tmp_path / "instruments" / "lever-harp"
+    )
     score = production.with_name("score.abc")
     score.write_text(score.read_text().replace("1/4=90", "1/4=1200"))
     out = tmp_path / "out"
@@ -266,3 +270,28 @@ def test_danny_boy_uses_the_full_vowel_in_and_down(tmp_path, plan_shapes):
         )
         == "AE"
     )
+
+
+def test_written_audition_reaches_both_ends_of_a_continuous_slide(
+    tmp_path, plan_shapes
+):
+    plan_shapes(tmp_path, "baritone")
+    production = Path(ROOT, "songs/voice-audition/baritone-range.json")
+    result = subprocess.run(
+        ["concert-perform", "--production", str(production), "--out", str(tmp_path)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    score = json.loads((tmp_path / "score.json").read_text())
+    perf = json.loads((tmp_path / "perf.json").read_text())
+    line = score["lines"][6]
+    duration = line["t1"] - line["t0"]
+    contour = [
+        perf["f0"][round((line["t0"] + duration * fraction) * perf["cr"])]
+        for fraction in (0.1, 0.3, 0.5, 0.7, 0.9)
+    ]
+    assert contour[0] == pytest.approx(110)
+    assert contour[-1] == pytest.approx(440)
+    assert all(a < b for a, b in pairwise(contour))

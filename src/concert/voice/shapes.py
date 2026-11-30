@@ -12,11 +12,6 @@ from pathlib import Path
 from concert import ROOT
 
 
-def targets(singer: str) -> dict:
-    """Sound -> {"formants": target F1..F4 in Hz, "prior": starting posture} for `singer`."""
-    return json.loads(Path(ROOT, "singers", singer, "targets.json").read_text())
-
-
 def path(singer: str) -> str:
     """Where the fitted shape table of `singer` is written."""
     return os.path.join(ROOT, "build", singer, "shapes.json")

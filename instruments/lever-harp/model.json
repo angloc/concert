@@ -1,4 +1,5 @@
 {
+  "pitch_range_midi": [36, 96],
   "family": "harp",
   "tuning_cents": 0,
   "sympathetic_strings": [

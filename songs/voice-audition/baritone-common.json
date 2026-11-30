@@ -1,0 +1,11 @@
+{
+  "audio": {
+    "singer": "baritone",
+    "score": "common.abc",
+    "voice_part": "Voice",
+    "lexicon": "lexicon.txt",
+    "accent": "../../accents/irish/accent.json",
+    "performance": "common-performance.json",
+    "cues": "cues.json"
+  }
+}

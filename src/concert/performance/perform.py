@@ -11,14 +11,16 @@ from pathlib import Path
 
 from concert import ROOT
 from concert.diction import connected as CS
+from concert.diction import singer
 from concert.diction.opts import LEGATO
 from concert.performance import score
 from concert.performance.production import DEFAULT, Production
-from concert.score.check import check_score
 from concert.tempo import TempoMap
 from concert.voice.fit import fit_shapes
 
 CR = 200
+SLIDE_EDGE_FRACTION = 0.15
+SLIDE_FRACTION = 1 - 2 * SLIDE_EDGE_FRACTION
 VOW = {
     "AA",
     "AE",
@@ -386,6 +388,10 @@ def tracks(sc, segs):
         a += (rnd.gauss(0, 1) - a) * 0.03
         b += (a - b) * 0.06
         amwob[i] = b * 2.2
+    voice = sc.get("singer", singer.DEFAULT)
+    profile = singer.describe(voice)
+    vibrato_low, vibrato_high = profile.vibrato_rate_hz
+    extent_low, extent_high = profile.vibrato_extent_cents
     for L in sc["lines"]:
         ls = [g for g in segs if g["line"] == L["i"]]
         t0 = ls[0]["t0"] - 0.02
@@ -411,13 +417,22 @@ def tracks(sc, segs):
             nt["rate"] = rnd.uniform(4.9, 5.5)
             nt["ph"] = rnd.uniform(0, 6.28)
             nt["ext"] = (
-                (0.10 + 0.32 * L["arc"][1]) * rnd.uniform(0.75, 1.2)
+                (extent_low / 100 + (extent_high - extent_low) / 100 * L["arc"][1])
+                * rnd.uniform(0.75, 1.2)
                 if nt["dur"] > 0.62
                 else 0.0
             )
             nt["von"] = rnd.uniform(0.16, 0.46)
+            slide = nt["interpretation"].get("pitch_slide", 0)
+            if (
+                abs(slide) * 1.5
+                > SLIDE_FRACTION * nt["d"] * profile.agility_semitones_per_second
+            ):
+                raise ValueError(
+                    f"Pitch slide on {nt['word']!r} exceeds {voice}'s agility"
+                )
             nt["spec"] = False
-            nt["rate"] = rnd.uniform(4.7, 5.8)
+            nt["rate"] = rnd.uniform(vibrato_low, vibrato_high)
             if quiet := L.get("quiet_vibrato"):
                 nt["ext"] = min(nt["ext"], quiet[0])
                 nt["von"] = quiet[1]
@@ -490,6 +505,9 @@ def tracks(sc, segs):
             te = ls[-1]["t1"]
             m -= L["arc"][5] * sstep((t - (te - 0.16)) / 0.18)
             m += drift[i] * nt["interpretation"].get("drift", 1.0)
+            if slide := nt["interpretation"].get("pitch_slide"):
+                fraction = (t - nt["t"]) / nt["d"]
+                m += slide * sstep((fraction - SLIDE_EDGE_FRACTION) / SLIDE_FRACTION)
             if pitch_break := nt["interpretation"].get("pitch_break"):
                 height, delay, width = pitch_break
                 m += height * math.exp(-(((t - nt["t"] - delay) / width) ** 2))
@@ -650,9 +668,7 @@ def main(
     )
     args = parser.parse_args(argv)
     selected = Production.load(args.production)
-    diagnostics = check_score(selected.score, selected.lexicon, selected.accent)
-    if selected.arrangement is not None:
-        diagnostics += check_score(selected.arrangement)
+    diagnostics = selected.check_scores()
     for diagnostic in diagnostics:
         print(diagnostic, file=sys.stderr)
     if any(diagnostic.severity == "error" for diagnostic in diagnostics):

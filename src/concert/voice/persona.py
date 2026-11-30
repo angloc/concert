@@ -27,10 +27,64 @@ def _persona(score: dict, line: dict) -> dict:
     return nearest.get("persona", {})
 
 
+def _voice_controls(base: dict, controls: dict) -> dict:
+    """Translate perceptual persona controls relative to the cast voice."""
+    age = controls.get("age", 0)
+    breathiness = controls.get("breathiness", 0)
+    tension = controls.get("tension", 0)
+    lightness = controls.get("lightness", 0)
+    steadiness = controls.get("steadiness", 0)
+    cfg = {}
+    if age:
+        cfg.update(
+            nv=base["nv"] + 0.25 * age,
+            flut=base["flut"] + 26.0 * age,
+            rd=base["rd"] + 0.35 * age,
+            jit=base["jit"] + 1.5 * age,
+            shim=base["shim"] + 1.6 * age,
+            K=round(base["K"] + 0.02 * age, 12),
+            aflut=1.3 * age,
+            xam=0.6 * age,
+            xvib=0.11 * age,
+        )
+    if breathiness:
+        cfg["nv"] = round(cfg.get("nv", base["nv"]) + 0.55 * breathiness, 12)
+        cfg["nu"] = round(base["nu"] + 0.15 * breathiness, 12)
+    if tension:
+        cfg["rd"] = round(cfg.get("rd", base["rd"]) - 0.7 * tension, 12)
+    if lightness:
+        cfg["K"] = round(cfg.get("K", base["K"]) - 0.07 * lightness, 12)
+    if steadiness:
+        cfg["flut"] = cfg.get("flut", base["flut"]) - 4 * steadiness
+        cfg["jit"] = round(cfg.get("jit", base["jit"]) - 0.4 * steadiness, 12)
+        cfg["shim"] = round(cfg.get("shim", base["shim"]) - 0.5 * steadiness, 12)
+        cfg["aflut"] = cfg.get("aflut", 0) + 0.4 * steadiness
+    return cfg
+
+
+def _track_offsets(persona: dict) -> tuple[float, float, float] | None:
+    if "tracks" in persona:
+        return tuple(persona["tracks"])
+    controls = persona.get("controls")
+    if controls is None:
+        return None
+    age = controls.get("age", 0)
+    lightness = controls.get("lightness", 0)
+    breathiness = controls.get("breathiness", 0)
+    tension = controls.get("tension", 0)
+    return (
+        -0.4 * age - 2.0 * lightness,
+        0.1 * age + 0.3 * breathiness,
+        -0.05 * age + 0.18 * tension,
+    )
+
+
 def line_cfg(score: dict, li: int, user: dict | None = None) -> dict:
     """Combine the cast singer's profile, persona and any caller settings."""
     c = dict(SG.load(score["singer"]), xpose=transpose(score))
-    c.update(_persona(score, score["lines"][li]).get("voice", {}))
+    persona = _persona(score, score["lines"][li])
+    c.update(_voice_controls(c, persona.get("controls", {})))
+    c.update(persona.get("voice", {}))
     c.update(user or {})
     return c
 
@@ -39,7 +93,7 @@ def shape_perf(perf: dict, score: dict) -> None:
     """Apply the persona's level, breath and tension offsets to the control tracks."""
     cr = perf["cr"]
     for line in score["lines"]:
-        offsets = _persona(score, line).get("tracks")
+        offsets = _track_offsets(_persona(score, line))
         if offsets is None:
             continue
         db, br, tn = offsets

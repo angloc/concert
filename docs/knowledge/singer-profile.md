@@ -15,44 +15,29 @@ The profile supplies two things to the design for planning a performance within 
 - the **capacity** that a syllable's demand is tested against ([feasibility](performance/feasibility.md));
 - the **singer layer** of permissions over the [compromise inventory](performance/compromise-inventory.md): which compromises this singer forbids, permits or mandates. In conflicts the accent outranks the singer, and the singer outranks the performance ([decision 0003](../decisions/0003-permission-precedence.md)).
 
-## What is built
+## Profile and fit
 
-[`singers/<name>/profile.json`](../../singers/) holds a name, a description, the voice settings, the microphone colouring and optional vocal compromise permissions. [src/concert/diction/singer.py](../../src/concert/diction/singer.py) loads it. `singers/<name>/targets.json` holds the singer's target formants and a starting posture for each vowel and approximant; `concert-fit --singer <name>` fits the singer's shape table from them into `build/<name>/shapes.json` ([decision 0023](../decisions/0023-shapes-fitted-per-singer.md)). Two profiles exist:
+Each cast voice has a [profile](../../singers/) and a table of vowel and approximant targets. [The profile loader](../../src/concert/diction/singer.py) supplies the acoustic targets and capabilities to the fitter, planner and score checker. The baritone uses the 16.3 cm reference tract. The female recasting uses a uniformly scaled 13.692 cm tract and a lighter source.
 
-- `baritone`: the original bide singer, a 16.3 cm male tract (K 1.0) with the source calibrated for male pitch;
-- `female`: the Danny Boy re-casting, a uniformly scaled male tract (K 0.84), a lighter source and formant tuning (`ftune` 1.2). It is not female anatomy.
+| Field | Units and interpretation |
+| --- | --- |
+| Tract length | cm in the neutral posture. The renderer derives its tract scale from this length. |
+| Formants | F1 through F4 in Hz for the actual tract. The steady fit tolerance for the audition is 5% per formant. |
+| Pitch range, comfortable range and register transition zones | Inclusive sounding MIDI semitones, with middle C at 60. The score check reports notes outside the declared pitch range after transposition. |
+| Vibrato rate and extent | Cycles per second and peak pitch displacement in cents. The planner uses these bounds before variation and note shaping. A performance can override vibrato on individual notes. |
+| Breathiness | Relative amplitude of voiced breath noise at the model’s reference excitation. This provisional gain maps directly to the renderer. |
+| Pitch agility | Maximum rate in semitones per second for a written continuous pitch slide. |
 
-The audio production selects a singer and a transposition in semitones. [Danny Boy’s performance](../../songs/danny-boy/performance.json) declares the middle-aged, ageing and ghost overlays. [The voice module](../../src/concert/voice/persona.py) applies them to the selected profile.
+The fitter converts the targets to the reference tract and records the fitted postures and resonances in `build/<singer>/shapes.json`. The renderer uses the postures with the cast scale. The [audition](../../songs/voice-audition/) reports the fit after applying that scale. The [feasibility report](performance/feasibility.md) measures vowel transitions against a separate normalised posture error threshold of 0.35.
 
-## What the model fixes today
+The profile’s `model_defaults` hold source shape, source and tract voicing gains, flutter, jitter, shimmer, air and wall parameters, constriction settings, high-note formant tuning and level compensation. The register zones are provisional casting and audition targets. The engine shares a single glottal flow model across registers and uses common articulation timing constants.
 
-- **Tract.** A 44-section area-function tube with a nasal port, side cavities, wall loss and lip radiation, 16.3 cm long in its neutral state. Each singer's shapes are fitted to that singer's targets, but both singers hold the same typical male targets, so a voice differs from the 16.3 cm tract only by uniform scaling (K).
-- **Source.** A glottal flow waveform with one shape parameter, Rd, from breathy to pressed. Rd comes from tension, breath, loudness and pitch through hand-tuned formulas, one of which assumes a male pitch near 170 Hz.
-- **No fold mechanics.** Pitch is prescribed by the score. There are no registers or breaks between them, no breath capacity, and nothing that knows a note is out of range. Only the tract acoustics and the heuristics limit the output.
+## Persona and performance
 
-## What is configurable today
+A persona layers perceptual controls on a profile for a span of a performance. The [persona module](../../src/concert/voice/persona.py) translates age, breathiness, tension, lightness and steadiness to voice settings and track offsets. [Danny Boy](../../songs/danny-boy/performance.json) selects different intensities of age and combines other controls for the ghost. Pronunciation comes from the lexicon and accent. Note-level vibrato, phrasing and glissando belong to the performance.
 
-| Setting | Controls |
-|---|---|
-| `K` | tract length: formants scale by 1/K |
-| `singers/<name>/targets.json`, fitted by `concert-fit` | vowel and approximant postures for any set of formant targets |
-| `LH`, `EP` articulators | larynx lowering and epilarynx width |
-| `rd`, `nv`, `nu`, `nm`, `jit`, `shim`, `flut`, `jhi` | source shape, noise and irregularity |
-| `xpose`, `xvib`, `xam`, `aflut` | transposition, vibrato and amplitude modulation (song or persona, not singer) |
-| `ftune`, `lev` | formant tuning (the vowels whose F1 the jaw raises: AE, EH, ER, EY, IH, IY) and level-correction strength |
+## Auditions
 
-## Capacity today
+The [voice auditions](../../songs/voice-audition/) compare the voices on a common score and use a separate range score for each voice. The dry clips share one playback gain. The diction phrases repeat at two speeds, with words available in a transcript. A syllable-level `pitch_slide` gives a signed semitone displacement from the written note, continuous over the middle 70% of its duration. The slides cross the declared register zones in both directions.
 
-Capacity is not yet per singer. Every singer shares the same gesture time constants, and no profile states a range, registers or breath. Articulator approach speed is set per gesture by a stiffness (`dv`) and release curves such as the `u**2.2` stop release, and consonant durations by `src/concert/performance/perform.py`. These are the numbers an agility field would bound. The profile fields that could make capacity per singer are listed in [open questions](open-questions.md).
-
-## Measurable profile
-
-Not yet built (increment I17). A profile is to state measurable quantities: a formant table per vowel, pitch range, register transitions, vibrato rate and extent, breathiness and agility. Engine settings are derived from those quantities by fitting, as `src/concert/voice/fit.py` derives vowel shapes from formant targets. A persona becomes a preset of a few named perceptual controls, such as tension, breathiness and age. A profile stated this way can later be measured from recordings of a consenting singer (deferred increment I18). Decision: [0020](../decisions/0020-measurable-singer-profiles.md).
-
-## Personas
-
-Personas (middle-aged, ageing, ghost) stay separate from the profile. Each is an overlay that modifies it, for example adding irregularity for ageing. Whether overlays should face the feasibility test is an [open question](open-questions.md).
-
-## Calibration
-
-Values tuned on one profile do not automatically hold for another. The [line 4 trials](performance/model-corrections.md#retired-trials) illustrate why calibrations such as sibilant aperture need listening checks at the target tract length.
+See [decision 0020](../decisions/0020-measurable-singer-profiles.md) for the design and [open questions](open-questions.md) for recording-based calibration.

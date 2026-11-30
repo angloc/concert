@@ -18,6 +18,10 @@ def rule_production(tmp_path):
         name: str(source.path(name))
         for name in ("lexicon", "accent", "cues", "arrangement")
     }
+    audio["instruments"] = {
+        part: str((source.folder / path).resolve())
+        for part, path in source.audio["instruments"].items()
+    }
     path = tmp_path / "production.json"
     path.write_text(
         json.dumps(
