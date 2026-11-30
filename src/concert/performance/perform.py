@@ -313,6 +313,7 @@ def segments(
 
     from concert.performance.compromises import choose
     from concert.performance.feasibility import measure
+    from concert.performance.permissions import Permissions
 
     # Candidate changes keep the written pitch and clock. Use the same pitch
     # reference and random duration draws for every alternative to a line.
@@ -338,6 +339,17 @@ def segments(
             accent,
             assess,
             only=selection if isinstance(selection, list) else None,
+            permissions=Permissions(
+                accent=(accent or {}).get("permissions", {}),
+                singer=sc.get("singer_permissions", {}),
+                performance=sc.get("permissions", {}),
+                phrase=line.get("permissions", {}),
+                words={
+                    spoken["w"]: written["word_settings"]
+                    for spoken, written in zip(syllables, line["syl"], strict=True)
+                    if "word_settings" in written
+                },
+            ),
         )
         return plan(chosen), trace
 

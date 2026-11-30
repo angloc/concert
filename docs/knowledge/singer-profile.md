@@ -17,7 +17,7 @@ The profile supplies two things to the design for planning a performance within 
 
 ## What is built
 
-[`singers/<name>/profile.json`](../../singers/) holds a name, a description, the voice settings and the microphone colouring. [src/concert/diction/singer.py](../../src/concert/diction/singer.py) loads it. `singers/<name>/targets.json` holds the singer's target formants and a starting posture for each vowel and approximant; `concert-fit --singer <name>` fits the singer's shape table from them into `build/<name>/shapes.json` ([decision 0023](../decisions/0023-shapes-fitted-per-singer.md)). Two profiles exist:
+[`singers/<name>/profile.json`](../../singers/) holds a name, a description, the voice settings, the microphone colouring and optional vocal compromise permissions. [src/concert/diction/singer.py](../../src/concert/diction/singer.py) loads it. `singers/<name>/targets.json` holds the singer's target formants and a starting posture for each vowel and approximant; `concert-fit --singer <name>` fits the singer's shape table from them into `build/<name>/shapes.json` ([decision 0023](../decisions/0023-shapes-fitted-per-singer.md)). Two profiles exist:
 
 - `baritone`: the original bide singer, a 16.3 cm male tract (K 1.0) with the source calibrated for male pitch;
 - `female`: the Danny Boy re-casting, a uniformly scaled male tract (K 0.84), a lighter source and formant tuning (`ftune` 1.2). It is not female anatomy.
