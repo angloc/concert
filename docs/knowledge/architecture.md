@@ -100,7 +100,7 @@ Hides the physics of the singing voice. See [voice model](voice-model.md). Entry
 
 ### Band
 
-Hides the instruments: a plucked-string lever harp with sympathetic strings, bowed strings, a low wooden whistle and far-off pipe drones, each a physical model, placed by `arrange` on the performance tempo map. `dsp` is the shared signal toolbox. Key-aware decisions (which notes rub, which are bass) stay in the original key; only the synthesis calls are shifted. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` prepares the arrangement from `build/score.json` and writes the stems and events into `build/`. Code: [src/concert/band/](../../src/concert/band/). Not yet built: a player model for each instrument family that plays a part written as a score, and instrument instances as data in `instruments/<name>/` ([decision 0019](../decisions/0019-performance-rules.md)).
+Hides how instruments play and sound. The band reads the declared parts through the score module. The player models resolve dynamics, attacks, rolls and performance overrides against the shared tempo map. Reusable instrument instances supply tuning, body or resonator parameters to the physical models. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` reads the production definition and the timing in `build/score.json` and writes stems and cue events into `build/`. The [description model](description/model.md) explains the inputs. Code: [src/concert/band/](../../src/concert/band/). Decision: [0019](../decisions/0019-performance-rules.md).
 
 ### Mix
 

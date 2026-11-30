@@ -12,12 +12,7 @@ LP, HPF, TILT = 2000.0, 190.0, -0.30
 def drone(
     dur: float,
     seed: int,
-    notes: Sequence[tuple[float, float]] = (
-        (51, 1.0),
-        (51.035, 0.8),
-        (39, 0.55),
-        (46.02, 0.22),
-    ),
+    notes: Sequence[tuple[float, float]],
     env: Callable[[float], float] | None = None,
 ) -> Sequence[float]:
     """env(t)->0..1. mono"""

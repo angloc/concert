@@ -1,0 +1,13 @@
+{
+  "audio": {
+    "score": "score.abc",
+    "voice_part": "Voice",
+    "lexicon": "lexicon.txt",
+    "accent": "../../accents/irish/accent.json",
+    "singer": "baritone",
+    "performance": "performance.json",
+    "cues": "cues.json",
+    "arrangement": "arrangement.abc",
+    "instruments": {"Harp": "../../instruments/lever-harp/model.json"}
+  }
+}

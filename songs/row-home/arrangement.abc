@@ -1,0 +1,9 @@
+%abc-2.1
+X:1
+T:Row Home (harp)
+M:3/4
+L:1/4
+V:H name="Harp"
+K:C
+[V:H]
+!mp!!arpeggio![C,CEG]2 G, | C, G, C | !mf!F, A, C | !mp!G, E, !arpeggio![C,CE] | !p!C, G, !harmonic!c |]

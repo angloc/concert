@@ -177,6 +177,8 @@ def _note_marks(element: Element, note: Note) -> list[Mark]:
     for pattern in (
         "notations/articulations/*",
         "notations/fermata",
+        "notations/arpeggiate",
+        "notations/slur",
         "notations/technical/harmonic",
     ):
         for mark in element.findall(pattern):

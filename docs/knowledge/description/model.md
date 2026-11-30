@@ -6,13 +6,13 @@ description: The approved design for describing productions, songs, arrangements
 
 # Description model
 
-Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the arrangement, rule and video work.
+Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the rule and video work.
 
 ## Aim
 
 Each thing that varies between renders is described once, as data, at the weight of ordinary musical notation. A song is marked-up words and a tune, plus zero or more instrumental scores. Nothing in a song file is there only because the engine needs it. The engine, voice, band and mix stay song-neutral ([decision 0007](../../decisions/0007-songs-and-singers-in-folders.md)).
 
-Danny Boy uses its [production definition](../../../songs/danny-boy/production.json), [ABC score](../../../songs/danny-boy/score.abc) and [performance settings](../../../songs/danny-boy/performance.json). The instrumental events still come from [the band arrangement](../../../src/concert/band/arrange.py) pending I15.
+Danny Boy uses its [production definition](../../../songs/danny-boy/production.json), [ABC score](../../../songs/danny-boy/score.abc) and [performance settings](../../../songs/danny-boy/performance.json). The band plays the [instrumental score](../../../songs/danny-boy/arrangement.abc) with the players and overrides in the performance settings. [Row Home](../../../songs/row-home/production.json) uses the same path to play a different score with a baritone and harp in 3/4.
 
 ## Entities
 
@@ -67,7 +67,7 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 A performance is rule weights, mood presets and explicit overrides ([decision 0019](../../decisions/0019-performance-rules.md)). The rules start from a subset of the KTH performance rules. An override is a performing-edition mark in the score where notation has one (tenuto, fermata, caesura, hairpin, *senza vibrato*), and an entry in the performance file otherwise. Each mood label is a preset of rule weights and voice colour. Instrumental parts are played by a player model per instrument family.
 
-Danny Boy is migrated first with its current values as overrides. The reference for the timeline, production and arrangement increments is [`cd3ac1e15294266954640e3171ce698d545480a2`](https://github.com/angloc/concert/commit/cd3ac1e15294266954640e3171ce698d545480a2), packaged as `VERSION_TAG=v0.0.0` on Debian 13 x86-64 with glibc 2.41, CPython 3.13.5, uv 0.13.9 and the revision’s `uv.lock`. Compare timing and audio, including whole-artifact bytes where the representation is preserved. The ABC chord line describes the existing accompaniment in each verse. The played notes remain in the arrangement during I14, as specified in [decision 0028](../../decisions/0028-danny-boy-performing-edition.md).
+Danny Boy is migrated first with its current values as overrides. The reference for the timeline, production and arrangement increments is [`cd3ac1e15294266954640e3171ce698d545480a2`](https://github.com/angloc/concert/commit/cd3ac1e15294266954640e3171ce698d545480a2), packaged as `VERSION_TAG=v0.0.0` on Debian 13 x86-64 with glibc 2.41, CPython 3.13.5, uv 0.13.9 and the revision’s `uv.lock`. Compare timing and audio, including whole-artifact bytes where the representation is preserved. The ABC chord line describes the existing accompaniment in each verse. The arrangement score records the actual pitches and voicings, as specified in [decision 0028](../../decisions/0028-danny-boy-performing-edition.md).
 
 | Reference output | SHA-256 |
 | --- | --- |
@@ -82,4 +82,8 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Performance inputs
 
-`performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase sets its tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. The rule layer and the instrument player models are planned in [decision 0019](../../decisions/0019-performance-rules.md).
+`performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase sets its tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. The rule layer is planned in [decision 0019](../../decisions/0019-performance-rules.md).
+
+The audio script names an `arrangement` score and maps its part names to reusable `instruments` file references. Each reference resolves against the production definition. The arrangement starts at the production origin. Its metric positions include the intro, any interludes and the outro. A vocal score can omit written instrumental music while still supplying those spans to the shared clock.
+
+The `players` object in the performance file is keyed by written part name. Write pitches, chords, note values, dynamics, ties, rolls and harp harmonics in the score. Player settings specify features such as a harp's lay-back and the spread of arpeggios. Sustained parts can declare phrase starts, player counts and gain. A note override identifies the written bar, zero-based quarter-note offset and MIDI pitch, such as `3:5/2:63`. Timing overrides give an offset in eighth notes and a fine correction in seconds. Each note with overrides counts once in the band report. Footfalls are timed effects in the performance and use an absolute eighth-note position, an offset in seconds and a weight.

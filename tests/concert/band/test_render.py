@@ -2,7 +2,6 @@
 
 import json
 import wave
-from dataclasses import asdict
 
 from concert.band import arrange, render
 from concert.band.dsp import SR
@@ -24,7 +23,14 @@ def test_render_short_arrangement(tmp_path):
         ],
         whistle=[[{"t": 0.25, "d": 0.22, "m": 67, "b": (0.4, 0.6, 0.3)}]],
         drones=[
-            {"t0": 0, "t1": 0.35, "seed": 3, "shape": ((0, 0.8), (0.35, 0)), "peak": 1}
+            {
+                "t0": 0,
+                "t1": 0.35,
+                "seed": 3,
+                "shape": ((0, 0.8), (0.35, 0)),
+                "peak": 1,
+                "notes": [(51, 1)],
+            }
         ],
         feet=[(0.3, 0.5)],
     )
@@ -42,13 +48,3 @@ def test_render_short_arrangement(tmp_path):
     assert events["whistle"] == [[0.25, 0.22, 67]]
     assert events["footfalls"] == [0.3]
     assert events["harp"] == [[0.05, 60, 0.5, "harm"], [0.25, 60, 0.5, "pluck"]]
-
-
-def test_danny_boy_arrangement_uses_the_serialised_tempo_map():
-    from concert.performance import score
-
-    original = score.build()
-    written = json.loads(json.dumps(original))
-    assert json.dumps(asdict(arrange.from_score(written))) == json.dumps(
-        asdict(arrange.from_score(original))
-    )

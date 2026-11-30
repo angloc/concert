@@ -35,13 +35,8 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 - **Order of repairs.** When a syllable is infeasible, a candidate order of repairs, cheapest first: vowel modification within tolerance; a per-note tract adjustment within range; a phonation or level change; stronger consonants; a mix change; last, a melody change, which would need the user's consent. The mix and melody changes are not in the [compromise inventory](performance/compromise-inventory.md), and consent for a melody change is not covered by [decision 0004](../decisions/0004-shortfall-default.md).
 
-## Song neutrality
-
-- The Danny Boy instrumental events are authored in [the band arrangement](../../src/concert/band/arrange.py). I15 migrates them into written parts and performance data, and exercises the ordinary score-to-mix path with a second production.
-
 ## Description model
 
-- **Harp residual.** The harp's timings in `src/concert/band/arrange.py` are not on a sixteenth grid. A byte-identical migration therefore needs per-note offsets as overrides, and how many the player model leaves is not known until increment I15.
 - **Breadth across genres.** Only Western tonal folk song has been round-tripped. Drum kit and other unpitched percussion, guitar tablature, microtonal pitch, swing feel and chart-only music are untested (deferred increment I19).
 - **Vocal techniques.** Belting, growl, rap delivery and throat singing are outside what the tract and glottis models can do; songs in genres that need them are limited by the voice model, not by the score format.
 - **Recordings for calibration.** Measuring a profile from recordings needs recordings with the singer's consent and clear rights. A profile measured from a named person's voice is a question of likeness as well as of technique (deferred increment I18).

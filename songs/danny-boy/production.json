@@ -8,7 +8,7 @@
     "transpose": 4,
     "performance": "performance.json",
     "cues": "cues.json",
-    "arrangement": "danny-boy",
+    "arrangement": "arrangement.abc",
     "mix": {
       "room_change": {
         "cue": "ghost-line",
@@ -18,6 +18,15 @@
         "fade-start",
         "fade-end"
       ]
+    },
+    "instruments": {
+      "Harp": "../../instruments/lever-harp/model.json",
+      "Bass": "../../instruments/cello/model.json",
+      "Tenor": "../../instruments/cello/model.json",
+      "Alto": "../../instruments/viola/model.json",
+      "Soprano": "../../instruments/viola/model.json",
+      "Whistle": "../../instruments/low-whistle/model.json",
+      "Pipes": "../../instruments/reed-pipes/model.json"
     }
   }
 }

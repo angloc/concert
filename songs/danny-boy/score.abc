@@ -5,15 +5,11 @@ C:Traditional (Londonderry Air)
 M:4/4
 L:1/32
 Q:1/4=69
-%%score V {R L} H
+%%score V H
 V:V name="Voice"
-V:R name="Harp" clef=treble
-V:L clef=bass
 V:H name="Chords"
 K:Eb
-% Danny Boy performing edition. Voice and harmony are production inputs.
-% The harp notation is a sixteenth-note study of the played part. The band
-% still reads its existing performance events during the I14 migration.
+% Danny Boy performing edition. The instrumental score is in arrangement.abc.
 [V:V]
 x32 |
 x32 |
@@ -88,84 +84,6 @@ w: sleep in peace un- til you come
 w: _ to me
 !fermata!_E,5 x27 |
 w: _
-[V:R]
-x4 =D2 x4 _E2 x4 =F2 x2 =G2 x8 _B,2 |
-_E2 x2 =F2 x2 =G2 x4 =c2 _E2 _B2 x4 =G2 =C2 x2 =F2 |
-x8 _E2 x4 =D2 x16 |
-x8 _E2 =G2 x8 _B,2 x2 _E2 x2 =G2 x2 |
-x8 =C2 x2 _E2 =G2 x4 _E2 =F2 x8 |
-x8 _E2 x2 =G2 x10 =D2 x2 _E2 x2 |
-x12 =G2 x10 _E2 =D2 x4 |
-x8 _E2 x2 =G2 x8 _E2 x8 |
-x8 =C2 x2 =G2 x4 =B,2 _E2 x2 =F2 x6 |
-x8 _B,2 x2 _E2 x14 =D2 x2 |
-x10 =G2 x10 =C2 =F2 _A2 _B2 =c2 |
-x6 =C2 _E2 =G2 _B2 =G2 x4 _B,2 =D2 =F2 _B2 =F2 =D2 |
-x4 _B,2 _E2 =G2 _B2 _e2 _B2 x4 _B,2 =F2 =D2 _B,2 x4 |
-x4 _B,2 x2 =G2 x10 !harmonic!=d2 x6 !harmonic!=g2 x2 |
-x4 !harmonic!=c'2 x2 !harmonic!_a2 !harmonic!_e2 x2 !harmonic!=g2 x2 !harmonic!=c2 x4 _B,2 _E2 _A2 _B,2 |
-[_E=G_B]2 _E2 =G2 _B2 _e2 _B2 =G2 x2 =C2 _E2 =G2 =c2 x2 =A,2 _E2 ^F2 |
-x4 _B,2 _E2 =G2 _B2 x10 _E2 x8 |
-x32 |
-x6 =G2 x24 |
-x10 [=C_E]2 x4 =G2 x2 [_B,_E]2 x2 =G2 x2 [=C_E]2 =G2 |
-x4 _E2 =D2 x4 _B,2 x18 |
-x6 !harmonic!_B2 x4 !harmonic!_e2 x8 !harmonic!=g2 x4 !harmonic!=d2 x2 |
-x4 !harmonic!=c2 x4 !harmonic!_e2 x8 _B,2 x2 =F2 x6 |
-x6 _B,2 x2 =F2 x10 =D2 x2 _E2 x4 |
-x10 =C2 x2 =c2 x6 _E2 x2 =D2 x4 |
-x4 [_E=G]2 x6 [=D=F]2 x6 [_E=G]2 x6 [_B,_E]2 x2 |
-x4 [=C=G]2 x6 [_B,_E]2 x6 _E2 x6 =D2 x2 |
-x4 [_B,_E]2 x6 [_B,_E]2 x6 [=C=F]2 x6 =D2 x2 |
-_B,2 _E2 x4 =C2 _E2 x4 _B,2 _E2 x8 =D2 x2 |
-x32 |
-x10 _B,2 x12 _B,2 x2 =D2 x2 |
-x6 =C2 _E2 =G2 _E2 =C2 x6 _B,2 x4 _E2 =G2 |
-x6 =C2 _E2 =G2 _A2 =c2 x4 =C2 [=D=F]2 _A2 [_B=d]2 x2 _B,2 |
-[_E=G_B]2 _E2 =G2 _B2 x2 _B,2 _E2 =G2 =C2 _E2 _A2 =c2 x2 =A,2 _E2 =A2 |
-_B,2 _E2 =G2 _e2 _B2 =G2 x10 _E2 x8 |
-=C2 =G2 x2 _E2 x4 [_B,_E]2 x4 =G2 x2 =C2 x6 =C2 |
-x2 =D2 x2 _E2 x12 =C2 x2 =B,2 x4 _B,2 |
-=G2 x4 =D2 [_E=F]2 =G2 _B,2 [=F=G=C]2 [=c_B]2 x2 !harmonic!_e2 x10 |
-[V:L]
-x20 _E,,2 x2 _B,,2 _E,2 x4 |
-x8 =C,2 =G,2 x6 _A,,2 _E,2 x10 |
-x2 _B,,2 =F,2 _A,2 x24 |
-_E,,2 x2 _B,,2 x10 _D,2 x14 |
-=C,2 x2 _A,2 x10 =B,,2 _A,2 x12 |
-_B,,2 x2 =G,2 x10 =C,2 x2 =G,2 x10 |
-=F,,2 x2 =C,2 x2 _A,2 x6 _B,,2 =F,2 _A,2 x10 |
-=C,2 x2 =G,2 x10 _B,,2 x14 |
-_A,,2 x2 _E,2 x10 =F,2 x14 |
-=G,,2 x2 _E,2 x10 =F,,2 x2 _A,2 x2 _B,,2 =F,2 x4 |
-_E,,2 _B,,2 x14 _B,,2 _A,2 x10 |
-_A,,2 _E,2 =G,2 x10 _A,,2 =F,2 x12 |
-=G,,2 _E,2 x12 =D,2 =F,2 x12 |
-=C,2 =G,2 x28 |
-=F,,2 x18 _B,,2 x8 [=G,,_E,=G,]2 |
-x16 [_A,,_E,_A,]2 x6 =A,,2 x6 |
-_B,,2 =G,2 x8 _B,,2 _A,2 =C,2 =G,2 x12 |
-x32 |
-x26 _B,,2 =F,2 x2 |
-x8 [_A,,_E,]2 x8 =G,,2 x6 [=F,,_A,]2 x4 |
-x2 [_B,,_A,]2 x6 [_E,,_B,,]2 =G,2 x18 |
-_E,,2 x30 |
-_E,2 x14 _B,,2 x14 |
-=G,,2 x14 =C,2 x14 |
-_D,2 x2 _A,2 x12 _B,,2 _A,2 x10 |
-_E,2 x6 =D,2 x6 =C,2 x6 _B,,2 x6 |
-_A,,2 x6 =G,,2 x6 =F,,2 x2 _A,2 x2 _B,,2 x2 _A,2 x2 |
-_E,,2 x6 =G,,2 x6 _A,,2 x6 _B,,2 x2 _A,2 x2 |
-[_E,,_B,,=G,]2 x6 [_E,_A,]2 x6 [_E,,=G,]2 x6 _B,,2 _A,2 x4 |
-=C,2 x4 =G,,2 x8 _A,,2 x4 _E,2 x8 |
-=G,,2 x4 _E,2 x8 =D,2 x2 =F,2 x10 |
-_A,,2 _E,2 =G,2 x10 =G,,2 =D,2 =F,2 x2 =C,2 =G,2 x4 |
-=F,,2 =C,2 _A,2 x10 _B,,2 [=F,_A,]2 x8 _E,,2 [_B,,_E,=G,]2 |
-x8 _D,2 x6 [=C,_A,]2 x6 =A,,2 x6 |
-[_B,,=G,]2 x10 _B,,2 _A,2 =C,2 =G,2 x12 |
-[_A,,_E,]2 x10 =G,,2 x6 =F,,2 _A,2 x4 [_B,,_A,]2 x2 |
-x4 [_E,,_B,,]2 =G,2 x8 _E,2 _A,2 x12 |
-x10 [_E,,_B,,_E,]2 x2 _A,,2 x2 _E,,2 _B,,2 x10 |
 [V:H]
 x32 |
 x32 |

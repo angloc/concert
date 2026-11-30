@@ -1,11 +1,10 @@
-"""render.py - plays arrange.py. `nice -n 10 concert-band [harp strings whistle other]`
-writes build/stem_harp.wav stem_strings.wav stem_whistle.wav stem_other.wav (dry, placed, all at the same scale) and build/band.wav (stems + chapel)."""
+"""Render the chosen production arrangement as dry stereo stems and cue events."""
 
+import argparse
 import array
 import json
 import math
 import multiprocessing as mp
-import sys
 import time
 from pathlib import Path
 
@@ -13,11 +12,11 @@ from concert import ROOT
 from concert.band import arrange as A
 from concert.band import bowed, harp, other, whistle
 from concert.band.dsp import *
+from concert.performance.production import DEFAULT, Production
 from concert.voice.persona import transpose
 
 STEMS = ("harp", "strings", "whistle", "other")
 DRONE_LEVEL = 0.17
-DRONE_NOTES = ((51, 1.0), (51.035, 0.8), (39, 0.55), (46.02, 0.22))
 # relative stem levels (linear)
 LEVEL = {"harp": 0.30, "strings": 0.30, "whistle": 0.11, "other": 0.10}
 
@@ -63,7 +62,7 @@ def harp_notes(arrangement: A.Arrangement) -> list[tuple]:
         if n["d"] > 0.8
     ]
     damp.sort()
-    chrom = {1, 6, 9, 11}  # Db Gb A Cb(B): not in the scale
+    chrom = arrangement.damp_pitch_classes
     for i, (t, m, v, kind, ring) in enumerate(ev):
         d = 6.0 if kind == "harm" else 5.5 if m < 63 else 5.0
         if ring:
@@ -103,16 +102,16 @@ def harp_notes(arrangement: A.Arrangement) -> list[tuple]:
 
 
 def _harp_note(a):
-    t, m, v, d, kind, seed, shift = a
-    pre, x = harp.pluck(m + shift, v, d, seed, kind)
+    t, m, v, d, kind, seed, shift, tuning = a
+    pre, x = harp.pluck(m + shift, v, d, seed, kind, tune=tuning)
     return t, m, pre, f32(x)
 
 
 def _harp_body(a):
-    i, force, shift = a
+    i, force, shift, tuning, strings = a
     x = list(force)
     L, R = harp.radiate(x)
-    sL, sR = harp.sympathetic(x, shift=shift)
+    sL, sR = harp.sympathetic(x, strings, shift=shift, tuning=tuning)
     k = 0.9
     return (
         i,
@@ -124,8 +123,12 @@ def _harp_body(a):
 def do_harp(pool, arrangement: A.Arrangement, n: int, shift: int) -> tuple:
     """Render the harp stem as (left, right)."""
     bus = [zeros(n), zeros(n)]  # low hand / high hand
+    if not arrangement.harp:
+        return tuple(bus)
     for t, m, pre, x in pool.imap_unordered(
-        _harp_note, [(*job, shift) for job in harp_notes(arrangement)], 4
+        _harp_note,
+        [(*job, shift, arrangement.harp_tuning) for job in harp_notes(arrangement)],
+        4,
     ):
         w = min(1.0, max(0.0, (m - 46) / 26.0))
         at = int(t * SR) - pre
@@ -138,7 +141,15 @@ def do_harp(pool, arrangement: A.Arrangement, n: int, shift: int) -> tuple:
     jobs = []
     for b in (0, 1):
         for s in range(0, n, seg):
-            jobs.append(((b, s), f32(list(bus[b][s : s + seg]) + [0.0] * tail), shift))
+            jobs.append(
+                (
+                    (b, s),
+                    f32(list(bus[b][s : s + seg]) + [0.0] * tail),
+                    shift,
+                    arrangement.harp_tuning,
+                    arrangement.sympathetic_strings,
+                )
+            )
     for (b, s), l, r in pool.imap_unordered(_harp_body, jobs):
         p = (-0.30, 0.12)[b]
         gl = math.cos((p + 1) * math.pi / 4) * 1.35
@@ -231,7 +242,7 @@ def _drone(job):
         other.drone(
             d["t1"] - d["t0"],
             d["seed"],
-            notes=tuple((m + shift, level) for m, level in DRONE_NOTES),
+            notes=tuple((m + shift, level) for m, level in d["notes"]),
             env=lambda t: interp(sh, t) * d["peak"],
         )
     )
@@ -301,19 +312,24 @@ def render(
     print(f"total {time.time() - t00:.1f}s")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """Render the selected arrangement stems and events to build/."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--production", type=Path, help="production used by concert-perform"
+    )
+    parser.add_argument(
+        "stems", nargs="*", metavar="STEM", help="harp, strings, whistle or other"
+    )
+    args = parser.parse_args(argv)
+    if unknown := set(args.stems) - set(STEMS):
+        parser.error(f"Unknown stems: {', '.join(sorted(unknown))}")
     build = Path(ROOT) / "build"
     score = json.loads((build / "score.json").read_text())
-    match score["arrangement"]:
-        case "danny-boy":
-            arrangement = A.from_score(score)
-        case None:
-            arrangement = A.Arrangement(
-                score["total"], score["lines"], [], [], [], [], []
-            )
-        case name:
-            raise ValueError(f"Unknown arrangement: {name}")
-    render(
-        arrangement, build, shift=transpose(score), stems=tuple(sys.argv[1:]) or STEMS
+    production = Production.load(
+        args.production or Path(score.get("production", DEFAULT))
     )
+    arrangement = A.from_score(score, production=production)
+    for part, count in arrangement.overrides.items():
+        print(f"{part}: {count} per-note overrides", flush=True)
+    render(arrangement, build, shift=transpose(score), stems=tuple(args.stems) or STEMS)
