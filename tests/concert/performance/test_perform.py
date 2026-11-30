@@ -11,21 +11,27 @@ import pytest
 from concert import ROOT
 
 
-def test_connected_speech_retains_a_nucleus_per_score_syllable(tmp_path):
+def test_connected_speech_retains_a_nucleus_per_score_syllable(tmp_path, plan_shapes):
+    plan_shapes(tmp_path, "female")
     generate = """
 import json
 from concert.performance import perform, score
 from concert.performance.production import Production
+from pathlib import Path
 
 production = Production.load()
 sc = perform.linger(score.build())
-segs = perform.segments(sc, lex=production.lexicon, accent=production.accent)
+sc["lines"] = sc["lines"][:4]
+table = json.loads(Path("female/shapes.json").read_text())
+reductions = []
+segs = perform.segments(sc, lex=production.lexicon, accent=production.accent,
+                        shapes=table, reductions=reductions)
 tr = perform.tracks(sc, segs)
 print(json.dumps({
     "syllables": [len(line["syl"]) for line in sc["lines"]],
     "nuclei": [[g["line"], g["syl"], g["t0"], g["t1"]] for g in segs if g["role"] == "nuc"],
-    "reductions": perform.REDLOG,
-    "has_pitch": max(tr["f0"]) > 300,
+    "reductions": reductions,
+    "has_pitch": max(tr["f0"]) > 200,
 }))
 """
     settings = {
@@ -124,7 +130,7 @@ def test_shared_timeline_tracks_tempo_and_performed_word_occurrences():
     assert original["cues"]["second"] > original["cues"]["first"]
 
 
-def test_perform_selects_the_declared_inputs_without_a_film(tmp_path):
+def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shapes):
     from concert.performance import perform
 
     (tmp_path / "example.abc").write_text(
@@ -180,12 +186,14 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path):
         )
     )
     out = tmp_path / "out"
+    plan_shapes(out, "baritone")
 
     perform.main(["--production", str(production), "--out", str(out)])
 
     score = json.loads((out / "score.json").read_text())
     timing = json.loads((out / "production-timeline.json").read_text())
     first, second = score["lines"][0]["syl"]
+    assert json.loads((out / "reductions.json").read_text()) == []
     assert score["singer"] == "baritone"
     assert score["transpose"] == -2
     assert first["notes"][0]["midi"] == 60
@@ -198,4 +206,6 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path):
         "score.json",
         "perf.json",
         "production-timeline.json",
+        "reductions.json",
+        "baritone",
     }

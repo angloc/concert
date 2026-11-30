@@ -16,4 +16,4 @@ Feasibility is judged per syllable: each note holds its own consonants and vowel
 
 ## Consequences
 
-Encapsulated by the feasibility test and the planned compromise solver (see [performance feasibility](../knowledge/performance/feasibility.md)).
+Encapsulated by the feasibility test and the compromise solver (see [performance feasibility](../knowledge/performance/feasibility.md)).

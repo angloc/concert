@@ -4,9 +4,8 @@
   artic: vowel moves start earlier and approach targets more slowly (overlap, undershoot on short notes)
   cons:  consonant durations shrink with note length; no glottal dip at vowel-vowel word joins
   fit:   consonant gestures intrude at most 30% into neighbouring vowels   tail: long vowels prompt
-  reduce: apply the connected-speech catalogue (connected_speech.json): weak forms, t/d-deletion,
-          degemination, place assimilation, yod coalescence, syllabic sonorants, linking glides
-          (true = every rule; a list of rule ids = only those)
+  reduce: restrict the feasibility solver (true or omitted = all implemented compromises,
+          false = bypass the solver, a list of ids = consider only those)
   color: (diagnostic) one voice colour for every line, e.g. "warm"
   release: phrase ends fade over ~0.3 s with the glottis opening, then an aspiration tail (~0.35 s)
   lipcon: (correction) the lip constriction counts only where the lips, not the tongue tip, narrow the tube;

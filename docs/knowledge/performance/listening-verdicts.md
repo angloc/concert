@@ -67,3 +67,7 @@ The B plan comes from `e6d8b64` with `burstgain` set to 1.0. The accepted plan c
 None of the three passages raises a flag in either plan. Against the audible B faults, that is three misses. Against the accepted take, it is zero false alarms. The V faults and the sound of “peace” belong with synthesis diagnostics. The gap is visible in the plan as the elapsed time from the end of the S to the beginning of “un-”, outside the within-syllable tests. The faint ghost voice is a mix fault, likewise outside their scope.
 
 I5 records approval of the final render. It records no minimum accuracy for predicting listening verdicts. The measurements distinguish concrete kinds of timing pressure and show the direction of the `fit` correction. The fast and held-out results do not support using the flags alone to decide whether a take will sound intelligible.
+
+### Compromise solver comparison
+
+At normal tempo the Danny Boy solver chooses 33 adjustments, eight with a stacking premium. Vowel-target flags fall from 16 to 13 across the 172 syllables. The measurements for “above me”, “love me” and “peace until” are unchanged. These figures describe the vocal plan. Listening acceptance for the solver render is pending.

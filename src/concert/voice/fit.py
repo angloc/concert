@@ -143,12 +143,14 @@ def main(argv: list[str] | None = None) -> None:
     singer = (
         a.singer if a.casting is None else json.loads(a.casting.read_text())["singer"]
     )
+    fit_shapes(singer, a.out or SH.path(singer), a.sounds)
+
+
+def fit_shapes(singer: str, path: str | Path, sounds: list[str] | None = None) -> None:
+    """Fit the cast singer's vowel and approximant shapes and write the table."""
     TG = SH.targets(singer)
-    names = a.sounds or list(TG)
-    path = a.out or SH.path(singer)
-    out = (
-        json.loads(Path(path).read_text()) if os.path.exists(path) and a.sounds else {}
-    )
+    names = sounds or list(TG)
+    out = json.loads(Path(path).read_text()) if os.path.exists(path) and sounds else {}
     with Pool(2) as p:
         jobs = [(n, TG[n]["formants"], TG[n]["prior"]) for n in names]
         for name, art, v, F in p.imap_unordered(job, jobs):

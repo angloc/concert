@@ -16,22 +16,7 @@ from concert.performance import score
 from concert.performance.production import DEFAULT, Production
 from concert.score.check import check_score
 from concert.tempo import TempoMap
-
-REDLOG = []
-
-
-def reduce_line(L, lex, accent):
-    """connected-speech catalogue on one line (song lexicon gives stress; accent maps weak forms)"""
-    sy, log = CS.apply(
-        CS.from_score(L["syl"], lex, accent, L.get("text")),
-        CS.load(),
-        accent,
-        line=L["i"],
-        only=LEGATO["reduce"] if isinstance(LEGATO["reduce"], list) else None,
-    )
-    REDLOG.extend(log)
-    return sy
-
+from concert.voice.fit import fit_shapes
 
 CR = 200
 VOW = {
@@ -157,131 +142,148 @@ def sstep(x):
     return x * x * x * (x * (6 * x - 15) + 10)
 
 
-def segments(sc, *, lex=None, accent=None):
-    """Phoneme segments with times for every line of score `sc`."""
-    if LEGATO.get("reduce") and lex is None:
-        raise ValueError(
-            "Connected-speech reduction needs the production lexicon and accent"
-        )
+def _line_segments(
+    line: dict, rnd: random.Random, reduced: list[dict] | None = None
+) -> list[dict]:
     segs = []
-    rnd = random.Random(11)
-    for L in sc["lines"]:
-        syl = L["syl"]
-        info = []
-        RS = reduce_line(L, lex, accent) if LEGATO.get("reduce") else None
-        BRK = (
-            [x["brk"] for x in CS.from_score(syl, None, None, L.get("text"))]
-            if LEGATO.get("comma")
-            else None
-        )
-        for s in syl:
-            ph = s["ph"]
-            vi = next(i for i, p in enumerate(ph) if p in VOW)
-            info.append((ph[:vi], ph[vi], ph[vi + 1 :]))
-        if RS:
-            info = [(r["on"], r["nuc"], r["off"]) for r in RS]
-        n = len(syl)
+    syl = line["syl"]
+    info = []
+    breaks = (
+        [x["brk"] for x in CS.from_score(syl, None, None, line.get("text"))]
+        if LEGATO.get("comma")
+        else None
+    )
+    for s in syl:
+        ph = s["ph"]
+        vi = next(i for i, p in enumerate(ph) if p in VOW)
+        info.append((ph[:vi], ph[vi], ph[vi + 1 :]))
+    n = len(syl)
+    onset_draws = [[rnd.uniform(0.94, 1.08) for _ in on] for on, _, _ in info]
+    coda_draws = [[rnd.uniform(0.94, 1.08) for _ in off] for _, _, off in info]
+    if reduced:
+        info = [(r["on"], r["nuc"], r["off"]) for r in reduced]
+    # Retain the same draws for existing slots, regardless of insertions elsewhere.
+    extra = random.Random(line["i"])
+    for onset, coda in zip(onset_draws, coda_draws, strict=True):
+        # A rule can insert a glide or replace the phones of a function word.
+        onset.extend(extra.uniform(0.94, 1.08) for _ in range(3))
+        coda.extend(extra.uniform(0.94, 1.08) for _ in range(3))
+    onset_d = [
+        [ON[p] * draw for p, draw in zip(info[i][0], onset_draws[i])] for i in range(n)
+    ]
+    if reduced:
         onset_d = [
-            [ON[p] * rnd.uniform(0.94, 1.08) for p in info[i][0]] for i in range(n)
+            [d * m for d, m in zip(onset_d[i], reduced[i]["on_mult"])] for i in range(n)
         ]
-        if RS:
-            onset_d = [
-                [d * m for d, m in zip(onset_d[i], RS[i]["on_mult"])] for i in range(n)
-            ]
+    if LEGATO.get("cons"):
+        cf = [max(0.6, min(1.0, syl[i]["d"] / 0.35)) for i in range(n)]
+        onset_d = [[d * cf[i] for d in onset_d[i]] for i in range(n)]
+    for i in range(n):  # clusters are shorter than the sum of parts
+        k = len(onset_d[i])
+        f = ON_CLUSTER[min(3, k)]
+        onset_d[i] = [d * f for d in onset_d[i]]
+    for i in range(n):
+        s = syl[i]
+        on, nuc, off = info[i]
+        t = s["t"]
+        end = s["t"] + s["d"] if i == n - 1 else syl[i + 1]["t"] - sum(onset_d[i + 1])
+        end -= syl[i]["interpretation"].get("cut", 0.0)
+        offd = [OFF[p] * draw for p, draw in zip(off, coda_draws[i])]
         if LEGATO.get("cons"):
-            cf = [max(0.6, min(1.0, syl[i]["d"] / 0.35)) for i in range(n)]
-            onset_d = [[d * cf[i] for d in onset_d[i]] for i in range(n)]
-        for i in range(n):  # clusters are shorter than the sum of parts
-            k = len(onset_d[i])
-            f = ON_CLUSTER[min(3, k)]
-            onset_d[i] = [d * f for d in onset_d[i]]
-        for i in range(n):
-            s = syl[i]
-            on, nuc, off = info[i]
-            t = s["t"]
-            end = (
-                s["t"] + s["d"] if i == n - 1 else syl[i + 1]["t"] - sum(onset_d[i + 1])
-            )
-            end -= syl[i]["interpretation"].get("cut", 0.0)
-            offd = [OFF[p] * rnd.uniform(0.94, 1.08) for p in off]
-            if LEGATO.get("cons"):
-                offd = [d * max(0.6, min(1.0, s["d"] / 0.35)) for d in offd]
-            if RS:
-                offd = [d * m for d, m in zip(offd, RS[i]["off_mult"])]
-            if i == n - 1:
-                offd = [d * 1.25 for d in offd]
-            if (
-                i == n - 1
-                and LEGATO.get("finallen")
-                and off
-                and off[-1] in ("B", "D", "G")
-            ):
-                offd[-1] *= float(
-                    LEGATO["finallen"]
-                )  # a sung final stop: held, then released
-            elif LEGATO.get("comma") and BRK[i]:
-                offd = [
-                    d * 1.25 for d in offd
-                ]  # phrase-final lengthening at punctuation
-            k = len(offd)
-            f = OFF_CLUSTER[min(3, k)]
-            offd = [d * f for d in offd]
-            avail = end - t
-            vmin = (
-                max(0.05, 0.15 * avail)
-                if LEGATO.get("keepcons")
-                else max(0.10, 0.42 * avail)
-            )
-            if avail - sum(offd) < vmin and offd:
-                q = max(
-                    0.70 if LEGATO.get("keepcons") else 0.35, (avail - vmin) / sum(offd)
-                )
-                offd = [d * q for d in offd]
-            x = t - sum(onset_d[i])
-            for p, d in zip(on, onset_d[i]):
-                segs.append(
-                    {
-                        "ph": p,
-                        "t0": x,
-                        "t1": x + d,
-                        "line": L["i"],
-                        "syl": i,
-                        "role": "on",
-                    }
-                )
-                x += d
-            vend = end - sum(offd)
-            # syllabic sonorant (connected-speech catalogue): the vowel shrinks to 20 ms and the sonorant carries the note
-            el = bool(RS and RS[i]["syllabic"])
-            if el:
-                offd = [offd[0] + vend - (t + 0.02)] + offd[1:]
-                vend = t + 0.02
+            offd = [d * max(0.6, min(1.0, s["d"] / 0.35)) for d in offd]
+        if reduced:
+            offd = [d * m for d, m in zip(offd, reduced[i]["off_mult"])]
+        if i == n - 1:
+            offd = [d * 1.25 for d in offd]
+        options = reduced[i].get("compromises", {}) if reduced else {}
+        hold = options.get("final-stop-hold", {}).get("factor", LEGATO.get("finallen"))
+        if i == n - 1 and hold and off and off[-1] in ("B", "D", "G"):
+            offd[-1] *= float(hold)
+        elif LEGATO.get("comma") and breaks[i]:
+            offd = [d * 1.25 for d in offd]  # phrase-final lengthening at punctuation
+        k = len(offd)
+        f = OFF_CLUSTER[min(3, k)]
+        offd = [d * f for d in offd]
+        avail = end - t
+        vmin = (
+            max(0.05, 0.15 * avail)
+            if LEGATO.get("keepcons")
+            else max(0.10, 0.42 * avail)
+        )
+        floor = 0.70 if LEGATO.get("keepcons") else 0.35
+        if borrow := options.get("borrow-vowel-time"):
+            # The vowel gives up time while keeping a positive nucleus.
+            vmin = max(0.05, 0.15 * avail)
+            floor = borrow["floor"]
+        if shorten := options.get("shorten-consonants"):
+            vmin = max(vmin, avail * shorten["vowel_share"])
+            floor = shorten["floor"]
+        if avail - sum(offd) < vmin and offd:
+            q = max(floor, (avail - vmin) / sum(offd))
+            offd = [d * q for d in offd]
+        x = t - sum(onset_d[i])
+        for p, d in zip(on, onset_d[i]):
             segs.append(
                 {
-                    "ph": nuc,
-                    "t0": t,
-                    "t1": vend,
-                    "line": L["i"],
+                    "ph": p,
+                    "t0": x,
+                    "t1": x + d,
+                    "line": line["i"],
                     "syl": i,
-                    "role": "nuc",
-                    "d": s["d"],
-                    "weak": bool(el) or s["word"].strip("-").lower() in WEAK,
-                    "last": i == n - 1,
+                    "role": "on",
                 }
             )
-            x = vend
-            for p, d in zip(off, offd):
-                segs.append(
-                    {
-                        "ph": p,
-                        "t0": x,
-                        "t1": x + d,
-                        "line": L["i"],
-                        "syl": i,
-                        "role": "off",
-                    }
-                )
-                x += d
+            x += d
+        vend = end - sum(offd)
+        # syllabic sonorant (connected-speech catalogue): the vowel shrinks to 20 ms and the sonorant carries the note
+        el = bool(reduced and reduced[i]["syllabic"])
+        if el:
+            placeholder = max(0.001, min(0.02, end - t - sum(offd[1:]) - 0.001))
+            offd = [max(0.001, offd[0] + vend - t - placeholder)] + offd[1:]
+            vend = t + placeholder
+        segs.append(
+            {
+                "ph": nuc,
+                "t0": t,
+                "t1": vend,
+                "line": line["i"],
+                "syl": i,
+                "role": "nuc",
+                "d": s["d"],
+                "weak": bool(el) or s["word"].strip("-").lower() in WEAK,
+                "last": i == n - 1,
+            }
+        )
+        x = vend
+        for p, d in zip(off, offd):
+            segs.append(
+                {
+                    "ph": p,
+                    "t0": x,
+                    "t1": x + d,
+                    "line": line["i"],
+                    "syl": i,
+                    "role": "off",
+                }
+            )
+            x += d
+    if reduced:
+        for segment in segs:
+            syllable = reduced[segment["syl"]]
+            if syllable["syllabic"] and segment["role"] == "nuc":
+                segment["syllabic"] = True
+            options = syllable.get("compromises", {})
+            controls = {
+                name: options[name]
+                for name in ("fit", "vowel-undershoot", "final-stop-release")
+                if name in options
+            }
+            if controls:
+                segment["compromises"] = controls
+    return segs
+
+
+def _finish_segments(segs: list[dict]) -> list[dict]:
     segs.sort(key=lambda g: g["t0"])
     for a, b in itertools.pairwise(segs):  # no overlaps inside a line
         if a["line"] == b["line"] and a["t1"] > b["t0"]:
@@ -290,6 +292,61 @@ def segments(sc, *, lex=None, accent=None):
         g["t0"] = round(g["t0"], 4)
         g["t1"] = round(g["t1"], 4)
     return segs
+
+
+def segments(
+    sc: dict,
+    *,
+    lex: dict | None = None,
+    accent: dict | None = None,
+    shapes: dict | None = None,
+    reductions: list[dict] | None = None,
+) -> list[dict]:
+    """Plan phoneme times, choosing measured compromises when fitted shapes are supplied."""
+    rnd = random.Random(11)
+    planned = []
+    for line in sc["lines"]:
+        state = rnd.getstate()
+        planned.append((line, state, _line_segments(line, rnd)))
+    if shapes is None or LEGATO.get("reduce") is False:
+        return _finish_segments([g for _, _, line in planned for g in line])
+
+    from concert.performance.compromises import choose
+    from concert.performance.feasibility import measure
+
+    # Candidate changes keep the written pitch and clock. Use the same pitch
+    # reference and random duration draws for every alternative to a line.
+    reference = _finish_segments([dict(g) for _, _, line in planned for g in line])
+    pitch = tracks(sc, reference)["f0"]
+    inventory = CS.load()
+    selection = LEGATO.get("reduce")
+    result = []
+
+    def resolve(line, state):
+        def plan(syllables):
+            rnd.setstate(state)
+            return _finish_segments(_line_segments(line, rnd, syllables))
+
+        def assess(syllables):
+            performance = {"cr": CR, "f0": pitch, "segs": plan(syllables)}
+            return measure(performance, {"lines": [line]}, shapes)
+
+        syllables = CS.from_score(line["syl"], lex, accent, line.get("text"))
+        chosen, trace = choose(
+            syllables,
+            inventory,
+            accent,
+            assess,
+            only=selection if isinstance(selection, list) else None,
+        )
+        return plan(chosen), trace
+
+    for line, state, _ in planned:
+        resolved, trace = resolve(line, state)
+        result.extend(resolved)
+        if reductions is not None:
+            reductions.extend(trace)
+    return _finish_segments(result)
 
 
 def tracks(sc, segs):
@@ -564,6 +621,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--production", type=Path, default=DEFAULT)
     parser.add_argument("--out", type=Path, default=Path(ROOT, "build"))
+    parser.add_argument("--fit", action="store_true", help="refit the cast singer")
     args = parser.parse_args(argv)
     selected = Production.load(args.production)
     diagnostics = check_score(selected.score, selected.lexicon, selected.accent)
@@ -575,13 +633,22 @@ def main(argv: list[str] | None = None) -> None:
         parser.exit(1, "The production score has errors.\n")
     sc0 = score.build(production=selected)
     sc0["production"] = str(args.production.resolve())
+    build = args.out
+    table = build / sc0["singer"] / "shapes.json"
+    if args.fit or not table.exists():
+        fit_shapes(sc0["singer"], table)
     sc = linger(sc0)
-    segs = segments(sc, lex=selected.lexicon, accent=selected.accent)
+    reductions = []
+    segs = segments(
+        sc,
+        lex=selected.lexicon,
+        accent=selected.accent,
+        shapes=json.loads(table.read_text()),
+        reductions=reductions,
+    )
     tr = tracks(sc, segs)
     br = breaths(sc, segs)
     production = production_timeline(sc0, segs, selected.data("cues"))
-    build = args.out
-    build.mkdir(parents=True, exist_ok=True)
     (build / "production-timeline.json").write_text(json.dumps(production))
     (build / "score.json").write_text(json.dumps(sc0, indent=1))
     (build / "perf.json").write_text(
@@ -595,8 +662,7 @@ def main(argv: list[str] | None = None) -> None:
             }
         )
     )
-    if LEGATO.get("reduce"):
-        (build / "reductions.json").write_text(json.dumps(REDLOG, indent=1))
+    (build / "reductions.json").write_text(json.dumps(reductions, indent=2) + "\n")
     print(
         f"Performed {sc0['title']} ({sc0['total']:.2f} s, {len(segs)} phoneme segments)"
     )

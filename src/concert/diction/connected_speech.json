@@ -1,26 +1,22 @@
 {
- "name": "english-connected-speech",
- "version": "1",
- "note": "Connected-speech processes of English, applied in this order to each sung line after note durations are known. Each rule names its family, a source, its effect, a gate and worked examples (phones with stress digits; '.' separates syllables, '#' words, '|' a phrase break (punctuation) that no rule crosses; d=<s> sets every syllable's duration). The examples are the rule's tests. Accent-specific processes belong in the accent file, not here. A gate of max_syl_d means the rule only fires on syllables shorter than that (slow singing keeps the full form).",
+ "name": "vocal-compromises",
+ "version": "2",
+ "note": "Vocal compromises selected by measured feasibility and cost. Phone match conditions describe where a transformation is linguistically applicable.",
  "sources": {
   "C14": "Cruttenden, A. (2014) Gimson's Pronunciation of English, 8th ed., ch. 12 (connected speech: elision, assimilation, linking, weak forms)",
   "R09": "Roach, P. (2009) English Phonetics and Phonology, 4th ed., ch. 12 and 14",
   "W82": "Wells, J. C. (1982) Accents of English, vol. 1, 3.4",
   "USR": "Project direction (2026-11-26): a singer short of time drops the D of 'and' before a vowel and keeps the time for the vowel",
-  "L89": "Labov, W. (1989) The child as linguistic historian, Language Variation and Change 1 (t/d deletion)"
+  "L89": "Labov, W. (1989) The child as linguistic historian, Language Variation and Change 1 (t/d deletion)",
+  "I6": "Concert vocal plan measurements and listening calibration",
+  "D2": "Decision 0002, Three kinds of time borrowing"
  },
  "rules": [
   {
    "id": "weak-forms",
    "family": "weak form",
    "source": "C14 12.3; R09 ch. 12",
-   "does": "an unstressed monosyllabic function word on a short note takes its weak form",
-   "gate": {
-    "max_syl_d": 0.35,
-    "stress": [
-     0
-    ]
-   },
+   "does": "an unstressed monosyllabic function word takes its weak form",
    "params": {
     "forms": {
      "and": "commA0 N D",
@@ -49,15 +45,12 @@
     {
      "in": "AE0 N D # D AW1 N",
      "out": "AH0 N D # D AW1 N",
-     "words": "and down",
-     "d": 0.25
-    },
-    {
-     "in": "AE0 N D # D AW1 N",
-     "out": "AE0 N D # D AW1 N",
-     "words": "and down",
-     "d": 0.5
+     "words": "and down"
     }
+   ],
+   "cost": 3,
+   "stress": [
+    0
    ]
   },
   {
@@ -65,9 +58,6 @@
    "family": "elision",
    "source": "C14 12.4.6; L89",
    "does": "a word-final T or D that closes a voicing-matched consonant cluster drops before a consonant-initial word (not Y, which coalesces instead)",
-   "gate": {
-    "max_syl_d": 0.35
-   },
    "params": {
     "voiced": [
      "B",
@@ -93,34 +83,28 @@
    "examples": [
     {
      "in": "AE0 N D # D AW1 N",
-     "out": "AE0 N # D AW1 N",
-     "d": 0.25
+     "out": "AE0 N # D AW1 N"
     },
     {
      "in": "M AH0 S T # G OH1",
-     "out": "M AH0 S # G OH1",
-     "d": 0.25
+     "out": "M AH0 S # G OH1"
     },
     {
      "in": "AE0 N D # AY1",
-     "out": "AE0 N D # AY1",
-     "d": 0.25
+     "out": "AE0 N D # AY1"
     },
     {
      "in": "W EH1 N T # D AW1 N",
-     "out": "W EH1 N T # D AW1 N",
-     "d": 0.25
+     "out": "W EH1 N T # D AW1 N"
     }
-   ]
+   ],
+   "cost": 4
   },
   {
    "id": "td-prevocalic",
    "family": "elision",
    "source": "USR (singers' practice under time pressure ('an' I'). C14/R09 keep the stop before a vowel)",
-   "does": "on a short note, a word-final D or T after a homorganic N or L drops before a vowel-initial word; the N or L links straight into the vowel",
-   "gate": {
-    "max_syl_d": 0.35
-   },
+   "does": "A word-final D or T after a homorganic N or L drops before a vowel-initial word; the N or L links straight into the vowel",
    "params": {
     "after": [
      "N",
@@ -130,51 +114,40 @@
    "examples": [
     {
      "in": "AE0 N D # AY1",
-     "out": "AE0 N # AY1",
-     "d": 0.25
-    },
-    {
-     "in": "AE0 N D # AY1",
-     "out": "AE0 N D # AY1",
-     "d": 0.5
+     "out": "AE0 N # AY1"
     },
     {
      "in": "AE0 N D # D AW1 N",
-     "out": "AE0 N D # D AW1 N",
-     "d": 0.25
+     "out": "AE0 N D # D AW1 N"
     }
-   ]
+   ],
+   "cost": 4
   },
   {
    "id": "degemination",
    "family": "elision",
    "source": "C14 12.4.6; R09 14.4",
    "does": "two identical consonants across a word boundary are made as one, longer consonant",
-   "gate": null,
    "params": {
     "lengthen": 1.4
    },
    "examples": [
     {
      "in": "B IH1 G # G ER1 L",
-     "out": "B IH1 # G: ER1 L",
-     "d": 0.5
+     "out": "B IH1 # G: ER1 L"
     },
     {
      "in": "DH IH1 S # S AO1 NG",
-     "out": "DH IH1 # S: AO1 NG",
-     "d": 0.5
+     "out": "DH IH1 # S: AO1 NG"
     }
-   ]
+   ],
+   "cost": 1
   },
   {
    "id": "place-assimilation",
    "family": "assimilation",
    "source": "C14 12.4.4; R09 14.3",
    "does": "a word-final alveolar T, D or N takes the place of a following word-initial labial or velar",
-   "gate": {
-    "max_syl_d": 0.35
-   },
    "params": {
     "map": {
      "T": {
@@ -203,29 +176,20 @@
    "examples": [
     {
      "in": "T EH1 N # B OY1 Z",
-     "out": "T EH1 M # B OY1 Z",
-     "d": 0.25
+     "out": "T EH1 M # B OY1 Z"
     },
     {
      "in": "G UH1 D # G ER1 L",
-     "out": "G UH1 G # G ER1 L",
-     "d": 0.25
-    },
-    {
-     "in": "T EH1 N # B OY1 Z",
-     "out": "T EH1 N # B OY1 Z",
-     "d": 0.5
+     "out": "G UH1 G # G ER1 L"
     }
-   ]
+   ],
+   "cost": 2
   },
   {
    "id": "yod-coalescence",
    "family": "assimilation",
    "source": "C14 12.4.4; W82 3.4",
    "does": "a word-final T, D, S or Z and a following word-initial Y merge into CH, JH, SH or ZH",
-   "gate": {
-    "max_syl_d": 0.35
-   },
    "params": {
     "map": {
      "T": "CH",
@@ -237,27 +201,20 @@
    "examples": [
     {
      "in": "D IH1 D # Y UW0",
-     "out": "D IH1 # JH UW0",
-     "d": 0.25
+     "out": "D IH1 # JH UW0"
     },
     {
      "in": "M IH1 S # Y UW0",
-     "out": "M IH1 # SH UW0",
-     "d": 0.25
+     "out": "M IH1 # SH UW0"
     }
-   ]
+   ],
+   "cost": 3
   },
   {
    "id": "syllabic-sonorant",
    "family": "elision",
    "source": "C14 12.4.6, 10.2.4; R09 ch. 9",
    "does": "an unstressed IH or AH between a homorganic consonant (T, D, S, Z) and N or L is lost and the sonorant carries the syllable",
-   "gate": {
-    "max_syl_d": 0.35,
-    "stress": [
-     0
-    ]
-   },
    "params": {
     "vowels": [
      "IH",
@@ -277,19 +234,16 @@
    "examples": [
     {
      "in": "M AW1 N . T IH0 N",
-     "out": "M AW1 N . T =N",
-     "d": 0.25
+     "out": "M AW1 N . T =N"
     },
     {
      "in": "L IH1 . T AH0 L",
-     "out": "L IH1 . T =L",
-     "d": 0.25
-    },
-    {
-     "in": "M AW1 N . T IH0 N",
-     "out": "M AW1 N . T IH0 N",
-     "d": 0.5
+     "out": "L IH1 . T =L"
     }
+   ],
+   "cost": 5,
+   "stress": [
+    0
    ]
   },
   {
@@ -297,7 +251,6 @@
    "family": "linking",
    "source": "C14 12.6; R09 14.5",
    "does": "between a word-final vowel and a word-initial vowel a short Y (after a front close end) or W (after a back rounded end) links them, instead of a glottal break",
-   "gate": null,
    "params": {
     "Y": [
      "IY",
@@ -318,25 +271,136 @@
    "examples": [
     {
      "in": "S IY1 # IH0 T",
-     "out": "S IY1 # Y: IH0 T",
-     "d": 0.5
+     "out": "S IY1 # Y: IH0 T"
     },
     {
      "in": "G OH1 # AH0 . W EY1",
-     "out": "G OH1 # W: AH0 . W EY1",
-     "d": 0.5
+     "out": "G OH1 # W: AH0 . W EY1"
     },
     {
      "in": "DH AH0 # EH1 N D",
-     "out": "DH AH0 # EH1 N D",
-     "d": 0.5
+     "out": "DH AH0 # EH1 N D"
     },
     {
      "in": "B OY1 | OH1",
-     "out": "B OY1 | OH1",
-     "d": 0.5
+     "out": "B OY1 | OH1"
+    }
+   ],
+   "cost": 1
+  },
+  {
+   "id": "fit",
+   "family": "timing",
+   "source": "D2",
+   "cost": 1,
+   "does": "Limit the overlap of a consonant gesture with adjacent vowels.",
+   "params": {
+    "overlap": 0.3
+   },
+   "examples": [
+    {
+     "description": "In 'pipes', cap the intrusion of the final cluster into the diphthong."
+    }
+   ]
+  },
+  {
+   "id": "borrow-vowel-time",
+   "family": "timing",
+   "source": "D2",
+   "cost": 2,
+   "does": "Keep more coda time by shortening its vowel without moving the beat.",
+   "params": {
+    "floor": 0.7
+   },
+   "examples": [
+    {
+     "description": "On a short 'and', let the vowel give time to N and D."
+    }
+   ]
+  },
+  {
+   "id": "shorten-consonants",
+   "family": "timing",
+   "source": "I6",
+   "cost": 5,
+   "does": "Give the vowel more open time by shortening the coda.",
+   "params": {
+    "floor": 0.35,
+    "vowel_share": 0.7
+   },
+   "examples": [
+    {
+     "description": "Make room for the vowel in a short 'pipes'."
+    }
+   ]
+  },
+  {
+   "id": "vowel-undershoot",
+   "family": "articulation",
+   "source": "I6",
+   "cost": 6,
+   "does": "Start the vowel movement earlier and allow a slower approach to the target.",
+   "params": {},
+   "examples": [
+    {
+     "description": "Anticipate a vowel across the end of the preceding syllable."
+    }
+   ]
+  },
+  {
+   "id": "vowel-modification",
+   "family": "articulation",
+   "source": "I6",
+   "cost": 7,
+   "does": "Modify the vowel target at high pitch.",
+   "params": {},
+   "examples": [
+    {
+     "description": "A more open target on a high note."
+    }
+   ]
+  },
+  {
+   "id": "clearer-phonation",
+   "family": "phonation",
+   "source": "I6",
+   "cost": 6,
+   "does": "Trade some voice colour for clearer phonation.",
+   "params": {},
+   "examples": [
+    {
+     "description": "Relax the warm colour under pressure."
+    }
+   ]
+  },
+  {
+   "id": "final-stop-release",
+   "family": "diction",
+   "source": "USR",
+   "cost": 2,
+   "does": "Release a line-final voiced stop into a short voiced schwa.",
+   "params": {},
+   "examples": [
+    {
+     "description": "'bide' releases as 'bide-uh'."
+    }
+   ]
+  },
+  {
+   "id": "final-stop-hold",
+   "family": "emphasis",
+   "source": "USR",
+   "cost": 4,
+   "does": "Lengthen a line-final voiced stop using time from its vowel.",
+   "params": {
+    "factor": 2.2
+   },
+   "examples": [
+    {
+     "description": "Lengthen the final D in 'bide'."
     }
    ]
   }
- ]
+ ],
+ "stacking_cost": 2
 }
