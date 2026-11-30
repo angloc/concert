@@ -6,6 +6,7 @@ from copy import deepcopy
 
 from concert.diction import connected
 from concert.performance.feasibility import shortfalls
+from concert.performance.permissions import Permissions
 
 _GESTURES = {"fit", "vowel-undershoot", "final-stop-release"}
 _TIMING = {"borrow-vowel-time", "shorten-consonants", "final-stop-hold"}
@@ -34,9 +35,12 @@ def choose(
     accent: dict | None,
     assess: Callable[[list[dict]], list[dict]],
     only: list[str] | None = None,
+    permissions: Permissions | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """Return the measured, lowest-cost improvements and a trace of the choices."""
     implemented = connected.RULES.keys() | _GESTURES | _TIMING
+    permissions = permissions or Permissions()
+    permissions.validate(implemented)
     rules = [
         rule
         for rule in inventory["rules"]
@@ -45,12 +49,15 @@ def choose(
     rows = assess(syllables)
     stacking = Counter()
     used = set()
+    used_emphasis = set()
+    mandated_phones = set()
     trace = []
-    while any(row["flags"] for row in rows):
+    while True:
         missing = [shortfalls(row) for row in rows]
+        pressured = any(missing)
         candidates = []
         for index in range(len(syllables)):
-            for rule in rules:
+            for order, rule in enumerate(rules):
                 name = rule["id"]
                 if (index, name) in used:
                     continue
@@ -63,30 +70,58 @@ def choose(
                     for old, new in zip(syllables, proposed, strict=True)
                     if old != new
                 }
-                premium = inventory["stacking_cost"] * sum(stacking[w] for w in words)
+                scope = words | {syllables[index]["w"]}
+                # A weak form replaces the phones and could undo a mandatory rewrite.
+                if name == "weak-forms" and scope & mandated_phones:
+                    continue
+                emphasis = permissions.emphasised(scope)
+                if emphasis and (name == "weak-forms" or emphasis & used_emphasis):
+                    continue
+                source, setting = permissions.resolve(name, scope)
+                if setting == "forbidden" or (setting == "permitted" and not pressured):
+                    continue
+                mandated = setting == "mandated"
+                premium = (
+                    0
+                    if mandated
+                    else inventory["stacking_cost"] * sum(stacking[w] for w in words)
+                )
+                cost = 0 if mandated else rule["cost"] + premium
                 candidates.append(
                     (
-                        rule["cost"] + premium,
-                        index,
-                        name,
+                        (not mandated, order if mandated else cost, index, name),
+                        cost,
                         proposed,
                         words,
                         premium,
                         what,
+                        emphasis,
+                        source,
+                        setting,
                     )
                 )
 
-        for cost, index, name, proposed, words, premium, what in sorted(
-            candidates, key=lambda candidate: candidate[:3]
-        ):
+        for (
+            priority,
+            cost,
+            proposed,
+            words,
+            premium,
+            what,
+            emphasis,
+            source,
+            setting,
+        ) in sorted(candidates, key=lambda candidate: candidate[0]):
+            _, _, index, name = priority
             after = assess(proposed)
             remaining = [shortfalls(row) for row in after]
             deltas = [
                 sum(new.values()) - sum(old.values())
                 for old, new in zip(missing, remaining, strict=True)
             ]
-            if any(delta > 1e-9 for delta in deltas) or not any(
-                delta < -1e-9 for delta in deltas
+            if setting != "mandated" and (
+                any(delta > 1e-9 for delta in deltas)
+                or not any(delta < -1e-9 for delta in deltas)
             ):
                 continue
             changed = [
@@ -100,6 +135,7 @@ def choose(
                     "what": what,
                     "cost": cost,
                     "stacking_cost": premium,
+                    "permission": {"source": source, "setting": setting},
                     "reason": sorted(
                         {
                             flag
@@ -116,7 +152,11 @@ def choose(
                 }
             )
             syllables, rows = proposed, after
-            stacking.update(words)
+            if setting != "mandated":
+                stacking.update(words)
+            elif name in connected.RULES and name != "weak-forms":
+                mandated_phones.update(words)
+            used_emphasis.update(emphasis)
             used.add((index, name))
             break
         else:

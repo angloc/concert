@@ -1,12 +1,12 @@
 ---
 type: architecture
 title: Performance feasibility
-description: Vocal timing measurements and cost-based compromise selection, with the planned permission layers and preflight.
+description: Vocal timing measurements and cost-based compromise selection, with permission layers and the planned preflight.
 ---
 
 # Performance feasibility
 
-The audio build chooses vocal compromises before synthesis and writes `build/reductions.json`. Use `concert-feasibility` to inspect the full resulting plan. Permission layers and integrated preflight are planned in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
+The audio build chooses vocal compromises before synthesis and writes `build/reductions.json`. Use `concert-feasibility` to inspect the full resulting plan. Integrated preflight is planned in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
 
 ## Plan measurements
 
@@ -58,17 +58,25 @@ Selection is per line. The solver tries applicable candidates in order of total 
 
 ## Permission layers
 
-Not yet built.
+Each declaration is a `permissions` object whose keys are implemented rule IDs from the [compromise inventory](compromise-inventory.md). Choose one of these settings.
 
-Each layer may mark a compromise as:
+- `"forbidden"` excludes the rule.
+- `"permitted"` lets the solver use the rule under pressure. The catalogue supplies this default.
+- `"mandated"` applies the rule wherever it is applicable, even when there is no shortfall. Mandates run before optional compromises, in catalogue order, and carry zero cost.
 
-- **forbidden:** never applied;
-- **permitted:** applied only under pressure (the default for everything in the inventory);
-- **mandated:** always applied, whatever the pressure. A mandate is part of the ideal for that style, not a true compromise: for example the Irish monophthong GOAT, or "an'" if a song's style calls for it.
+The accent's `accent.json` has first say, followed by the singer's `profile.json`. The performance can decide only where those files are silent ([decision 0003](../../decisions/0003-permission-precedence.md)). In `performance.json`, a phrase's `words` entry overrides the phrase and the phrase overrides the whole performance. Key each word entry by the score position of its first sung syllable, using the same `bar:beat` notation as the phrase start. The word mark covers all syllables of that occurrence. For a rule that touches two words, a prohibition on either takes precedence over a mandate on the other.
 
-The layers are the catalogue defaults; the accent (`accents/<name>/accent.json`); the singer (`singers/<name>/`); and the performance, meaning the song interpretation, down to the line or the word. The emphasis mark for contrastive words belongs to the performance: it forbids weak forms and stacking on that word.
+This entry keeps the final D of “and” before “I must bide” in the Danny Boy phrase that starts at `9:5/2`.
 
-Precedence: accent over singer over performance ([decision 0003](../../decisions/0003-permission-precedence.md)). The performance decides only what the other two leave open.
+```json
+"words": {
+  "10:5/2": {
+    "permissions": {"td-prevocalic": "forbidden"}
+  }
+}
+```
+
+Set `"emphasis": true` in a word entry to rule out weak forms and allow at most one transformation touching that word, including mandates. Each selected rule's `permission` in `reductions.json` records the governing setting and source.
 
 ## Shortfall
 

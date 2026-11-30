@@ -25,7 +25,7 @@ description: Unresolved questions and known risks in the voice model, the singer
   | Breath | phrase length at a medium level, breath noise | breaths are placed by the performance layer, not limited by lung capacity |
   | Agility | fastest pitch change and articulation rate; minimum gesture durations | implicit in the articulator time constants of `src/concert/voice/gest.py` |
   | Extended regimes | fry, breathy, whisper, pressed, falsetto, each with availability and range | partly: breath, noise and fry |
-  | Permissions | forbid, permit or mandate per compromise id | no; increment I8 |
+  | Permissions | forbid, permit or mandate per compromise id | yes |
 
 - **Example profiles.** Sketches beyond the two existing singers: a castrato-like voice (as understood from accounts, a boy's light larynx in an adult-sized body: K near 1 with a high pitch, a light source and strong formant tuning); an extended-technique vocalist (a wide range and many source regimes with a flexible tract; the engine has breath, noise and fry, not the full set).
 - **Calibration of registers and source.** The tract side can be calibrated by sweeping the model, as `src/concert/voice/tuning.py` does for jaw opening. Register and source behaviour would have to come from published voice research or from listening verdicts; none of it is checked against real voices. The model is a simplified acoustic synthesis, so whether a profile sounds like, say, a castrato cannot be validated by measurement.

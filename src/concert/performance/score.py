@@ -3,7 +3,7 @@
 from fractions import Fraction
 from itertools import pairwise
 
-from concert.diction import lexicon
+from concert.diction import lexicon, singer
 from concert.performance.production import Production
 from concert.score.model import Note, Part, Position
 from concert.tempo import TempoMap
@@ -137,8 +137,13 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
         pieces = [syl for _, syl in entries]
         text = _set_phones(pieces, lex, accent)
         elapsed = 0.0
+        word_settings = dict(phrase.get("words", {}))
         for j, (written_note, syllable) in enumerate(entries):
             anchor = _anchor(written_note.position)
+            if (j == 0 or not pieces[j - 1]["word"].endswith("-")) and (
+                settings := word_settings.pop(anchor, None)
+            ):
+                syllable["word_settings"] = settings
             syllable["interpretation"] = phrase.get("syllables", {}).get(anchor, {})
             relative = written_at(written_note) - origin
             if relative > elapsed:
@@ -165,6 +170,11 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
                 note["t"] = position
                 advance(note["d"], note["d"] * eighth * stretch)
                 elapsed += note["d"]
+        if word_settings:
+            anchors = ", ".join(word_settings)
+            raise ValueError(
+                f"Word settings in phrase {start} must start a word: {anchors}"
+            )
         spellings = phrase.get("display_spellings", {})
         lines.append(
             {
@@ -187,6 +197,7 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
                         "quiet_vibrato",
                         "voice",
                         "swell_peak",
+                        "permissions",
                     )
                     if name in phrase
                 },
@@ -223,6 +234,8 @@ def build(*, bpm: float | None = None, production: Production | None = None) -> 
         "title": written.title,
         "bpm": bpm,
         "singer": production.audio["singer"],
+        "singer_permissions": singer.permissions(production.audio["singer"]),
+        "permissions": perf.get("permissions", {}),
         "transpose": production.audio.get("transpose", 0),
         "mix": production.audio.get("mix", {}),
         "colour": perf["colour"],

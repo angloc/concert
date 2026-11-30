@@ -165,6 +165,13 @@
         0.4,
         0.9
       ],
+      "words": {
+        "10:5/2": {
+          "permissions": {
+            "td-prevocalic": "forbidden"
+          }
+        }
+      },
       "syllables": {
         "10:2": {
           "late": 0.08

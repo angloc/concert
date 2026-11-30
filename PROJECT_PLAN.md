@@ -1,17 +1,5 @@
 # Project plan
 
-## I8: Permission layers
-Benefit: an accent, a singer or a performance can forbid, permit or require a compromise, and the result is predictable.
-Deliver:
-- Forbid, permit and mandate in the accent, singer and performance files, resolved accent over singer over performance.
-- The emphasis mark in the song interpretation.
-Docs: none
-Publishes: none
-Acceptance:
-- Tests show each precedence case resolving as decision 0003 states.
-- A word under the emphasis mark gets no weak form and no stacking. Combined tests show how permissions and emphasis affect candidate selection and identify the governing rule.
-Read first: [performance feasibility](docs/knowledge/performance/feasibility.md), [decision 0003](docs/decisions/0003-permission-precedence.md)
-
 ## I9: Preflight plan check
 Benefit: before a render, the user sees each unresolved shortfall and the remedies ranked by the search policy.
 Deliver:

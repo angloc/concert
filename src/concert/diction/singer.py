@@ -12,8 +12,17 @@ DEFAULT = "baritone"  # the profile whose settings are the engine defaults
 
 def load(name: str) -> dict:
     """Engine settings for singer `name`, from singers/<name>/profile.json, with the microphone setting as `mic`."""
-    with open(os.path.join(ROOT, "singers", name, "profile.json")) as f:
-        p = json.load(f)
+    p = _profile(name)
     cfg = dict(p["voice"])
     cfg["mic"] = p.get("mic", 0)
     return cfg
+
+
+def permissions(name: str) -> dict[str, str]:
+    """Load the singer's vocal compromise permissions."""
+    return _profile(name).get("permissions", {})
+
+
+def _profile(name: str) -> dict:
+    with open(os.path.join(ROOT, "singers", name, "profile.json")) as f:
+        return json.load(f)
