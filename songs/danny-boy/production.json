@@ -1,0 +1,23 @@
+{
+  "audio": {
+    "score": "score.abc",
+    "voice_part": "Voice",
+    "lexicon": "lexicon.txt",
+    "accent": "../../accents/irish/accent.json",
+    "singer": "female",
+    "transpose": 4,
+    "performance": "performance.json",
+    "cues": "cues.json",
+    "arrangement": "danny-boy",
+    "mix": {
+      "room_change": {
+        "cue": "ghost-line",
+        "offset_seconds": -0.5
+      },
+      "fade": [
+        "fade-start",
+        "fade-end"
+      ]
+    }
+  }
+}

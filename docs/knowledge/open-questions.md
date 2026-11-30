@@ -37,7 +37,7 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 ## Song neutrality
 
-- Song-specific material still sits outside `songs/<name>/`: the Danny Boy tune, syllables and moods in `src/concert/performance/score.py`; the interpretation tables in `src/concert/performance/perform.py`; the Danny Boy personas in `src/concert/voice/persona.py`; the arrangement in `src/concert/band/arrange.py`; and the song and accent paths hard-coded in `src/concert/performance/perform.py`. The project mandate keeps song data in `songs/<name>/`. Increments I14 and I15 move them, in the form set out in the [description model](description/model.md); Wild Rover (increment I10) waits for them.
+- The Danny Boy instrumental events are authored in [the band arrangement](../../src/concert/band/arrange.py). I15 migrates them into written parts and performance data, and exercises the ordinary score-to-mix path with a second production.
 
 ## Description model
 

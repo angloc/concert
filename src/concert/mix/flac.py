@@ -434,7 +434,7 @@ def encode(
     quiet_db=52.0,
     floor_db=-82.0,
     maxord=8,
-    title="Danny Boy",
+    title=None,
 ):
     """Encode a 16-bit stereo 44.1 kHz WAV `inp` to FLAC `outp`, requantising gently only if needed to fit `max_bytes`."""
     t0 = time.time()
@@ -500,7 +500,7 @@ def encode(
         + md5
     )
     ven = b"bide pure-python flac"
-    com = [("TITLE=" + title).encode()]
+    com = [("TITLE=" + title).encode()] if title else []
     vc = (
         struct.pack("<I", len(ven))
         + ven
@@ -564,6 +564,7 @@ def main() -> None:
         ("--quiet-db", "quiet_db", float),
         ("--floor-db", "floor_db", float),
         ("--order", "maxord", int),
+        ("--title", "title", str),
     ):
         if o in av:
             i = av.index(o)

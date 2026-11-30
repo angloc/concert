@@ -132,13 +132,20 @@ def job(a):
 def main(argv: list[str] | None = None) -> None:
     """Command line: concert-fit --singer <name> [--out file] [sound ...]; refits the named sounds (all by default)."""
     ap = argparse.ArgumentParser(prog="concert-fit")
-    ap.add_argument("--singer", required=True)
+    selection = ap.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--singer")
+    selection.add_argument(
+        "--casting", type=Path, help="read the cast singer from the build score"
+    )
     ap.add_argument("--out")
     ap.add_argument("sounds", nargs="*")
     a = ap.parse_args(argv)
-    TG = SH.targets(a.singer)
+    singer = (
+        a.singer if a.casting is None else json.loads(a.casting.read_text())["singer"]
+    )
+    TG = SH.targets(singer)
     names = a.sounds or list(TG)
-    path = a.out or SH.path(a.singer)
+    path = a.out or SH.path(singer)
     out = (
         json.loads(Path(path).read_text()) if os.path.exists(path) and a.sounds else {}
     )

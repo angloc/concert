@@ -38,6 +38,6 @@ The score check is meant to catch errors of this kind.
 
 ## Other findings
 
-- The spike copied the same legacy chord table into both verses. Its labels differ in places from the played accompaniment. The production score will describe the existing arrangement, checking each verse against its own parts ([decision 0028](../../decisions/0028-danny-boy-performing-edition.md)).
+- The spike copied the same legacy chord table into both verses. Its labels differ in places from the played accompaniment. The production score describes the existing arrangement, with a chord line checked against each verse’s own parts ([decision 0028](../../decisions/0028-danny-boy-performing-edition.md)).
 - Lines 7 and 15 have rubato written into the note lengths: dotted sixteenths, and notes that cross the barline. See [open questions](../open-questions.md).
 - Research on language models and music mostly uses ABC, and also reports that models make rhythm and format errors in it.

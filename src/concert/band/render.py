@@ -5,7 +5,6 @@ import array
 import json
 import math
 import multiprocessing as mp
-import os
 import sys
 import time
 from pathlib import Path
@@ -14,6 +13,7 @@ from concert import ROOT
 from concert.band import arrange as A
 from concert.band import bowed, harp, other, whistle
 from concert.band.dsp import *
+from concert.voice.persona import transpose
 
 STEMS = ("harp", "strings", "whistle", "other")
 DRONE_LEVEL = 0.17
@@ -302,12 +302,18 @@ def render(
 
 
 def main() -> None:
-    """Render the selected Danny Boy stems and events to build/."""
+    """Render the selected arrangement stems and events to build/."""
     build = Path(ROOT) / "build"
     score = json.loads((build / "score.json").read_text())
-    shift = (
-        int(os.environ["BIDE_SHIFT"])
-        if "BIDE_SHIFT" in os.environ
-        else json.loads((Path(ROOT) / "key.json").read_text())["shift"]
+    match score["arrangement"]:
+        case "danny-boy":
+            arrangement = A.from_score(score)
+        case None:
+            arrangement = A.Arrangement(
+                score["total"], score["lines"], [], [], [], [], []
+            )
+        case name:
+            raise ValueError(f"Unknown arrangement: {name}")
+    render(
+        arrangement, build, shift=transpose(score), stems=tuple(sys.argv[1:]) or STEMS
     )
-    render(A.from_score(score), build, shift=shift, stems=tuple(sys.argv[1:]) or STEMS)

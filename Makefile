@@ -9,6 +9,7 @@ SUDO         := $(shell [ "$$(id -u)" = 0 ] || echo sudo)
 
 VERSION_TAG ?= v0.0.0
 VERSION     := $(VERSION_TAG:v%=%)
+PRODUCTION  ?= songs/danny-boy/production.json
 DIST        := dist
 BUILD       := build
 UV          := uv run --locked
@@ -20,7 +21,7 @@ STAGE        = $(UV) $(if $(COVER_PACKAGE),sh -c 'exec coverage run "$$(command 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := verify
-.PHONY: install check verify package test test-fast fmt docs-check export
+.PHONY: install check verify audio package test test-fast fmt docs-check export
 
 # install sets up the programs that the other targets call. It changes the
 # machine, so it refuses to run outside a CI runner, a container or a
@@ -66,19 +67,21 @@ verify: check
 	$(UV) coverage report
 	$(MAKE) docs-check
 
-# package builds every deliverable once, into dist/: the score is performed,
-# sung, played, mixed, encoded and assembled into one page.
-package:
-	$(STAGE) concert-score-check songs/danny-boy/i11-fixture.abc --lexicon songs/danny-boy/lexicon.txt --accent accents/irish/accent.json
-	rm -rf $(DIST)
-	mkdir -p $(DIST) $(BUILD)
-	$(STAGE) concert-perform
-	$(STAGE) concert-timeline
-	$(STAGE) concert-fit --singer female
+# Build the selected audio production and its shared timing without film tooling.
+audio:
+	$(STAGE) concert-perform --production "$(PRODUCTION)"
+	$(STAGE) concert-fit --casting $(BUILD)/score.json
 	$(STAGE) concert-sing --all --persona --out $(BUILD)/voice.wav
 	$(STAGE) concert-band
 	$(STAGE) concert-mix $(BUILD)/voice.wav -o $(BUILD)/mix.wav
-	$(STAGE) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000
+
+# Package the illustrated Danny Boy page using the same audio build.
+package: override PRODUCTION := songs/danny-boy/production.json
+package: audio
+	rm -rf $(DIST)
+	mkdir -p $(DIST)
+	$(STAGE) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000 --title "Danny Boy"
+	$(STAGE) concert-timeline
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
 	@if [ -n "$$(ls -A $(DIST))" ]; then (cd $(DIST) && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS); fi

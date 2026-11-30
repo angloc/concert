@@ -172,14 +172,16 @@ def render_line(
     if cfg.get("flut"):
         w1 = smooth_noise(nf + 1, 0.001, 5.0, rnd, cfg["flut"])
         f0 = [x * 2 ** (c / 1200) for x, c in zip(f0, w1)]
-    if li == 7:  # "I love you so": the voice will not hold quite still
-        w1 = smooth_noise(nf + 1, 0.001, 5.5, rnd, 17.0)
-        w2 = smooth_noise(nf + 1, 0.001, 5.0, rnd, 1.1)
+    voice = perf.get("_voice", {}).get(li, {})
+    if instability := voice.get("instability"):
+        onset, ramp, cents, level, breath = instability
+        w1 = smooth_noise(nf + 1, 0.001, 5.5, rnd, cents)
+        w2 = smooth_noise(nf + 1, 0.001, 5.0, rnd, level)
         for i, t in enumerate(times):
-            u = max(0.0, min(1.0, (t - 63.8) / 1.2))
+            u = max(0.0, min(1.0, (t - onset) / ramp))
             f0[i] *= 2 ** (w1[i] * u / 1200)
             db[i] += w2[i] * u
-            bre[i] = min(0.95, bre[i] + 0.08 * u)
+            bre[i] = min(0.95, bre[i] + breath * u)
     if cfg.get("aflut"):
         w1 = smooth_noise(nf + 1, 0.001, 4.0, rnd, cfg["aflut"])
         db = [x + c for x, c in zip(db, w1)]
@@ -489,22 +491,15 @@ def render_line(
             else:
                 v += 0.5
             if nk == len(nucs) - 1 and d_ > 2.3:  # long last notes thin out into breath
-                deep = 15.0 if li == 15 else 8.0
+                deep, breath = voice.get("long_note_decay", (8.0, 0.28))
                 w = max(0.0, min(1.0, (u - 0.30) / 0.70))
                 w = w * w * (3 - 2 * w) * 0.7 + w * 0.3
                 v -= deep * w
                 if u <= 1.02:
-                    bre[i] = min(0.95, bre[i] + (0.50 if li == 15 else 0.28) * w)
+                    bre[i] = min(0.95, bre[i] + breath * w)
                     ten[i] = max(0.05, ten[i] - 0.18 * w)
             arc[i] = v
-    u_c = perf.get("_color", {}).get(li, "warm")
-    frybias = {
-        "breaking": 1.0,
-        "worn": 0.8,
-        "rest": 0.6,
-        "plain": 0.35,
-        "hushed": 0.3,
-    }.get(u_c, 0.12)
+    frybias = voice.get("fry_bias", 0.12)
     t = T0 + 0.01
     pn = 0
     jl = 0.0

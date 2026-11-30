@@ -95,7 +95,7 @@ def test_pickup_and_metre_change(abc):
 
 def test_danny_boy_has_no_score_errors():
     diagnostics = check_score(
-        read_score(DANNY_BOY / "i11-fixture.abc"),
+        read_score(DANNY_BOY / "score.abc"),
         load_lexicon(str(DANNY_BOY / "lexicon.txt")),
         load_accent(str(ACCENT)),
     )

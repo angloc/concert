@@ -15,9 +15,11 @@ def test_connected_speech_retains_a_nucleus_per_score_syllable(tmp_path):
     generate = """
 import json
 from concert.performance import perform, score
+from concert.performance.production import Production
 
+production = Production.load()
 sc = perform.linger(score.build())
-segs = perform.segments(sc)
+segs = perform.segments(sc, lex=production.lexicon, accent=production.accent)
 tr = perform.tracks(sc, segs)
 print(json.dumps({
     "syllables": [len(line["syl"]) for line in sc["lines"]],
@@ -96,7 +98,7 @@ def test_shared_timeline_tracks_tempo_and_performed_word_occurrences():
 
     original, written, band = resolve(69)
     slower, slow_score, slow_band = resolve(60)
-    delayed, _, _ = resolve(69, {(0, "the", 0): 0.1})
+    delayed, _, _ = resolve(69, {(0, 4): 0.1})
 
     assert original["origin"] == 0
     assert original["duration"] == written["total"] == band.duration
@@ -120,3 +122,80 @@ def test_shared_timeline_tracks_tempo_and_performed_word_occurrences():
     assert original["cues"]["first"] == first["t0"]
     assert original["cues"]["second"] == second["t1"]
     assert original["cues"]["second"] > original["cues"]["first"]
+
+
+def test_perform_selects_the_declared_inputs_without_a_film(tmp_path):
+    from concert.performance import perform
+
+    (tmp_path / "example.abc").write_text(
+        "X:1\nT:An example\nM:2/4\nL:1/4\nQ:1/4=60\n"
+        'V:V name="Voice"\nK:C\n[V:V]\nC D |\nw: go go\n'
+    )
+    (tmp_path / "lexicon.txt").write_text("go G GOAT1\n")
+    accent = json.loads(Path(ROOT, "accents/irish/accent.json").read_text())
+    accent["vowels"]["GOAT"] = ["OW"]
+    (tmp_path / "accent.json").write_text(json.dumps(accent))
+    (tmp_path / "interpretation.json").write_text(
+        json.dumps(
+            {
+                "colour": {"plain": [0.42, 0.32]},
+                "phrases": [
+                    {
+                        "start": "1:0",
+                        "verse": "v1",
+                        "mood": "plain",
+                        "colour": "plain",
+                        "dynamics": [0.4, 0.4],
+                        "arc": [0.4, 0.5, 0.4, 0.5, 0, 0],
+                        "tempo": {
+                            "pickup": 0,
+                            "pickup_stretch": 1,
+                            "body_stretch": 1,
+                            "final_stretch": 1.5,
+                        },
+                        "syllables": {"1:1": {"late": 0.12}},
+                    }
+                ],
+            }
+        )
+    )
+    (tmp_path / "cues.json").write_text(
+        '{"second": {"word": "go", "occurrence": 2, "edge": "onset"}}'
+    )
+    production = tmp_path / "production.json"
+    production.write_text(
+        json.dumps(
+            {
+                "audio": {
+                    "score": "example.abc",
+                    "voice_part": "Voice",
+                    "lexicon": "lexicon.txt",
+                    "accent": "accent.json",
+                    "singer": "baritone",
+                    "transpose": -2,
+                    "performance": "interpretation.json",
+                    "cues": "cues.json",
+                }
+            }
+        )
+    )
+    out = tmp_path / "out"
+
+    perform.main(["--production", str(production), "--out", str(out)])
+
+    score = json.loads((out / "score.json").read_text())
+    timing = json.loads((out / "production-timeline.json").read_text())
+    first, second = score["lines"][0]["syl"]
+    assert score["singer"] == "baritone"
+    assert score["transpose"] == -2
+    assert first["notes"][0]["midi"] == 60
+    assert second["ph"] == ["G", "OW"]
+    assert second["notes"][0]["d"] == 1.5
+    assert timing["duration"] == 2.5
+    assert timing["cues"]["second"] == timing["words"][1]["t0"]
+    assert timing["cues"]["second"] > 1
+    assert {f.name for f in out.iterdir()} == {
+        "score.json",
+        "perf.json",
+        "production-timeline.json",
+    }

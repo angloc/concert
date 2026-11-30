@@ -9,7 +9,11 @@ def render(line):
     perf = sing.load(True)
     trace = {}
     start, samples = engine.render_line(
-        perf, line, persona.line_cfg(line), trace, shapes=shapes.load("female")
+        perf,
+        line,
+        persona.line_cfg(perf["_score"], line),
+        trace,
+        shapes=shapes.load("female"),
     )
     return perf, trace, start, samples
 

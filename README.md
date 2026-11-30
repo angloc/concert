@@ -13,7 +13,7 @@ The singer is a woman, middle-aged in the first verse, ageing through the second
 | part | how | where |
 |---|---|---|
 | **voice** | a vocal tract simulated as a tube of air: glottis, throat, mouth, nose and lips, moved by a jaw, a tongue, lips and a velum | `src/concert/voice/` |
-| **singers, accent, song** | singer profiles, an Irish accent over lexical sets, the Danny Boy lexicon and key | `singers/`, `accents/`, `songs/`, `key.json` |
+| **singers, accent, song** | singer profiles, an Irish accent over lexical sets, the Danny Boy score, lexicon and production | `singers/`, `accents/`, `songs/` |
 | **performance** | melody, words, connected speech, breaths, vibrato, rubato, loudness | `src/concert/performance/`, `src/concert/diction/` |
 | **band** | a plucked-string harp, bowed strings, a low whistle and far-off pipes, all modelled | `src/concert/band/` |
 | **mix** | a stone room, ducking, loudness, and a FLAC encoder | `src/concert/mix/` |
@@ -51,11 +51,14 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make check` | checks formatting, lint and dependency advisories |
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check of the page, coverage and the documentation check |
+| `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
 | `make package` | builds the page from nothing into `dist/bide_<version>.html` with `SHA256SUMS`; takes a few minutes |
 | `make test` | packages, then runs the tests |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
 | `make fmt` | formats the Python code |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
+
+The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance and cues. The audio build checks the selected score and stops on score errors. `make package` builds the illustrated Danny Boy page.
 
 To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Add `--strict` to fail on score errors.
 

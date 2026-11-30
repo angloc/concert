@@ -1,0 +1,50 @@
+"""Inputs selected by an audio production definition."""
+
+import json
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Self
+
+from concert import ROOT
+from concert.diction import lexicon
+from concert.score.interchange import read_score
+from concert.score.model import Score
+
+DEFAULT = Path(ROOT, "songs", "danny-boy", "production.json")
+
+
+@dataclass(frozen=True)
+class Production:
+    """The audio script and the path against which its references resolve."""
+
+    folder: Path
+    audio: dict
+
+    @classmethod
+    def load(cls, path: Path = DEFAULT) -> Self:
+        """Load the audio script selected by a production file."""
+        return cls(path.resolve().parent, json.loads(path.read_text())["audio"])
+
+    def path(self, name: str) -> Path:
+        """Resolve a named file reference relative to the production definition."""
+        return (self.folder / self.audio[name]).resolve()
+
+    def data(self, name: str) -> dict:
+        """Read a named JSON input."""
+        return json.loads(self.path(name).read_text())
+
+    @cached_property
+    def score(self) -> Score:
+        """Read the selected ABC or MusicXML score."""
+        return read_score(self.path("score"))
+
+    @cached_property
+    def lexicon(self) -> dict[str, list[str]]:
+        """Read the selected song lexicon."""
+        return lexicon.load_lexicon(str(self.path("lexicon")))
+
+    @cached_property
+    def accent(self) -> dict:
+        """Read the selected accent."""
+        return lexicon.load_accent(str(self.path("accent")))

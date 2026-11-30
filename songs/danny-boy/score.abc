@@ -11,8 +11,9 @@ V:R name="Harp" clef=treble
 V:L clef=bass
 V:H name="Chords"
 K:Eb
-% Score-reading fixture. The harp onsets are rounded to sixteenth notes.
-% The two verses use the original key, with the vocal note lengths as written.
+% Danny Boy performing edition. Voice and harmony are production inputs.
+% The harp notation is a sixteenth-note study of the played part. The band
+% still reads its existing performance events during the I14 migration.
 [V:V]
 x32 |
 x32 |
@@ -170,37 +171,37 @@ x32 |
 x32 |
 x32 |
 "Eb"x16 "Eb7/Db"x16 |
-"Ab"x16 "Abm6"x16 |
-"Eb/G"x16 "Cm"x16 |
-"Fm7"x16 "Bb7"x16 |
-"Eb"x16 "Eb7/Db"x16 |
-"Ab"x16 "Fm"x16 |
-"Eb/Bb"x16 "Bb7"x16 |
-"Eb"x16 "Bb7sus4"x16 |
-"Cm"x16 "Ab"x16 |
-"Eb"x16 "Bb/D"x16 |
-"Cm"x16 "Gm"x16 |
-"Fm7"x16 "Bb7"x16 |
-"Eb/G"x16 "Abmaj7"x16 |
-"Eb/Bb"x16 "Cm"x16 |
-"Fm7"x16 "Bb7sus4"x16 |
-"Eb"x16 "Ebadd9"x16 |
+"Abmaj7/C"x16 "Abm6/Cb"x16 |
+"Eb/Bb"x16 "Cmadd9"x16 |
+"Fmadd9"x16 "Bb7sus4"x14 "Bb7"x2 |
+"Cm"x16 "Eb/Bb"x16 |
+"Abmaj7"x16 "Abm6"x16 |
+"Eb/G"x16 "Fm"x8 "Bb7"x8 |
+"Eb"x16 "Bbsus4(b7,add9)"x16 |
+"Abmaj9"x16 "Bb/Ab"x16 |
+"Eb/G"x16 "Bb/D"x16 |
+"Cm7"x16 "Cm9"x16 |
+"Fm9"x16 "Bb7sus4"x12 "Eb/G"x4 |
+"Eb/G"x16 "Abmaj7"x8 "Adim7"x8 |
+"Eb/Bb"x10 "Bb7sus4"x6 "Cm"x16 |
+"Cm"x6 "Ab"x5 "Eb/G"x10 "Fm7"x5 "Bb7"x6 |
+"Eb/Bb"x7 "Eb"x25 |
 x32 |
 x32 |
-"Eb"x16 "Eb7/Db"x16 |
-"Ab"x16 "Abm6"x16 |
-"Eb/G"x16 "Cm"x16 |
-"Fm7"x16 "Bb7"x16 |
-"Eb"x16 "Eb7/Db"x16 |
-"Ab"x16 "Fm"x16 |
-"Eb/Bb"x16 "Bb7"x16 |
-"Eb"x16 "Bb7sus4"x16 |
-"Cm"x16 "Ab"x16 |
-"Eb"x16 "Bb/D"x16 |
-"Cm"x16 "Gm"x16 |
-"Fm7"x16 "Bb7"x16 |
-"Eb/G"x16 "Abmaj7"x16 |
-"Eb/Bb"x16 "Cm"x16 |
-"Fm7"x16 "Bb7sus4"x16 |
-"Eb"x16 "Ebadd9"x16 |
-x32 |
+"Eb"x16 "Ebmaj7"x16 |
+"Cm/Eb"x16 "Bb5"x16 |
+"Gm7"x16 "Cmadd9"x16 |
+"Dbmaj7"x16 "Bb7sus4"x13 "Bb7"x3 |
+"Eb"x8 "Dm"x8 "Cm"x8 "Eb/Bb"x8 |
+"Abmaj7"x8 "Eb/G"x8 "Fm7"x8 "Bb7"x8 |
+"Eb"x8 "Eb/G"x8 "Ab"x8 "Bb7"x8 |
+"Eb"x8 "Ab/Eb"x8 "Eb"x8 "Bb7/C"x8 |
+"Cm7"x16 "Abmaj7"x16 |
+"Eb/G"x16 "Bb/D"x16 |
+"Abmaj7"x16 "Gm7"x8 "Cm"x8 |
+"Fm9"x16 "Bb9"x12 "Eb"x4 |
+"Eb"x8 "Eb7/Db"x8 "Ab/C"x8 "Adim7"x8 |
+"Eb/Bb"x12 "Bbsus4(b7,add9)"x4 "Cm"x12 "Ab"x4 |
+"Abmaj7"x8 "Eb/G"x8 "Fm7"x8 "Bbsus4(b7,add9)"x8 |
+"Bb7"x4 "Eb"x14 "Ab/Eb"x9 "Eb"x5 |
+"Eb"x32 |
