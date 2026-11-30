@@ -6,7 +6,17 @@ description: The approved design for judging whether a planned performance can b
 
 # Performance feasibility
 
-Not yet built. This is the approved design; the build plan is increments I6 to I9 in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
+The plan measurements are available through `concert-feasibility`. The compromise solver, permissions and integrated preflight are planned in [PROJECT_PLAN.md](../../../PROJECT_PLAN.md).
+
+## Plan measurements
+
+[The checker](../../../src/concert/performance/feasibility.py) reads the performed segments, pitch track, score labels and fitted shapes for the cast singer. Use the same `BIDE_LEGATO` settings as the render when inspecting an experiment. It writes one JSON row per syllable in score order. Line and syllable indices start at zero.
+
+- `open_ms` counts 1 ms frames in the vowel during which none of the four modelled oral constriction tracks falls below a 1 cm diameter. Less than 50 ms raises `open-time`.
+- `target_error` gives the smallest root-mean-square distance from the vowel's articulator target on an open frame, scaled by the fitter's per-articulator scales. For a diphthong it reports the nucleus and glide in the first and second halves respectively. A window with no open frames returns null. A measured error above 0.35 raises `vowel-target`.
+- `consonants` gives the planned duration and reference floor of each onset and coda in milliseconds. The floor is 70% of the nominal consonant duration after the planner's cluster shortening. Any value below its floor raises `consonant-floor`.
+
+These flags locate timing pressure. The threshold comparisons with recorded listening are in [listening verdicts](listening-verdicts.md#plan-measurements-and-listening). The checker writes no audio.
 
 ## Idea
 
@@ -21,7 +31,7 @@ This replaces the fixed gates in `src/concert/diction/connected_speech.json` (fo
 - **Ideal.** Each syllable in its careful form: citation phones from the lexicon and accent, full consonant durations, vowel targets reached, and the line's voice colour.
 - **Demand.** What the score and the interpretation ask of the syllable: note length, pitch, loudness and colour.
 - **Capacity.** What the singer can do: the minimum duration of each gesture (set by the articulator time constants in `src/concert/voice/gest.py`), the singer's range, and how far phonation can move at a given pitch and loudness. It is to come from the [singer profile](../singer-profile.md); capacity is not yet per singer.
-- **Feasible.** A syllable is feasible when its realisation fits within the demand, given the singer's capacity. The test is computed from the plan (`build/perf.json`) before rendering. Candidate measures already exist as diagnostics: open time per nucleus; how far each vowel and consonant target is reached; consonant duration floors.
+- **Feasible.** A syllable is feasible when its realisation fits within the demand, given the singer's capacity. The test is computed from the plan (`build/perf.json`) before rendering. The current diagnostics measure open time, vowel target attainment and consonant duration floors.
 - **Compromise.** A transformation that moves a syllable away from the ideal to make it feasible. Each compromise has a cost. The inventory is in [compromise inventory](compromise-inventory.md).
 
 ## Units
@@ -75,4 +85,4 @@ Feasibility is only meaningful if the model renders the ideal correctly; see [mo
 
 - `src/concert/diction/connected.py` applies catalogue rules in order with a log. Each rule's gate becomes a call to the feasibility test, and the log gains the cost and the reason for each compromise.
 - The `BIDE_LEGATO` switches are experiments. Those that prove themselves become compromises in the inventory or model defaults, and stop being global switches.
-- The plan-check half of preflight is the feasibility test run over the whole song. The existing `concert-preflight` reviews a finished render, not a plan.
+- Integrated preflight will use these measurements with the solver. The existing `concert-preflight` reviews a finished render.

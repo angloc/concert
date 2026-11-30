@@ -104,6 +104,8 @@ OFF = {
     "W": 0.07,
     "Y": 0.07,
 }
+ON_CLUSTER = (1, 1, 0.80, 0.70)
+OFF_CLUSTER = (1, 1, 0.78, 0.66)
 VOICED_OBS = {"B", "D", "G", "V", "Z", "DH", "ZH", "JH"}
 WEAK = {
     "the",
@@ -191,7 +193,7 @@ def segments(sc, *, lex=None, accent=None):
             onset_d = [[d * cf[i] for d in onset_d[i]] for i in range(n)]
         for i in range(n):  # clusters are shorter than the sum of parts
             k = len(onset_d[i])
-            f = {0: 1, 1: 1, 2: 0.80, 3: 0.70}[min(3, k)]
+            f = ON_CLUSTER[min(3, k)]
             onset_d[i] = [d * f for d in onset_d[i]]
         for i in range(n):
             s = syl[i]
@@ -222,7 +224,7 @@ def segments(sc, *, lex=None, accent=None):
                     d * 1.25 for d in offd
                 ]  # phrase-final lengthening at punctuation
             k = len(offd)
-            f = {0: 1, 1: 1, 2: 0.78, 3: 0.66}[min(3, k)]
+            f = OFF_CLUSTER[min(3, k)]
             offd = [d * f for d in offd]
             avail = end - t
             vmin = (

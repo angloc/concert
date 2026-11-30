@@ -9,7 +9,6 @@ description: Unresolved questions and known risks in the voice model, the singer
 ## Voice model
 
 - **Persona overlays and feasibility.** The ghost persona raises formants (K 0.77), uses Rd 1.0 and adds breath noise. Whether a persona overlay should face the same feasibility test as other performance choices remains open. See [singer profile](singer-profile.md).
-- **`keepcons` as default timing.** Optional until the feasibility measures show where it matters. See [consonant timing](performance/consonant-timing.md).
 
 ## Singer profile
 

@@ -12,6 +12,7 @@ dependencies = [
 
 [project.scripts]
 concert-band = "concert.band.render:main"
+concert-feasibility = "concert.performance.feasibility:main"
 concert-fit = "concert.voice.fit:main"
 concert-flac = "concert.mix.flac:main"
 concert-mix = "concert.mix.mix:main"
