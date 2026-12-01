@@ -68,7 +68,9 @@ The audio build plans vocal compromises and checks the whole vocal plan before s
 
 To check a production without synthesising it, run `uv run concert-perform --fit` with optional `--production PATH` and `--strict`. After a successful plan, `uv run concert-feasibility build` writes the measurements for every syllable to `build/feasibility.json`. See the [report fields](docs/knowledge/performance/feasibility.md#shortfall).
 
-To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Add `--strict` to fail on score errors.
+To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Use `uv run concert-score-check --production PATH` to include the cast singer’s and instrument models’ sounding ranges. Add `--strict` to fail on score errors. Range findings are advisories.
+
+Build the dry [voice auditions](docs/knowledge/singer-profile.md#auditions) with `uv run python -m concert.voice.audition --out build/voice-auditions.html`. The page contains both voices, with one playback gain, fitted-formant results and preflight findings.
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.
 

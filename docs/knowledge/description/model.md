@@ -78,7 +78,7 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Checks
 
-`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part, bar and beat in quarter notes, with beat 1 at the start of the bar. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. The range check against a singer or instrument is not yet built.
+`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part, bar and beat in quarter notes, with beat 1 at the start of the bar. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. A production check also reports notes outside the cast singer’s or instrument model’s declared range in sounding MIDI pitch. Range findings are advisories.
 
 ## Performance inputs
 

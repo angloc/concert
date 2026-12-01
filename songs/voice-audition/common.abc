@@ -1,0 +1,23 @@
+%abc-2.1
+X:1
+T:Shared voice audition
+M:4/4
+L:1/4
+Q:1/4=100
+V:V name="Voice"
+K:C
+[V:V]
+C2 E2 | G2 E2 | C2 E2 | G2 E2 |
+w: Ee ah oo oh Ee ah oo oh
+C/2 G/2 C/2 C/2 F/2 F/2 E/2 C/2 |
+w: Dee dee dee dee dee dee dee dee
+E4 | E4 |
+w: Ah Ah
+E G2 F | E3 z |
+w: From glen to glen
+E F2 E | C3 z |
+w: And I must bide
+E/2 G F/2 E2 |
+w: From glen to glen
+E/2 F E/2 C2 |]
+w: And I must bide

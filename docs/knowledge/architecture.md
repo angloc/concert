@@ -68,7 +68,7 @@ A song supplies written melody, lyrics and harmony, a lexicon in lexical-set not
 
 ### Singers
 
-Hides who is singing: tract scale and source settings for each singer, in `singers/<name>/profile.json`. The profile can declare permissions over vocal compromises. A persona in a song is an overlay on a profile. Range, registers and breath are designed but not yet built, and so is a profile stated in measurable quantities from which the engine settings are derived ([decision 0020](../decisions/0020-measurable-singer-profiles.md)); see [singer profile](singer-profile.md). Decision: [0007](../decisions/0007-songs-and-singers-in-folders.md). Code: [singers/](../../singers/), loader [src/concert/diction/singer.py](../../src/concert/diction/singer.py).
+Hides who is singing. A [singer profile](singer-profile.md) supplies measurable targets, model defaults and permissions to the vowel fitter, score checker and planner. A performance persona layers perceptual controls on the cast voice ([decision 0020](../decisions/0020-measurable-singer-profiles.md)). Decision: [0007](../decisions/0007-songs-and-singers-in-folders.md). Code: [singers/](../../singers/), loader [src/concert/diction/singer.py](../../src/concert/diction/singer.py).
 
 ### Accents
 

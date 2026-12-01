@@ -1,0 +1,11 @@
+{
+  "audio": {
+    "singer": "female",
+    "score": "female-range.abc",
+    "voice_part": "Voice",
+    "lexicon": "lexicon.txt",
+    "accent": "../../accents/irish/accent.json",
+    "performance": "female-range-performance.json",
+    "cues": "cues.json"
+  }
+}

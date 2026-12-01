@@ -78,3 +78,7 @@ At normal tempo the Danny Boy solver chooses 33 adjustments, eight with a stacki
 The owner accepted the revised I16 mix at 1.0× against the pinned comparison at `2741754`. The rule demonstrations at their fitted weights were mostly subtle. The revised mix uses the full vowel in “and down”. The gradual F onset reduced the crackle in “From glen”, which remains perceptible. The owner set that residual issue aside.
 
 The rules replace 77 of 158 comparable phrase overrides. Preflight flags the same 13 syllables as the pinned comparison. The accepted `build/mix.wav` SHA-256 is `d3d2e500805a768581c3e57ccd1dbfb613a4d49c23924ac3ec99fbd70dd28c96`.
+
+### Voice audition diction
+
+The owner found the first diction clips unintelligible. The revised audition used “From glen to glen” and “And I must bide” at two tempos for each voice. The owner accepted the intelligibility of the revised clips. At the clear tempo, preflight reported no unresolved findings. At the faster tempo, it reported one vowel-transition warning on “I” for each voice.

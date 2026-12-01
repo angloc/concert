@@ -12,18 +12,18 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 ## Singer profile
 
-- **Profile fields.** Capacity is not yet per singer ([singer profile](singer-profile.md)). These fields could make it so:
+- **Profile fields.** The [singer profile](singer-profile.md) declares range, register zones, vibrato, a breath-noise gain and pitch agility. These fields could extend the model:
 
   | Group | Fields | Exists today? |
   |---|---|---|
   | Identity | name, voice type, notes | name and description |
   | Tract | K or length range, larynx-lowering capacity in cm, a vowel table refitted for that tract; later the pharynx-to-mouth proportion | K, `LH` and a fitted shape table per singer exist; no range |
-  | Registers | per register: pitch range, width of the transition zone, Rd range and mapping, spectral tilt, noise, default vibrato | no; a single Rd mapping |
-  | Range | comfortable range, extended range with a cost, absolute limit | no |
+  | Registers | per register: pitch range, width of the transition zone, Rd range and mapping, spectral tilt, noise, default vibrato | transition zones are declared, with a single Rd mapping |
+  | Range | a cost for notes in the extended range | comfortable and outer limits are declared |
   | Tuning skill | which vowels can have F1 tuned to pitch, maximum jaw opening, vowel-modification tolerance per vowel | partly: `ftune` and `MAXJ` in `src/concert/voice/tuning.py` |
   | Dynamics | soft floor and loud ceiling by pitch and register | partly: `lev` and the per-vowel level offsets |
-  | Breath | phrase length at a medium level, breath noise | breaths are placed by the performance layer, not limited by lung capacity |
-  | Agility | fastest pitch change and articulation rate; minimum gesture durations | implicit in the articulator time constants of `src/concert/voice/gest.py` |
+  | Breath | phrase length at a medium level, breath noise | the profile supplies a breath-noise gain and the performance sets breaths |
+  | Agility | fastest pitch change and articulation rate; minimum gesture durations | a declared limit for pitch slides and shared articulator time constants |
   | Extended regimes | fry, breathy, whisper, pressed, falsetto, each with availability and range | partly: breath, noise and fry |
   | Permissions | forbid, permit or mandate per compromise id | yes |
 

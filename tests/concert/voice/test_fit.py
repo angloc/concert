@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from concert import ROOT
+from concert.diction.singer import describe
 
 
 def fit(tmp_path, out, seed):
@@ -30,4 +31,11 @@ def test_fit_is_reproducible_and_reads_the_singers_targets(tmp_path):
     assert A["W"] == B["W"]
     assert "Q" in B
     targets = json.loads(Path(ROOT, "singers", "female", "targets.json").read_text())
-    assert A["W"]["target"] == targets["W"]["formants"]
+    scale = describe("female").tract_scale
+    target = targets["W"]["formants"]
+    assert A["W"]["target"] == target
+    assert len(A["W"]["F"]) >= len(target)
+    assert all(
+        abs(actual[0] / scale - hz) <= 0.05 * hz
+        for actual, hz in zip(A["W"]["F"], target)
+    )

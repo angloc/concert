@@ -38,6 +38,38 @@ class Diagnostic:
         )
 
 
+@dataclass(frozen=True)
+class PitchRange:
+    """Inclusive MIDI bounds and the part's written-to-sounding transposition."""
+
+    low: int
+    high: int
+    transpose: float = 0
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.low <= self.high <= 127:
+            raise ValueError("Pitch range must use ascending MIDI bounds from 0 to 127")
+
+
+def _check_range(part: Part, name: str, limits: PitchRange) -> list[Diagnostic]:
+    diagnostics = []
+    for note in part.notes:
+        if note.pitch is None:
+            continue
+        sounding = float(note.pitch) + limits.transpose
+        if not limits.low <= sounding <= limits.high:
+            diagnostics.append(
+                Diagnostic(
+                    name,
+                    note.position,
+                    "advisory",
+                    "out-of-range",
+                    f"{note.spelling} sounds at MIDI {sounding:g}, outside {limits.low}–{limits.high}",
+                )
+            )
+    return diagnostics
+
+
 def _position(position: Position) -> tuple[int, str, Fraction]:
     return position.bar, position.suffix, position.beat
 
@@ -214,6 +246,8 @@ def check_score(
     score: Score,
     lexicon: dict[str, list[str]] | None = None,
     accent: dict | None = None,
+    *,
+    ranges: dict[str, PitchRange] | None = None,
 ) -> tuple[Diagnostic, ...]:
     """Report score errors and advisories, using a lexicon and accent for lyrics."""
     chords = tuple(
@@ -228,6 +262,8 @@ def check_score(
             + _check_pitches(part, name, chords)
             + _check_lyrics(part, name, lexicon, accent)
         )
+        if ranges and name in ranges:
+            findings += _check_range(part, name, ranges[name])
         diagnostics.extend(
             sorted(findings, key=lambda finding: _position(finding.position))
         )
@@ -239,7 +275,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Check an ABC or MusicXML score before rendering."
     )
-    parser.add_argument("score", type=Path)
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("score", type=Path, nargs="?")
+    selection.add_argument(
+        "--production",
+        type=Path,
+        help="check the score and arrangement against their cast",
+    )
     parser.add_argument("--lexicon", help="song lexicon for a score with lyrics")
     parser.add_argument("--accent", help="accent JSON for the lexicon")
     parser.add_argument("--strict", action="store_true", help="fail on score errors")
@@ -247,12 +289,20 @@ def main() -> int:
     if bool(args.lexicon) != bool(args.accent):
         parser.error("--lexicon and --accent must be supplied together")
 
+    if args.production and args.lexicon:
+        parser.error("The production supplies its own lexicon and accent")
+
     try:
-        diagnostics = check_score(
-            read_score(args.score),
-            load_lexicon(args.lexicon) if args.lexicon else None,
-            load_accent(args.accent) if args.accent else None,
-        )
+        if args.production:
+            from concert.performance.production import Production
+
+            diagnostics = Production.load(args.production).check_scores()
+        else:
+            diagnostics = check_score(
+                read_score(args.score),
+                load_lexicon(args.lexicon) if args.lexicon else None,
+                load_accent(args.accent) if args.accent else None,
+            )
     except (OSError, ValueError, ParseError, DefusedXmlException) as exc:
         parser.exit(2, f"{parser.prog}: {exc}\n")
 

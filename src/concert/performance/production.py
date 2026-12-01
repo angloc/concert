@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Self
 
 from concert import ROOT
-from concert.diction import lexicon
+from concert.diction import lexicon, singer
+from concert.score.check import Diagnostic, PitchRange, check_score
 from concert.score.interchange import read_score
 from concert.score.model import Score
 
@@ -59,3 +60,26 @@ class Production:
     def accent(self) -> dict:
         """Read the selected accent."""
         return lexicon.load_accent(str(self.path("accent")))
+
+    def check_scores(self) -> tuple[Diagnostic, ...]:
+        """Check the score and arrangement against the sounding ranges of their cast."""
+        limits = singer.describe(self.audio["singer"]).pitch_range
+        voice_range = PitchRange(
+            limits.low, limits.high, self.audio.get("transpose", 0)
+        )
+        findings = check_score(
+            self.score,
+            self.lexicon,
+            self.accent,
+            ranges={self.audio["voice_part"]: voice_range},
+        )
+        if self.arrangement is None:
+            return findings
+        instrument_ranges = {}
+        for part in self.audio.get("instruments", {}):
+            instrument = self.instrument(part)
+            if bounds := instrument.get("pitch_range_midi"):
+                instrument_ranges[part] = PitchRange(
+                    *bounds, transpose=instrument.get("tuning_cents", 0) / 100
+                )
+        return findings + check_score(self.arrangement, ranges=instrument_ranges)

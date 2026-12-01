@@ -1,0 +1,244 @@
+{
+  "colour": {
+    "plain": [
+      0.42,
+      0.32
+    ]
+  },
+  "phrases": [
+    {
+      "start": "1:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.15,
+        0.15,
+        0.15,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "Low limit, soft",
+      "syllables": {
+        "1:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0
+        }
+      }
+    },
+    {
+      "start": "2:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.95,
+        0.95,
+        0.95,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "Low limit, loud",
+      "syllables": {
+        "2:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0
+        }
+      }
+    },
+    {
+      "start": "3:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.15,
+        0.15,
+        0.15,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "Mid-range, soft",
+      "syllables": {
+        "3:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0
+        }
+      }
+    },
+    {
+      "start": "4:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.95,
+        0.95,
+        0.95,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "Mid-range, loud",
+      "syllables": {
+        "4:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0
+        }
+      }
+    },
+    {
+      "start": "5:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.15,
+        0.15,
+        0.15,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "High limit, soft",
+      "syllables": {
+        "5:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0
+        }
+      }
+    },
+    {
+      "start": "6:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.95,
+        0.95,
+        0.95,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "High limit, loud",
+      "syllables": {
+        "6:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0
+        }
+      }
+    },
+    {
+      "start": "7:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.6,
+        0.6,
+        0.6,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "Glissando from low to high",
+      "syllables": {
+        "7:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0,
+          "pitch_slide": 24
+        }
+      }
+    },
+    {
+      "start": "8:0",
+      "verse": 1,
+      "mood": "plain",
+      "colour": "plain",
+      "arc": [
+        0.6,
+        0.6,
+        0.6,
+        0.5,
+        0,
+        0
+      ],
+      "tempo": {
+        "pickup": 0,
+        "body_stretch": 1,
+        "final_stretch": 1
+      },
+      "label": "Glissando from high to low",
+      "syllables": {
+        "8:0": {
+          "vibrato": [
+            0,
+            0
+          ],
+          "drift": 0,
+          "pitch_slide": -24
+        }
+      }
+    }
+  ]
+}
