@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from concert import ROOT
@@ -69,3 +70,138 @@ def test_second_production_plays_during_the_instrumental_passage(tmp_path, plan_
     assert timeline["cues"]["interlude"] == pytest.approx(4)
     assert any(4 < onset < 6 for onset, *_ in band.harp)
     assert band.overrides == {"Harp": 0}
+
+
+def test_bowed_audition_plays_techniques_from_the_round_tripped_score(tmp_path):
+    from concert.score import read_score, write_musicxml
+
+    path = Path(ROOT, "songs/bowed-string-audition/fiddle-common.json")
+    production = Production.load(path)
+    xml = tmp_path / "bowed.musicxml"
+    write_musicxml(production.arrangement, xml)
+    assert read_score(xml) == production.arrangement
+
+    from_xml = Production(
+        production.folder, dict(production.audio, arrangement=str(xml))
+    )
+    performed = {
+        "total": 33.6,
+        "lines": [],
+        "tempo": {"positions": [0, 112], "times": [0, 33.6]},
+    }
+    for selected in (production, from_xml):
+        notes = arrange.from_score(performed, production=selected).strings[0]["notes"]
+        assert [note.get("slur", False) for note in notes[1:5]] == [
+            False,
+            True,
+            True,
+            True,
+        ]
+        assert [note.get("bow") for note in notes[5:9]] == [-1, 1, -1, 1]
+        assert [note["d"] for note in notes[9:13]] == pytest.approx([0.3] * 4)
+        assert [note.get("pizzicato", False) for note in notes[-5:]] == [
+            True,
+            True,
+            True,
+            True,
+            False,
+        ]
+
+    from concert.band import audition
+    from concert.band.dsp import read_wav
+
+    audition.main([str(path), "--out", str(tmp_path)])
+    sample_rate, (left, _) = read_wav(str(tmp_path / "stem_strings.wav"))
+
+    def peak(start, end):
+        return max(
+            abs(sample)
+            for sample in left[round(start * sample_rate) : round(end * sample_rate)]
+        )
+
+    # In both bars the first note occupies 0.6 seconds on paper.
+    assert peak(7.55, 7.65) > 0.01  # The first slurred note still sounds.
+    assert peak(17.15, 17.25) < 0.005  # The first staccato note has released.
+    assert peak(26.4, 26.55) > 0.005  # The plucked onset reaches the stem.
+
+    # The steady D should carry upper partials above the adjacent bow noise.
+    sustain = np.array(left[round(2.8 * sample_rate) : round(3.1 * sample_rate)])
+    frequencies = np.fft.rfftfreq(len(sustain), 1 / sample_rate)
+    power = np.abs(np.fft.rfft(sustain * np.hanning(len(sustain)))) ** 2
+    fundamental_bins = np.flatnonzero(np.abs(frequencies - 293.66) < 15)
+    fundamental = frequencies[fundamental_bins[np.argmax(power[fundamental_bins])]]
+    harmonic = (
+        np.abs(frequencies - np.round(frequencies / fundamental) * fundamental) < 25
+    )
+    upper = power[harmonic & (frequencies > 1800) & (frequencies < 4500)].sum()
+    noise = power[~harmonic & (frequencies > 450) & (frequencies < 4500)].sum()
+    assert upper > 3 * noise
+
+
+def test_fiddle_keeps_the_open_e_steady_and_changes_slurred_pitch_quickly():
+    from concert.band import bowed
+
+    path = Path(ROOT, "songs/bowed-string-audition/fiddle-range.json")
+    production = Production.load(path)
+    timed = {
+        "total": 16.8,
+        "lines": [],
+        "tempo": {"positions": [0, 56], "times": [0, 16.8]},
+    }
+    (phrase,) = arrange.from_score(timed, production=production).strings
+    controls = bowed.controls(
+        phrase["notes"],
+        0.0,
+        11.0,
+        1000,
+        phrase["kind"],
+        0.75,
+        **phrase.get("bow", {}).get("player", {}),
+    )
+    open_e = [c[0] for c in controls[round(6.2 * bowed.CR) : round(7.0 * bowed.CR)]]
+    assert max(open_e) - min(open_e) < 0.1
+
+    transition = controls[round(10.0 * bowed.CR) : round(10.35 * bowed.CR)]
+    frequencies = [c[0] for c in transition]
+    assert min(frequencies) < 447 and max(frequencies) > 486
+    assert sum(447 < f < 486 for f in frequencies) <= 5
+    assert all(c[1] and not c[5] for c in transition)
+
+
+def test_wild_rover_plays_damped_strums_and_unpitched_hits(tmp_path):
+    from concert.band import render
+    from concert.band.dsp import read_wav
+    from concert.score import read_score, write_musicxml
+
+    production = Production.load(Path(ROOT, "songs/wild-rover/production.json"))
+    xml = tmp_path / "band.musicxml"
+    write_musicxml(production.arrangement, xml)
+    round_trip = read_score(xml)
+    assert round_trip.parts == production.arrangement.parts
+    (drum,) = [part for part in round_trip.parts if part.name == "Bodhran"]
+    first = [note for note in drum.notes if note.position.bar == 2 and not note.rest]
+    assert [(note.pitch, note.position.beat) for note in first] == [
+        (None, 0),
+        (None, 1),
+        (None, 2),
+    ]
+
+    timed = {
+        "total": 3.0,
+        "lines": [],
+        "tempo": {"positions": [0, 6], "times": [0, 1.5]},
+    }
+    band = arrange.from_score(timed, production=production)
+    down = band.guitar[1:5]
+    up = band.guitar[5:9]
+    assert [note[1] for note in down] == [50, 55, 59, 67]
+    assert [note[1] for note in up] == [67, 59, 55, 50]
+    assert [note[0] for note in down] == pytest.approx([0.512, 0.530, 0.548, 0.566])
+    assert all(note[3] < 0.22 for note in up)
+    assert [hit[0] for hit in band.bodhran[:4]] == pytest.approx(
+        [0.01, 1.51, 2.01, 2.51]
+    )
+    render.render(band, tmp_path, shift=0, stems=("guitar", "bodhran"))
+    for stem in ("guitar", "bodhran"):
+        _, channels = read_wav(str(tmp_path / f"stem_{stem}.wav"))
+        assert max(max(channel) for channel in channels) > 0.005

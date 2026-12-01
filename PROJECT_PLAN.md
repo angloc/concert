@@ -3,11 +3,11 @@
 ## I21: Pub-band instruments for Wild Rover
 Benefit: the Wild Rover arrangement has the sound and playing of a small Irish pub band.
 Deliver:
-- Audition the existing bowed-string model as a fiddle. Add reusable fiddle settings or model changes where the audition shows a need.
+- Use a shared bowed-string audition score and a fiddle range probe to audition the existing bowed-string model. Add reusable fiddle settings or model changes where the audition shows a need.
 - Provide an acoustic guitar model and playing controls for strummed chords and damping. Provide a bodhrán model and an unpitched part. Keep the instrument models reusable across songs.
 - Support the bodhrán notation needed by this arrangement through ABC import and MusicXML round trip. Broader unpitched notation and guitar tablature remain in I19.
 - A short Wild Rover production with one verse and chorus, using fiddle, acoustic guitar and bodhrán. Use the existing whistle for fills where the arrangement calls for them. Run the score check and preflight before rendering.
-Docs: none
+Docs: change README.md
 Publishes: none
 Acceptance:
 - Import and round-trip the excerpt's parts through the score model. Check that the bodhrán part retains its unpitched events and their metric positions.

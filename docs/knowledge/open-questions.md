@@ -36,7 +36,7 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 ## Description model
 
-- **Breadth across genres.** Only Western tonal folk song has been round-tripped. Drum kit and other unpitched percussion, guitar tablature, microtonal pitch, swing feel and chart-only music are untested (deferred increment I19).
+- **Breadth across genres.** Round-trip evidence covers Western tonal folk song and a single unpitched bodhrán part. Drum kit, broader unpitched notation, guitar tablature, microtonal pitch, swing feel and chart-only music are untested (deferred increment I19).
 - **Vocal techniques.** Belting, growl, rap delivery and throat singing are outside what the tract and glottis models can do; songs in genres that need them are limited by the voice model, not by the score format.
 - **Recordings for calibration.** Measuring a profile from recordings needs recordings with the singer's consent and clear rights. A profile measured from a named person's voice is a question of likeness as well as of technique (deferred increment I18).
 

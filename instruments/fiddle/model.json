@@ -1,0 +1,11 @@
+{
+  "family": "bowed",
+  "body": "violin",
+  "tuning_cents": 0,
+  "pitch_range_midi": [55, 96],
+  "bow": {
+    "friction_noise": 0.009,
+    "player": {"finger_transition": 0.008, "force_scale": 0.86},
+    "filter": {"brightness": 1.65, "hiss": 0.035}
+  }
+}

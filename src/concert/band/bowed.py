@@ -28,7 +28,6 @@ NOISE = 0.035
 SCR = 0.10
 LO = 1200.0
 HI = 2800.0
-HISS = 0.15
 
 
 def bow_string(
@@ -225,8 +224,15 @@ def body(kind, seed):
     return m
 
 
-def bow_light(x: Sequence[float], ctl: list[tuple], seed: int = 0) -> list[float]:
-    """soft bowing is rounder: a one-pole whose corner follows the bow's effort; the arm's lift/press; hair catching the string at each new stroke"""
+def bow_light(
+    x: Sequence[float],
+    ctl: list[tuple],
+    seed: int = 0,
+    *,
+    brightness: float = 1.0,
+    hiss: float = 0.15,
+) -> list[float]:
+    """Filter the bridge signal by bow effort and add stroke and sustained noise."""
     lo, hi, scratch = LO, HI, SCR
     out = []
     ap = out.append
@@ -240,7 +246,10 @@ def bow_light(x: Sequence[float], ctl: list[tuple], seed: int = 0) -> list[float
     for c in ctl:
         fc = min(
             6500.0,
-            lo * (hi / lo) ** min(1.0, max(0.0, c[4])) * max(1.0, c[0] / 190.0) ** 0.6,
+            lo
+            * (hi / lo) ** min(1.0, max(0.0, c[4]))
+            * max(1.0, c[0] / 190.0) ** 0.6
+            * brightness,
         )
         a1 = 1 - math.exp(-TAU * fc / SR)
         if a0 is None:
@@ -257,7 +266,7 @@ def bow_light(x: Sequence[float], ctl: list[tuple], seed: int = 0) -> list[float
             w = r() - 0.5
             n1 += 0.22 * (w - n1)
             n2 += 0.03 * (w - n2)  # band of noise around 400 Hz - 2 kHz
-            y += a0 * (v * g0 + (n1 - n2) * (sc * (0.15 + g0) + HISS * c[4]) - y)
+            y += a0 * (v * g0 + (n1 - n2) * (sc * (0.15 + g0) + hiss * c[4]) - y)
             ap(y)
         a0 = a1
         g0 = g1
@@ -292,6 +301,9 @@ def controls(
     seed: int,
     kind: str = "cello",
     loose: float = 1.0,
+    *,
+    finger_transition: float = 0.035,
+    force_scale: float = 1.0,
 ) -> list[tuple]:
     """notes: dicts t,d,m, dyn=(a,b,c) 0..1 start/middle/end, slur (joined to previous bow), vib (cents), port (s), att (s), rel (s)
     returns control list at CR for [t0,t1)"""
@@ -316,6 +328,7 @@ def controls(
         e.setdefault("slur", False)
         e.setdefault("vib", 22)
         e.setdefault("port", 0)
+        e["pitch_change"] = max(finger_transition if e["slur"] else 0.035, e["port"])
         e.setdefault("att", 0.17)
         e.setdefault("rel", 0.22)
         e["cent"] = detune + r.gauss(0, 2.0) * loose
@@ -333,13 +346,13 @@ def controls(
     wob = 0.0
     pw = 0.0
     fw = 0.0
-    sign = bowsign
+    sign = ns[0].get("bow", bowsign)
     for i in range(n):
         t = t0 + i / CR
         while k + 1 < len(ns) and t >= ns[k + 1]["t"]:
             k += 1
             if not ns[k]["slur"]:
-                sign = -sign
+                sign = ns[k].get("bow", -sign)
         e = ns[k]
         x = t - e["t"]
         d = e["e"] - e["t"]
@@ -347,13 +360,13 @@ def controls(
         m = e["m"]
         prevm = ns[k - 1]["m"] if k and e["t"] - ns[k - 1]["e"] < 0.25 else m
         if k and prevm != m:
-            w = max(0.035, e["port"])
+            w = e["pitch_change"]
             u = smooth((x + w * 0.35) / w)
             m = prevm + (m - prevm) * u
         if (
             k + 1 < len(ns) and ns[k + 1]["t"] - e["e"] < 0.25
         ):  # the finger is already moving
-            w = max(0.035, ns[k + 1]["port"])
+            w = ns[k + 1]["pitch_change"]
             y = (t - ns[k + 1]["t"] + w * 0.35) / w
             if y > 0:
                 m = e["m"] + (ns[k + 1]["m"] - e["m"]) * smooth(y)
@@ -367,14 +380,18 @@ def controls(
             * (1 - 0.6 * smooth((x - d + 0.35) / 0.35))
             * loose**0.3
         )
-        cent = e["cent"] + vamt * math.sin(ph) + 9 * pw * loose
+        cent = (
+            detune
+            if e.get("open_string")
+            else e["cent"] + vamt * math.sin(ph) + 9 * pw * loose
+        )
         # dynamics
         a, b, c = e["dyn"]
         u = max(0, min(1, x / max(0.05, d)))
         dy = a + (b - a) * smooth(u * 2) if u < 0.5 else b + (c - b) * smooth(u * 2 - 1)
         wob += 0.03 * (r.gauss(0, 1) - wob)
         dy *= 1 + 0.16 * wob
-        env = 1.0
+        env = 0.0 if e.get("pizzicato") else 1.0
         if not e["slur"]:
             env *= smooth(x / e["att"])
         if not (k + 1 < len(ns) and ns[k + 1]["slur"]):
@@ -395,7 +412,7 @@ def controls(
             + 0.02 * fw
             + BITE * math.exp(-max(0, x) / 0.09) * (0 if e["slur"] else 1)
         )
-        F = ratio * (FLOOR + abs(v)) / (BETA * 0.5)
+        F = ratio * (FLOOR + abs(v)) / (BETA * 0.5) * force_scale
         bm = 1.0 + 0.10 * (1 - dy) + 0.05 * fw
         st = 0.0
         if v and (pv == 0.0 or (v > 0) != (pv > 0)):

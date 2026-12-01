@@ -1,0 +1,15 @@
+%abc-2.1
+X:1
+T:Bowed string audition
+M:4/4
+L:1/4
+Q:1/4=100
+V:S name="Bowed string"
+K:D
+[V:S]
+z4 | !mf!D4 | z4 |
+v(DEFG) | z4 |
+vD uE vF uG | z4 |
+.D .E .F .G | z4 |
+D D D D | z4 |
+"^pizz."D E F G | "^arco."D4 | z4 |]

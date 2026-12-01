@@ -1,0 +1,7 @@
+{
+  "audio": {
+    "arrangement": "fiddle-range.abc",
+    "performance": "performance.json",
+    "instruments": {"Bowed string": "../../instruments/fiddle/model.json"}
+  }
+}

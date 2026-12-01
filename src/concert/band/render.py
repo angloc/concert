@@ -10,15 +10,23 @@ from pathlib import Path
 
 from concert import ROOT
 from concert.band import arrange as A
-from concert.band import bowed, harp, other, whistle
+from concert.band import bodhran, bowed, guitar, harp, other, whistle
 from concert.band.dsp import *
 from concert.performance.production import DEFAULT, Production
 from concert.voice.persona import transpose
 
 STEMS = ("harp", "strings", "whistle", "other")
+ADDITIONAL_STEMS = ("guitar", "bodhran")
 DRONE_LEVEL = 0.17
 # relative stem levels (linear)
-LEVEL = {"harp": 0.30, "strings": 0.30, "whistle": 0.11, "other": 0.10}
+LEVEL = {
+    "harp": 0.30,
+    "strings": 0.30,
+    "whistle": 0.11,
+    "other": 0.10,
+    "guitar": 0.34,
+    "bodhran": 0.19,
+}
 
 
 def zeros(n):
@@ -170,12 +178,27 @@ def _bow(a):
     solo = ph["players"] == 1
     t0 = ph["notes"][0]["t"] - 0.30
     t1 = max(n["t"] + n["d"] for n in ph["notes"]) + 0.25
+    bow = ph.get("bow", {})
     ctl = bowed.controls(
-        ph["notes"], t0, t1, seed, ph["kind"], 1.2 if not solo else 0.75
+        ph["notes"],
+        t0,
+        t1,
+        seed,
+        ph["kind"],
+        1.2 if not solo else 0.75,
+        **bow.get("player", {}),
     )
-    x = bowed.bow_string(ctl, seed=seed, noise=0.03 if solo else 0.052)
-    x = bowed.bow_light(x, ctl, seed)
+    noise = bow.get("friction_noise", 0.03 if solo else 0.052)
+    x = bowed.bow_string(ctl, seed=seed, noise=noise)
+    x = bowed.bow_light(x, ctl, seed, **bow.get("filter", {}))
     x += [0.0] * int(0.4 * SR)
+    for i, note in enumerate(ph["notes"]):
+        if note.get("pizzicato"):
+            pre, force = harp.pluck(note["m"], note["dyn"][1], note["d"], seed + i)
+            at = int((note["t"] - t0) * SR) - pre
+            # Both excitations drive the same body, including their decay tails.
+            for j, sample in enumerate(force[: len(x) - at], at):
+                x[j] += 0.32 * sample
     # the player's seat (and instrument) is fixed for the whole song
     y = bowed.radiate(x, ph["kind"], 50 + 10 * "BTAS".index(ph["part"]) + pl)
     g = ph["gain"] * (1.0 if solo else 0.80 if ph["players"] == 2 else 0.66)
@@ -265,14 +288,51 @@ def do_other(pool, arrangement: A.Arrangement, n: int, shift: int) -> tuple:
     return L, R
 
 
+def _guitar_note(job: tuple) -> tuple[float, int, array.array]:
+    index, (onset, midi, velocity, duration), shift = job
+    pre, samples = guitar.pluck(midi + shift, velocity, duration, 517 + index)
+    return onset, pre, f32(samples)
+
+
+def do_guitar(pool, arrangement: A.Arrangement, n: int, shift: int) -> tuple:
+    """Render the guitar strings into one soundboard."""
+    bridge = zeros(n)
+    jobs = [(i, note, shift) for i, note in enumerate(arrangement.guitar)]
+    for onset, pre, samples in pool.imap(_guitar_note, jobs, 4):
+        add(bridge, samples, int(onset * SR) - pre, 1.0)
+    sound = guitar.radiate(bridge)
+    return [0.82 * s for s in sound], [0.57 * s for s in sound]
+
+
+def _bodhran_hit(job: tuple) -> tuple[float, array.array]:
+    index, (onset, velocity, damped, resonance) = job
+    return onset, f32(bodhran.strike(velocity, damped, resonance, 791 + index))
+
+
+def do_bodhran(pool, arrangement: A.Arrangement, n: int, shift: int) -> tuple:
+    """Render the unpitched strokes at their performed onsets."""
+    left, right = zeros(n), zeros(n)
+    for onset, sound in pool.imap(_bodhran_hit, enumerate(arrangement.bodhran), 4):
+        i = int(onset * SR)
+        add(left, sound, i, 0.60)
+        add(right, sound, i, 0.80)
+    return left, right
+
+
 def render(
     arrangement: A.Arrangement,
     build: Path,
     *,
     shift: int,
-    stems: tuple[str, ...] = STEMS,
+    stems: tuple[str, ...] | None = None,
 ) -> None:
     """Render the selected stems and write the arrangement events to the output directory."""
+    if stems is None:
+        active = tuple(name for name in ADDITIONAL_STEMS if getattr(arrangement, name))
+        stems = STEMS + active
+        for name in ADDITIONAL_STEMS:
+            if name not in active:
+                (build / f"stem_{name}.wav").unlink(missing_ok=True)
     n = int(arrangement.duration * SR)
     t00 = time.time()
     with mp.Pool(2) as pool:
@@ -283,6 +343,8 @@ def render(
                 "strings": do_strings,
                 "whistle": do_whistle,
                 "other": do_other,
+                "guitar": do_guitar,
+                "bodhran": do_bodhran,
             }[w](pool, arrangement, n, shift)
             pk = max(max(L), -min(L), max(R), -min(R))
             g = LEVEL[w]
@@ -319,10 +381,13 @@ def main(argv: list[str] | None = None) -> None:
         "--production", type=Path, help="production used by concert-perform"
     )
     parser.add_argument(
-        "stems", nargs="*", metavar="STEM", help="harp, strings, whistle or other"
+        "stems",
+        nargs="*",
+        metavar="STEM",
+        help="harp, strings, whistle, other, guitar or bodhran",
     )
     args = parser.parse_args(argv)
-    if unknown := set(args.stems) - set(STEMS):
+    if unknown := set(args.stems) - set(STEMS + ADDITIONAL_STEMS):
         parser.error(f"Unknown stems: {', '.join(sorted(unknown))}")
     build = Path(ROOT) / "build"
     score = json.loads((build / "score.json").read_text())
@@ -332,4 +397,4 @@ def main(argv: list[str] | None = None) -> None:
     arrangement = A.from_score(score, production=production)
     for part, count in arrangement.overrides.items():
         print(f"{part}: {count} per-note overrides", flush=True)
-    render(arrangement, build, shift=transpose(score), stems=tuple(args.stems) or STEMS)
+    render(arrangement, build, shift=transpose(score), stems=tuple(args.stems) or None)

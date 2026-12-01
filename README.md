@@ -62,6 +62,10 @@ The default audio production is [Danny Boy](songs/danny-boy/production.json). Se
 
 [Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`. Its written dynamics drive the voice through the same performance rules as Danny Boy.
 
+Build the [Wild Rover excerpt](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. It includes one verse and chorus for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems.
+
+To audition the fiddle, run `uv run python -m concert.band.audition songs/bowed-string-audition/fiddle-common.json --out build/fiddle-common`. Use `fiddle-range.json` and a separate output directory for the open-string and upper-register probe. Each command checks the score and writes a dry `stem_strings.wav`. Keep the playback gain fixed when comparing takes.
+
 To hear one rule in isolation, run `uv run concert-sing --audition-rule phrase_arch --lines 0 --out build/danny-arch.wav`. The command uses zero-based line numbers and writes WAVs ending in `-0x`, `-1x` and `-2x` at a common gain. Use `--audition-scale N` for a stronger comparison or `--production PATH` for another production. The audio build reports how many comparable phrase overrides the rules replace. The [performance settings](docs/knowledge/description/model.md#performance-rules) describe the weights and report.
 
 The audio build plans vocal compromises and checks the whole vocal plan before synthesis. It records its choices in `build/reductions.json` and writes unresolved syllables and ranked remedies to `build/plan-check.json`. The build warns and continues by default. Use `make audio STRICT_PREFLIGHT=1` to stop on unresolved shortfalls.

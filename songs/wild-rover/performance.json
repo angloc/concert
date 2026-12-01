@@ -1,0 +1,24 @@
+{
+  "rules": {},
+  "colour": {"verse": [0.42, 0.34], "chorus": [0.57, 0.39]},
+  "mood_presets": {"verse": {"colour": "verse"}, "chorus": {"colour": "chorus"}},
+  "phrases": [
+    {"start": "1:2", "verse": 1, "mood": "verse"},
+    {"start": "5:2", "verse": 1, "mood": "verse"},
+    {"start": "9:2", "verse": 1, "mood": "verse"},
+    {"start": "13:2", "verse": 1, "mood": "verse"},
+    {"start": "17:2", "verse": 2, "mood": "chorus"},
+    {"start": "22:1", "verse": 2, "mood": "chorus"},
+    {"start": "24:2", "verse": 2, "mood": "chorus"},
+    {"start": "27:2", "verse": 2, "mood": "chorus"}
+  ],
+  "instrumental_sections": [
+    {"name": "intro", "before": "1:2", "eighths": 4, "performed_eighths": 4},
+    {"name": "outro", "eighths": 6, "performed_eighths": 6}
+  ],
+  "players": {
+    "Fiddle": {"seat": "S", "gain": 0.74},
+    "Guitar": {"strum_spread": 0.018, "lay_back": 0.012},
+    "Bodhran": {"lay_back": 0.01}
+  }
+}
