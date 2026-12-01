@@ -1,0 +1,19 @@
+{
+  "audio": {
+    "score": "score.abc",
+    "voice_part": "Voice",
+    "lexicon": "lexicon.txt",
+    "accent": "../../accents/irish/accent.json",
+    "singer": "baritone",
+    "performance": "performance.json",
+    "cues": "cues.json",
+    "mix": {"wet_db": -8},
+    "arrangement": "arrangement.abc",
+    "instruments": {
+      "Fiddle": "../../instruments/fiddle/model.json",
+      "Guitar": "../../instruments/acoustic-guitar/model.json",
+      "Bodhran": "../../instruments/bodhran/model.json",
+      "Whistle": "../../instruments/low-whistle/model.json"
+    }
+  }
+}

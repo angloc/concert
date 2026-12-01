@@ -4,6 +4,8 @@ import array
 import math
 import wave
 
+import pytest
+
 from concert.band.dsp import SR
 from concert.mix import mix
 
@@ -52,9 +54,13 @@ def test_mix_short_stems(tmp_path):
         assert not any(audio.readframes(audio.getnframes()))
 
 
-def test_band_only_mix_uses_its_own_build_directory(tmp_path):
-    for name in ("harp", "strings", "whistle", "other"):
-        write_tone(tmp_path / f"stem_{name}.wav", SR, 2, 0.1)
+@pytest.mark.parametrize("instrument", ["harp", "guitar", "bodhran"])
+def test_band_only_mix_uses_its_own_build_directory(tmp_path, instrument):
+    stems = {"harp", "strings", "whistle", "other", instrument}
+    for name in stems:
+        write_tone(
+            tmp_path / f"stem_{name}.wav", SR, 2, 0.1 if name == instrument else 0
+        )
     out = tmp_path / "band.wav"
     report = mix.run("", str(out), True, build=tmp_path, duration=0.8)
 

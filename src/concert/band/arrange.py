@@ -37,6 +37,8 @@ class Arrangement:
     sympathetic_strings: tuple[int, ...] = ()
     damp_pitch_classes: frozenset[int] = frozenset()
     overrides: dict[str, int] = field(default_factory=dict)
+    guitar: list[tuple[float, float, float, float]] = field(default_factory=list)
+    bodhran: list[tuple[float, float, bool, float]] = field(default_factory=list)
 
 
 def _anchor(position: Position) -> str:
@@ -50,6 +52,7 @@ class _Entry:
     dynamic: float
     marks: frozenset[str]
     override: dict
+    pizzicato: bool
 
     @property
     def pitch(self) -> int:
@@ -62,7 +65,7 @@ class _Entry:
         return round(clock.at(float(beat) + offset), 12) + correction
 
 
-def _entries(part: Part, overrides: dict) -> list[_Entry]:
+def _entries(part: Part, overrides: dict, *, unpitched: bool = False) -> list[_Entry]:
     bars = {}
     beat = Fraction(0)
     for bar in part.bars:
@@ -72,6 +75,14 @@ def _entries(part: Part, overrides: dict) -> list[_Entry]:
     marks = defaultdict(list)
     for mark in part.marks:
         marks[mark.position].append(mark)
+    directions = iter(
+        sorted(
+            (mark for mark in part.marks if mark.kind == "string-technique"),
+            key=lambda mark: mark.position,
+        )
+    )
+    direction = next(directions, None)
+    techniques = {}
     entries: list[_Entry] = []
     ties: dict[tuple, int] = {}
     dynamics = defaultdict(lambda: DYNAMICS["mp"])
@@ -80,11 +91,27 @@ def _entries(part: Part, overrides: dict) -> list[_Entry]:
     for note in sorted(part.notes, key=lambda n: n.position):
         if note.rest:
             continue
-        if note.pitch is None or note.pitch.denominator != 1:
+        pitch = note.pitch
+        if (unpitched and pitch is not None) or (
+            not unpitched and (pitch is None or pitch.denominator != 1)
+        ):
+            expected = "an unpitched hit" if unpitched else "a semitone pitch"
             raise ValueError(
-                f"{part.name}: expected a semitone pitch at {_anchor(note.position)}"
+                f"{part.name}: expected {expected} at {_anchor(note.position)}"
             )
+        while direction is not None and direction.position <= note.position:
+            techniques[direction.staff, direction.voice] = direction
+            direction = next(directions, None)
         voice = (note.staff, note.voice)
+        technique = max(
+            (
+                mark
+                for key in ((note.staff, None), voice)
+                if (mark := techniques.get(key)) is not None
+            ),
+            key=lambda mark: mark.position,
+            default=None,
+        )
         kinds = {"slur"} if slurs[voice] else set()
         for mark in marks[note.position]:
             if mark.staff != note.staff or mark.voice not in (None, note.voice):
@@ -116,7 +143,8 @@ def _entries(part: Part, overrides: dict) -> list[_Entry]:
             continue
         if note.tie == "start":
             ties[tie] = len(entries)
-        key = f"{_anchor(note.position)}:{int(note.pitch)}"
+        pitch_key = str(int(pitch)) if pitch is not None else "unpitched"
+        key = f"{_anchor(note.position)}:{pitch_key}"
         if key in overrides:
             seen.add(key)
         entries.append(
@@ -126,6 +154,7 @@ def _entries(part: Part, overrides: dict) -> list[_Entry]:
                 dynamics[note.staff],
                 frozenset(kinds),
                 overrides.get(key, {}),
+                technique is not None and technique.value == "pizz",
             )
         )
     if stray := overrides.keys() - seen:
@@ -170,6 +199,49 @@ def _harp(entries: list[_Entry], clock: TempoMap, settings: dict) -> list[tuple]
     return result
 
 
+def _guitar(
+    entries: list[_Entry], clock: TempoMap, settings: dict, instrument: dict
+) -> list[tuple[float, float, float, float]]:
+    strokes = []
+    tuning = instrument.get("tuning_cents", 0) / 100
+    for _, group in groupby(entries, key=lambda entry: entry.beat):
+        chord = list(group)
+        spread = (
+            settings.get("strum_spread", 0.018)
+            if any("arpeggiate" in note.marks for note in chord)
+            else 0.0
+        )
+        upstroke = any("up-bow" in note.marks for note in chord)
+        chord.sort(key=lambda note: note.pitch, reverse=upstroke)
+        damped = any("staccato" in note.marks for note in chord)
+        for rank, note in enumerate(chord):
+            start = note.time(clock)
+            onset = start + settings.get("lay_back", 0) + rank * spread
+            duration = note.time(clock, end=True) - start
+            if damped:
+                duration *= 0.4
+            duration = max(0.02, duration - rank * spread)
+            strokes.append((onset, note.pitch + tuning, note.dynamic, duration))
+    return strokes
+
+
+def _bodhran(
+    entries: list[_Entry], clock: TempoMap, settings: dict, instrument: dict
+) -> list[tuple[float, float, bool, float]]:
+    hits = []
+    for entry in entries:
+        velocity = min(1.0, entry.dynamic * (1.32 if "accent" in entry.marks else 1.0))
+        hits.append(
+            (
+                entry.time(clock) + settings.get("lay_back", 0),
+                velocity,
+                "staccato" in entry.marks,
+                instrument["resonance_hz"],
+            )
+        )
+    return hits
+
+
 def _phrases(entries: list[_Entry], settings: dict) -> list[tuple[dict, list[_Entry]]]:
     starts = settings.get("phrases", {})
     phrases = []
@@ -192,15 +264,32 @@ def _sustained(
     phrases = []
     for phrase, written in _phrases(entries, settings):
         notes = []
+        separate_next = False
         for entry in written:
             t = entry.time(clock)
             dynamic = entry.dynamic
             controls = {envelope: (dynamic * 0.8, dynamic, dynamic * 0.8)}
-            if "slur" in entry.marks:
+            duration = entry.time(clock, end=True) - t
+            if "slur" in entry.marks and not separate_next:
                 controls["slur" if bowed else "tongue"] = bowed
+            if bowed:
+                staccato = "staccato" in entry.marks
+                if staccato:
+                    duration *= 0.5
+                    controls.update(att=0.05, rel=0.08)
+                if entry.pizzicato:
+                    controls["pizzicato"] = True
+                if "open-string" in entry.marks:
+                    controls["open_string"] = True
+                if "down-bow" in entry.marks:
+                    controls["bow"] = -1
+                elif "up-bow" in entry.marks:
+                    controls["bow"] = 1
+                separate_next = staccato or entry.pizzicato
+                if separate_next or "bow" in controls:
+                    controls.pop("slur", None)
             controls.update(entry.override.get("controls", {}))
             controls[envelope] = tuple(controls[envelope])
-            duration = entry.time(clock, end=True) - t
             if "duration_precision" in entry.override:
                 duration = round(duration, entry.override["duration_precision"])
             tuning = instrument.get("tuning_cents", 0)
@@ -215,6 +304,7 @@ def _sustained(
                     "notes": notes,
                     "gain": phrase.get("gain", settings.get("gain", 1.0)),
                     "order": phrase.get("order", len(phrases)),
+                    **({"bow": instrument["bow"]} if "bow" in instrument else {}),
                 }
             )
         else:
@@ -268,8 +358,13 @@ def from_score(sc: dict, *, production: Production | None = None) -> Arrangement
         instrument = selected.instrument(part.name)
         overrides = settings.get("overrides", {})
         band.overrides[part.name] = len(overrides)
-        entries = _entries(part, overrides)
-        match instrument["family"]:
+        family = instrument["family"]
+        entries = _entries(part, overrides, unpitched=family == "bodhran")
+        match family:
+            case "guitar":
+                band.guitar.extend(_guitar(entries, clock, settings, instrument))
+            case "bodhran":
+                band.bodhran.extend(_bodhran(entries, clock, settings, instrument))
             case "harp":
                 band.harp.extend(_harp(entries, clock, settings))
                 band.harp_tuning = instrument["tuning_cents"]

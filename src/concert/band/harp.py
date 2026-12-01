@@ -111,6 +111,8 @@ def pluck(
     kind: str = "pluck",
     beta: float | None = None,
     tune: float = 0.0,
+    *,
+    decay: float = 1.0,
 ) -> tuple[int, list[float]]:
     """-> (pre, samples): bridge force, starting `pre` samples before the release. vel 0..1"""
     r = random.Random(seed)
@@ -118,8 +120,8 @@ def pluck(
     harm = kind == "harm"
     if harm:
         midi - 12
-    t0 = interp(T60, midi)
-    thi = interp(T60HI, midi)
+    t0 = interp(T60, midi) * decay
+    thi = interp(T60HI, midi) * decay
     st = interp(STIFF, midi)
     if harm:
         t0 *= 0.62

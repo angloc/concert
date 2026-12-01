@@ -14,6 +14,7 @@ from pathlib import Path
 
 from concert import ROOT
 from concert.band.dsp import *
+from concert.band.render import ADDITIONAL_STEMS
 from concert.mix import room
 
 B = 64
@@ -29,8 +30,17 @@ STAGE = {
     "strings": (0.46, 0.90, 0.78, (5.0, 9.6, 1.2)),
     "whistle": (0.86, 0.80, 0.85, (5.6, 9.0, 1.6)),
     "other": (0.55, 0.30, 0.80, (6.6, 12.0, 1.5)),
+    "guitar": (0.75, 0.35, 0.35, (2.9, 7.2, 1.2)),
+    "bodhran": (0.62, 0.30, 0.32, (5.1, 7.0, 1.0)),
 }
-WIDTH = {"harp": 1.15, "strings": 1.18, "whistle": 1.0, "other": 1.1}
+WIDTH = {
+    "harp": 1.15,
+    "strings": 1.18,
+    "whistle": 1.0,
+    "other": 1.1,
+    "guitar": 1.0,
+    "bodhran": 1.0,
+}
 # Room-change effect: longer, darker reverb and two slowly moving doubles.
 GHOST_RAMP = 1.5
 GHOST = {
@@ -311,7 +321,11 @@ def plan(vp, pool, rep, build: Path, frames: int, stage: dict) -> tuple:
             s,
             min(SEG, frames - s),
             vp,
-            {k: stage[k][0] for k in ("harp", "strings")},
+            {
+                k: stage[k][0]
+                for k in ("harp", "strings", *ADDITIONAL_STEMS)
+                if k in stage
+            },
             build,
         )
         for s in range(0, frames, SEG)
@@ -438,7 +452,9 @@ def _seg(a):
         mix_into(R, er, 0, es * 0.7071)
         mix_into(lateL, v, 0, ls * 0.7071)
         mix_into(lateR, v, 0, ls * 0.7071)
-    for k in STEMS:
+    for k in STEMS + ADDITIONAL_STEMS:
+        if k not in stage:
+            continue
         pcm = slab(_stem(build, k), s, n, PRE)
         if max(pcm) == 0 and min(pcm) == 0:
             continue
@@ -498,7 +514,11 @@ def run(
 ) -> dict:
     """Mix the supplied voice and stems and return the mix report."""
     frames = int(duration * SR)
-    stage = STAGE if stage is None else stage
+    stage = {
+        name: settings
+        for name, settings in (STAGE if stage is None else stage).items()
+        if name not in ADDITIONAL_STEMS or Path(_stem(build, name)).is_file()
+    }
     rep = {}
     t0 = time.time()
     vp = None
@@ -693,7 +713,8 @@ def main() -> None:
             i = av.index(o)
             trim[o] = float(av[i + 1])
             del av[i : i + 2]
-    kb, kw = 10 ** (trim.get("--band", 0) / 20), 10 ** (trim.get("--wet", 0) / 20)
+    kb = 10 ** (trim.get("--band", 0) / 20)
+    kw = 10 ** (trim.get("--wet", settings.get("wet_db", 0)) / 20)
     stage = {
         k: (g if k == "voice" else g * kb, e * kw, l * kw, p)
         for k, (g, e, l, p) in STAGE.items()

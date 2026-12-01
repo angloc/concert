@@ -96,6 +96,10 @@ The Danny Boy calibration uses the handwritten settings at [2741754](https://git
 
 ### Instrumental performance
 
+The bowed-string player uses slurs to group notes under one stroke, up- and down-bow marks to set direction, and staccato to shorten notes. The score's `pizz.` and `arco` directions change the technique of the following notes. Bowing and plucking excite the same body model. The player holds open-string pitches steady. The fiddle's instrument settings govern bow pressure, noise, filter brightness and the default finger transition under a slur.
+
 The audio script names an `arrangement` score and maps its part names to reusable `instruments` file references. Each reference resolves against the production definition. The arrangement starts at the production origin. Its metric positions include the intro, any interludes and the outro. A vocal score can omit written instrumental music while still supplying those spans to the shared clock.
+
+Guitar arpeggios are strums. Upstroke marks reverse string order and staccato damps a chord. The bodhrán reads unpitched events from an ABC percussion voice. An accent strengthens the strike and staccato damps the drumhead. The audio script's optional `mix.wet_db` trims the room sends.
 
 The `players` object in the performance file is keyed by written part name. Write pitches, chords, note values, dynamics, ties, rolls and harp harmonics in the score. Player settings specify features such as a harp's lay-back and the spread of arpeggios. Sustained parts can declare phrase starts, player counts and gain. A note override identifies the written bar, zero-based quarter-note offset and MIDI pitch, such as `3:5/2:63`. Timing overrides give an offset in eighth notes and a fine correction in seconds. Each note with overrides counts once in the band report. Footfalls are timed effects in the performance and use an absolute eighth-note position, an offset in seconds and a weight.

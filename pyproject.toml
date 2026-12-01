@@ -32,11 +32,11 @@ tagcheck = "repochecks.tagcheck:main"
 dev = [
     "coverage==7.17.5",
     "defusedxml==0.7.1",
-    "imageio-ffmpeg==0.6.0",
+    "imageio-ffmpeg==0.8.2",
     "music21==10.5.2",
     "numpy==2.5.5",
     "pip-audit==2.10.1",
-    "playwright==1.63.0",
+    "playwright==1.65.2",
     "pytest==9.2.0",
     "pytest-timeout==2.4.0",
     "ruff==0.17.6",

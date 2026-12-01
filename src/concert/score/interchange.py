@@ -180,6 +180,9 @@ def _note_marks(element: Element, note: Note) -> list[Mark]:
         "notations/arpeggiate",
         "notations/slur",
         "notations/technical/harmonic",
+        "notations/technical/up-bow",
+        "notations/technical/down-bow",
+        "notations/technical/open-string",
     ):
         for mark in element.findall(pattern):
             value = mark.get("type", mark.text or "").strip()
@@ -231,6 +234,18 @@ def _direction_marks(
     marks.extend(
         _dynamic_marks(direction.findall("direction-type/dynamics/*"), position, staff)
     )
+    for words in direction.findall("direction-type/words"):
+        technique = (words.text or "").strip().lower().rstrip(".")
+        if technique in {"pizz", "arco"}:
+            marks.append(
+                Mark(
+                    position,
+                    "string-technique",
+                    technique,
+                    staff,
+                    voice=direction.findtext("voice"),
+                )
+            )
     tempo = direction.find("sound")
     metronome = direction.find("direction-type/metronome")
     if tempo is not None and "tempo" in tempo.attrib:

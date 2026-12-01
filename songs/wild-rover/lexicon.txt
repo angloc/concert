@@ -1,0 +1,34 @@
+a commA0
+all THOUGHT1 L
+and TRAP1 N D
+beer B NEAR1 (r)
+been B FLEECE1 N
+but B STRUT1 T
+for F NORTH1 (r)
+gold G GOAT1 L D
+great G R FACE1 T
+i PRICE1
+i'm PRICE1 M
+it's KIT1 T S
+i've PRICE1 V
+in KIT1 N
+many M DRESS1 N happY0
+money M STRUT1 N happY0
+more M NORTH1 (r)
+my M PRICE1
+nay N FACE1
+never N DRESS1 V lettER0
+no N GOAT1
+now N MOUTH1
+on LOT1 N
+play P L FACE1
+returning R KIT0 T NURSE1 N KIT0 NG
+rover R GOAT1 V lettER0
+spent S P DRESS1 N T
+store S T NORTH1 (r)
+the DH commA0
+whiskey W KIT1 S K happY0
+wild W PRICE1 L D
+will W KIT1 L
+with W KIT1 TH
+year Y NEAR1 (r)
