@@ -32,7 +32,7 @@ tagcheck = "repochecks.tagcheck:main"
 dev = [
     "coverage==7.17.5",
     "defusedxml==0.7.1",
-    "imageio-ffmpeg==0.6.0",
+    "imageio-ffmpeg==0.8.2",
     "music21==10.5.2",
     "numpy==2.5.5",
     "pip-audit==2.10.1",
