@@ -82,3 +82,11 @@ The rules replace 77 of 158 comparable phrase overrides. Preflight flags the sam
 ### Voice audition diction
 
 The owner found the first diction clips unintelligible. The revised audition used “From glen to glen” and “And I must bide” at two tempos for each voice. The owner accepted the intelligibility of the revised clips. At the clear tempo, preflight reported no unresolved findings. At the faster tempo, it reported one vowel-transition warning on “I” for each voice.
+
+### Wild Rover verse and chorus
+
+The owner accepted the 43.54-second verse and chorus at 130 bpm. In the [production](../../../songs/wild-rover/production.json), SPENT, MON-, WHIS-, BEER, NOW, -TURN-, GOLD and STORE mark eight consecutive downbeats. The P in “spent” releases on the downbeat. The baritone sings “I spent”, “all mi money” and “returnin’ with gold”, keeping the TH in “with”. Short guitar strokes and offbeat guitar and bodhrán attacks support the pulse, and the chorus uses a brighter, stronger vocal delivery.
+
+The strict score check passes with 15 out-of-chord advisories, ten for fiddle and five for whistle. Vocal preflight flags nine syllables. Vowel targets account for eight flags across “wild” (three), “I” (three), “now” and “I’m”. Consonant duration is flagged on “it’s” and on one of the three occurrences of “wild”. Review the findings on the full-song arrangement before rendering it.
+
+Build the accepted excerpt with `make audio PRODUCTION=songs/wild-rover/production.json`. The accepted `build/mix.wav` SHA-256 is `93318cf4f6d87c0231d095262f2cf8a977121b4e77e8f6c27f942644ed730c81`.

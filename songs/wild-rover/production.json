@@ -7,7 +7,7 @@
     "singer": "baritone",
     "performance": "performance.json",
     "cues": "cues.json",
-    "mix": {"wet_db": -8},
+    "mix": {"wet_db": -12},
     "arrangement": "arrangement.abc",
     "instruments": {
       "Fiddle": "../../instruments/fiddle/model.json",
