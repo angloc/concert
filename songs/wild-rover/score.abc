@@ -5,19 +5,19 @@ C:Traditional
 S:Traditional tune adapted from Henrik Norbeck's ABC collection, song 51
 M:3/4
 L:1/8
-Q:1/4=116
+Q:1/4=130
 V:V name="Voice" clef=bass
 K:G
 [V:V]
-z4 G,2 | G,2 A,2 G,2 | E,2 D,2 B,2 | B,2 A,2 B,2 | C4 D2 |
-w: I've been a wild rov- er for man- y a year, And
-D2 B,2 D2 | C2 A,2 F,F, | D,2 B,2 A,2 | G,4 G,G, |
-w: I've spent all my mon- ey on whis- key and beer, But now
-G,2 A,2 G,2 | E,2 D,2 B,2 | B,3 A,3 | C4 B,C |
-w: I'm re- turn- ing with gold in great store, And I
-D2 B,2 D2 | C2 A,2 F,2 | D,2 B,2 A,2 | G,4 F,G, |
+z4 !mf!G,2 | G,2 A,2 G,2 | E,2 D,2 B,2 | B,2 A,2 B,2 | C7/2 D D3/2 |
+w: I've been a wild rov- er for man- y a year, And I
+B,3 D2 C | A,7/2 F, F,3/2 | D,3 B, A,2 | G,5 G, |
+w: spent all my mon- ey on whis- key and beer, And
+G,3 G,2 A, | G,3 E,3/2 D,3/2 | B,5/2 B,3/2 A,2 | C4 B,C |
+w: now I'm re- turn- ing with gold in great store, And I
+D2 B,2 D2 | C2 A,2 F,2 | D,2 B,2 A,2 | G,4 !f!F,G, |
 w: nev- er will play the wild rov- er no more. And it's
-!f!A,2 z4 | A,2 z4 | F,2 D,2 z2 | z6 | z2 B,2 B,2 |
+A,2 z4 | A,2 z4 | F,2 D,2 z2 | z6 | z2 B,2 B,2 |
 w: no, nay, nev- er, No nay
 B,2 A,2 B,2 | C4 B,C | D4 B,G, | F,2 E,4- | E,4 E,2 |
 w: nev- er no more. Will I play the wild rov- er _ no

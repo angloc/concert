@@ -1,31 +1,15 @@
 # Project plan
 
-## I21: Pub-band instruments for Wild Rover
-Benefit: the Wild Rover arrangement has the sound and playing of a small Irish pub band.
-Deliver:
-- Use a shared bowed-string audition score and a fiddle range probe to audition the existing bowed-string model. Add reusable fiddle settings or model changes where the audition shows a need.
-- Provide an acoustic guitar model and playing controls for strummed chords and damping. Provide a bodhrán model and an unpitched part. Keep the instrument models reusable across songs.
-- Support the bodhrán notation needed by this arrangement through ABC import and MusicXML round trip. Broader unpitched notation and guitar tablature remain in I19.
-- A short Wild Rover production with one verse and chorus, using fiddle, acoustic guitar and bodhrán. Use the existing whistle for fills where the arrangement calls for them. Run the score check and preflight before rendering.
-Docs: change README.md
-Publishes: none
-Acceptance:
-- Import and round-trip the excerpt's parts through the score model. Check that the bodhrán part retains its unpitched events and their metric positions.
-- The ordinary audio build renders the excerpt from the declared score, arrangement and performance. The owner accepts the sound and playing of the band before the full I10 render.
-- `make verify` passes.
-Read first: [architecture](docs/knowledge/architecture.md#band), [score format evidence](docs/knowledge/description/score-format.md), [decision 0019](docs/decisions/0019-performance-rules.md)
-
 ## I10: Wild Rover
 Benefit: a second song, sung by the baritone in the Irish accent, built by the same song-neutral pipeline.
 Deliver:
-- An audio production definition in `songs/wild-rover/` selects its score, arrangement and performance. Write its score and arrangement in ABC.
-- The pub-band line-up and playing established in I21.
+- Extend the ABC score and arrangement in `songs/wild-rover/` from the accepted excerpt to the full song. The audio production definition selects the score, arrangement and performance.
+- Carry forward the pub-band line-up and playing from the [accepted excerpt](docs/knowledge/performance/listening-verdicts.md#wild-rover-verse-and-chorus).
 - The baritone's permissions and the style's mandates.
 - Preflight run before the full render.
 Docs: change README.md
 Publishes: add Wild Rover audio in the agreed release format
 Acceptance:
-- The owner accepts the verse-and-chorus render from I21 before the full render.
 - The ordinary production entry point builds Wild Rover audio without song-specific engine code. Confirm the release audio format before publication.
 - Preflight passes, or its warnings are accepted, before the full render.
 - The score check passes, or its warnings are accepted, before the full render.

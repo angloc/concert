@@ -1,11 +1,26 @@
 {
-  "rules": {},
-  "colour": {"verse": [0.42, 0.34], "chorus": [0.57, 0.39]},
+  "rules": {"weights": {"phrase_arch": 1.2, "high_loud": 0.27}},
+  "colour": {"verse": [0.55, 0.22], "chorus": [0.68, 0.25]},
   "mood_presets": {"verse": {"colour": "verse"}, "chorus": {"colour": "chorus"}},
   "phrases": [
     {"start": "1:2", "verse": 1, "mood": "verse"},
-    {"start": "5:2", "verse": 1, "mood": "verse"},
-    {"start": "9:2", "verse": 1, "mood": "verse"},
+    {
+      "start": "5:7/4",
+      "verse": 1,
+      "mood": "verse",
+      "words": {
+        "5:7/4": {"permissions": {"weak-forms": "mandated", "td-prevocalic": "mandated"}}
+      },
+      "syllables": {"6:0": {"late": 0.015}}
+    },
+    {
+      "start": "9:5/2",
+      "verse": 1,
+      "mood": "verse",
+      "words": {
+        "9:5/2": {"permissions": {"weak-forms": "mandated"}}
+      }
+    },
     {"start": "13:2", "verse": 1, "mood": "verse"},
     {"start": "17:2", "verse": 2, "mood": "chorus"},
     {"start": "22:1", "verse": 2, "mood": "chorus"},
