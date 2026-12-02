@@ -75,11 +75,14 @@ audio:
 	$(STAGE) concert-band
 	$(STAGE) concert-mix $(BUILD)/voice.wav -o $(BUILD)/mix.wav
 
-# Package the illustrated Danny Boy page using the same audio build.
-package: override PRODUCTION := songs/danny-boy/production.json
-package: audio
+# Render each production once. Leave Danny Boy's audio and timing for the film.
+package:
+	$(MAKE) audio PRODUCTION=songs/wild-rover/production.json
+	mv $(BUILD)/mix.wav $(BUILD)/wild-rover.wav
+	$(MAKE) audio PRODUCTION=songs/danny-boy/production.json
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
+	$(STAGE) concert-flac $(BUILD)/wild-rover.wav $(DIST)/wild-rover_$(VERSION).flac --lossless --title "The Wild Rover"
 	$(STAGE) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000 --title "Danny Boy"
 	$(STAGE) concert-timeline
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html

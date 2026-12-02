@@ -9,6 +9,9 @@ description: The files a release delivers and the platforms they target, with ho
 ## All platforms
 
 * `bide_<version>.html` - the film and the song in one self-contained page; open it in a browser, press the ball of red wool, sound on
+* `wild-rover_<version>.flac` - the whole four-verse performance as lossless stereo audio for a FLAC-capable player
+
+Tested by: the `verify` CI job checks the release file list, decodes Wild Rover and compares its samples with the source mix, and tests the page as described below.
 
 ## Evergreen browsers
 

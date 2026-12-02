@@ -11,6 +11,34 @@ V:B name="Bodhran" clef=perc stafflines=1
 V:W name="Whistle"
 K:G
 [V:F]
+% Verse 1 and chorus
+!mf!(GAB) z3 | z6 | z6 | z4 A B |
+(cd)c2 z2 | z6 | z6 | z4 (AF) |
+G4 z2 | z6 | z6 | z4 (Bc) |
+(ed)c2 z2 | z6 | z6 | z4 (BA) |
+G4 z2 | !f!A2 z4 | A2 z4 | (FD) z4 |
+z6 | z2 B2 B2 | (B2A2B2) | c4 z2 |
+d4 (BG) | (F2E4) | E4 z2 | (D2B,4) |
+B,4 (DE) | G6 | (BAG) G2 z |
+% Verse 2 and chorus
+!mf!(GAB) z3 | z6 | z6 | z4 A B |
+(cd)c2 z2 | z6 | z6 | z4 (AF) |
+G4 z2 | z6 | z6 | z4 (Bc) |
+(ed)c2 z2 | z6 | z6 | z4 (BA) |
+G4 z2 | !f!A2 z4 | A2 z4 | (FD) z4 |
+z6 | z2 B2 B2 | (B2A2B2) | c4 z2 |
+d4 (BG) | (F2E4) | E4 z2 | (D2B,4) |
+B,4 (DE) | G6 | (BAG) G2 z |
+% Verse 3 and chorus
+!mf!(GAB) z3 | z6 | z6 | z4 A B |
+(cd)c2 z2 | z6 | z6 | z4 (AF) |
+G4 z2 | z6 | z6 | z4 (Bc) |
+(ed)c2 z2 | z6 | z6 | z4 (BA) |
+G4 z2 | !f!A2 z4 | A2 z4 | (FD) z4 |
+z6 | z2 B2 B2 | (B2A2B2) | c4 z2 |
+d4 (BG) | (F2E4) | E4 z2 | (D2B,4) |
+B,4 (DE) | G6 | (BAG) G2 z |
+% Verse 4 and chorus
 !mf!(GAB) z3 | z6 | z6 | z4 A B |
 (cd)c2 z2 | z6 | z6 | z4 (AF) |
 G4 z2 | z6 | z6 | z4 (Bc) |
@@ -20,6 +48,34 @@ z6 | z2 B2 B2 | (B2A2B2) | c4 z2 |
 d4 (BG) | (F2E4) | E4 z2 | (D2B,4) |
 B,4 (DE) | G6 | (BAG) G2 z |]
 [V:G]
+% Verse 1 and chorus
+"G"!mp!G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] |
+"C".C,2 v!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE] u!arpeggio![E,G,CE] | "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D7".D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] | .D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] |
+"G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "Em".E,,2 v!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E] u!arpeggio![E,G,B,E] |
+"C".C,2 v!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE] u!arpeggio![E,G,CE] | "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D7".D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] | .D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] |
+"G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D"!mf!.v!arpeggio![D,A,DF]2 z4 | .v!arpeggio![D,A,DF]2 z4 | "D7".v!arpeggio![D,A,CF]2 z4 |
+D,2 z2 u!arpeggio!.[A,CF]2 | "G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | "C"v!arpeggio![C,E,G,CE]2 u!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE]2 |
+"G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | "Em"v!arpeggio![E,,B,,E,G,B,E]2 u!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E]2 | v!arpeggio![E,,B,,E,G,B,E]2 u!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E]2 | "G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 |
+v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]6 |
+% Verse 2 and chorus
+"G"!mp!G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] |
+"C".C,2 v!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE] u!arpeggio![E,G,CE] | "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D7".D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] | .D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] |
+"G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "Em".E,,2 v!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E] u!arpeggio![E,G,B,E] |
+"C".C,2 v!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE] u!arpeggio![E,G,CE] | "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D7".D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] | .D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] |
+"G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D"!mf!.v!arpeggio![D,A,DF]2 z4 | .v!arpeggio![D,A,DF]2 z4 | "D7".v!arpeggio![D,A,CF]2 z4 |
+D,2 z2 u!arpeggio!.[A,CF]2 | "G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | "C"v!arpeggio![C,E,G,CE]2 u!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE]2 |
+"G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | "Em"v!arpeggio![E,,B,,E,G,B,E]2 u!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E]2 | v!arpeggio![E,,B,,E,G,B,E]2 u!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E]2 | "G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 |
+v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]6 |
+% Verse 3 and chorus
+"G"!mp!G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] |
+"C".C,2 v!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE] u!arpeggio![E,G,CE] | "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D7".D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] | .D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] |
+"G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "Em".E,,2 v!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E] u!arpeggio![E,G,B,E] |
+"C".C,2 v!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE] u!arpeggio![E,G,CE] | "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D7".D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] | .D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] |
+"G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D"!mf!.v!arpeggio![D,A,DF]2 z4 | .v!arpeggio![D,A,DF]2 z4 | "D7".v!arpeggio![D,A,CF]2 z4 |
+D,2 z2 u!arpeggio!.[A,CF]2 | "G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | "C"v!arpeggio![C,E,G,CE]2 u!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE]2 |
+"G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | "Em"v!arpeggio![E,,B,,E,G,B,E]2 u!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E]2 | v!arpeggio![E,,B,,E,G,B,E]2 u!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E]2 | "G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 |
+v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]6 |
+% Verse 4 and chorus
 "G"!mp!G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | G,,2 v!arpeggio![D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] |
 "C".C,2 v!arpeggio!.[E,G,CE]2 v!arpeggio!.[E,G,CE] u!arpeggio![E,G,CE] | "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "D7".D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] | .D,2 v!arpeggio!.[A,CF]2 v!arpeggio!.[A,CF] u!arpeggio![A,CF] |
 "G".G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | .G,,2 v!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G] u!arpeggio![D,G,B,G] | "Em".E,,2 v!arpeggio!.[E,G,B,E]2 v!arpeggio!.[E,G,B,E] u!arpeggio![E,G,B,E] |
@@ -30,6 +86,34 @@ D,2 z2 u!arpeggio!.[A,CF]2 | "G"v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G
 v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]2 u!arpeggio!.[D,G,B,G]2 v!arpeggio!.[D,G,B,G]2 | v!arpeggio![G,,B,,D,G,B,G]6 |]
 [V:B]
 I:percmap C C 36 normal
+% Verse 1 and chorus
+!p!C2 z4 | C2 .C z .C z | !mp!!accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | C2 z .C z .C | C2 .C z .C .C | C2 z .C z .C |
+C2 .C z .C .C | !f!!accent!C2 z3 .C | !accent!C2 z3 .C | !accent!C2 z4 |
+z2 .C .C .C .C | !mf!!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 |
+!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 |
+!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | C2 z4 |
+% Verse 2 and chorus
+!p!C2 z4 | C2 .C z .C z | !mp!!accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | C2 z .C z .C | C2 .C z .C .C | C2 z .C z .C |
+C2 .C z .C .C | !f!!accent!C2 z3 .C | !accent!C2 z3 .C | !accent!C2 z4 |
+z2 .C .C .C .C | !mf!!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 |
+!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 |
+!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | C2 z4 |
+% Verse 3 and chorus
+!p!C2 z4 | C2 .C z .C z | !mp!!accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
+!accent!C2 .C z .C .C | C2 z .C z .C | C2 .C z .C .C | C2 z .C z .C |
+C2 .C z .C .C | !f!!accent!C2 z3 .C | !accent!C2 z3 .C | !accent!C2 z4 |
+z2 .C .C .C .C | !mf!!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 |
+!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 |
+!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | C2 z4 |
+% Verse 4 and chorus
 !p!C2 z4 | C2 .C z .C z | !mp!!accent!C2 .C z .C .C | !accent!C2 z .C z .C |
 !accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
 !accent!C2 .C z .C .C | !accent!C2 z .C z .C | !accent!C2 .C z .C .C | !accent!C2 z .C z .C |
@@ -39,6 +123,34 @@ z2 .C .C .C .C | !mf!!accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .
 !accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 | !accent!C2 .C .C C2 |
 !accent!C2 .C .C C2 | !accent!C2 .C .C C2 | C2 z4 |]
 [V:W]
+% Verse 1 and chorus
+z6 | z6 | z6 | z6 |
+z6 | z6 | z6 | z6 |
+!p!z4 (AB) | z6 | z6 | z6 |
+z4 (de) | z6 | z6 | z6 |
+z4 (BA) | z6 | z6 | z6 |
+!mp!z4 (FE) | z6 | z6 | z6 |
+z6 | z6 | z6 | z6 |
+z6 | z4 (BA) | G4 z2 |
+% Verse 2 and chorus
+z6 | z6 | z6 | z6 |
+z6 | z6 | z6 | z6 |
+!p!z4 (AB) | z6 | z6 | z6 |
+z4 (de) | z6 | z6 | z6 |
+z4 (BA) | z6 | z6 | z6 |
+!mp!z4 (FE) | z6 | z6 | z6 |
+z6 | z6 | z6 | z6 |
+z6 | z4 (BA) | G4 z2 |
+% Verse 3 and chorus
+z6 | z6 | z6 | z6 |
+z6 | z6 | z6 | z6 |
+!p!z4 (AB) | z6 | z6 | z6 |
+z4 (de) | z6 | z6 | z6 |
+z4 (BA) | z6 | z6 | z6 |
+!mp!z4 (FE) | z6 | z6 | z6 |
+z6 | z6 | z6 | z6 |
+z6 | z4 (BA) | G4 z2 |
+% Verse 4 and chorus
 z6 | z6 | z6 | z6 |
 z6 | z6 | z6 | z6 |
 !p!z4 (AB) | z6 | z6 | z6 |
