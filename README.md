@@ -4,6 +4,8 @@
 
 Download `bide_<version>.html` from the [releases page](https://github.com/angloc/concert/releases), open it in a current browser, press the ball of red wool, sound on.
 
+The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download.
+
 ![Her hand and his, parting](docs/s2.jpg)
 
 ## What it is
@@ -52,17 +54,17 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check of the page, coverage and the documentation check |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
-| `make package` | builds the page from nothing into `dist/bide_<version>.html` with `SHA256SUMS`; takes a few minutes |
+| `make package` | builds `dist/bide_<version>.html` and `dist/wild-rover_<version>.flac` with `SHA256SUMS` |
 | `make test` | packages, then runs the tests |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
 | `make fmt` | formats the Python code |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
 
-The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance, cues and instrumental parts. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page.
+The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance, cues and instrumental parts. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page and the standalone Wild Rover recording.
 
 [Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`. Its written dynamics drive the voice through the same performance rules as Danny Boy.
 
-Build the [Wild Rover excerpt](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. It includes one verse and chorus for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems.
+Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems.
 
 To audition the fiddle, run `uv run python -m concert.band.audition songs/bowed-string-audition/fiddle-common.json --out build/fiddle-common`. Use `fiddle-range.json` and a separate output directory for the open-string and upper-register probe. Each command checks the score and writes a dry `stem_strings.wav`. Keep the playback gain fixed when comparing takes.
 

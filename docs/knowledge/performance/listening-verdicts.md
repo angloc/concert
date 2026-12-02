@@ -89,4 +89,14 @@ The owner accepted the 43.54-second verse and chorus at 130 bpm. In the [product
 
 The strict score check passes with 15 out-of-chord advisories, ten for fiddle and five for whistle. Vocal preflight flags nine syllables. Vowel targets account for eight flags across “wild” (three), “I” (three), “now” and “I’m”. Consonant duration is flagged on “it’s” and on one of the three occurrences of “wild”. Review the findings on the full-song arrangement before rendering it.
 
-Build the accepted excerpt with `make audio PRODUCTION=songs/wild-rover/production.json`. The accepted `build/mix.wav` SHA-256 is `93318cf4f6d87c0231d095262f2cf8a977121b4e77e8f6c27f942644ed730c81`.
+Build the accepted excerpt from revision [effa975](https://github.com/angloc/concert/commit/effa975e5b8f455f9a187ca900cf10675e5c3310) with `make audio PRODUCTION=songs/wild-rover/production.json`. The accepted `build/mix.wav` SHA-256 is `93318cf4f6d87c0231d095262f2cf8a977121b4e77e8f6c27f942644ed730c81`.
+
+The owner accepted a revised chorus in a separate verse-and-chorus audition before it was carried into the four-verse arrangement. The first “no, nay, never” leaves room for the band between calls. The second “no nay” leads quickly into “never”. The singer releases the long unstressed endings in “rover” and the final “never” in about half a second.
+
+### Wild Rover full song
+
+The owner accepted the 173.66-second mix of all four verses and choruses at 130 bpm. The first verse uses the phrasing developed from the spoken guide, and the revised chorus follows each verse.
+
+The strict score check passes with 60 out-of-chord advisories, with ten fiddle and five whistle notes per stanza. Vocal preflight flags 34 syllables. There are 28 vowel-target, ten consonant-duration and two vowel-duration findings, with overlap. The two duration findings are the vowels of “it’s” in the second and fourth choruses, at 25 and 43 ms respectively. These findings were present in the previous full audition.
+
+Build the accepted full mix with `make audio PRODUCTION=songs/wild-rover/production.json`. The accepted `build/mix.wav` SHA-256 is `3040024ea4c2942ef9cfc6c05c815db26101d6c375ed06948cca30f09d520d00`.

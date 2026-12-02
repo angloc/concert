@@ -1,3 +1,55 @@
 {
-  "chorus": {"word": "no", "occurrence": 2, "edge": "onset"}
+  "chorus": {
+    "word": "no",
+    "occurrence": 2,
+    "edge": "onset"
+  },
+  "verse-1": {
+    "beat": [
+      0,
+      0
+    ]
+  },
+  "chorus-1": {
+    "beat": [
+      4,
+      1
+    ]
+  },
+  "verse-2": {
+    "beat": [
+      8,
+      0
+    ]
+  },
+  "chorus-2": {
+    "beat": [
+      12,
+      1
+    ]
+  },
+  "verse-3": {
+    "beat": [
+      16,
+      0
+    ]
+  },
+  "chorus-3": {
+    "beat": [
+      20,
+      1
+    ]
+  },
+  "verse-4": {
+    "beat": [
+      24,
+      0
+    ]
+  },
+  "chorus-4": {
+    "beat": [
+      28,
+      1
+    ]
+  }
 }

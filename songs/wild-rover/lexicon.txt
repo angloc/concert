@@ -1,18 +1,48 @@
 a commA0
+alehouse FACE1 L HH MOUTH2 S
 all THOUGHT1 L
+an commA0 N
 and TRAP0 N D
-beer B NEAR1 (r)
+answered TRAP1 N S lettER0 D
+any DRESS1 N happY0
+as TRAP0 Z
+ask BATH1 S K
+asked BATH1 S K T
 been B FLEECE1 N
+beer B NEAR1 (r)
+before B KIT0 F NORTH1
+best B DRESS1 S T
+bright B R PRICE1 T
 but B STRUT1 T
+confess K commA0 N F DRESS1 S
+could K FOOT0 D
+credit K R DRESS1 D KIT0 T
+custom K STRUT1 S T commA0 M
+day D FACE1
+delight D KIT0 L PRICE1 T
+done D STRUT1 N
+eyes PRICE1 Z
 for F NORTH1 (r)
+forgive F lettER0 G KIT1 V
+frequent F R FLEECE0 K W DRESS1 N T
+go G GOAT1
 gold G GOAT1 L D
 great G R FACE1 T
+have HH TRAP0 V
+her HH lettER0
+home HH GOAT1 M
 i PRICE1
+i'll PRICE1 L
 i'm PRICE1 M
-it's KIT1 T S
 i've PRICE1 V
+if KIT0 F
 in KIT1 N
+it's KIT1 T S
+jest JH DRESS1 S T
+landlady L TRAP1 N D L FACE2 D happY0
+landlady's L TRAP1 N D L FACE2 D happY0 Z
 many M DRESS1 N happY0
+me M FLEECE0
 money M STRUT1 N happY0
 more M NORTH1 (r)
 my M FLEECE0
@@ -20,15 +50,48 @@ nay N FACE1
 never N DRESS1 V lettER0
 no N GOAT1
 now N MOUTH1
+of commA0 V
+oft LOT1 F T
 on LOT1 N
+only GOAT1 N L happY0
+opened GOAT1 P commA0 N D
+out MOUTH1 T
+pardon P START1 D commA0 N
+parents P SQUARE1 commA0 N T S
 play P L FACE1
+pocket P LOT1 K KIT0 T
+prodigal P R LOT1 D KIT0 G commA0 L
 returning R KIT0 T NURSE1 N KIT0 N
 rover R GOAT1 V lettER0
+said S DRESS1 D
+she SH FLEECE0
+son S STRUT1 N
+sovereigns S LOT1 V R KIT0 N Z
 spent S P DRESS1 N T
 store S T NORTH1 (r)
+such S STRUT0 CH
+ten T DRESS1 N
+that DH commA0 T
 the DH commA0
+their DH SQUARE0
+them DH commA0 M
+they DH FACE0
+times T PRICE1 M Z
+to T commA0
+told T GOAT1 L D
+took T FOOT1 K
+used Y GOOSE1 S T
+was W LOT0 Z
+went W DRESS1 N T
+were W lettER0
+what W LOT0 T
 whiskey W KIT1 S K happY0
+wide W PRICE1 D
 wild W PRICE1 L D
 will W KIT1 L
+wines W PRICE1 N Z
 with W KIT1 TH
+words W NURSE1 D Z
 year Y NEAR1 (r)
+you Y GOOSE0
+yours Y CURE1 Z

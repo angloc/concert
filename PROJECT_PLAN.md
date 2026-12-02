@@ -1,20 +1,5 @@
 # Project plan
 
-## I10: Wild Rover
-Benefit: a second song, sung by the baritone in the Irish accent, built by the same song-neutral pipeline.
-Deliver:
-- Extend the ABC score and arrangement in `songs/wild-rover/` from the accepted excerpt to the full song. The audio production definition selects the score, arrangement and performance.
-- Carry forward the pub-band line-up and playing from the [accepted excerpt](docs/knowledge/performance/listening-verdicts.md#wild-rover-verse-and-chorus).
-- The baritone's permissions and the style's mandates.
-- Preflight run before the full render.
-Docs: change README.md
-Publishes: add Wild Rover audio in the agreed release format
-Acceptance:
-- The ordinary production entry point builds Wild Rover audio without song-specific engine code. Confirm the release audio format before publication.
-- Preflight passes, or its warnings are accepted, before the full render.
-- The score check passes, or its warnings are accepted, before the full render.
-Read first: [description model](docs/knowledge/description/model.md), [open questions](docs/knowledge/open-questions.md), [decision 0007](docs/decisions/0007-songs-and-singers-in-folders.md), [performance feasibility](docs/knowledge/performance/feasibility.md)
-
 ## Deferred
 
 ### I20: Video production

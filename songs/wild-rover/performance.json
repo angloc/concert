@@ -1,39 +1,298 @@
 {
-  "rules": {"weights": {"phrase_arch": 1.2, "high_loud": 0.27}},
-  "colour": {"verse": [0.55, 0.22], "chorus": [0.68, 0.25]},
-  "mood_presets": {"verse": {"colour": "verse"}, "chorus": {"colour": "chorus"}},
+  "rules": {
+    "weights": {
+      "phrase_arch": 1.2,
+      "high_loud": 0.27
+    }
+  },
+  "colour": {
+    "verse": [
+      0.55,
+      0.22
+    ],
+    "chorus": [
+      0.68,
+      0.25
+    ]
+  },
+  "mood_presets": {
+    "verse": {
+      "colour": "verse"
+    },
+    "chorus": {
+      "colour": "chorus"
+    }
+  },
   "phrases": [
-    {"start": "1:2", "verse": 1, "mood": "verse"},
     {
-      "start": "5:7/4",
+      "start": "1:5/2",
+      "verse": 1,
+      "mood": "verse",
+      "arc": {
+        "start": 0.52,
+        "peak": 0.75,
+        "end": 0.7,
+        "peak_at": 0.86
+      }
+    },
+    {
+      "start": "5:2",
       "verse": 1,
       "mood": "verse",
       "words": {
-        "5:7/4": {"permissions": {"weak-forms": "mandated", "td-prevocalic": "mandated"}}
+        "5:2": {
+          "permissions": {
+            "weak-forms": "mandated",
+            "td-prevocalic": "mandated"
+          }
+        }
       },
-      "syllables": {"6:0": {"late": 0.015}}
+      "syllables": {
+        "6:0": {
+          "late": 0.015
+        }
+      }
     },
     {
       "start": "9:5/2",
       "verse": 1,
       "mood": "verse",
       "words": {
-        "9:5/2": {"permissions": {"weak-forms": "mandated"}}
+        "9:5/2": {
+          "permissions": {
+            "weak-forms": "mandated"
+          }
+        }
+      },
+      "arc": {
+        "start": 0.55,
+        "peak": 0.72,
+        "end": 0.7,
+        "peak_at": 0.87
       }
     },
-    {"start": "13:2", "verse": 1, "mood": "verse"},
-    {"start": "17:2", "verse": 2, "mood": "chorus"},
-    {"start": "22:1", "verse": 2, "mood": "chorus"},
-    {"start": "24:2", "verse": 2, "mood": "chorus"},
-    {"start": "27:2", "verse": 2, "mood": "chorus"}
+    {
+      "start": "13:2",
+      "verse": 1,
+      "mood": "verse"
+    },
+    {
+      "start": "17:2",
+      "verse": 1,
+      "mood": "chorus",
+      "syllables": {
+        "18:0": {
+          "cut": 0.84
+        },
+        "19:0": {
+          "cut": 0.84
+        }
+      }
+    },
+    {
+      "start": "22:2",
+      "verse": 1,
+      "mood": "chorus"
+    },
+    {
+      "start": "24:2",
+      "verse": 1,
+      "mood": "chorus"
+    },
+    {
+      "start": "27:2",
+      "verse": 1,
+      "mood": "chorus",
+      "syllables": {
+        "28:3/2": {
+          "cut": 1.06
+        }
+      }
+    },
+    {
+      "start": "32:5/2",
+      "verse": 2,
+      "mood": "verse"
+    },
+    {
+      "start": "36:2",
+      "verse": 2,
+      "mood": "verse"
+    },
+    {
+      "start": "40:5/2",
+      "verse": 2,
+      "mood": "verse"
+    },
+    {
+      "start": "44:5/2",
+      "verse": 2,
+      "mood": "verse"
+    },
+    {
+      "start": "48:2",
+      "verse": 2,
+      "mood": "chorus",
+      "syllables": {
+        "49:0": {
+          "cut": 0.84
+        },
+        "50:0": {
+          "cut": 0.84
+        }
+      }
+    },
+    {
+      "start": "53:2",
+      "verse": 2,
+      "mood": "chorus"
+    },
+    {
+      "start": "55:2",
+      "verse": 2,
+      "mood": "chorus"
+    },
+    {
+      "start": "58:2",
+      "verse": 2,
+      "mood": "chorus",
+      "syllables": {
+        "59:3/2": {
+          "cut": 1.06
+        }
+      }
+    },
+    {
+      "start": "63:5/2",
+      "verse": 3,
+      "mood": "verse"
+    },
+    {
+      "start": "67:2",
+      "verse": 3,
+      "mood": "verse"
+    },
+    {
+      "start": "71:5/2",
+      "verse": 3,
+      "mood": "verse"
+    },
+    {
+      "start": "75:2",
+      "verse": 3,
+      "mood": "verse"
+    },
+    {
+      "start": "79:2",
+      "verse": 3,
+      "mood": "chorus",
+      "syllables": {
+        "80:0": {
+          "cut": 0.84
+        },
+        "81:0": {
+          "cut": 0.84
+        }
+      }
+    },
+    {
+      "start": "84:2",
+      "verse": 3,
+      "mood": "chorus"
+    },
+    {
+      "start": "86:2",
+      "verse": 3,
+      "mood": "chorus"
+    },
+    {
+      "start": "89:2",
+      "verse": 3,
+      "mood": "chorus",
+      "syllables": {
+        "90:3/2": {
+          "cut": 1.06
+        }
+      }
+    },
+    {
+      "start": "94:5/2",
+      "verse": 4,
+      "mood": "verse"
+    },
+    {
+      "start": "98:2",
+      "verse": 4,
+      "mood": "verse"
+    },
+    {
+      "start": "102:5/2",
+      "verse": 4,
+      "mood": "verse"
+    },
+    {
+      "start": "106:2",
+      "verse": 4,
+      "mood": "verse"
+    },
+    {
+      "start": "110:2",
+      "verse": 4,
+      "mood": "chorus",
+      "syllables": {
+        "111:0": {
+          "cut": 0.84
+        },
+        "112:0": {
+          "cut": 0.84
+        }
+      }
+    },
+    {
+      "start": "115:2",
+      "verse": 4,
+      "mood": "chorus"
+    },
+    {
+      "start": "117:2",
+      "verse": 4,
+      "mood": "chorus"
+    },
+    {
+      "start": "120:2",
+      "verse": 4,
+      "mood": "chorus",
+      "syllables": {
+        "121:3/2": {
+          "cut": 1.06
+        }
+      }
+    }
   ],
   "instrumental_sections": [
-    {"name": "intro", "before": "1:2", "eighths": 4, "performed_eighths": 4},
-    {"name": "outro", "eighths": 6, "performed_eighths": 6}
+    {
+      "name": "intro",
+      "before": "1:5/2",
+      "eighths": 5,
+      "performed_eighths": 5
+    },
+    {
+      "name": "outro",
+      "eighths": 6,
+      "performed_eighths": 6
+    }
   ],
   "players": {
-    "Fiddle": {"seat": "S", "gain": 0.74},
-    "Guitar": {"strum_spread": 0.018, "lay_back": 0.012},
-    "Bodhran": {"lay_back": 0.01}
+    "Fiddle": {
+      "seat": "S",
+      "gain": 0.74
+    },
+    "Guitar": {
+      "strum_spread": 0.018,
+      "lay_back": 0.012
+    },
+    "Bodhran": {
+      "lay_back": 0.01
+    }
   }
 }
