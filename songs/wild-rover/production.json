@@ -7,7 +7,18 @@
     "singer": "baritone",
     "performance": "performance.json",
     "cues": "cues.json",
-    "mix": {"wet_db": -12},
+    "mix": {
+      "room": true,
+      "wet_db": -12,
+      "band_db": 3,
+      "stage_degrees": {
+        "voice": 0,
+        "strings": -38,
+        "guitar": -22,
+        "bodhran": 18,
+        "whistle": 35
+      }
+    },
     "arrangement": "arrangement.abc",
     "instruments": {
       "Fiddle": "../../instruments/fiddle/model.json",

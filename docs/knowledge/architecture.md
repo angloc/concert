@@ -104,7 +104,7 @@ Hides how instruments play and sound. The band reads the declared parts through 
 
 ### Mix
 
-Hides how the parts become one recording: a linear mix with slow gains and one stone-chapel room (`mix`, `room`; `concert-mix`), and a pure-Python FLAC encoder that requantises gently when the file must fit a size limit (`flac`; `concert-flac`). The mixer takes a voice file, stem directory, duration and optional effect timing. The audio build takes its duration and the declared effect timings from the resolved timeline, then writes `build/mix.wav` and `build/report.json`. The page build encodes the mix as `build/song.flac`. Code: [src/concert/mix/](../../src/concert/mix/).
+Hides how the parts become one recording: a linear stereo mix with slow gains, direct stem placement and an optional stone-chapel room (`mix`, `room`; `concert-mix`), and a pure-Python FLAC encoder that requantises gently when the file must fit a size limit (`flac`; `concert-flac`). The mixer takes a voice file, stem directory, duration, [mix settings](description/model.md#mix-settings) and optional effect timing. The audio build takes its duration and the declared effect timings from the resolved timeline, then writes `build/mix.wav` and `build/report.json`. The page build encodes the mix as `build/song.flac`. Code: [src/concert/mix/](../../src/concert/mix/).
 
 ### Film
 

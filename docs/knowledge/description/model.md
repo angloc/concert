@@ -100,6 +100,14 @@ The bowed-string player uses slurs to group notes under one stroke, up- and down
 
 The audio script names an `arrangement` score and maps its part names to reusable `instruments` file references. Each reference resolves against the production definition. The arrangement starts at the production origin. Its metric positions include the intro, any interludes and the outro. A vocal score can omit written instrumental music while still supplying those spans to the shared clock.
 
-Guitar arpeggios are strums. Upstroke marks reverse string order and staccato damps a chord. The bodhrán reads unpitched events from an ABC percussion voice. An accent strengthens the strike and staccato damps the drumhead. The audio script's optional `mix.wet_db` trims the room sends.
+Guitar arpeggios are strums. Upstroke marks reverse string order and staccato damps a chord. The bodhrán reads unpitched events from an ABC percussion voice. An accent strengthens the strike and staccato damps the drumhead.
 
 The `players` object in the performance file is keyed by written part name. Write pitches, chords, note values, dynamics, ties, rolls and harp harmonics in the score. Player settings specify features such as a harp's lay-back and the spread of arpeggios. Sustained parts can declare phrase starts, player counts and gain. A note override identifies the written bar, zero-based quarter-note offset and MIDI pitch, such as `3:5/2:63`. Timing overrides give an offset in eighth notes and a fine correction in seconds. Each note with overrides counts once in the band report. Footfalls are timed effects in the performance and use an absolute eighth-note position, an offset in seconds and a weight.
+
+## Mix settings
+
+In the audio script, `mix.stage_degrees` maps rendered stem names to angles as heard by the listener. Use `voice`, `harp`, `strings`, `whistle`, `other`, `guitar` or `bodhran`. Angles run from −90° on the left to 90° on the right, with 0° straight ahead. The `strings` stem seats the whole section, including the fiddle in Wild Rover.
+
+The mixer uses equal-power panning for the centre component of each configured stem and narrows the stereo spread towards the edges. Omitted stems use their existing placement. Stage angles affect direct sound. The chapel reflections use the room's own source positions.
+
+`mix.band_db` sets the band gain before vocal ducking and final loudness mastering. The default is 0 dB. The mixer's `--band` option overrides the production setting. `mix.room` defaults to `true`. Set it to `false` for dry playback, including at cues that would change the room. With the room enabled, `mix.wet_db` trims the room sends and `--wet` overrides that trim.

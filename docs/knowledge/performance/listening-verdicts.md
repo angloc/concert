@@ -99,4 +99,10 @@ The owner accepted the 173.66-second mix of all four verses and choruses at 130 
 
 The strict score check passes with 60 out-of-chord advisories, with ten fiddle and five whistle notes per stanza. Vocal preflight flags 34 syllables. There are 28 vowel-target, ten consonant-duration and two vowel-duration findings, with overlap. The two duration findings are the vowels of “it’s” in the second and fourth choruses, at 25 and 43 ms respectively. These findings were present in the previous full audition.
 
-Build the accepted full mix with `make audio PRODUCTION=songs/wild-rover/production.json`. The accepted `build/mix.wav` SHA-256 is `3040024ea4c2942ef9cfc6c05c815db26101d6c375ed06948cca30f09d520d00`.
+Build this mix from revision [6303e5d](https://github.com/angloc/concert/commit/6303e5d17286c0af732cdffb9c8b51cdf3639f3f) with `make audio PRODUCTION=songs/wild-rover/production.json`. The accepted `build/mix.wav` SHA-256 is `3040024ea4c2942ef9cfc6c05c815db26101d6c375ed06948cca30f09d520d00`.
+
+### Wild Rover stereo stage
+
+The owner accepted the first verse and chorus with the chapel room enabled and the band gain raised by 3 dB. The audition compared room on and off at both band gains, with a fixed semicircle and matched playback loudness. The accepted 44.27-second WAV has SHA-256 `bf23498a8a5ddb20008fe72197adc8631e7cc50de332fb33d6dfbc58b5034339`.
+
+The [production](../../../songs/wild-rover/production.json) uses the audition settings throughout the full song. The 173.66-second render measured −16.0 LUFS with a true peak of −4.56 dBTP and no clipped samples. Its `build/mix.wav` SHA-256 is `9688e5cec86cd2d60c2aa2edaf2dc2facd3bcc52471e17adb478b0244a955fb2`.
