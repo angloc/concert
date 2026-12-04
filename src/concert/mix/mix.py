@@ -289,6 +289,22 @@ def _stem(build: Path, name: str) -> str:
     return str(build / f"stem_{name}.wav")
 
 
+def _stage_gains(angles: dict[str, float] | None) -> dict[str, tuple[float, float]]:
+    if angles is None:
+        return {}
+    if not isinstance(angles, dict):
+        raise TypeError("mix.stage_degrees must map stem names to angles")
+    gains = {}
+    for name, angle in angles.items():
+        if name not in STAGE:
+            raise ValueError(f"Unknown mix.stage_degrees stem: {name}")
+        if type(angle) not in (int, float) or not -90 <= angle <= 90:
+            raise ValueError(f"mix.stage_degrees.{name} must be between -90 and 90")
+        pan = math.sin(math.radians(angle))
+        gains[name] = math.sqrt(1 - pan), math.sqrt(1 + pan)
+    return gains
+
+
 # ------------------------------------------------------------------ pass A: listen
 def _listen(a):
     s, n, vp, gains, build = a
@@ -399,9 +415,9 @@ def plan(vp, pool, rep, build: Path, frames: int, stage: dict) -> tuple:
     return gv, gd, gb
 
 
-# ------------------------------------------------------------------ pass B: place everything in the chapel
+# ------------------------------------------------------------------ pass B: place the direct sound and add the room
 def _seg(a):
-    s, n, vp, gv, gd, gb, stage, build, ghost_on = a
+    s, n, vp, gv, gd, gb, stage, build, ghost_on, seats, room_enabled = a
     L = [0.0] * (n + TAIL)
     R = [0.0] * (n + TAIL)
     lateL = [0.0] * n
@@ -445,8 +461,10 @@ def _seg(a):
             mix_into(L, g1, 0, 0.7071)
             mix_into(R, g2, 0, 0.7071)
             v = [q * (1 - GHOST["dry"] * e) for q, e in zip(v, ge)]
-        mix_into(L, v, 0, 0.7071)
-        mix_into(R, v, 0, 0.7071)
+        gl, gr = seats.get("voice", (1.0, 1.0))
+        mix_into(L, v, 0, 0.7071 * gl)
+        mix_into(R, v, 0, 0.7071 * gr)
+    if vp and room_enabled:
         el, er = room.early(v + [0.0] * 4800, pos, order=2, pre=0.014)
         mix_into(L, el, 0, es * 0.7071)
         mix_into(R, er, 0, es * 0.7071)
@@ -474,8 +492,18 @@ def _seg(a):
             l = apply_gain(l, gb[1:], gb[0])
             r = apply_gain(r, gb[1:], gb[0])
         dry = 0.30 if k == "other" else 1.0
-        mix_into(L, l, 0, dry)
-        mix_into(R, r, 0, dry)
+        if k in seats:
+            gl, gr = seats[k]
+            # Move the midpoint and narrow the stereo spread towards the edge.
+            side = min(gl, gr)
+            left = [0.5 * (gl * (p + q) + side * (p - q)) for p, q in zip(l, r)]
+            right = [0.5 * (gr * (p + q) - side * (p - q)) for p, q in zip(l, r)]
+        else:
+            left, right = l, r
+        mix_into(L, left, 0, dry)
+        mix_into(R, right, 0, dry)
+        if not room_enabled:
+            continue
         el, er = room.early(
             [0.5 * (p + q) for p, q in zip(l, r)] + [0.0] * 4800,
             pos,
@@ -485,7 +513,7 @@ def _seg(a):
         mix_into(R, er, 0, es)
         mix_into(lateL, l, 0, ls)
         mix_into(lateR, r, 0, ls)
-    if any_:
+    if room_enabled and any_:
         fl, fr = room.fdn(
             lateL,
             lateR,
@@ -511,8 +539,15 @@ def run(
     fade: tuple[float, float] | None = None,
     target: float = TARGET,
     stage: dict | None = None,
+    stage_degrees: dict[str, float] | None = None,
+    room_enabled: bool = True,
 ) -> dict:
     """Mix the supplied voice and stems and return the mix report."""
+    seats = _stage_gains(stage_degrees)
+    if not isinstance(room_enabled, bool):
+        raise TypeError("mix.room must be true or false")
+    if not room_enabled:
+        ghost_on = None
     frames = int(duration * SR)
     stage = {
         name: settings
@@ -559,7 +594,21 @@ def run(
                     ],
                 )
             )
-            jobs.append((s, n, vp, q(gv), q(gd), q(gb), stage, build, ghost_on))
+            jobs.append(
+                (
+                    s,
+                    n,
+                    vp,
+                    q(gv),
+                    q(gd),
+                    q(gb),
+                    stage,
+                    build,
+                    ghost_on,
+                    seats,
+                    room_enabled,
+                )
+            )
         for s, l, r in pool.imap_unordered(_seg, jobs):
             for dst, x in ((L, l), (R, r)):
                 n = min(len(x), frames - s)
@@ -713,7 +762,7 @@ def main() -> None:
             i = av.index(o)
             trim[o] = float(av[i + 1])
             del av[i : i + 2]
-    kb = 10 ** (trim.get("--band", 0) / 20)
+    kb = 10 ** (trim.get("--band", settings.get("band_db", 0)) / 20)
     kw = 10 ** (trim.get("--wet", settings.get("wet_db", 0)) / 20)
     stage = {
         k: (g if k == "voice" else g * kb, e * kw, l * kw, p)
@@ -733,6 +782,8 @@ def main() -> None:
         fade=(round(cues[fade[0]], 4), round(cues[fade[1]], 4)) if fade else None,
         target=trim.get("--lufs", TARGET),
         stage=stage,
+        stage_degrees=settings.get("stage_degrees"),
+        room_enabled=settings.get("room", True),
     )
     print(json.dumps(rep))
     (build / ("report_band.json" if bo else "report.json")).write_text(
