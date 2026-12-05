@@ -11,6 +11,7 @@ VERSION_TAG ?= v0.0.0
 VERSION     := $(VERSION_TAG:v%=%)
 PRODUCTION  ?= songs/danny-boy/production.json
 STRICT_PREFLIGHT ?= 0
+PROSODY_PAGE ?= build/prosody-editor.html
 DIST        := dist
 BUILD       := build
 UV          := uv run --locked
@@ -22,7 +23,7 @@ STAGE        = $(UV) $(if $(COVER_PACKAGE),sh -c 'exec coverage run "$$(command 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := verify
-.PHONY: install check verify audio package test test-fast fmt docs-check export
+.PHONY: install check verify audio package test test-fast fmt docs-check export prosody
 
 # install sets up the programs that the other targets call. It changes the
 # machine, so it refuses to run outside a CI runner, a container or a
@@ -64,6 +65,7 @@ test-fast: check
 verify: check
 	$(MAKE) test
 	$(UV) baselinecheck $(DIST)/bide_$(VERSION).html
+	$(UV) baselinecheck $(DIST)/prosody-editor_$(VERSION).html
 	$(UV) coverage combine --quiet
 	$(UV) coverage report
 	$(MAKE) docs-check
@@ -87,6 +89,7 @@ package:
 	$(STAGE) concert-timeline
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
+	$(MAKE) prosody PROSODY_PAGE="$(DIST)/prosody-editor_$(VERSION).html"
 	@if [ -n "$$(ls -A $(DIST))" ]; then (cd $(DIST) && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS); fi
 
 # test packages, then runs every test under coverage with the timeout of the
@@ -106,3 +109,7 @@ fmt:
 
 docs-check:
 	$(UV) doccheck . $(DIST) --version $(VERSION)
+
+# Build the standalone editor without rendering the songs.
+prosody:
+	$(UV) $(if $(COVER_PACKAGE),coverage run,) -m concert.prosody --version "$(VERSION)" --out "$(PROSODY_PAGE)"
