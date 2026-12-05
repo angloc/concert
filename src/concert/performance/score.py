@@ -71,8 +71,9 @@ def build(
     bpm: float | None = None,
     production: Production | None = None,
     rule_scales: dict[str, float] | None = None,
+    include_notation: bool = False,
 ) -> dict:
-    """Resolve the production's score, lyrics and interpretation against one clock."""
+    """Resolve vocal timing and optionally include written positions for authoring."""
     production = production or Production.load()
     written = production.score
     part = next(
@@ -127,6 +128,12 @@ def build(
 
     def written_at(p: Position) -> float:
         return float(written_positions[p.bar, p.suffix] + p.beat * 2)
+
+    metres = sorted(
+        (written_at(mark.position), mark.staff, mark.value)
+        for mark in part.marks
+        if include_notation and mark.kind == "metre"
+    )
 
     rules = (
         RuleSet(perf, part, written.chord_line, written_at, rule_scales or {})
@@ -224,6 +231,36 @@ def build(
                 },
             }
         )
+        if include_notation:
+            note = entries[0][0]
+            first_note = note.position
+            vocal_metres = [
+                (at, value) for at, staff, value in metres if staff in (0, note.staff)
+            ]
+            first_bar = float(written_positions[first_note.bar, first_note.suffix])
+            end = origin + elapsed
+            lines[-1]["notation"] = {
+                "beats": (end - first_bar) / 2,
+                "bars": [
+                    [
+                        f"{number}{suffix}",
+                        (float(at) - first_bar) / 2,
+                        next(
+                            (
+                                value
+                                for tick, value in reversed(vocal_metres)
+                                if tick <= at
+                            ),
+                            "",
+                        ),
+                    ]
+                    for (number, suffix), at in written_positions.items()
+                    if first_bar <= at < end
+                ],
+                "starts": [
+                    (written_at(note.position) - first_bar) / 2 for note, _ in entries
+                ],
+            }
         if i + 1 < len(phrases) and phrases[i + 1]["start"] not in instrumental:
             next_start = written_at(syllables[indices[i + 1]][0].position)
             rest = next_start - origin - elapsed

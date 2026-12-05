@@ -1,4 +1,4 @@
-"""build.py - put the whole film into one file: dist/bide.html (picture + song, nothing fetched). Standard library only.
+"""build.py - put the whole film into one file: dist/bide.html (picture + song, nothing fetched).
 
 concert-page            full build (build/song.flac inside; a silent WAV of the right length if it is not there yet)
 concert-page --light    no song inside (the player runs on a silent clock)
@@ -7,15 +7,15 @@ concert-page --song X   use another file;  --out Y  write elsewhere;  --version 
 
 import argparse
 import base64
-import html as markup
 import json
 import os
-import re
 import struct
 import sys
 import zlib
+from pathlib import Path
 
 from concert import ROOT
+from concert.page.offline import OfflinePage
 
 P = lambda *a: os.path.join(ROOT, *a)
 
@@ -24,12 +24,6 @@ def read(path):
     """Text of the UTF-8 file at `path`."""
     with open(path, encoding="utf-8") as f:
         return f.read()
-
-
-def safe(js):
-    """Nothing inside a script may close it or open a comment state."""
-    js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.IGNORECASE)
-    return js.replace("<!--", "<\\!--")
 
 
 def silent_wav(seconds, rate=8000):
@@ -62,39 +56,16 @@ def main(argv: list[str] | None = None) -> None:
     )
     a = ap.parse_args(argv)
 
-    files = [
-        "build/timeline.js",
-        "film/anim.js",
-        "film/stub.js",
-        "film/engine.js",
-        "film/cast.js",
-        "film/world.js",
-        "film/hand.js",
-    ]
-    files += [f"film/scenes/s{i:02d}.js" for i in range(19)]
-    files += ["film/main.js", "film/shell.js"]
-    tags, rows, missing = [], [], []
-    for rel in files:
-        path = P(*rel.split("/"))
-        if not os.path.exists(path):
-            missing.append(rel)
-            continue
-        src = safe(read(path))
-        rows.append((rel, len(src.encode())))
-        # one tag per file: a mistake in one scene cannot take the others down
-        tags.append(f"<script>/* {rel} */\n{src}\n</script>")
+    overrides = {}
     if not os.path.exists(P("build", "timeline.js")) and os.path.exists(
         P("build", "timeline.json")
     ):
-        tags.insert(
-            0,
-            "<script>window.BIDE=window.BIDE||{};BIDE.timeline="
-            + safe(read(P("build", "timeline.json")))
-            + ";</script>",
+        overrides["build/timeline.js"] = (
+            "window.BIDE=window.BIDE||{};BIDE.timeline="
+            + read(P("build", "timeline.json"))
+            + ";"
         )
-        missing.remove("build/timeline.js")
-    for m in missing:
-        print("warning: missing, skipped:", m, file=sys.stderr)
+    page = OfflinePage(overrides)
 
     song, song_note = b"", "left out (--light)"
     if not a.light:
@@ -108,18 +79,15 @@ def main(argv: list[str] | None = None) -> None:
             song_note = f"PLACEHOLDER: {total:.2f} s of silence ({os.path.relpath(a.song, ROOT)} not found)"
             print("warning: no song yet, using a silent placeholder", file=sys.stderr)
 
-    html = read(P("film", "index.src.html"))
-    html = html.replace("<!--SONG-->", base64.b64encode(song).decode())
-    html = html.replace("<!--FILM-->", "\n".join(tags))
-    html = html.replace("<!--VERSION-->", markup.escape(a.version))
-    for bad in re.findall(r"""(?:src|href)\s*=\s*["'](https?:)?//[^"']+""", html):
-        print("warning: external reference in page:", bad, file=sys.stderr)
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    data = html.encode()
-    tmp = a.out + ".part"
-    with open(tmp, "wb") as f:
-        f.write(data)
-    os.replace(tmp, a.out)
+    data = page.write(
+        "film/index.src.html",
+        Path(a.out),
+        song=base64.b64encode(song).decode(),
+        version=a.version,
+    )
+    rows, tags, missing = page.scripts, page.tags, page.missing
+    for m in missing:
+        print("warning: missing, skipped:", m, file=sys.stderr)
 
     code = sum(n for _, n in rows)
     lines = [

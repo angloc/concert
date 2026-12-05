@@ -4,7 +4,7 @@
 
 Download `bide_<version>.html` from the [releases page](https://github.com/angloc/concert/releases), open it in a current browser, press the ball of red wool, sound on.
 
-The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download.
+The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html` for editing syllable timing and dynamics offline.
 
 ![Her hand and his, parting](docs/s2.jpg)
 
@@ -53,18 +53,21 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make check` | checks formatting, lint and dependency advisories |
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check of the page, coverage and the documentation check |
+| `make prosody` | builds `build/prosody-editor.html`, an offline editor for syllable timing and dynamics |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
-| `make package` | builds `dist/bide_<version>.html` and `dist/wild-rover_<version>.flac` with `SHA256SUMS` |
+| `make package` | builds `dist/bide_<version>.html` `dist/wild-rover_<version>.flac` and `dist/prosody-editor_<version>.html` with `SHA256SUMS` |
 | `make test` | packages, then runs the tests |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
 | `make fmt` | formats the Python code |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
 
-The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance, cues and instrumental parts. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page and the standalone Wild Rover recording.
+The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance, cues and instrumental parts. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page, the standalone Wild Rover recording and the prosody editor.
 
 [Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`. Its written dynamics drive the voice through the same performance rules as Danny Boy.
 
 Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems.
+
+Download `prosody-editor_<version>.html` from the release or run `make prosody` to build `build/prosody-editor.html`. The same offline editor opens Wild Rover, Danny Boy, and JSON documents that include their score. The ruler fits its container and shows bar lines, time signatures and short beat ticks. Drag a syllable along the ruler to set its start. Hold Shift to bypass snapping to bar lines and beats. Drag the top of a rod to set the syllable’s dynamics. The arrow keys adjust the focused control. Ctrl+Z and Ctrl+Y undo and redo edits. Reset line restores the selected line’s initial timing and dynamics. Open, paste, download or copy the prosody as JSON. Downloads include the score, and earlier documents for bundled songs still open. Singing auditions from editor changes are planned.
 
 The Wild Rover mix places the performers on a semicircle with the singer straight ahead. The chapel room is enabled and the band gain is raised by 3 dB. See [mix settings](docs/knowledge/description/model.md#mix-settings).
 

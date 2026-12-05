@@ -10,6 +10,7 @@ description: The files a release delivers and the platforms they target, with ho
 
 * `bide_<version>.html` - the film and the song in one self-contained page; open it in a browser, press the ball of red wool, sound on
 * `wild-rover_<version>.flac` - the whole four-verse performance as lossless stereo audio for a FLAC-capable player
+* `prosody-editor_<version>.html` - one offline editor for syllable timing and dynamics, with portable JSON documents
 
 Tested by: the `verify` CI job checks the release file list, decodes Wild Rover and compares its samples with the source mix, and tests the page as described below.
 
@@ -17,4 +18,4 @@ Tested by: the `verify` CI job checks the release file list, decodes Wild Rover 
 
 Current Chrome, Edge, Firefox and Safari, desktop and mobile, using only features at Baseline 2025 ([decision 0013](../decisions/0013-browser-target.md)).
 
-Tested by: the `verify` CI job, which runs the end-to-end tests in `tests/e2e/` against the built page in Chromium, Firefox and WebKit through Playwright, and the Baseline 2025 check of the page; real Safari on macOS and iOS by hand.
+Tested by: the `verify` CI job, which runs the end-to-end tests in `tests/e2e/` against the built page in Chromium, Firefox and WebKit through Playwright, the editor workflow in Chromium, and the Baseline 2025 check of both HTML assets; real Safari on macOS and iOS by hand.

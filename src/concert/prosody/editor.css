@@ -1,0 +1,228 @@
+:root {
+  color-scheme: light dark;
+  font:
+    100%/1.45 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  padding: 1.3rem clamp(0.5rem, 1.5vw, 1.5rem) 3rem;
+}
+
+h1,
+h2,
+h3 {
+  margin-block: 0.4rem 0.8rem;
+}
+fieldset {
+  min-inline-size: 0;
+  border: 1px solid #8888;
+  border-radius: 0.55rem;
+  margin: 1rem 0;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+fieldset label {
+  display: inline-block;
+  max-inline-size: calc(100% - 0.65rem);
+  margin: 0.3rem 0.65rem 0.3rem 0;
+}
+input[type="file"] {
+  max-inline-size: 100%;
+}
+
+fieldset button {
+  margin: 0.15rem 0.2rem 0.15rem 0;
+}
+details {
+  margin-top: 0.35rem;
+}
+textarea,
+select {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+}
+[data-history] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.8rem 0 1.1rem;
+}
+figure {
+  margin: 0;
+}
+figcaption p {
+  margin-block: 0.35rem 0.8rem;
+}
+
+[data-lanes] {
+  --label-extra: 0px;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  border: 1px solid #8888;
+  border-radius: 0.55rem;
+}
+
+[data-lanes][data-compact] {
+  --label-extra: 26px;
+}
+
+[data-dynamics] {
+  height: calc(252px + var(--label-extra));
+  position: relative;
+  border-right: 1px solid #8888;
+}
+
+[data-dynamics] span {
+  position: absolute;
+  right: 0.55rem;
+  bottom: calc(54px + var(--reach) + var(--label-extra));
+  transform: translateY(50%);
+  color: #647386;
+  font-size: 0.8rem;
+}
+
+[data-paper] {
+  min-width: 0;
+  overflow: clip;
+  height: calc(252px + var(--label-extra));
+  position: relative;
+  box-sizing: border-box;
+  background: #f6f8fb;
+}
+
+[data-track] {
+  position: absolute;
+  inset: 0 clamp(12px, 4%, 36px);
+}
+
+[data-track]::before {
+  position: absolute;
+  inset: auto 0 calc(37px + var(--label-extra));
+  border-top: 1px solid #66748a;
+  content: "";
+}
+
+[data-beat-tick] {
+  position: absolute;
+  bottom: calc(37px + var(--label-extra));
+  left: var(--position);
+  height: 9px;
+  border-left: 1px solid #8797aa;
+  pointer-events: none;
+}
+
+[data-bar] {
+  position: absolute;
+  top: 21px;
+  bottom: calc(37px + var(--label-extra));
+  left: var(--position);
+  border-left: 1px solid #8797aa80;
+  padding-left: 0.3rem;
+  color: #526178;
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+[data-bar] small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+[data-syllable] {
+  position: absolute;
+  bottom: 21px;
+  left: var(--position);
+  transform: translateX(-50%) scaleX(var(--fit, 1));
+}
+
+[data-syllable]::before {
+  position: absolute;
+  height: calc(17px + var(--reach));
+  bottom: calc(16px + var(--label-extra));
+  left: 50%;
+  border-left: 2px solid #327782;
+  content: "";
+  pointer-events: none;
+}
+
+button[data-timing],
+button[data-level] {
+  touch-action: none;
+  user-select: none;
+}
+
+button[data-timing] {
+  position: relative;
+  display: block;
+  height: 32px;
+  padding: 0 0.35rem;
+  border: 1px solid #62818b;
+  border-radius: 1rem;
+  color: #173c46;
+  background: #e3f1f1;
+  font-size: 0.87rem;
+  white-space: nowrap;
+  cursor: ew-resize;
+}
+
+[data-compact] button[data-timing] {
+  height: 58px;
+  width: 22px;
+  padding: 0.2rem 0;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+  font-size: 0.75rem;
+}
+
+button[data-level] {
+  position: absolute;
+  bottom: calc(33px + var(--reach) + var(--label-extra));
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, 50%);
+  border: 3px solid #f6f8fb;
+  border-radius: 50%;
+  background: #267484;
+  cursor: ns-resize;
+}
+
+button[data-timing]:focus-visible,
+button[data-level]:focus-visible {
+  outline: 2px solid #9e5600;
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-paper] {
+    background: #17212a;
+  }
+  [data-bar],
+  [data-dynamics] span {
+    color: #aab8c9;
+  }
+  button[data-level] {
+    border-color: #17212a;
+    background: #6ebdcb;
+  }
+}
