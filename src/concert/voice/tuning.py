@@ -8,9 +8,19 @@ solver tells us how much a given jaw opening moves F1 for each vowel, so the amo
     dj(sh, vowel, f0, K, factor)  extra jaw opening (0..MAXJ) that puts the sounded F1 at factor * f0 when it would otherwise be lower
 """
 
+from concert.voice import gest
 from concert.voice import tract as TR
 
 MAP = {
+    "A": "A",
+    "AX": "AX",
+    "E_MONO": "EY",
+    "LOT_ROUNDED": "LOT_ROUNDED",
+    "GOOSE_CENTRAL": "GOOSE_CENTRAL",
+    "GOAT_CENTRAL": "AX",
+    "NEAR_GLIDE": "IH",
+    "SQUARE_GLIDE": "EH",
+    "CURE_GLIDE": "UH",
     "AY": "A",
     "OW": "O",
     "OH": "O",
@@ -32,6 +42,15 @@ MAXJ = 0.50
 _T = {}  # id of a shape table -> (the table, its tuning table)
 
 
+def posture(shapes: dict, target: str) -> dict | None:
+    """Return the fitted or blended reference posture for a tuning target."""
+    if components := gest.BLENDED_VOWELS.get(target):
+        if all(component in shapes for component in components):
+            return gest.vowel_targets(shapes, {"ph": target}, None, None)[0]
+        return None
+    return dict(shapes[target]["art"]) if target in shapes else None
+
+
 def _f1(art, contour):
     A, dx = TR.areas(art, contour=contour)
     f = TR.formants(A, dx, n=2)
@@ -44,9 +63,9 @@ def table(sh: dict, contour: tuple = ()) -> dict[str, tuple[float, float, float]
     if key not in _T:
         T = {}
         for v in set(MAP.values()):
-            if v not in sh:
+            art = posture(sh, v)
+            if art is None:
                 continue
-            art = dict(sh[v]["art"])
             f0 = _f1(art, contour)
             J = art["J"]
             if f0 is None:

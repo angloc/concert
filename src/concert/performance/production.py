@@ -13,6 +13,7 @@ from concert.performance.resources import resolve, resource_roots
 from concert.score.check import Diagnostic, PitchRange, check_score
 from concert.score.interchange import read_score
 from concert.score.model import Score
+from concert.voice.persona import transpose
 
 DEFAULT = Path(ROOT, "songs", "danny-boy", "production.json")
 
@@ -208,35 +209,65 @@ class Production:
         """Read the selected accent."""
         return lexicon.load_accent(str(self.path("accent")))
 
-    def check_scores(self) -> tuple[Diagnostic, ...]:
-        """Check the score and arrangement against the sounding ranges of their cast."""
+    def _check_voice(self) -> tuple[Diagnostic, ...]:
+        """Check a singer’s written score and range."""
         if not any(part.name == self.audio["voice_part"] for part in self.score.parts):
             raise ValueError(f"Unknown vocal part {self.audio['voice_part']!r}")
         limits = singer.describe(self.audio["singer"]).pitch_range
         voice_range = PitchRange(
-            limits.low, limits.high, self.audio.get("transpose", 0)
+            limits.low,
+            limits.high,
+            transpose({"transpose": self.audio.get("transpose", 0)}),
         )
-        findings = check_score(
+        return check_score(
             self.score,
             self.lexicon,
             self.accent,
             ranges={self.audio["voice_part"]: voice_range},
+            part_names={self.audio["voice_part"]},
         )
+
+    def check_scores(self, *, whole_cast: bool = False) -> tuple[Diagnostic, ...]:
+        """Check the selected written parts and, optionally, every backing voice."""
+        findings = self._check_voice()
+        if whole_cast:
+            for name, member in self.cast.items():
+                if name != self.lead and "voice" in member:
+                    try:
+                        findings += self.for_voice(name)._check_voice()
+                    except ValueError as error:
+                        raise ValueError(f"{name}: {error}") from error
+        findings = tuple(dict.fromkeys(findings))
         instruments = self.audio.get("instruments", {})
         if self.arrangement is None:
             if self.cast and instruments:
                 raise ValueError("Instrumental performers need an arrangement score")
             return findings
-        instrument_ranges = {}
         written = {part.name for part in self.arrangement.parts}
         if self.cast and (unknown := instruments.keys() - written):
             raise ValueError(
                 f"Unknown instrumental parts: {', '.join(sorted(unknown))}"
             )
-        for part in instruments:
-            instrument = self.instrument(part)
+        players = (
+            [
+                (member["part"], json.loads(Path(member["instrument"]).read_text()))
+                for member in self.cast.values()
+                if "instrument" in member
+            ]
+            if whole_cast and self.cast
+            else [(part, self.instrument(part)) for part in instruments]
+        )
+        ranges = {}
+        shift = transpose({"transpose": self.audio.get("transpose", 0)})
+        for part, instrument in players:
             if bounds := instrument.get("pitch_range_midi"):
-                instrument_ranges[part] = PitchRange(
-                    *bounds, transpose=instrument.get("tuning_cents", 0) / 100
+                limits = PitchRange(
+                    *bounds, transpose=shift + instrument.get("tuning_cents", 0) / 100
                 )
-        return findings + check_score(self.arrangement, ranges=instrument_ranges)
+                if part in ranges and ranges[part] != limits:
+                    findings += check_score(self.arrangement, ranges={part: limits})
+                else:
+                    ranges[part] = limits
+        return tuple(
+            dict.fromkeys(findings + check_score(self.arrangement, ranges=ranges))
+        )

@@ -1,0 +1,18 @@
+{
+  "score": "score.abc",
+  "lexicon": "lexicon.txt",
+  "performance": "performance.json",
+  "cues": "cues.json",
+  "sections": {
+    "verse": [
+      {
+        "mood": "verse"
+      }
+    ],
+    "refrain": [
+      {
+        "mood": "chorus"
+      }
+    ]
+  }
+}

@@ -67,7 +67,23 @@ flowchart LR
 
 Caption: one performance supplies the tempo map and word timing used to resolve the production timeline.
 
+### The production build
+
+`concert check` resolves resources, checks each written part and prepares the shared musical clock without fitting voices or writing audio. `concert render` stores the master, timeline, dry tracks and a `production-build.json` manifest in the chosen build directory. The manifest records the resolved production roots, stem paths and render inputs. `concert remix` checks the current production and stem contents against the manifest, and reapplies the mix without synthesis. `concert export` encodes the build's current master as lossless FLAC.
+
+### New song and accent
+
+A local resource root can supply `accents/scouse.json` and `songs/leaving-of-liverpool/song.json`. Give the song a written vocal score, a lexical-set lexicon for its lyrics, phrase interpretation, and a cue file that can start empty. The production casts a voice, names the accent and assigns the melody. Add instrumental and harmony parts and section names when the arrangement needs them. A synthesiser or score author can produce those files independently of Concert. A custom instrument model goes in `instruments/<name>/model.json` and can use an existing rendering family. A family with different synthesis behaviour also needs a renderer.
+
+The bundled [Leaving of Liverpool production](../../../songs/leaving-of-liverpool/production.json) uses a four-verse adaptation of the Maitland-derived folk-revival tune at 104 bpm, with acoustic guitar and a tenor singing in the Scouse accent. The Library of Congress traces the folk-revival versions to Richard Maitland's version. [Library of Congress](https://blogs.loc.gov/folklife/2024/11/sung-by-women-too-patrick-tayluer-and-the-leaving-of-liverpool-part-2/)
+
+`accents/scouse.json` and `accents/irish.json` provide reusable Liverpool and supraregional southern Irish English pronunciations. They cover 24 stressed lexical sets, four weak sets and the 24 core English consonants. An accent can merge categories, and the score still determines the length of each sung note. Liverpool examples include FOOT–STRUT and NURSE–SQUARE mergers, the regional BOOK group, lexical linking R and a word-final postvocalic dorsal fricative. Both profiles also accept the optional BOOK, PRIDE and SOFT categories in the same lexicon. The Irish profile is rhotic and uses dental stops for the TH and DH inputs. These are synthesis baselines for named varieties. Some contextual variants and the quality of sustained vowels need listening calibration. Existing productions point to `irish-performance.json` to keep their previously tuned interpretation. [Liverpool English](https://eprints.lancs.ac.uk/id/eprint/4011/) · [Irish English phonology](https://api.pageplace.de/preview/DT0400.9783110197181_A19971649/preview-9783110197181_A19971649.pdf#page=108)
+
+The external-production test exercises an independently supplied harp model and a FOOT–STRUT vowel choice. The phoneme tests exercise all vowel and consonant categories separately from any song.
+
 ## Performance
+
+A performance can set `glide_advance_ms` by realised diphthong phone. Liverpool uses `{"AY": 50}`. The glide starts at its usual time and finishes up to 50 ms earlier, limited to a quarter of the vowel's duration. The same gesture is used for preflight and synthesis. The performance also uses two syllable `late` offsets, in seconds, to give the ends of “landing” and “Frederick” more time within their phrases.
 
 A performance is rule weights, mood presets and explicit overrides ([decision 0019](../../decisions/0019-performance-rules.md)). The rules start from a subset of the KTH performance rules. An override is a performing-edition mark in the score where notation has one (tenuto, fermata, caesura, hairpin, *senza vibrato*), and an entry in the performance file otherwise. Each mood label is a preset of rule weights and voice colour. Instrumental parts are played by a player model per instrument family.
 

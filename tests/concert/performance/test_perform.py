@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from copy import deepcopy
 from itertools import pairwise
 from pathlib import Path
 from shutil import copytree
@@ -86,6 +87,34 @@ def test_peace_has_a_short_catch_breath_before_until():
     )
 
 
+def test_liverpool_uses_local_timing_and_earlier_price_glides():
+    from concert.performance import perform, render, score
+    from concert.performance.production import Production
+
+    production = Production.load(
+        Path(ROOT, "songs/leaving-of-liverpool/production.json")
+    )
+    assert render.validate(production) == ()
+    written = score.build(production=production)
+    assert written["bpm"] == 104
+    baseline = deepcopy(written)
+    for line in baseline["lines"]:
+        for syllable in line["syl"]:
+            syllable["interpretation"].pop("late", None)
+
+    adjusted, original = perform.linger(written), perform.linger(baseline)
+    changed = {
+        (new["i"], a["word"])
+        for new, old in zip(adjusted["lines"], original["lines"], strict=True)
+        for a, b in zip(new["syl"], old["syl"], strict=True)
+        if a["d"] != b["d"]
+    }
+    assert changed == {(0, "ing"), (0, "Stage"), (24, "rick"), (24, "Street")}
+    nuclei = [g for g in perform.segments(adjusted) if g["role"] == "nuc"]
+    assert {g["ph"] for g in nuclei if "glide_advance_ms" in g} == {"AY"}
+    assert all(g["glide_advance_ms"] == 50 for g in nuclei if g["ph"] == "AY")
+
+
 def test_shared_timeline_tracks_tempo_and_performed_word_occurrences():
     from concert.band import arrange
     from concert.performance import perform, score
@@ -140,7 +169,7 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shape
         'V:V name="Voice"\nK:C\n[V:V]\nC D |\nw: go go\n'
     )
     (tmp_path / "lexicon.txt").write_text("go G GOAT1\n")
-    accent = json.loads(Path(ROOT, "accents/irish.json").read_text())
+    accent = json.loads(Path(ROOT, "accents/irish-performance.json").read_text())
     accent["vowels"]["GOAT"] = ["OW"]
     (tmp_path / "accent.json").write_text(json.dumps(accent))
     (tmp_path / "interpretation.json").write_text(

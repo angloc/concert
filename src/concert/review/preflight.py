@@ -99,9 +99,10 @@ def main(argv: list[str] | None = None) -> None:
     contour = SG.describe(SC["singer"]).tract_contour
     FM = {}
     for v in set(TU.MAP.values()):
-        if v not in SH:
+        art = TU.posture(SH, v)
+        if art is None:
             continue
-        A, dx = TR.areas(dict(SH[v]["art"]), contour=contour)
+        A, dx = TR.areas(art, contour=contour)
         f = TR.formants(A, dx, n=3)
         if f and len(f) >= 2:
             FM[v] = (f[0][0], f[1][0])

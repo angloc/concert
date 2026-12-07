@@ -10,24 +10,12 @@ Standard library only."""
 import itertools
 import json
 
-VOWEL_PHONES = {
-    "AA",
-    "AE",
-    "AH",
-    "AO",
-    "AW",
-    "AY",
-    "EH",
-    "ER",
-    "EY",
-    "IH",
-    "IY",
-    "OW",
-    "OH",
-    "OY",
-    "UH",
-    "UW",
-}
+from concert.diction.phones import (
+    CONSONANT_PHONES,
+    ENGLISH_CONSONANTS,
+    ENGLISH_VOWEL_SETS,
+    VOWEL_PHONES,
+)
 
 # legal English onsets (ARPAbet). Single consonants are legal except NG.
 ONSETS = {
@@ -41,9 +29,53 @@ P Y|B Y|F Y|V Y|M Y|K Y|G Y|HH Y""".replace("\n", "").split("|")
 
 
 def load_accent(path: str) -> dict:
-    """Load an accent file (accents/<name>.json)."""
-    with open(path) as f:
-        return json.load(f)
+    """Load an accent and verify that its mappings can be rendered."""
+    with open(path) as source:
+        data = json.load(source)
+    vowels = data.get("vowels")
+    consonants = data.get("consonants", {})
+    if not all(isinstance(mapping, dict) for mapping in (vowels, consonants)):
+        raise ValueError(f"{path}: expected vowel and consonant maps")
+    if data.get("inventory") == "english":
+        missing = (ENGLISH_VOWEL_SETS - vowels.keys()) | (
+            ENGLISH_CONSONANTS - consonants.keys()
+        )
+        if missing:
+            raise ValueError(
+                f"{path}: missing English inventory entries: {', '.join(sorted(missing))}"
+            )
+    for category, phones in vowels.items():
+        if not isinstance(phones, list) or any(
+            not isinstance(phone, str) or phone not in VOWEL_PHONES | CONSONANT_PHONES
+            for phone in phones
+        ):
+            raise ValueError(f"{path}: {category} has unsupported phones {phones!r}")
+        if sum(phone in VOWEL_PHONES for phone in phones) != 1:
+            raise ValueError(f"{path}: {category} must map to exactly one sung nucleus")
+    for category, phones in consonants.items():
+        if (
+            category not in CONSONANT_PHONES
+            or not isinstance(phones, list)
+            or any(
+                not isinstance(phone, str) or phone not in CONSONANT_PHONES
+                for phone in phones
+            )
+        ):
+            raise ValueError(
+                f"{path}: invalid consonant mapping {category}: {phones!r}"
+            )
+    optional_r = data.get("r_optional", "R")
+    if not isinstance(optional_r, str) or optional_r not in CONSONANT_PHONES:
+        raise ValueError(f"{path}: invalid r_optional phone")
+    finals = data.get("word_final_after_vowel", {})
+    if not isinstance(finals, dict) or any(
+        source not in CONSONANT_PHONES
+        or not isinstance(target, str)
+        or target not in CONSONANT_PHONES
+        for source, target in finals.items()
+    ):
+        raise ValueError(f"{path}: invalid word-final consonant rules")
+    return data
 
 
 def load_lexicon(path: str) -> dict[str, list[str]]:
@@ -88,18 +120,43 @@ def phones(word_ph: list[str], accent: dict) -> list[str]:
                 out.append(accent.get("r_optional", "R"))
         elif p in accent["vowels"]:
             out += accent["vowels"][p]
-        elif p.isupper() and p not in VOWEL_PHONES:
+        elif p in CONSONANT_PHONES:
             out += accent.get("consonants", {}).get(p, [p])
         else:
             raise ValueError(
                 f"unknown symbol {p!r} (lexical sets must be accent vowels; bare vowel phones are not allowed)"
             )
+    if len(out) > 1 and out[-2] in VOWEL_PHONES:
+        out[-1] = accent.get("word_final_after_vowel", {}).get(out[-1], out[-1])
     return out
+
+
+def links_r(word_ph: list[str], accent: dict) -> bool:
+    """Identify a lexical final R that can surface before a following vowel."""
+    if not accent.get("linking_r") or not word_ph:
+        return False
+    token, _ = split_stress(word_ph[-1], accent)
+    return token in {
+        "(r)",
+        "NEAR",
+        "SQUARE",
+        "START",
+        "NORTH",
+        "FORCE",
+        "CURE",
+        "NURSE",
+        "lettER",
+    }
 
 
 def legal_onset(cs):
     """Whether consonants `cs` may begin an English syllable."""
-    return len(cs) == 0 or (len(cs) == 1 and cs[0] != "NG") or tuple(cs) in ONSETS
+    return (
+        len(cs) == 0
+        or (len(cs) == 1 and cs[0] != "NG")
+        or tuple({"T_DENTAL": "TH", "D_DENTAL": "D", "WH": "W"}.get(c, c) for c in cs)
+        in ONSETS
+    )
 
 
 def syllabify(ph):

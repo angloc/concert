@@ -13,6 +13,7 @@ from concert import ROOT
 from concert.diction import connected as CS
 from concert.diction import singer
 from concert.diction.opts import LEGATO
+from concert.diction.phones import VOWEL_PHONES as VOW
 from concert.performance import score
 from concert.performance.production import DEFAULT, Production
 from concert.tempo import TempoMap
@@ -22,24 +23,6 @@ from concert.voice.shapes import build_path
 CR = 200
 SLIDE_EDGE_FRACTION = 0.15
 SLIDE_FRACTION = 1 - 2 * SLIDE_EDGE_FRACTION
-VOW = {
-    "AA",
-    "AE",
-    "AH",
-    "AO",
-    "AW",
-    "AY",
-    "EH",
-    "ER",
-    "EY",
-    "IH",
-    "IY",
-    "OW",
-    "OH",
-    "OY",
-    "UH",
-    "UW",
-}
 ON = {
     "P": 0.115,
     "B": 0.085,
@@ -65,6 +48,10 @@ ON = {
     "R": 0.085,
     "W": 0.085,
     "Y": 0.075,
+    "T_DENTAL": 0.10,
+    "D_DENTAL": 0.07,
+    "X": 0.11,
+    "WH": 0.09,
 }
 OFF = {
     "P": 0.085,
@@ -91,10 +78,14 @@ OFF = {
     "R": 0.110,
     "W": 0.07,
     "Y": 0.07,
+    "T_DENTAL": 0.075,
+    "D_DENTAL": 0.065,
+    "X": 0.12,
+    "WH": 0.07,
 }
 ON_CLUSTER = (1, 1, 0.80, 0.70)
 OFF_CLUSTER = (1, 1, 0.78, 0.66)
-VOICED_OBS = {"B", "D", "G", "V", "Z", "DH", "ZH", "JH"}
+VOICED_OBS = {"B", "D", "D_DENTAL", "G", "V", "Z", "DH", "ZH", "JH"}
 WEAK = {
     "the",
     "and",
@@ -123,8 +114,11 @@ def linger(sc: dict, *, late: dict | None = None) -> dict:
         syl = L["syl"]
         for si in range(len(syl)):
             d = syl[si]["interpretation"].get("late", 0.0)
-            if si > 0 and d == 0:
-                d = max(-0.03, min(0.035, rnd.gauss(0.004, 0.016)))
+            if si > 0:
+                # An authored delay must not change the draws for later syllables.
+                default_offset = max(-0.03, min(0.035, rnd.gauss(0.004, 0.016)))
+                if d == 0:
+                    d = default_offset
             d = 0 if si == 0 else offsets.get((L["i"], si), d)
             a = syl[si]
             d = min(d, a["notes"][0]["d"] * 0.45)
@@ -174,7 +168,11 @@ def sstep(x):
 
 
 def _line_segments(
-    line: dict, rnd: random.Random, reduced: list[dict] | None = None
+    line: dict,
+    rnd: random.Random,
+    reduced: list[dict] | None = None,
+    *,
+    glide_advance: dict[str, float] | None = None,
 ) -> list[dict]:
     segs = []
     syl = line["syl"]
@@ -272,6 +270,7 @@ def _line_segments(
             placeholder = max(0.001, min(0.02, end - t - sum(offd[1:]) - 0.001))
             offd = [max(0.001, offd[0] + vend - t - placeholder)] + offd[1:]
             vend = t + placeholder
+        advance = glide_advance.get(nuc, 0) if glide_advance else 0
         segs.append(
             {
                 "ph": nuc,
@@ -283,6 +282,7 @@ def _line_segments(
                 "d": s["d"],
                 "weak": bool(el) or s["word"].strip("-").lower() in WEAK,
                 "last": i == n - 1,
+                **({"glide_advance_ms": advance} if advance else {}),
             }
         )
         x = vend
@@ -337,9 +337,12 @@ def segments(
     """Plan phoneme times, choosing measured compromises when fitted shapes are supplied."""
     rnd = random.Random(11)
     planned = []
+    glide_advance = sc.get("glide_advance_ms")
     for line in sc["lines"]:
         state = rnd.getstate()
-        planned.append((line, state, _line_segments(line, rnd)))
+        planned.append(
+            (line, state, _line_segments(line, rnd, glide_advance=glide_advance))
+        )
     if shapes is None or LEGATO.get("reduce") is False:
         return _finish_segments([g for _, _, line in planned for g in line])
 
@@ -358,7 +361,9 @@ def segments(
     def resolve(line, state):
         def plan(syllables):
             rnd.setstate(state)
-            return _finish_segments(_line_segments(line, rnd, syllables))
+            return _finish_segments(
+                _line_segments(line, rnd, syllables, glide_advance=glide_advance)
+            )
 
         def assess(syllables):
             performance = {"cr": CR, "f0": pitch, "segs": plan(syllables)}

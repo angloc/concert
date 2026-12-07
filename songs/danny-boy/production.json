@@ -6,7 +6,7 @@
     "lead": {
       "voice": "female",
       "part": "Voice",
-      "accent": "irish"
+      "accent": "irish-performance"
     },
     "Harp": {
       "instrument": "lever-harp"

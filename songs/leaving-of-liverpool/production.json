@@ -1,0 +1,24 @@
+{
+  "song": "leaving-of-liverpool",
+  "arrangement": "pub",
+  "lead": "lead",
+  "cast": {
+    "lead": {
+      "part": "Voice",
+      "voice": "tenor",
+      "accent": "scouse",
+      "stage_degrees": 0
+    },
+    "guitar": {
+      "instrument": "acoustic-guitar"
+    }
+  },
+  "mix": {
+    "room": true,
+    "wet_db": -15,
+    "band_db": -1,
+    "stage_degrees": {
+      "guitar": -22
+    }
+  }
+}

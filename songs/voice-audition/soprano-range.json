@@ -4,7 +4,7 @@
     "score": "soprano-range.abc",
     "voice_part": "Voice",
     "lexicon": "lexicon.txt",
-    "accent": "../../accents/irish.json",
+    "accent": "../../accents/irish-performance.json",
     "performance": "baritone-range-performance.json",
     "cues": "cues.json"
   }
