@@ -18,12 +18,12 @@ from concert.voice.tract import (
     RC,
     RHO,
     S_MIN,
-    T_D0,
     T_EP,
     T_FX,
     T_FY,
     T_JW,
     T_TR,
+    neutral_diameters,
 )
 
 SR = 44100
@@ -91,10 +91,13 @@ def render_line(
 ) -> tuple[int, array]:
     """Render line `li` of performance `perf` with settings `cfg` and shape table `shapes`: (first sample index, samples at 44.1 kHz)."""
     cfg = dict(CFG, **(cfg or {}))
+    contour = cfg.get("tract_contour", ())
+    neutral = neutral_diameters(contour)
     cr = perf["cr"]
     segs = [dict(g) for g in perf["segs"] if g["line"] == li]
     br = [b for b in perf["breaths"] if b["line"] == li]
-    rnd = random.Random(7000 + li * 13)
+    rnd = random.Random(7000 + li * 13 + cfg.get("variation_seed", 0))
+    register = cfg.get("register_rd")
     t_on = segs[0]["t0"]
     initial_f = segs[0]["ph"] == "F"
     t_off = segs[-1]["t1"]
@@ -195,7 +198,7 @@ def render_line(
         Jt = S["J"]
         nuc_ = [g for g in segs if g["role"] == "nuc"]
         for g in nuc_:
-            if TU.MAP.get(g["ph"], g["ph"]) not in TU.table(shapes):
+            if TU.MAP.get(g["ph"], g["ph"]) not in TU.table(shapes, contour):
                 continue
             ra = 0.05
             for i in range(nf + 1):
@@ -208,7 +211,9 @@ def render_line(
                     else 1.0 - (g["t0"] - t_ if t_ < g["t0"] else t_ - g["t1"]) / ra
                 )
                 u_ = u_ * u_ * (3 - 2 * u_)
-                Jt[i] += u_ * TU.dj(shapes, g["ph"], f0[i], cfg["K"], cfg["ftune"])
+                Jt[i] += u_ * TU.dj(
+                    shapes, g["ph"], f0[i], cfg["K"], cfg["ftune"], contour=contour
+                )
     # ------------------------------------------------ areas and coefficients per frame
     piri = 0.85
     KF = []
@@ -266,7 +271,7 @@ def render_line(
         for n in range(NSEC):
             q = int((s - S_MIN) * GS + 0.5)
             d = (
-                T_D0[q]
+                neutral[q]
                 + 1.15 * J * T_JW[q]
                 - X * T_FX[q]
                 - Y * T_FY[q]
@@ -572,6 +577,11 @@ def render_line(
             - 0.16 * loudn
             + cfg["rd"]
         )
+        if register and base > 0:
+            low, high, delta = register
+            midi = 69 + 12 * math.log2(base / 440)
+            edge = max(0, min(1, (midi - low) / max(high - low, 1)))
+            Rd += delta * edge * edge * (3 - 2 * edge)
         Rd += (
             7.0 * max(0.0, ga - 0.01)
             + 0.55 * (1 - onset)

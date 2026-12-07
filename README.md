@@ -61,11 +61,11 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make fmt` | formats the Python code |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
 
-The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance, cues and instrumental parts. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page, the standalone Wild Rover recording and the prosody editor.
+The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Use `uv run concert-render --production path/to/production.json --out path/to/build` to render to a separate directory. The [production format](docs/knowledge/description/model.md#production-timeline) explains resource names, performer sections and stage positions. Pass repeatable `--resource-path PATH` options or set `CONCERT_PATH` for external resources. Use `--fit` after editing a voice profile. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page, the standalone Wild Rover recording and the prosody editor.
 
 [Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`. Its written dynamics drive the voice through the same performance rules as Danny Boy.
 
-Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems.
+Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems. Use `make audio PRODUCTION=songs/wild-rover/ensemble.json` for the spatial tenor and choir arrangement.
 
 Download `prosody-editor_<version>.html` from the release or run `make prosody` to build `build/prosody-editor.html`. The same offline editor opens Wild Rover, Danny Boy, and JSON documents that include their score. The ruler fits its container and shows bar lines, time signatures and short beat ticks. Drag a syllable along the ruler to set its start. Hold Shift to bypass snapping to bar lines and beats. Drag the top of a rod to set the syllable’s dynamics. The arrow keys adjust the focused control. Ctrl+Z and Ctrl+Y undo and redo edits. Reset line restores the selected line’s initial timing and dynamics. Open, paste, download or copy the prosody as JSON. Downloads include the score, and earlier documents for bundled songs still open. Singing auditions from editor changes are planned.
 
@@ -81,7 +81,7 @@ To check a production without synthesising it, run `uv run concert-perform --fit
 
 To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Use `uv run concert-score-check --production PATH` to include the cast singer’s and instrument models’ sounding ranges. Add `--strict` to fail on score errors. Range findings are advisories.
 
-Build the dry [voice auditions](docs/knowledge/singer-profile.md#auditions) with `uv run python -m concert.voice.audition --out build/voice-auditions.html`. The page contains both voices, with one playback gain, fitted-formant results and preflight findings.
+Build the dry [voice auditions](docs/knowledge/singer-profile.md#auditions) with `uv run python -m concert.voice.audition --out build/voice-auditions.html`. The page compares the selected voices at one playback gain and includes fitted-formant results and preflight findings. Use `--singers tenor tenor-2 bass` or `--singers contralto soprano soprano-2` for the reconstructed profiles.
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.
 

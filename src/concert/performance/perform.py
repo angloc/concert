@@ -17,6 +17,7 @@ from concert.performance import score
 from concert.performance.production import DEFAULT, Production
 from concert.tempo import TempoMap
 from concert.voice.fit import fit_shapes
+from concert.voice.shapes import build_path
 
 CR = 200
 SLIDE_EDGE_FRACTION = 0.15
@@ -136,6 +137,34 @@ def linger(sc: dict, *, late: dict | None = None) -> dict:
                 b["d"] += d
                 b["notes"][-1]["d"] += d
     return sc
+
+
+def vary_singer(performance: dict, variation: dict) -> None:
+    """Apply reproducible per-note pitch and syllable timing variation."""
+    seed = variation["seed"]
+    pitch = variation.get("pitch_cents", 0) * math.sqrt(3)
+    timing = variation.get("timing_ms", 0) * math.sqrt(3) / 1000
+    for line in performance["lines"]:
+        syllables = line["syl"]
+        for index, syllable in enumerate(syllables):
+            if timing and index:
+                previous = syllables[index - 1]
+                first, last = syllable["notes"][0], previous["notes"][-1]
+                limit = 0.20 * min(first["d"], last["d"])
+                rng = random.Random(f"{seed}:timing:{line['i']}:{index}")
+                offset = max(-limit, min(limit, rng.uniform(-timing, timing)))
+                syllable["t"] += offset
+                syllable["d"] -= offset
+                first["t"] += offset
+                first["d"] -= offset
+                previous["d"] += offset
+                last["d"] += offset
+            if pitch:
+                for note_index, note in enumerate(syllable["notes"]):
+                    rng = random.Random(
+                        f"{seed}:pitch:{line['i']}:{index}:{note_index}"
+                    )
+                    note["pitch_error_cents"] = rng.uniform(-pitch, pitch)
 
 
 def sstep(x):
@@ -401,7 +430,7 @@ def tracks(sc, segs):
             for k, nn in enumerate(s["notes"]):
                 notes.append(
                     {
-                        "m": nn["midi"],
+                        "m": nn["midi"] + nn.get("pitch_error_cents", 0) / 100,
                         "t": nn["t"],
                         "d": nn["d"],
                         "syl": si,
@@ -654,32 +683,43 @@ def production_timeline(sc: dict, segs: list[dict], cues: dict) -> dict:
 
 
 def main(
-    argv: list[str] | None = None, *, rule_scales: dict[str, float] | None = None
+    argv: list[str] | None = None,
+    *,
+    rule_scales: dict[str, float] | None = None,
+    production: Production | None = None,
+    shared_clock: TempoMap | None = None,
 ) -> None:
     """Check and perform a production, writing its audio controls and shared timeline."""
     from concert.performance.feasibility import measure, report_shortfalls
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--production", type=Path, default=DEFAULT)
+    parser.add_argument("--resource-path", type=Path, action="append", default=[])
     parser.add_argument("--out", type=Path, default=Path(ROOT, "build"))
     parser.add_argument("--fit", action="store_true", help="refit the cast singer")
     parser.add_argument(
         "--strict", action="store_true", help="refuse unresolved vocal shortfalls"
     )
     args = parser.parse_args(argv)
-    selected = Production.load(args.production)
+    selected = production or Production.load(
+        args.production, resource_paths=args.resource_path
+    )
     diagnostics = selected.check_scores()
     for diagnostic in diagnostics:
         print(diagnostic, file=sys.stderr)
     if any(diagnostic.severity == "error" for diagnostic in diagnostics):
         parser.exit(1, "The production score has errors.\n")
-    sc0 = score.build(production=selected, rule_scales=rule_scales)
+    sc0 = score.build(
+        production=selected, rule_scales=rule_scales, shared_clock=shared_clock
+    )
     sc0["production"] = str(args.production.resolve())
     build = args.out
-    table = build / sc0["singer"] / "shapes.json"
+    table = build_path(build, sc0["singer"])
     if args.fit or not table.exists():
         fit_shapes(sc0["singer"], table)
     sc = linger(sc0)
+    if variation := selected.audio.get("variation"):
+        vary_singer(sc, variation)
     reductions = []
     search = {}
     shapes = json.loads(table.read_text())
@@ -697,7 +737,9 @@ def main(
     if args.strict and unresolved:
         parser.exit(1, "Preflight refused the performance.\n")
     br = breaths(sc, segs)
-    production = production_timeline(sc0, segs, selected.data("cues"))
+    production = production_timeline(
+        sc0, segs, selected.data("cues") if shared_clock is None else {}
+    )
     (build / "production-timeline.json").write_text(json.dumps(production))
     (build / "score.json").write_text(json.dumps(sc0, indent=1))
     (build / "perf.json").write_text(

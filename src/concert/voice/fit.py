@@ -40,7 +40,7 @@ LIM = {
 }
 
 
-def cost(v, keys, tg, pr):
+def cost(v, keys, tg, pr, contour=()):
     """Fit cost of parameter vector `v` for targets `tg` from prior `pr`: formant error plus penalties for leaving the limits."""
     a = dict(pr)
     pen = 0.0
@@ -54,7 +54,7 @@ def cost(v, keys, tg, pr):
             x = hi
         a[k] = x
         pen += (0.05 if k == "J" else 0.022) * ((x - pr[k]) / SC[k]) ** 2
-    A, dx = T.areas(a)
+    A, dx = T.areas(a, contour=contour)
     F = T.formants(A, dx, n=5, step=40.0, fmax=4600)
     if len(F) < 4:
         return 60 + pen
@@ -107,7 +107,8 @@ def neldermead(fn, x0, step, it=420):
 
 def job(a):
     """Fit one vowel or consonant `name` to targets `tg` from prior `pr`, for `a` = (name, tg, pr): (name, posture, cost, formants)."""
-    name, tg, pr = a
+    name, tg, pr, *geometry = a
+    contour = geometry[0] if geometry else ()
     rnd = random.Random(zlib.crc32(name.encode()) & 0xFFFF)
     keys = ["J", "X", "Y", "TR", "LA", "LP"]
     if name in ("ER", "R"):
@@ -118,14 +119,14 @@ def job(a):
     for tr in range(5):
         x0 = [pr[k] + (rnd.gauss(0, 0.5) * SC[k] if tr else 0) for k in keys]
         x, v = neldermead(
-            lambda q: cost(q, keys, tg, pr), x0, [SC[k] * 0.6 for k in keys]
+            lambda q: cost(q, keys, tg, pr, contour), x0, [SC[k] * 0.6 for k in keys]
         )
         if best is None or v < best[1]:
             best = (x, v)
     a = dict(pr)
     for k, x in zip(keys, best[0]):
         a[k] = max(LIM[k][0], min(LIM[k][1], x))
-    A, dx = T.areas(a)
+    A, dx = T.areas(a, contour=contour)
     F = T.formants(A, dx, n=5, step=20.0)
     return name, a, best[1], [(round(f), round(b), round(h, 1)) for f, b, h in F]
 
@@ -163,6 +164,7 @@ def fit_shapes(singer: str, path: str | Path, sounds: list[str] | None = None) -
                     for hz in profile.formants_hz[name]
                 ],
                 TG[name]["prior"],
+                profile.tract_contour,
             )
             for name in names
         ]

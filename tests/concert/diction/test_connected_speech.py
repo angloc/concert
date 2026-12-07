@@ -11,7 +11,7 @@ from concert.diction import lexicon as LX
 class Catalogue(unittest.TestCase):
     def test_examples(self):
         cat = CS.load()
-        acc = LX.load_accent(os.path.join(ROOT, "accents", "irish", "accent.json"))
+        acc = LX.load_accent(os.path.join(ROOT, "accents", "irish.json"))
         bad = []
         for R in cat["rules"]:
             if R["id"] not in CS.RULES:

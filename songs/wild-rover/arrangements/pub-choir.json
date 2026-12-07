@@ -1,0 +1,44 @@
+{
+  "score": "../arrangement.abc",
+  "cast": {
+    "Fiddle": {
+      "part": "Fiddle"
+    },
+    "Guitar": {
+      "part": "Guitar"
+    },
+    "Bodhran": {
+      "part": "Bodhran"
+    },
+    "Whistle": {
+      "part": "Whistle"
+    },
+    "lead": {
+      "part": "Melody",
+      "from_arrangement": true
+    },
+    "second": {
+      "part": "Melody",
+      "from_arrangement": true,
+      "sections": [
+        "refrain"
+      ]
+    },
+    "middle": {
+      "part": "Baritone",
+      "from_arrangement": true,
+      "sections": [
+        "refrain"
+      ]
+    },
+    "low": {
+      "part": "Bass",
+      "from_arrangement": true,
+      "sections": [
+        "refrain"
+      ]
+    }
+  },
+  "vocal_score": "choir.abc",
+  "performance": "choir-performance.json"
+}

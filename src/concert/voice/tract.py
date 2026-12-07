@@ -16,6 +16,7 @@ import cmath
 import itertools
 import math
 from collections.abc import Sequence
+from functools import cache
 
 RHO = 0.00114
 C0 = 35200.0
@@ -128,7 +129,18 @@ def tract_length(LP, LH):
     return L0 + LP + LH
 
 
-def diameters(a, n=NSEC):
+@cache
+def neutral_diameters(contour: tuple[tuple[float, float], ...] = ()) -> Sequence[float]:
+    """Map fractional tract positions and cross-section areas in cm² to the solver grid."""
+    if not contour:
+        return T_D0
+    points = [
+        (position * L0, math.sqrt(4 * area / math.pi)) for position, area in contour
+    ]
+    return _tab(lambda position: _interp(points, position))
+
+
+def diameters(a, n=NSEC, *, contour=()):
     """articulators -> (list of section diameters, dx). No consonant constrictions."""
     L = L0 + a["LP"] + a["LH"]
     dx = L / n
@@ -144,11 +156,12 @@ def diameters(a, n=NSEC):
         a["LH"],
     )
     out = []
+    neutral = neutral_diameters(contour)
     for i in range(n):
         s = (i + 0.5) * dx - LH
         q = int((s - S_MIN) * GS + 0.5)
         d = (
-            T_D0[q]
+            neutral[q]
             + 1.15 * J * T_JW[q]
             - X * T_FX[q]
             - Y * T_FY[q]
@@ -170,9 +183,11 @@ def diameters(a, n=NSEC):
     return out, dx
 
 
-def areas(a: dict[str, float], n: int = NSEC) -> tuple[list[float], float]:
+def areas(
+    a: dict[str, float], n: int = NSEC, *, contour: tuple = ()
+) -> tuple[list[float], float]:
     """Cross-section areas of `n` sections for articulator settings `a`, and the section length."""
-    d, dx = diameters(a, n)
+    d, dx = diameters(a, n, contour=contour)
     return [math.pi * 0.25 * x * x for x in d], dx
 
 

@@ -1,30 +1,36 @@
 {
-  "audio": {
-    "score": "score.abc",
-    "voice_part": "Voice",
-    "lexicon": "lexicon.txt",
-    "accent": "../../accents/irish/accent.json",
-    "singer": "baritone",
-    "performance": "performance.json",
-    "cues": "cues.json",
-    "mix": {
-      "room": true,
-      "wet_db": -12,
-      "band_db": 3,
-      "stage_degrees": {
-        "voice": 0,
-        "strings": -38,
-        "guitar": -22,
-        "bodhran": 18,
-        "whistle": 35
-      }
+  "song": "wild-rover",
+  "arrangement": "band",
+  "lead": "lead",
+  "cast": {
+    "lead": {
+      "voice": "baritone",
+      "part": "Voice",
+      "accent": "irish"
     },
-    "arrangement": "arrangement.abc",
-    "instruments": {
-      "Fiddle": "../../instruments/fiddle/model.json",
-      "Guitar": "../../instruments/acoustic-guitar/model.json",
-      "Bodhran": "../../instruments/bodhran/model.json",
-      "Whistle": "../../instruments/low-whistle/model.json"
+    "Fiddle": {
+      "instrument": "fiddle"
+    },
+    "Guitar": {
+      "instrument": "acoustic-guitar"
+    },
+    "Bodhran": {
+      "instrument": "bodhran"
+    },
+    "Whistle": {
+      "instrument": "low-whistle"
+    }
+  },
+  "mix": {
+    "room": true,
+    "wet_db": -12,
+    "band_db": 3,
+    "stage_degrees": {
+      "voice": 0,
+      "strings": -38,
+      "guitar": -22,
+      "bodhran": 18,
+      "whistle": 35
     }
   }
 }

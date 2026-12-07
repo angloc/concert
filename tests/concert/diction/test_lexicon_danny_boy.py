@@ -37,7 +37,7 @@ class DannyBoyRoundTrip(unittest.TestCase):
     def test_stress(self):
         """every word: one stress digit per syllable; content words of two or more syllables have exactly one primary"""
         lex = LX.load_lexicon(os.path.join(ROOT, "songs", "danny-boy", "lexicon.txt"))
-        acc = LX.load_accent(os.path.join(ROOT, "accents", "irish", "accent.json"))
+        acc = LX.load_accent(os.path.join(ROOT, "accents", "irish.json"))
         bad = []
         for w in lex:
             st = [d for _, d in LX.sung_stress(w, lex, acc)]

@@ -32,39 +32,48 @@ MAXJ = 0.50
 _T = {}  # id of a shape table -> (the table, its tuning table)
 
 
-def _f1(art):
-    A, dx = TR.areas(art)
+def _f1(art, contour):
+    A, dx = TR.areas(art, contour=contour)
     f = TR.formants(A, dx, n=2)
     return f[0][0] if f else None
 
 
-def table(sh: dict) -> dict[str, tuple[float, float, float]]:
+def table(sh: dict, contour: tuple = ()) -> dict[str, tuple[float, float, float]]:
     """Vowel -> (F1 of the fitted shape in table `sh`, Hz of F1 per unit of jaw opening, room left to open), cached."""
-    if id(sh) not in _T:
+    key = (id(sh), contour)
+    if key not in _T:
         T = {}
         for v in set(MAP.values()):
             if v not in sh:
                 continue
             art = dict(sh[v]["art"])
-            f0 = _f1(art)
+            f0 = _f1(art, contour)
             J = art["J"]
             if f0 is None:
                 continue
             d = 0.12 if J + 0.12 <= 1.0 else -0.12
             a2 = dict(art)
             a2["J"] = J + d
-            f1 = _f1(a2)
+            f1 = _f1(a2, contour)
             sens = (f1 - f0) / d if f1 else 0.0
             if sens < 80:
                 continue  # rounded/back vowels: the jaw does not raise F1 here (the lips decide), so no jaw tuning
             T[v] = (f0, sens, max(0.0, min(MAXJ, 1.0 - J)))
-        _T[id(sh)] = (sh, T)
-    return _T[id(sh)][1]
+        _T[key] = (sh, T)
+    return _T[key][1]
 
 
-def dj(sh: dict, vowel: str, f0: float, K: float, factor: float = 1.20) -> float:
+def dj(
+    sh: dict,
+    vowel: str,
+    f0: float,
+    K: float,
+    factor: float = 1.20,
+    *,
+    contour: tuple = (),
+) -> float:
     """sh: shape table; vowel: ARPAbet nucleus; f0: sounded pitch (Hz); K: tract scale (sounded formants = tract formants / K)."""
-    t = table(sh).get(MAP.get(vowel, vowel))
+    t = table(sh, contour).get(MAP.get(vowel, vowel))
     if not t:
         return 0.0
     F1m, sens, room = t  # tract-coordinate F1 and its sensitivity to jaw opening

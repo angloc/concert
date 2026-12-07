@@ -345,21 +345,41 @@ def _pipes(
     return drones
 
 
-def from_score(sc: dict, *, production: Production | None = None) -> Arrangement:
+def from_score(
+    sc: dict,
+    *,
+    production: Production | None = None,
+    player: dict | None = None,
+    windows: list[tuple[float, float]] | None = None,
+) -> Arrangement:
     """Resolve the selected arrangement scores, instruments and player settings."""
     selected = production or Production.load()
     band = Arrangement(sc["total"], sc["lines"], [], [], [], [], [])
     if selected.arrangement is None:
         return band
     clock = TempoMap(**sc["tempo"])
-    performance = selected.data("performance")
+    performance = selected.data(
+        "band_performance" if "band_performance" in selected.audio else "performance"
+    )
     for part in selected.arrangement.parts:
         settings = performance.get("players", {}).get(part.name, {})
-        instrument = selected.instrument(part.name)
+        if player is not None and part.name != player["part"]:
+            continue
+        if selected.cast and part.name not in selected.audio["instruments"]:
+            continue
+        instrument = (
+            selected.instrument(part.name) if player is None else player["model"]
+        )
         overrides = settings.get("overrides", {})
         band.overrides[part.name] = len(overrides)
         family = instrument["family"]
         entries = _entries(part, overrides, unpitched=family == "bodhran")
+        if windows is not None:
+            entries = [
+                entry
+                for entry in entries
+                if any(start <= entry.time(clock) < end for start, end in windows)
+            ]
         match family:
             case "guitar":
                 band.guitar.extend(_guitar(entries, clock, settings, instrument))
@@ -383,8 +403,9 @@ def from_score(sc: dict, *, production: Production | None = None) -> Arrangement
             case family:
                 raise ValueError(f"{part.name}: unknown instrument family {family!r}")
     band.strings.sort(key=lambda phrase: phrase.pop("order"))
-    band.feet.extend(
-        (round(clock.at(beat), 12) + offset, weight)
-        for beat, offset, weight in performance.get("footfalls", [])
-    )
+    if player is None:
+        band.feet.extend(
+            (round(clock.at(beat), 12) + offset, weight)
+            for beat, offset, weight in performance.get("footfalls", [])
+        )
     return band

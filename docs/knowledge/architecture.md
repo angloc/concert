@@ -72,7 +72,7 @@ Hides who is singing. A [singer profile](singer-profile.md) supplies measurable 
 
 ### Accents
 
-Hides how an accent pronounces lexical sets: a map from each set to the phones the voice knows, with optional consonant rewrites, in `accents/<name>/accent.json`. Decisions: [0008](../decisions/0008-accent-plug-in.md), [0009](../decisions/0009-goat-monophthong.md). Code: [accents/](../../accents/).
+Hides how an accent pronounces lexical sets: a map from each set to the phones the voice knows, with optional consonant rewrites, in `accents/<name>.json`. Decisions: [0008](../decisions/0008-accent-plug-in.md), [0009](../decisions/0009-goat-monophthong.md). Code: [accents/](../../accents/).
 
 ### Score
 
@@ -80,7 +80,7 @@ Hides how a written score is read. `read_score(path)` reads ABC through the abc2
 
 ### Production
 
-The production definition selects the audio script for `make audio`. The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+`make audio` calls `concert-render`. The production loader resolves named resources and the cast assigns performers to parts on a shared clock. The audio renderer plans the lead, renders each selected performer and passes their stems and stage positions to the mix. The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
 
 ### Tempo map
 

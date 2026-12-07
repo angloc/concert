@@ -282,6 +282,7 @@ def main() -> int:
         type=Path,
         help="check the score and arrangement against their cast",
     )
+    parser.add_argument("--resource-path", type=Path, action="append", default=[])
     parser.add_argument("--lexicon", help="song lexicon for a score with lyrics")
     parser.add_argument("--accent", help="accent JSON for the lexicon")
     parser.add_argument("--strict", action="store_true", help="fail on score errors")
@@ -296,7 +297,9 @@ def main() -> int:
         if args.production:
             from concert.performance.production import Production
 
-            diagnostics = Production.load(args.production).check_scores()
+            diagnostics = Production.load(
+                args.production, resource_paths=args.resource_path
+            ).check_scores()
         else:
             diagnostics = check_score(
                 read_score(args.score),

@@ -12,7 +12,7 @@ from concert.score.check import PitchRange, check_score
 
 ROOT = Path(__file__).resolve().parents[2]
 DANNY_BOY = ROOT / "songs/danny-boy"
-ACCENT = ROOT / "accents/irish/accent.json"
+ACCENT = ROOT / "accents/irish.json"
 
 
 @pytest.fixture
@@ -160,9 +160,9 @@ def test_check_reports_the_sounding_range_of_the_cast_part(abc):
 
 def test_production_check_uses_voice_and_instrument_cast(tmp_path):
     source = ROOT / "songs" / "row-home"
-    audio = json.loads((source / "production.json").read_text())["audio"]
-    for name in ("score", "lexicon", "accent", "arrangement"):
-        audio[name] = str((source / audio[name]).resolve())
+    from concert.performance.production import Production
+
+    audio = dict(Production.load(source / "production.json").audio)
     (tmp_path / "harp.json").write_text(json.dumps({"pitch_range_midi": [100, 110]}))
     audio["instruments"] = {"Harp": "harp.json"}
     audio["transpose"] = 12

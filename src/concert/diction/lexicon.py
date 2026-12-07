@@ -2,7 +2,7 @@
 
 A song's lexicon writes each word as lexical-set vowels (Wells: FLEECE, GOAT, NORTH ...) and ARPAbet consonants.
 Every lexical set carries a stress digit (CMUdict style): 1 primary, 2 secondary, 0 unstressed, e.g.
-`calling  K THOUGHT1 L KIT0 NG`. `(r)` marks an R that only rhotic accents pronounce. An accent (accents/<name>/accent.json) maps lexical sets to
+`calling  K THOUGHT1 L KIT0 NG`. `(r)` marks an R that only rhotic accents pronounce. An accent (accents/<name>.json) maps lexical sets to
 the phones the voice engine knows, and may rewrite consonants. Syllables for singing are found by maximal onset:
 each vowel takes as many preceding consonants as form a legal English onset, the rest stay in the coda before it.
 Standard library only."""
@@ -41,7 +41,7 @@ P Y|B Y|F Y|V Y|M Y|K Y|G Y|HH Y""".replace("\n", "").split("|")
 
 
 def load_accent(path: str) -> dict:
-    """Load an accent file (accents/<name>/accent.json)."""
+    """Load an accent file (accents/<name>.json)."""
     with open(path) as f:
         return json.load(f)
 

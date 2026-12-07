@@ -1,0 +1,196 @@
+%abc-2.1
+X:1
+T:The Wild Rover
+C:Traditional
+S:Traditional tune adapted from Henrik Norbeck's ABC collection, song 51
+% Later words adapt the traditional four-verse text (Roud 1173), as collected in Old Songs.
+M:3/4
+L:1/8
+Q:1/4=130
+V:T name="Melody" clef=bass
+V:B name="Baritone" clef=bass
+V:L name="Bass" clef=bass
+K:G
+[V:T]
+% Verse 1 and chorus
+z5 !mf!G, | G, A, G,4 | E,3 D, B,2 | B,3 A,2 B, | C7/2 z/2 D3/4 D5/4 |
+w: I've been a wild rov- er for man- y a year, And I
+B,3 D2 C | A,7/2 F, F,3/2 | D,3 B, A,2 | G,4 z G, |
+w: spent all my mon- ey on whis- key and beer, And
+G,7/2 G,3/2 A, | G,3 E,3/2 D,3/2 | B,5/2 B,3/2 A,2 | C4 B,C |
+w: now I'm re- turn- ing with gold in great store, And I
+D3 B, D2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!F,5/4G,7/4 |
+w: nev- er will play the wild rov- er no more. And it's
+A,2 z4 | A,2 z4 | F,2 D, z3 | z6 | z4 B,B, |
+w: no, nay, nev- er, No nay
+B,3 A, B,2 | C7/2 B,5/4C5/4 | z/2 D5/2 B,G,2 | z/2 F,3/2 E,2 z2 | z4 E,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,3 B,2 z | z4 A,2 | G,6 | z6 |
+w: nev- er no more.
+% Verse 2 and chorus
+z5 !mf!G, | G,3 A,3/2 G,3/2 | E,3 D, B,2 | B,5/2 A,3/2 B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I went to an ale- house I used to fre- quent, And I
+B,3 D C2 | A,3 F, F,2 | D,3 B, A,2 | G,4 z G, |
+w: told the land- la- dy my mon- ey was spent. I
+G,5/2 G,3/2 A,2 | G,3 E, D,2 | B,5/2 B,3/2 A,2 | C4 z B, |
+w: asked her for cred- it she an- swered me nay. Such
+D3 B, D2 | C3 A, F,2 | D,2 B,3 A, | G,3 !f!F,5/4G,7/4 |
+w: cus- tom as yours I could have a- ny day. And it's
+A,2 z4 | A,2 z4 | F,2 D, z3 | z6 | z4 B,B, |
+w: no, nay, nev- er, No nay
+B,3 A, B,2 | C7/2 B,5/4C5/4 | z/2 D5/2 B,G,2 | z/2 F,3/2 E,2 z2 | z4 E,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,3 B,2 z | z4 A,2 | G,6 | z6 |
+w: nev- er no more.
+% Verse 3 and chorus
+z5 !mf!G, | G,3 A,3/2 G,3/2 | E, D,3 B,2 | B,3/2 A,5/2 B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I took out of my pock- et ten sov- ereigns bright, And the
+B,3 D2 C | A,3 F,2 F, | D,3 B,2 A, | G,5 G, |
+w: land- la- dy's eyes o- pened wide with de- light. She
+G,3 G, A,2 | G,3 E, D,2 | B,3 B,3/2 A,3/2 | C4 B,C |
+w: said I have whis- key and wines of the best, And the
+D3 B,3/2 D3/2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!F,5/4G,7/4 |
+w: words that I told you were on- ly in jest. And it's
+A,2 z4 | A,2 z4 | F,2 D, z3 | z6 | z4 B,B, |
+w: no, nay, nev- er, No nay
+B,3 A, B,2 | C7/2 B,5/4C5/4 | z/2 D5/2 B,G,2 | z/2 F,3/2 E,2 z2 | z4 E,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,3 B,2 z | z4 A,2 | G,6 | z6 |
+w: nev- er no more.
+% Verse 4 and chorus
+z5 !mf!G, | G, A,3 G, G, | E,2 D,2 B,2 | B,3 A, B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I'll go home to my par- ents con- fess what I've done, And I'll
+B,3 D3/2 C3/2 | A,3 F, F,2 | D,3 B,3/2 A,3/2 | G,4 z G, |
+w: ask them to par- don their prod- i- gal son. And
+G, G,3 A,2 | G,3 E, D,2 | B,3 B,2 A, | C4 B,C |
+w: if they for- give me as oft times be- fore, And I
+D3 B, D2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!F,5/4G,7/4 |
+w: nev- er will play the wild rov- er no more. And it's
+A,2 z4 | A,2 z4 | F,2 D, z3 | z6 | z4 B,B, |
+w: no, nay, nev- er, No nay
+B,3 A, B,2 | C7/2 B,5/4C5/4 | z/2 D5/2 B,G,2 | z/2 F,3/2 E,2 z2 | z4 E,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,3 B,2 z | z4 A,2 | G,6 | z6 |]
+w: nev- er no more.
+[V:B]
+% Verse 1 and chorus
+z5 !mf!G, | G, A, G,4 | E,3 D, B,2 | B,3 A,2 B, | C7/2 z/2 D3/4 D5/4 |
+w: I've been a wild rov- er for man- y a year, And I
+B,3 D2 C | A,7/2 F, F,3/2 | D,3 B, A,2 | G,4 z G, |
+w: spent all my mon- ey on whis- key and beer, And
+G,7/2 G,3/2 A, | G,3 E,3/2 D,3/2 | B,5/2 B,3/2 A,2 | C4 B,C |
+w: now I'm re- turn- ing with gold in great store, And I
+D3 B, D2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!D,5/4D,7/4 |
+w: nev- er will play the wild rov- er no more. And it's
+F,2 z4 | F,2 z4 | D,2 A,, z3 | z6 | z4 G,G, |
+w: no, nay, nev- er, No nay
+G,3 F, G,2 | A,7/2 G,5/4A,5/4 | z/2 B,5/2 G,D,2 | z/2 D,3/2 C,2 z2 | z4 C,2 |
+w: nev- er no more. Will I play the wild rov- er no
+B,,3 D,2 z | z4 F,2 | B,,6 | z6 |
+w: nev- er no more.
+% Verse 2 and chorus
+z5 !mf!G, | G,3 A,3/2 G,3/2 | E,3 D, B,2 | B,5/2 A,3/2 B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I went to an ale- house I used to fre- quent, And I
+B,3 D C2 | A,3 F, F,2 | D,3 B, A,2 | G,4 z G, |
+w: told the land- la- dy my mon- ey was spent. I
+G,5/2 G,3/2 A,2 | G,3 E, D,2 | B,5/2 B,3/2 A,2 | C4 z B, |
+w: asked her for cred- it she an- swered me nay. Such
+D3 B, D2 | C3 A, F,2 | D,2 B,3 A, | G,3 !f!D,5/4D,7/4 |
+w: cus- tom as yours I could have a- ny day. And it's
+F,2 z4 | F,2 z4 | D,2 A,, z3 | z6 | z4 G,G, |
+w: no, nay, nev- er, No nay
+G,3 F, G,2 | A,7/2 G,5/4A,5/4 | z/2 B,5/2 G,D,2 | z/2 D,3/2 C,2 z2 | z4 C,2 |
+w: nev- er no more. Will I play the wild rov- er no
+B,,3 D,2 z | z4 F,2 | B,,6 | z6 |
+w: nev- er no more.
+% Verse 3 and chorus
+z5 !mf!G, | G,3 A,3/2 G,3/2 | E, D,3 B,2 | B,3/2 A,5/2 B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I took out of my pock- et ten sov- ereigns bright, And the
+B,3 D2 C | A,3 F,2 F, | D,3 B,2 A, | G,5 G, |
+w: land- la- dy's eyes o- pened wide with de- light. She
+G,3 G, A,2 | G,3 E, D,2 | B,3 B,3/2 A,3/2 | C4 B,C |
+w: said I have whis- key and wines of the best, And the
+D3 B,3/2 D3/2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!D,5/4D,7/4 |
+w: words that I told you were on- ly in jest. And it's
+F,2 z4 | F,2 z4 | D,2 A,, z3 | z6 | z4 G,G, |
+w: no, nay, nev- er, No nay
+G,3 F, G,2 | A,7/2 G,5/4A,5/4 | z/2 B,5/2 G,D,2 | z/2 D,3/2 C,2 z2 | z4 C,2 |
+w: nev- er no more. Will I play the wild rov- er no
+B,,3 D,2 z | z4 F,2 | B,,6 | z6 |
+w: nev- er no more.
+% Verse 4 and chorus
+z5 !mf!G, | G, A,3 G, G, | E,2 D,2 B,2 | B,3 A, B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I'll go home to my par- ents con- fess what I've done, And I'll
+B,3 D3/2 C3/2 | A,3 F, F,2 | D,3 B,3/2 A,3/2 | G,4 z G, |
+w: ask them to par- don their prod- i- gal son. And
+G, G,3 A,2 | G,3 E, D,2 | B,3 B,2 A, | C4 B,C |
+w: if they for- give me as oft times be- fore, And I
+D3 B, D2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!D,5/4D,7/4 |
+w: nev- er will play the wild rov- er no more. And it's
+F,2 z4 | F,2 z4 | D,2 A,, z3 | z6 | z4 G,G, |
+w: no, nay, nev- er, No nay
+G,3 F, G,2 | A,7/2 G,5/4A,5/4 | z/2 B,5/2 G,D,2 | z/2 D,3/2 C,2 z2 | z4 C,2 |
+w: nev- er no more. Will I play the wild rov- er no
+B,,3 D,2 z | z4 F,2 | B,,6 | z6 |]
+w: nev- er no more.
+[V:L]
+% Verse 1 and chorus
+z5 !mf!G, | G, A, G,4 | E,3 D, B,2 | B,3 A,2 B, | C7/2 z/2 D3/4 D5/4 |
+w: I've been a wild rov- er for man- y a year, And I
+B,3 D2 C | A,7/2 F, F,3/2 | D,3 B, A,2 | G,4 z G, |
+w: spent all my mon- ey on whis- key and beer, And
+G,7/2 G,3/2 A, | G,3 E,3/2 D,3/2 | B,5/2 B,3/2 A,2 | C4 B,C |
+w: now I'm re- turn- ing with gold in great store, And I
+D3 B, D2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!F,,5/4G,,7/4 |
+w: nev- er will play the wild rov- er no more. And it's
+A,,2 z4 | A,,2 z4 | F,,2 D,, z3 | z6 | z4 B,,B,, |
+w: no, nay, nev- er, No nay
+B,,3 A,, B,,2 | C,7/2 B,,5/4C,5/4 | z/2 D,5/2 B,,G,,2 | z/2 F,,3/2 E,,2 z2 | z4 E,,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,,3 B,,2 z | z4 A,,2 | G,,6 | z6 |
+w: nev- er no more.
+% Verse 2 and chorus
+z5 !mf!G, | G,3 A,3/2 G,3/2 | E,3 D, B,2 | B,5/2 A,3/2 B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I went to an ale- house I used to fre- quent, And I
+B,3 D C2 | A,3 F, F,2 | D,3 B, A,2 | G,4 z G, |
+w: told the land- la- dy my mon- ey was spent. I
+G,5/2 G,3/2 A,2 | G,3 E, D,2 | B,5/2 B,3/2 A,2 | C4 z B, |
+w: asked her for cred- it she an- swered me nay. Such
+D3 B, D2 | C3 A, F,2 | D,2 B,3 A, | G,3 !f!F,,5/4G,,7/4 |
+w: cus- tom as yours I could have a- ny day. And it's
+A,,2 z4 | A,,2 z4 | F,,2 D,, z3 | z6 | z4 B,,B,, |
+w: no, nay, nev- er, No nay
+B,,3 A,, B,,2 | C,7/2 B,,5/4C,5/4 | z/2 D,5/2 B,,G,,2 | z/2 F,,3/2 E,,2 z2 | z4 E,,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,,3 B,,2 z | z4 A,,2 | G,,6 | z6 |
+w: nev- er no more.
+% Verse 3 and chorus
+z5 !mf!G, | G,3 A,3/2 G,3/2 | E, D,3 B,2 | B,3/2 A,5/2 B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I took out of my pock- et ten sov- ereigns bright, And the
+B,3 D2 C | A,3 F,2 F, | D,3 B,2 A, | G,5 G, |
+w: land- la- dy's eyes o- pened wide with de- light. She
+G,3 G, A,2 | G,3 E, D,2 | B,3 B,3/2 A,3/2 | C4 B,C |
+w: said I have whis- key and wines of the best, And the
+D3 B,3/2 D3/2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!F,,5/4G,,7/4 |
+w: words that I told you were on- ly in jest. And it's
+A,,2 z4 | A,,2 z4 | F,,2 D,, z3 | z6 | z4 B,,B,, |
+w: no, nay, nev- er, No nay
+B,,3 A,, B,,2 | C,7/2 B,,5/4C,5/4 | z/2 D,5/2 B,,G,,2 | z/2 F,,3/2 E,,2 z2 | z4 E,,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,,3 B,,2 z | z4 A,,2 | G,,6 | z6 |
+w: nev- er no more.
+% Verse 4 and chorus
+z5 !mf!G, | G, A,3 G, G, | E,2 D,2 B,2 | B,3 A, B,2 | C7/2 z/2 D3/4 D5/4 |
+w: I'll go home to my par- ents con- fess what I've done, And I'll
+B,3 D3/2 C3/2 | A,3 F, F,2 | D,3 B,3/2 A,3/2 | G,4 z G, |
+w: ask them to par- don their prod- i- gal son. And
+G, G,3 A,2 | G,3 E, D,2 | B,3 B,2 A, | C4 B,C |
+w: if they for- give me as oft times be- fore, And I
+D3 B, D2 | C3 A, F,2 | D,3 B, A,2 | G,3 !f!F,,5/4G,,7/4 |
+w: nev- er will play the wild rov- er no more. And it's
+A,,2 z4 | A,,2 z4 | F,,2 D,, z3 | z6 | z4 B,,B,, |
+w: no, nay, nev- er, No nay
+B,,3 A,, B,,2 | C,7/2 B,,5/4C,5/4 | z/2 D,5/2 B,,G,,2 | z/2 F,,3/2 E,,2 z2 | z4 E,,2 |
+w: nev- er no more. Will I play the wild rov- er no
+D,,3 B,,2 z | z4 A,,2 | G,,6 | z6 |]
+w: nev- er no more.

@@ -24,9 +24,11 @@ from pathlib import Path
 import numpy as np
 import scipy.signal as ss
 
+from concert.diction import singer as SG
 from concert.voice import persona as PS
 from concert.voice import tract as TR
 from concert.voice import tuning as TU
+from concert.voice.shapes import build_path
 
 SR = 44100
 
@@ -71,23 +73,35 @@ def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     BUILD = argv[0]
     voice, _ = rd(os.path.join(BUILD, "voice.wav"))
-    GAIN = {"harp": 0.50, "strings": 0.46, "whistle": 0.86, "other": 0.55}
-    band = None
-    for k, g in GAIN.items():
-        s, _ = rd(os.path.join(BUILD, f"stem_{k}.wav"))
-        band = s * g if band is None else band[: len(s)] + s[: len(band)] * g
+    stage = Path(BUILD, "mix-stage.json")
+    if stage.is_file():
+        gains = {
+            name: settings[0]
+            for name, settings in json.loads(stage.read_text())["stage"].items()
+            if name != "voice"
+        }
+    else:
+        gains = {"harp": 0.50, "strings": 0.46, "whistle": 0.86, "other": 0.55}
+    band = np.zeros_like(voice)
+    for name, gain in gains.items():
+        path = Path(BUILD, f"stem_{name}.wav")
+        if path.is_file():
+            samples, _ = rd(str(path))
+            count = min(len(samples), len(band))
+            band[:count] += samples[:count] * gain
     P = json.loads(Path(os.path.join(BUILD, "perf.json")).read_text())
     SC = json.loads(Path(os.path.join(BUILD, "score.json")).read_text())
     SHIFT = PS.transpose(SC)
     VOICE_GAIN_DB = 3.0  # mix.py raises the dry voice to -18 LUFS (measured +3.03 dB on this render)
 
     # predicted formants per vowel (tract coordinates), via the same solver the tuning uses
-    SH = json.loads(Path(BUILD, SC["singer"], "shapes.json").read_text())
+    SH = json.loads(build_path(Path(BUILD), SC["singer"]).read_text())
+    contour = SG.describe(SC["singer"]).tract_contour
     FM = {}
     for v in set(TU.MAP.values()):
         if v not in SH:
             continue
-        A, dx = TR.areas(dict(SH[v]["art"]))
+        A, dx = TR.areas(dict(SH[v]["art"]), contour=contour)
         f = TR.formants(A, dx, n=3)
         if f and len(f) >= 2:
             FM[v] = (f[0][0], f[1][0])

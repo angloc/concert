@@ -72,6 +72,7 @@ def build(
     production: Production | None = None,
     rule_scales: dict[str, float] | None = None,
     include_notation: bool = False,
+    shared_clock: TempoMap | None = None,
 ) -> dict:
     """Resolve vocal timing and optionally include written positions for authoring."""
     production = production or Production.load()
@@ -82,7 +83,14 @@ def build(
     perf = production.data("performance")
     lex, accent = production.lexicon, production.accent
     if bpm is None:
-        bpm = float(next(mark.value for mark in part.marks if mark.kind == "tempo"))
+        bpm = float(
+            next(
+                mark.value
+                for voice in (part, written.parts[0])
+                for mark in voice.marks
+                if mark.kind == "tempo"
+            )
+        )
     eighth = 60.0 / bpm / 2.0
 
     syllables = _vocal_syllables(part)
@@ -270,6 +278,10 @@ def build(
         add_section(instrumental[None])
 
     clock = TempoMap.from_spans(spans)
+    if shared_clock is not None:
+        if abs(clock.positions[-1] - shared_clock.positions[-1]) > 1e-8:
+            raise ValueError("Vocal part has a different metric duration from the lead")
+        clock = shared_clock
     for line in lines:
         for edge in ("t0", "t1"):
             line[edge] = round(clock.at(line[edge]), 4)

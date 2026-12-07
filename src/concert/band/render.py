@@ -325,8 +325,12 @@ def render(
     *,
     shift: int,
     stems: tuple[str, ...] | None = None,
+    stem_name: str | None = None,
+    write_events: bool = True,
 ) -> None:
     """Render the selected stems and write the arrangement events to the output directory."""
+    for part, count in arrangement.overrides.items():
+        print(f"{part}: {count} per-note overrides", flush=True)
     if stems is None:
         active = tuple(name for name in ADDITIONAL_STEMS if getattr(arrangement, name))
         stems = STEMS + active
@@ -348,30 +352,32 @@ def render(
             }[w](pool, arrangement, n, shift)
             pk = max(max(L), -min(L), max(R), -min(R))
             g = LEVEL[w]
-            cl = write_wav(str(build / f"stem_{w}.wav"), [L, R], g)
+            cl = write_wav(str(build / f"stem_{stem_name or w}.wav"), [L, R], g)
             print(
                 f"{w!s:<8} {time.time() - t:.1f}s raw peak {pk:.3f} -> {pk * g:.3f} clipped {cl:d}",
                 flush=True,
             )
         pool.close()
         pool.join()
-    (build / "events.json").write_text(
-        json.dumps(
-            {
-                "footfalls": [round(t, 3) for t, _ in arrangement.feet],
-                "whistle": [
-                    [round(n["t"], 3), round(n["d"], 3), n["m"]]
-                    for p in arrangement.whistle
-                    for n in p
-                ],
-                "harp": [
-                    [round(x[0], 3), x[1], round(x[2], 2), x[4]]
-                    for x in harp_notes(arrangement)
-                ],
-            }
-        )
-    )
+    if write_events:
+        (build / "events.json").write_text(json.dumps(events(arrangement)))
     print(f"total {time.time() - t00:.1f}s")
+
+
+def events(arrangement: A.Arrangement) -> dict:
+    """Return arrangement cues for the timeline and film tools."""
+    return {
+        "footfalls": [round(t, 3) for t, _ in arrangement.feet],
+        "whistle": [
+            [round(n["t"], 3), round(n["d"], 3), n["m"]]
+            for part in arrangement.whistle
+            for n in part
+        ],
+        "harp": [
+            [round(n[0], 3), n[1], round(n[2], 2), n[4]]
+            for n in harp_notes(arrangement)
+        ],
+    }
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -395,6 +401,4 @@ def main(argv: list[str] | None = None) -> None:
         args.production or Path(score.get("production", DEFAULT))
     )
     arrangement = A.from_score(score, production=production)
-    for part, count in arrangement.overrides.items():
-        print(f"{part}: {count} per-note overrides", flush=True)
     render(arrangement, build, shift=transpose(score), stems=tuple(args.stems) or None)

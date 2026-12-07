@@ -1,0 +1,17 @@
+{
+  "score": "../arrangement.abc",
+  "cast": {
+    "Fiddle": {
+      "part": "Fiddle"
+    },
+    "Guitar": {
+      "part": "Guitar"
+    },
+    "Bodhran": {
+      "part": "Bodhran"
+    },
+    "Whistle": {
+      "part": "Whistle"
+    }
+  }
+}

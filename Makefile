@@ -72,10 +72,7 @@ verify: check
 
 # Build the selected audio production and its shared timing without film tooling.
 audio:
-	$(STAGE) concert-perform --fit --production "$(PRODUCTION)" $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
-	$(STAGE) concert-sing --all --persona --out $(BUILD)/voice.wav
-	$(STAGE) concert-band
-	$(STAGE) concert-mix $(BUILD)/voice.wav -o $(BUILD)/mix.wav
+	$(UV) $(if $(COVER_PACKAGE),coverage run -m,python -m) concert.performance.render --fit --production "$(PRODUCTION)" $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
 
 # Render each production once. Leave Danny Boy's audio and timing for the film.
 package:

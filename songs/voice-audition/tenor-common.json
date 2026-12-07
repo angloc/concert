@@ -1,0 +1,12 @@
+{
+  "audio": {
+    "singer": "tenor",
+    "score": "common.abc",
+    "voice_part": "Voice",
+    "lexicon": "lexicon.txt",
+    "accent": "../../accents/irish.json",
+    "performance": "common-performance.json",
+    "cues": "cues.json",
+    "transpose": 0
+  }
+}

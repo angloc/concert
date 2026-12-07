@@ -140,7 +140,7 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shape
         'V:V name="Voice"\nK:C\n[V:V]\nC D |\nw: go go\n'
     )
     (tmp_path / "lexicon.txt").write_text("go G GOAT1\n")
-    accent = json.loads(Path(ROOT, "accents/irish/accent.json").read_text())
+    accent = json.loads(Path(ROOT, "accents/irish.json").read_text())
     accent["vowels"]["GOAT"] = ["OW"]
     (tmp_path / "accent.json").write_text(json.dumps(accent))
     (tmp_path / "interpretation.json").write_text(
@@ -219,10 +219,6 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shape
 def test_preflight_reports_infeasible_score(tmp_path, plan_shapes, strict):
     production = tmp_path / "songs" / "row-home" / "production.json"
     copytree(Path(ROOT, "songs", "row-home"), production.parent)
-    copytree(Path(ROOT, "accents", "irish"), tmp_path / "accents" / "irish")
-    copytree(
-        Path(ROOT, "instruments", "lever-harp"), tmp_path / "instruments" / "lever-harp"
-    )
     score = production.with_name("score.abc")
     score.write_text(score.read_text().replace("1/4=90", "1/4=1200"))
     out = tmp_path / "out"
@@ -237,6 +233,8 @@ def test_preflight_reports_infeasible_score(tmp_path, plan_shapes, strict):
             str(production),
             "--out",
             str(out),
+            "--resource-path",
+            str(tmp_path),
             *(["--strict"] if strict else []),
         ],
         cwd=tmp_path,

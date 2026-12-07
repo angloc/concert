@@ -1,0 +1,77 @@
+{
+  "song": "wild-rover",
+  "arrangement": "pub-choir",
+  "lead": "lead",
+  "cast": {
+    "lead": {
+      "voice": "tenor",
+      "accent": "irish",
+      "stage_degrees": 0,
+      "variation": {
+        "seed": 6103,
+        "pitch_cents": 12,
+        "timing_ms": 15
+      }
+    },
+    "second": {
+      "voice": "tenor-2",
+      "accent": "irish",
+      "stage_degrees": -34,
+      "variation": {
+        "seed": 9841,
+        "pitch_cents": 22,
+        "timing_ms": 23
+      },
+      "offset_ms": 11,
+      "level_lufs": -20.5
+    },
+    "middle": {
+      "voice": "baritone",
+      "accent": "irish",
+      "stage_degrees": 16,
+      "variation": {
+        "seed": 7219,
+        "pitch_cents": 15,
+        "timing_ms": 19
+      },
+      "offset_ms": 6,
+      "level_lufs": -22.5
+    },
+    "low": {
+      "voice": "bass",
+      "accent": "irish",
+      "stage_degrees": 31,
+      "variation": {
+        "seed": 1897,
+        "pitch_cents": 18,
+        "timing_ms": 20
+      },
+      "offset_ms": 14,
+      "level_lufs": -23.0
+    },
+    "Fiddle": {
+      "instrument": "fiddle"
+    },
+    "Guitar": {
+      "instrument": "acoustic-guitar"
+    },
+    "Bodhran": {
+      "instrument": "bodhran"
+    },
+    "Whistle": {
+      "instrument": "low-whistle"
+    }
+  },
+  "mix": {
+    "room": true,
+    "wet_db": -12,
+    "band_db": 3,
+    "stage_degrees": {
+      "voice": 0,
+      "strings": -38,
+      "guitar": -22,
+      "bodhran": 18,
+      "whistle": 35
+    }
+  }
+}
