@@ -10,6 +10,6 @@
     "@html-eslint/parser": "0.69.0",
     "eslint": "10.16.0",
     "eslint-plugin-baseline-js": "0.7.7",
-    "prettier": "3.10.1"
+    "prettier": "3.10.2"
   }
 }
