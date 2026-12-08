@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Concert authored documents, version 1",
+  "$defs": {
+    "production": {
+      "type": "object",
+      "properties": {
+        "format_version": {"const": 1},
+        "song": {"type": "string", "minLength": 1},
+        "arrangement": {"type": "string", "minLength": 1},
+        "cast": {
+          "minProperties": 1,
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/performer"}
+        },
+        "lead": {"type": "string", "minLength": 1},
+        "mix": {"$ref": "#/$defs/mix"},
+        "transpose_semitones": {"type": "number"}
+      },
+      "required": ["format_version", "song", "cast"],
+      "additionalProperties": false
+    },
+    "song": {
+      "type": "object",
+      "properties": {
+        "format_version": {"const": 1},
+        "score": {"type": "string", "minLength": 1},
+        "lexicon": {"type": "string", "minLength": 1},
+        "performance": {"type": "string", "minLength": 1},
+        "cues": {"type": "string", "minLength": 1},
+        "sections": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {"type": "string", "minLength": 1},
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                {
+                  "minProperties": 1,
+                  "type": "object",
+                  "properties": {
+                    "mood": {"type": "string", "minLength": 1},
+                    "verse": {"type": ["integer", "string"]}
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "required": ["score", "lexicon", "performance", "cues"],
+      "additionalProperties": false
+    },
+    "arrangement": {
+      "type": "object",
+      "properties": {
+        "format_version": {"const": 1},
+        "song": {"type": "string", "minLength": 1},
+        "score": {"type": "string", "minLength": 1},
+        "vocal_score": {"type": "string", "minLength": 1},
+        "performance": {"type": "string", "minLength": 1},
+        "cues": {"type": "string", "minLength": 1},
+        "cast": {
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/performer"}
+        }
+      },
+      "additionalProperties": false
+    },
+    "cues": {
+      "type": "object",
+      "properties": {
+        "format_version": {"const": 1},
+        "cues": {"type": "object", "additionalProperties": {"$ref": "#/$defs/cue"}}
+      },
+      "required": ["format_version", "cues"],
+      "additionalProperties": false
+    },
+    "performance": {
+      "type": "object",
+      "properties": {
+        "format_version": {"const": 1},
+        "phrases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": {"type": "string", "minLength": 1},
+              "mood": {"type": "string", "minLength": 1},
+              "preset": {"type": "string", "minLength": 1},
+              "label": {"type": "string", "minLength": 1},
+              "verse": {"type": ["integer", "string"]},
+              "syllables": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "cut": {"type": "number"},
+                    "drift": {"type": "number"},
+                    "late_seconds": {"type": "number"},
+                    "pitch_slide_semitones": {"type": "number"},
+                    "catch_breath": {"type": "boolean"},
+                    "vibrato": {"$ref": "#/$defs/vibrato"},
+                    "vibrato_fade": {
+                      "type": "object",
+                      "properties": {
+                        "onset_seconds": {"type": "number"},
+                        "duration_seconds": {"type": "number"}
+                      },
+                      "required": ["onset_seconds", "duration_seconds"],
+                      "additionalProperties": false
+                    },
+                    "pitch_break": {
+                      "type": "object",
+                      "properties": {
+                        "height_semitones": {"type": "number"},
+                        "delay_seconds": {"type": "number"},
+                        "width_seconds": {"type": "number"}
+                      },
+                      "required": ["height_semitones", "delay_seconds", "width_seconds"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "words": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {"permissions": {"type": "object"}},
+                  "additionalProperties": false
+                }
+              },
+              "tempo": {
+                "type": "object",
+                "properties": {
+                  "pickup_quarters": {
+                    "type": ["number", "string"],
+                    "description": "A number or exact fraction in quarter-note units."
+                  },
+                  "pickup_stretch": {"type": "number", "exclusiveMinimum": 0},
+                  "final_stretch": {"type": "number", "exclusiveMinimum": 0},
+                  "rest_stretch": {"type": "number", "exclusiveMinimum": 0},
+                  "body_stretch": {"type": "number", "exclusiveMinimum": 0}
+                },
+                "additionalProperties": false
+              },
+              "quiet_vibrato": {"$ref": "#/$defs/vibrato"},
+              "voice": {"type": "object"},
+              "arc": {"type": ["object", "array"]},
+              "colour": {"type": "string", "minLength": 1},
+              "permissions": {"type": "object"},
+              "show_words": {"type": "boolean"},
+              "dynamics": {"type": "array", "items": {"type": "number"}},
+              "display_spellings": {
+                "type": "object",
+                "additionalProperties": {"type": "string", "minLength": 1}
+              },
+              "swell_peak": {"type": "number"},
+              "breath_length_seconds": {"type": "number"},
+              "breath_depth": {"type": "number"}
+            },
+            "required": ["start", "mood", "verse"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "colour": {
+          "minProperties": 1,
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"type": "number"},
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "instrumental_sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "before": {"type": "string", "minLength": 1},
+              "duration_quarters": {
+                "type": ["number", "string"],
+                "description": "A number or exact fraction in quarter-note units."
+              },
+              "performed_quarters": {
+                "type": ["number", "string"],
+                "description": "A number or exact fraction in quarter-note units."
+              },
+              "cadence_stretch": {"type": "number", "exclusiveMinimum": 0}
+            },
+            "required": ["name", "duration_quarters", "performed_quarters"],
+            "additionalProperties": false
+          }
+        },
+        "mood_presets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "colour": {"type": "string", "minLength": 1},
+              "weights": {"$ref": "#/$defs/ruleWeights"}
+            },
+            "additionalProperties": false
+          }
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "weights": {"$ref": "#/$defs/ruleWeights"},
+            "baseline": {"type": "object"}
+          },
+          "additionalProperties": false
+        },
+        "permissions": {"type": "object"},
+        "personas": {"type": "object"},
+        "players": {"type": "object"},
+        "glide_advance_ms": {"type": "object", "additionalProperties": {"type": "number"}},
+        "footfalls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at_quarters": {
+                "type": ["number", "string"],
+                "description": "A number or exact fraction in quarter-note units."
+              },
+              "offset_seconds": {"type": "number"},
+              "weight": {"type": "number"}
+            },
+            "required": ["at_quarters", "weight"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["format_version", "phrases", "colour"],
+      "additionalProperties": false
+    },
+    "ruleWeights": {
+      "type": "object",
+      "properties": {
+        "phrase_arch": {"type": "number"},
+        "final_ritard": {"type": "number"},
+        "punctuation": {"type": "number"},
+        "duration_contrast": {"type": "number"},
+        "high_loud": {"type": "number"},
+        "melodic_charge": {"type": "number"}
+      },
+      "additionalProperties": false
+    },
+    "performer": {
+      "type": "object",
+      "properties": {
+        "part": {"type": "string", "minLength": 1},
+        "voice": {"type": "string", "minLength": 1},
+        "accent": {"type": "string", "minLength": 1},
+        "instrument": {"type": "string", "minLength": 1},
+        "performance": {"type": "string", "minLength": 1},
+        "sections": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "stage_degrees": {"type": "number", "minimum": -90, "maximum": 90},
+        "from_arrangement": {"type": "boolean"},
+        "level_lufs": {"type": "number"},
+        "offset_ms": {"type": "number"},
+        "variation": {
+          "type": "object",
+          "properties": {
+            "seed": {"type": "integer"},
+            "pitch_cents": {"type": "number"},
+            "timing_ms": {"type": "number"}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "mix": {
+      "type": "object",
+      "properties": {
+        "room": {"type": "boolean"},
+        "band_db": {"type": "number"},
+        "wet_db": {"type": "number"},
+        "stage_degrees": {
+          "type": "object",
+          "additionalProperties": {"type": "number", "minimum": -90, "maximum": 90}
+        },
+        "room_change": {
+          "type": "object",
+          "properties": {
+            "cue": {"type": "string", "minLength": 1},
+            "offset_seconds": {"type": "number"}
+          },
+          "required": ["cue"],
+          "additionalProperties": false
+        },
+        "fade": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "cue": {
+      "type": "object",
+      "properties": {
+        "at": {"type": "string", "minLength": 1},
+        "section": {"type": "string", "minLength": 1},
+        "word": {"type": "string", "minLength": 1},
+        "elapsed_seconds": {"type": "number"},
+        "offset_quarters": {
+          "type": ["number", "string"],
+          "description": "A number or exact fraction in quarter-note units."
+        },
+        "occurrence": {"type": "integer", "minimum": 1},
+        "edge": {"enum": ["onset", "end"]}
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": ["at"],
+          "properties": {
+            "section": false,
+            "word": false,
+            "elapsed_seconds": false,
+            "offset_quarters": false,
+            "occurrence": false,
+            "edge": false
+          }
+        },
+        {
+          "required": ["section"],
+          "properties": {
+            "at": false,
+            "word": false,
+            "elapsed_seconds": false,
+            "occurrence": false,
+            "edge": false
+          }
+        },
+        {
+          "required": ["word"],
+          "properties": {
+            "at": false,
+            "section": false,
+            "elapsed_seconds": false,
+            "offset_quarters": false
+          }
+        },
+        {
+          "required": ["elapsed_seconds"],
+          "properties": {
+            "at": false,
+            "section": false,
+            "word": false,
+            "offset_quarters": false,
+            "occurrence": false,
+            "edge": false
+          }
+        }
+      ],
+      "dependentRequired": {"word": ["edge", "occurrence"]}
+    },
+    "vibrato": {
+      "type": "object",
+      "properties": {
+        "extent_semitones": {"type": "number"},
+        "onset_seconds": {"type": "number"}
+      },
+      "required": ["extent_semitones", "onset_seconds"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -10,6 +10,7 @@ from typing import Self
 from concert import ROOT
 from concert.diction import lexicon, singer
 from concert.performance import formats
+from concert.performance.authoring import at_source, read_document
 from concert.performance.resources import resolve, resource_roots
 from concert.score.check import Diagnostic, PitchRange, check_score
 from concert.score.interchange import read_score
@@ -31,6 +32,7 @@ class Production:
         default_factory=dict
     )
     lead: str = ""
+    documents: dict[str, Path] = field(default_factory=dict)
 
     @classmethod
     def load(
@@ -39,40 +41,61 @@ class Production:
         *,
         resource_paths: Sequence[Path] = (),
         environ: Mapping[str, str] | None = None,
+        check_inputs: bool = False,
     ) -> Self:
         """Load the production and resolve its reusable resources."""
         path = path.resolve()
-        data = json.loads(path.read_text())
-        if formats.version(data, path):
-            try:
+        data = read_document(path, "production", check=check_inputs)
+        documents = {"production": path}
+        with at_source(path, "format_version"):
+            versioned = formats.version(data, path)
+        if versioned:
+            with at_source(path, "transpose_semitones"):
                 formats.production_units(data.get("audio", data))
-            except ValueError as error:
-                raise ValueError(f"{path}: {error}") from error
         if "audio" in data:
-            return cls(path.parent, data["audio"])
+            return cls(path.parent, data["audio"], documents=documents)
         roots = resource_roots(resource_paths, environ=environ)
-        song_path = resolve(
-            data["song"], path.parent, roots, "songs", "{name}/song.json"
-        )
-        song = json.loads(song_path.read_text())
+
+        def find(
+            reference: str,
+            kind: str,
+            layout: str,
+            *fields: str,
+            search: Sequence[Path] = roots,
+        ) -> Path:
+            with at_source(path, *fields, code="unresolved-resource"):
+                return resolve(reference, path.parent, search, kind, layout)
+
+        with at_source(path, "song", code="unresolved-resource"):
+            song_path = find(data["song"], "songs", "{name}/song.json", "song")
+        song = read_document(song_path, "song", check=check_inputs)
+        documents["song"] = song_path
         sources = ("score", "performance", "cues", "lexicon")
-        audio = {key: str(song_path.parent / song[key]) for key in sources}
+        audio = {}
+        for key in sources:
+            with at_source(song_path, key, code="unresolved-resource"):
+                source = (song_path.parent / song[key]).resolve()
+                if check_inputs and not source.is_file():
+                    raise ValueError(f"File does not exist: {source}")
+                audio[key] = str(source)
         sections = song.get("sections", {})
         written_cast = {}
         arrangement_folder = song_path.parent
         vocal_score = None
         if reference := data.get("arrangement"):
-            arrangement = resolve(
+            arrangement = find(
                 reference,
-                path.parent,
-                (song_path.parent,),
                 "arrangements",
                 "{name}.json",
+                "arrangement",
+                search=(song_path.parent,),
             )
+            documents["arrangement"] = arrangement
             arrangement_folder = arrangement.parent
-            written = json.loads(arrangement.read_text())
-            if written.get("song", song_path.parent.name) != song_path.parent.name:
-                raise ValueError(f"{arrangement}: arrangement belongs to another song")
+            written = read_document(arrangement, "arrangement", check=check_inputs)
+            with at_source(arrangement, "song", code="wrong-song"):
+                if written.get("song", song_path.parent.name) != song_path.parent.name:
+                    raise ValueError("Arrangement belongs to another song")
             if score := written.get("score"):
                 audio["arrangement"] = str(arrangement_folder / score)
             if score := written.get("vocal_score"):
@@ -84,28 +107,36 @@ class Production:
             written_cast = written.get("cast", {})
         cast = {}
         for name, performer in data["cast"].items():
-            if not name or not name.replace("-", "").replace("_", "").isalnum():
-                raise ValueError(f"Invalid performer ID: {name!r}")
-            member = written_cast.get(name, {}) | performer
-            if unknown := set(member.get("sections", ())) - sections.keys():
-                raise ValueError(
-                    f"{name}: unknown sections {', '.join(sorted(unknown))}; "
-                    f"available: {', '.join(sections)}"
-                )
+            with at_source(path, "cast", name, code="invalid-cast"):
+                if not name or not name.replace("-", "").replace("_", "").isalnum():
+                    raise ValueError(f"Invalid performer ID: {name!r}")
+                member = written_cast.get(name, {}) | performer
+                if ("voice" in member) == (
+                    "instrument" in member
+                ) or "part" not in member:
+                    raise ValueError(
+                        f"{name}: specify a part and either voice or instrument"
+                    )
+            with at_source(path, "cast", name, "sections", code="invalid-section"):
+                if unknown := set(member.get("sections", ())) - sections.keys():
+                    raise ValueError(
+                        f"{name}: unknown sections {', '.join(sorted(unknown))}; "
+                        f"available: {', '.join(sections)}"
+                    )
             angle = member.get("stage_degrees", 0)
-            if type(angle) not in (int, float) or not -90 <= angle <= 90:
-                raise ValueError(f"{name}: stage_degrees must be between -90 and 90")
-            if ("voice" in member) == ("instrument" in member) or "part" not in member:
-                raise ValueError(
-                    f"{name}: specify a part and either voice or instrument"
-                )
+            with at_source(path, "cast", name, "stage_degrees", code="invalid-cast"):
+                if type(angle) not in (int, float) or not -90 <= angle <= 90:
+                    raise ValueError(
+                        f"{name}: stage_degrees must be between -90 and 90"
+                    )
             if "voice" in member:
-                profile = resolve(
+                profile = find(
                     member["voice"],
-                    path.parent,
-                    roots,
                     "singers",
                     "{name}/profile.json",
+                    "cast",
+                    name,
+                    "voice",
                 )
                 bundled = Path(
                     ROOT, "singers", profile.parent.name, "profile.json"
@@ -113,13 +144,29 @@ class Production:
                 member["voice"] = (
                     profile.parent.name if profile == bundled else str(profile)
                 )
-                member["accent"] = str(
-                    resolve(
-                        member["accent"], path.parent, roots, "accents", "{name}.json"
+                with at_source(
+                    path, "cast", name, "accent", code="unresolved-resource"
+                ):
+                    member["accent"] = str(
+                        find(
+                            member["accent"],
+                            "accents",
+                            "{name}.json",
+                            "cast",
+                            name,
+                            "accent",
+                        )
                     )
-                )
                 if member.get("from_arrangement") and vocal_score is None:
-                    raise ValueError(f"{name}: the arrangement has no vocal score")
+                    origin = (
+                        path
+                        if "from_arrangement" in performer
+                        else documents["arrangement"]
+                    )
+                    with at_source(
+                        origin, "cast", name, "from_arrangement", code="invalid-cast"
+                    ):
+                        raise ValueError("The arrangement has no vocal score")
                 member["score"] = (
                     vocal_score if member.get("from_arrangement") else audio["score"]
                 )
@@ -136,20 +183,22 @@ class Production:
                     member["performance"] = audio["performance"]
             else:
                 member["instrument"] = str(
-                    resolve(
+                    find(
                         member["instrument"],
-                        path.parent,
-                        roots,
                         "instruments",
                         "{name}/model.json",
+                        "cast",
+                        name,
+                        "instrument",
                     )
                 )
             cast[name] = member
         lead = data.get("lead") or next(
             (name for name, member in cast.items() if "voice" in member), ""
         )
-        if lead not in cast or "voice" not in cast[lead]:
-            raise ValueError("A production needs a lead cast member with a voice")
+        with at_source(path, "lead", code="invalid-cast"):
+            if lead not in cast or "voice" not in cast[lead]:
+                raise ValueError("A production needs a lead cast member with a voice")
         audio.update(
             band_performance=audio["performance"],
             mix=data.get("mix", {}),
@@ -160,7 +209,7 @@ class Production:
                 if "instrument" in member
             },
         )
-        return cls(path.parent, audio, cast, sections, lead).for_voice(lead)
+        return cls(path.parent, audio, cast, sections, lead, documents).for_voice(lead)
 
     def for_voice(self, name: str) -> Self:
         """Select one cast member while retaining common production settings."""
@@ -204,12 +253,16 @@ class Production:
 
     def instrument(self, part: str) -> dict:
         """Load the reusable instrument selected for a written part."""
-        return json.loads((self.folder / self.audio["instruments"][part]).read_text())
+        return read_document(
+            self.folder / self.audio["instruments"][part], "instrument"
+        )
 
     @cached_property
     def score(self) -> Score:
         """Read the selected ABC or MusicXML score."""
-        return read_score(self.path("score"))
+        path = self.path("score")
+        with at_source(path, code="invalid-score"):
+            return read_score(path)
 
     @cached_property
     def vocal_part(self) -> Part:
@@ -218,41 +271,68 @@ class Production:
         for part in self.score.parts:
             if part.name == name:
                 return part
-        raise ValueError(f"Unknown vocal part {name!r}")
+        member = next(
+            (
+                key
+                for key, value in self.cast.items()
+                if value["part"] == name and value.get("score") == self.audio["score"]
+            ),
+            self.lead,
+        )
+        with at_source(
+            self.documents.get("production", self.path("score")),
+            "cast",
+            member,
+            "part",
+            code="invalid-part",
+        ):
+            raise ValueError(f"Unknown vocal part {name!r}")
 
     @cached_property
     def arrangement(self) -> Score | None:
         """Read the selected instrumental score when the production has one."""
         if self.audio.get("arrangement"):
-            return read_score(self.path("arrangement"))
+            path = self.path("arrangement")
+            with at_source(path, code="invalid-score"):
+                return read_score(path)
         return None
 
     @cached_property
     def lexicon(self) -> dict[str, list[str]]:
         """Read the selected song lexicon."""
-        return lexicon.load_lexicon(str(self.path("lexicon")))
+        path = self.path("lexicon")
+        with at_source(path, code="invalid-lexicon"):
+            return lexicon.load_lexicon(str(path))
 
     @cached_property
     def accent(self) -> dict:
         """Read the selected accent."""
-        return lexicon.load_accent(str(self.path("accent")))
+        path = self.path("accent")
+        with at_source(path, code="invalid-accent"):
+            return lexicon.load_accent(str(path))
 
     def _check_voice(self) -> tuple[Diagnostic, ...]:
         """Check a singer’s written score and range."""
         part = self.vocal_part
-        limits = singer.describe(self.audio["singer"]).pitch_range
+        with at_source(
+            singer.profile_path(self.audio["singer"]), code="invalid-profile"
+        ):
+            limits = singer.describe(self.audio["singer"]).pitch_range
         voice_range = PitchRange(
             limits.low,
             limits.high,
             transpose({"transpose": self.audio.get("transpose", 0)}),
         )
-        return check_score(
-            self.score,
-            self.lexicon,
-            self.accent,
-            ranges={self.audio["voice_part"]: voice_range},
-            part_names={part.name},
-        )
+        lex, accent = self.lexicon, self.accent
+        with at_source(self.path("lexicon"), code="invalid-lexicon"):
+            findings = check_score(
+                self.score,
+                lex,
+                accent,
+                ranges={part.name: voice_range},
+                part_names={part.name},
+            )
+        return tuple(replace(finding, file=self.path("score")) for finding in findings)
 
     def check_scores(self, *, whole_cast: bool = False) -> tuple[Diagnostic, ...]:
         """Check the selected written parts and, optionally, every backing voice."""
@@ -260,41 +340,59 @@ class Production:
         if whole_cast:
             for name, member in self.cast.items():
                 if name != self.lead and "voice" in member:
-                    try:
-                        findings += self.for_voice(name)._check_voice()
-                    except ValueError as error:
-                        raise ValueError(f"{name}: {error}") from error
+                    findings += self.for_voice(name)._check_voice()
         findings = tuple(dict.fromkeys(findings))
         instruments = self.audio.get("instruments", {})
         if self.arrangement is None:
             if self.cast and instruments:
-                raise ValueError("Instrumental performers need an arrangement score")
+                with at_source(
+                    self.documents.get("production", self.folder / "production.json"),
+                    "arrangement",
+                    code="invalid-arrangement",
+                ):
+                    raise ValueError(
+                        "Instrumental performers need an arrangement score"
+                    )
             return findings
         written = {part.name for part in self.arrangement.parts}
-        if self.cast and (unknown := instruments.keys() - written):
-            raise ValueError(
-                f"Unknown instrumental parts: {', '.join(sorted(unknown))}"
-            )
+        for name, member in self.cast.items():
+            if "instrument" in member and member["part"] not in written:
+                with at_source(
+                    self.documents.get("production", self.folder / "production.json"),
+                    "cast",
+                    name,
+                    "part",
+                    code="invalid-part",
+                ):
+                    raise ValueError(f"Unknown instrumental part {member['part']!r}")
         players = (
             [
-                (member["part"], json.loads(Path(member["instrument"]).read_text()))
+                (member["part"], Path(member["instrument"]))
                 for member in self.cast.values()
                 if "instrument" in member
             ]
             if whole_cast and self.cast
-            else [(part, self.instrument(part)) for part in instruments]
+            else [(part, self.folder / model) for part, model in instruments.items()]
         )
         ranges = {}
+        band_findings = ()
         shift = transpose({"transpose": self.audio.get("transpose", 0)})
-        for part, instrument in players:
+        for part, model in players:
+            instrument = read_document(model, "instrument")
             if bounds := instrument.get("pitch_range_midi"):
-                limits = PitchRange(
-                    *bounds, transpose=shift + instrument.get("tuning_cents", 0) / 100
-                )
+                with at_source(model, "pitch_range_midi", code="invalid-instrument"):
+                    limits = PitchRange(
+                        *bounds,
+                        transpose=shift + instrument.get("tuning_cents", 0) / 100,
+                    )
                 if part in ranges and ranges[part] != limits:
-                    findings += check_score(self.arrangement, ranges={part: limits})
+                    band_findings += check_score(
+                        self.arrangement, ranges={part: limits}
+                    )
                 else:
                     ranges[part] = limits
-        return tuple(
-            dict.fromkeys(findings + check_score(self.arrangement, ranges=ranges))
+        band_findings += check_score(self.arrangement, ranges=ranges)
+        located = (
+            replace(finding, file=self.path("arrangement")) for finding in band_findings
         )
+        return tuple(dict.fromkeys((*findings, *located)))

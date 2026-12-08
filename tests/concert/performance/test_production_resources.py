@@ -299,3 +299,109 @@ def test_ensemble_cues_follow_the_arrangement_melody():
         110.11998491363292,
         153.50724955667116,
     ]
+
+
+def test_check_reports_resources_and_source_diagnostics(tmp_path, capsys):
+    """Report errors and musical advisories before creating audio files."""
+    from concert.performance.cli import main
+
+    song = tmp_path / "song"
+    write(
+        song / "song.json",
+        {
+            "score": "score.abc",
+            "lexicon": "lexicon.txt",
+            "performance": "performance.json",
+            "cues": "cues.json",
+        },
+    )
+    (song / "score.abc").write_text(
+        "%abc-2.1\nX:1\nT:Night Light\nM:4/4\nL:1/4\nQ:1/4=100\n"
+        'V:V name="Voice"\nK:C\n[V:V]\nE2 ^F2 | G2 C2 |]\nw: Stars light our way\n'
+    )
+    (song / "lexicon.txt").write_text(
+        "stars S T START1 Z\nlight L PRICE1 T\nour MOUTH1 R\nway W FACE1\n"
+    )
+    write(
+        song / "performance.json",
+        {
+            "format_version": 1,
+            "rules": {},
+            "colour": {"plain": [0.42, 0.32]},
+            "mood_presets": {"plain": {"colour": "plain"}},
+            "phrases": [{"start": "1:0", "verse": 1, "mood": "plain"}],
+        },
+    )
+    cues = {
+        "format_version": 1,
+        "cues": {"light/on": {"word": "moon", "occurrence": 1, "edge": "onset"}},
+    }
+    write(song / "cues.json", cues)
+    data = {
+        "format_version": 1,
+        "song": "./song/song.json",
+        "cast": {"lead": {"voice": "baritone", "accent": "irish", "part": "Voice"}},
+        "mix": {"rom": False},
+    }
+    path = write(tmp_path / "production.json", data)
+    command = ["check", str(path), "--json"]
+
+    with pytest.raises(SystemExit, match="1"):
+        main(command)
+    report = json.loads(capsys.readouterr().out)
+    assert report["format_version"] == 1
+    typo = report["diagnostics"][0]
+    assert (typo["file"], typo["field"], typo["severity"]) == (
+        str(path),
+        "/mix/rom",
+        "error",
+    )
+
+    data["mix"] = {"room": False}
+    write(path, data)
+    with pytest.raises(SystemExit, match="1"):
+        main(command)
+    report = json.loads(capsys.readouterr().out)
+    reference = next(d for d in report["diagnostics"] if d["severity"] == "error")
+    assert (reference["code"], reference["file"], reference["field"]) == (
+        "invalid-cue",
+        str(song / "cues.json"),
+        "/cues/light~1on/word",
+    )
+    assert "moon" in reference["message"]
+
+    data["mix"]["room_change"] = {"cue": "missing"}
+    write(path, data)
+    cues["cues"]["light/on"]["word"] = "light"
+    write(song / "cues.json", cues)
+    with pytest.raises(SystemExit, match="1"):
+        main(command)
+    report = json.loads(capsys.readouterr().out)
+    reference = next(d for d in report["diagnostics"] if d["severity"] == "error")
+    assert (reference["code"], reference["file"], reference["field"]) == (
+        "invalid-mix-cue",
+        str(path),
+        "/mix/room_change/cue",
+    )
+
+    del data["mix"]["room_change"]
+    write(path, data)
+    main(command)
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"]
+    assert report["resources"]["song"] == str(song / "song.json")
+    assert report["cast"]["lead"]["part"] == "Voice"
+    assert report["cast"]["lead"]["voice"].endswith("singers/baritone/profile.json")
+    advice = next(d for d in report["diagnostics"] if d["code"] == "out-of-key")
+    assert (advice["file"], advice["part"], advice["position"]) == (
+        str(song / "score.abc"),
+        "Voice",
+        "1:2",
+    )
+    assert not (tmp_path / "build").exists()
+
+    main(["check", str(path)])
+    output = capsys.readouterr().out
+    assert "out-of-key" in output
+    assert "Resources" in output
+    assert "Cast" in output

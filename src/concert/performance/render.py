@@ -14,6 +14,7 @@ from concert.band.dsp import write_wav
 from concert.mix import mix
 from concert.performance import formats, perform, remix
 from concert.performance import score as score_model
+from concert.performance.authoring import at_source
 from concert.performance.production import DEFAULT, Production
 from concert.performance.resources import resource_roots
 from concert.score.check import Diagnostic
@@ -71,34 +72,64 @@ def validate(production: Production) -> tuple[Diagnostic, ...]:
     errors = [str(finding) for finding in findings if finding.severity == "error"]
     if errors:
         raise ValueError("\n".join(errors))
-    cues = production.data("cues") if "cues" in production.audio else {}
-    versioned_cues = formats.version(cues, "Cue document")
-    lead = score_model.build(
-        production=production, include_coordinates=bool(versioned_cues)
+    validate_references(production)
+    return findings
+
+
+def validate_references(production: Production) -> None:
+    """Resolve production references without fitting voices or writing audio."""
+    source = production.documents.get(
+        "production", production.folder / "production.json"
     )
-    if versioned_cues:
-        perform.musical_cues(lead, cues, production.vocal_part)
+    cue_source = production.path("cues") if "cues" in production.audio else source
+    cues = production.data("cues") if "cues" in production.audio else {}
+    with at_source(cue_source, "format_version"):
+        coordinates = bool(formats.version(cues, cue_source))
+    with at_source(production.path("performance"), code="invalid-performance"):
+        lead = score_model.build(production=production, include_coordinates=coordinates)
+    names = perform.validate_cues(lead, cues, production.vocal_part, cue_source)
+    settings = production.audio.get("mix", {})
+    mix_cues = [(("fade", i), cue) for i, cue in enumerate(settings.get("fade") or ())]
+    if change := settings.get("room_change"):
+        mix_cues.append((("room_change", "cue"), change["cue"]))
+    for field, cue in mix_cues:
+        with at_source(source, "mix", *field, code="invalid-mix-cue"):
+            if cue not in names:
+                raise ValueError(f"Unknown cue {cue!r}")
     clock = TempoMap(**lead["tempo"])
     if not production.cast:
-        arrange.from_score(lead, production=production)
+        with at_source(source, "audio", code="invalid-arrangement"):
+            arrange.from_score(lead, production=production)
+    for section in production.sections:
+        with at_source(
+            production.documents.get("song", source),
+            "sections",
+            section,
+            code="invalid-section",
+        ):
+            if not section_windows(production, lead, [section]):
+                raise ValueError(f"Section {section!r} does not select any phrases")
     for name, member in production.cast.items():
-        if member.get("sections"):
-            for section in member["sections"]:
-                if not section_windows(production, lead, [section]):
-                    raise ValueError(
-                        f"{name}: section {section!r} does not select any phrases"
-                    )
         if "instrument" in member:
-            model = json.loads(Path(member["instrument"]).read_text())
-            arrange.from_score(
-                lead,
-                production=production,
-                player=member | {"model": model},
-                windows=_windows(production, lead, member),
-            )
+            with at_source(Path(member["instrument"]), code="invalid-instrument"):
+                model = json.loads(Path(member["instrument"]).read_text())
+            with at_source(
+                production.path("band_performance"),
+                "players",
+                member["part"],
+                code="invalid-player",
+            ):
+                arrange.from_score(
+                    lead,
+                    production=production,
+                    player=member | {"model": model},
+                    windows=_windows(production, lead, member),
+                )
         elif name != production.lead:
-            score_model.build(production=production.for_voice(name), shared_clock=clock)
-    return findings
+            with at_source(Path(member["performance"]), code="invalid-performance"):
+                score_model.build(
+                    production=production.for_voice(name), shared_clock=clock
+                )
 
 
 def _plan(source, production, build, strict, fit, *, clock=None):

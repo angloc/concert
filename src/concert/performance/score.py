@@ -4,6 +4,7 @@ import math
 from itertools import pairwise
 
 from concert.diction import lexicon, singer
+from concert.performance.authoring import at_source
 from concert.performance.production import Production
 from concert.performance.rules import RuleSet
 from concert.score.model import Note, Part, Position
@@ -115,13 +116,17 @@ def build(
     }
     phrases = perf["phrases"]
     indices = []
-    for phrase in phrases:
-        start = phrase["start"]
-        if start not in starts:
-            if versioned:
-                part.resolve_anchor(start)
-            raise ValueError(f"{part.name}: no sung syllable at phrase start {start!r}")
-        indices.append(starts[start])
+    source = production.path("performance")
+    for i, phrase in enumerate(phrases):
+        with at_source(source, "phrases", i, "start", code="invalid-phrase"):
+            start = phrase["start"]
+            if start not in starts:
+                if versioned:
+                    part.resolve_anchor(start)
+                raise ValueError(
+                    f"{part.name}: no sung syllable at phrase start {start!r}"
+                )
+            indices.append(starts[start])
     indices.append(len(syllables))
     if not phrases or indices[0] != 0 or any(a >= b for a, b in pairwise(indices)):
         raise ValueError("Phrase starts must cover the vocal part in score order")
@@ -136,6 +141,14 @@ def build(
         section.get("before"): section
         for section in perf.get("instrumental_sections", [])
     }
+    if versioned:
+        phrase_starts = {phrase["start"] for phrase in phrases}
+        for i, section in enumerate(perf.get("instrumental_sections", ())):
+            if "before" in section and section["before"] not in phrase_starts:
+                with at_source(
+                    source, "instrumental_sections", i, "before", code="invalid-section"
+                ):
+                    raise ValueError(f"No phrase starts at {section['before']!r}")
     written_positions = {key: at * 2 for key, at in part.bar_starts.items()}
     coordinate_knots = [(0.0, 0.0)]
 
@@ -197,10 +210,13 @@ def build(
             for anchor in sorted(
                 syllable_settings.keys() - {note.position.anchor for note, _ in entries}
             ):
-                part.resolve_anchor(anchor)
-                raise ValueError(
-                    f"{part.name}: no sung syllable at {anchor!r} in phrase {start}"
-                )
+                with at_source(
+                    source, "phrases", i, "syllables", anchor, code="invalid-syllable"
+                ):
+                    part.resolve_anchor(anchor)
+                    raise ValueError(
+                        f"{part.name}: no sung syllable at {anchor!r} in phrase {start}"
+                    )
         text = _set_phones(pieces, lex, accent)
         elapsed = 0.0
         word_settings = dict(phrase.get("words", {}))
@@ -240,13 +256,23 @@ def build(
                 advance(note["d"], note["d"] * eighth * stretch)
                 elapsed += note["d"]
         if word_settings:
-            anchors = ", ".join(word_settings)
-            raise ValueError(
-                f"Word settings in phrase {start} must start a word: {anchors}"
-            )
+            anchor = next(iter(word_settings))
+            with at_source(source, "phrases", i, "words", anchor, code="invalid-word"):
+                raise ValueError(
+                    f"Word settings in phrase {start} must start a word: {anchor}"
+                )
         spellings = phrase.get("display_spellings", {})
         arc = interpretation.arc if interpretation else phrase["arc"]
         colour = interpretation.colour if interpretation else phrase["colour"]
+        if colour not in perf["colour"]:
+            preset = phrase.get("preset", phrase["mood"])
+            fields = (
+                ("phrases", i, "colour")
+                if "colour" in phrase
+                else ("mood_presets", preset, "colour")
+            )
+            with at_source(source, *fields, code="invalid-colour"):
+                raise ValueError(f"Unknown voice colour {colour!r}")
         lines.append(
             {
                 "i": i,

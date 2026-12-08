@@ -1,24 +1,5 @@
 # Project plan
 
-## I27: Validate new songs and document the authoring workflow
-
-Benefit: a fresh agent can author, check and render a short new song from a musical brief.
-
-Deliver:
-- Publish versioned references for the authored formats, with machine-readable schemas for JSON and notation guidance for ABC and the lexicon.
-- Extend `concert check` with cross-file checks, a report of resolved resources and cast, and stable JSON diagnostics alongside the terminal output. Identify the source file and field or score position of each finding.
-- Write an operator skill and a song-authoring skill around tested examples. Keep procedure and field definitions in the operator documentation and format reference.
-
-Docs: change README.md, add docs/user/README.md, add skills/operate/SKILL.md, add skills/author-song/SKILL.md
-
-Publishes: none
-
-Acceptance:
-- A fresh agent given the brief, skills and CLI authors a song outside the checkout, repairs a broken reference from the diagnostic, explains the remaining advisories, and produces a listening take and FLAC.
-- Checks identify a misspelt setting and a reference to a missing sung word before synthesis.
-
-Read first: [score coordinates and units](docs/knowledge/description/coordinates.md), [description model](docs/knowledge/description/model.md), [score format evidence](docs/knowledge/description/score-format.md), [named production resources](docs/decisions/0030-named-production-resources.md)
-
 ## I28: Expose production planning and short auditions
 
 Benefit: a director can hear a revised line and inspect its feasibility without rendering the whole song again.

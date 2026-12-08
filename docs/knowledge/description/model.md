@@ -71,7 +71,7 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 ### The production build
 
-`concert check` resolves resources, checks each written part and prepares the shared musical clock without fitting voices or writing audio. `concert render` stores the master, timeline, dry tracks and a `production-build.json` manifest in the chosen build directory. The manifest records the resolved production roots, stem paths and render inputs. `concert remix` checks the current production and stem contents against the manifest, and reapplies the mix without synthesis. `concert export` encodes the build's current master as lossless FLAC.
+`concert check` validates authored JSON, resolves resources, checks each written part and prepares the shared musical clock without fitting voices or writing audio. The [check report](../../user/formats-v1.md#check-report) identifies input locations and lists resolved resources and cast. `concert render` stores the master, timeline, dry tracks and a `production-build.json` manifest in the chosen build directory. The manifest records the resolved production roots, stem paths and render inputs. `concert remix` checks the current production and stem contents against the manifest, and reapplies the mix without synthesis. `concert export` encodes the build's current master as lossless FLAC.
 
 ### New song and accent
 

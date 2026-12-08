@@ -29,6 +29,7 @@ class Diagnostic:
     severity: Literal["error", "advisory"]
     code: str
     message: str
+    file: Path | None = None
 
     def __str__(self) -> str:
         return (
