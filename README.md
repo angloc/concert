@@ -61,11 +61,24 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make fmt` | formats the Python code |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
 
-The default audio production is [Danny Boy](songs/danny-boy/production.json). Select another definition with `make audio PRODUCTION=path/to/production.json`. Its audio script selects the score, lexicon, accent, casting, transposition, performance, cues and instrumental parts. The audio build checks the written scores and stops on score errors. The band stage reports how many notes in each part have performance overrides. `make package` builds the illustrated Danny Boy page, the standalone Wild Rover recording and the prosody editor.
+### Producing a song
+
+Run these commands from the checkout, using the same build directory throughout.
+
+```bash
+uv run concert check songs/leaving-of-liverpool/production.json
+uv run concert render songs/leaving-of-liverpool/production.json --build build/liverpool
+uv run concert remix --build build/liverpool
+uv run concert export --build build/liverpool --out build/liverpool.flac
+```
+
+`check` validates every cast member and the shared timing. Add `--resource-path PATH` to `check` or `render` for resources outside the checkout, or set `CONCERT_PATH`. Add `--fit` to refit the voice shapes. After a render, edit the production's stage positions, backing levels or mix settings and run `remix`. It reuses the recorded tracks, and reports when a score, accent, instrument model, voice or timing change requires a new render. An instrument already in a grouped stem needs an individually positioned render before its individual seat can be adjusted in a remix. `export` writes lossless FLAC from the existing master.
+
+The bundled [Leaving of Liverpool production](songs/leaving-of-liverpool/production.json) casts a Scouse tenor and acoustic guitar at 104 bpm. The [production format](docs/knowledge/description/model.md#production-timeline) describes the file layout. Use `"accent": "scouse"` or `"accent": "irish"` to select one of the full English accent profiles in a production. The default `make audio` production is [Danny Boy](songs/danny-boy/production.json). Use `PRODUCTION=path/to/production.json` to select another. The standalone stage commands remain available for auditions, diagnostics and film work.
 
 [Row Home](songs/row-home/production.json) is a ten-second example with a baritone, a 3/4 metre and a harp interlude. Build it with `make audio PRODUCTION=songs/row-home/production.json`. Its written dynamics drive the voice through the same performance rules as Danny Boy.
 
-Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems.
+Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems. Use `make audio PRODUCTION=songs/wild-rover/ensemble.json` for the spatial tenor and choir arrangement.
 
 Download `prosody-editor_<version>.html` from the release or run `make prosody` to build `build/prosody-editor.html`. The same offline editor opens Wild Rover, Danny Boy, and JSON documents that include their score. The ruler fits its container and shows bar lines, time signatures and short beat ticks. Drag a syllable along the ruler to set its start. Hold Shift to bypass snapping to bar lines and beats. Drag the top of a rod to set the syllable’s dynamics. The arrow keys adjust the focused control. Ctrl+Z and Ctrl+Y undo and redo edits. Reset line restores the selected line’s initial timing and dynamics. Open, paste, download or copy the prosody as JSON. Downloads include the score, and earlier documents for bundled songs still open. Singing auditions from editor changes are planned.
 
@@ -75,13 +88,13 @@ To audition the fiddle, run `uv run python -m concert.band.audition songs/bowed-
 
 To hear one rule in isolation, run `uv run concert-sing --audition-rule phrase_arch --lines 0 --out build/danny-arch.wav`. The command uses zero-based line numbers and writes WAVs ending in `-0x`, `-1x` and `-2x` at a common gain. Use `--audition-scale N` for a stronger comparison or `--production PATH` for another production. The audio build reports how many comparable phrase overrides the rules replace. The [performance settings](docs/knowledge/description/model.md#performance-rules) describe the weights and report.
 
-The audio build plans vocal compromises and checks the whole vocal plan before synthesis. It records its choices in `build/reductions.json` and writes unresolved syllables and ranked remedies to `build/plan-check.json`. The build warns and continues by default. Use `make audio STRICT_PREFLIGHT=1` to stop on unresolved shortfalls.
+Rendering automatically tries permitted vocal adjustments and checks the resulting plan before synthesis. The build directory contains `reductions.json` for the adjustments applied and `plan-check.json` for unresolved syllables and ranked remedies. By default the render continues with warnings. Use `concert render --strict` or `make audio STRICT_PREFLIGHT=1` to stop on unresolved shortfalls after the same adjustment pass.
 
 To check a production without synthesising it, run `uv run concert-perform --fit` with optional `--production PATH` and `--strict`. After a successful plan, `uv run concert-feasibility build` writes the measurements for every syllable to `build/feasibility.json`. See the [report fields](docs/knowledge/performance/feasibility.md#shortfall).
 
 To check a written score before rendering, run `uv run concert-score-check SCORE`. For a score with lyrics, pass `--lexicon FILE --accent FILE`. Use `uv run concert-score-check --production PATH` to include the cast singer’s and instrument models’ sounding ranges. Add `--strict` to fail on score errors. Range findings are advisories.
 
-Build the dry [voice auditions](docs/knowledge/singer-profile.md#auditions) with `uv run python -m concert.voice.audition --out build/voice-auditions.html`. The page contains both voices, with one playback gain, fitted-formant results and preflight findings.
+Build the dry [voice auditions](docs/knowledge/singer-profile.md#auditions) with `uv run python -m concert.voice.audition --out build/voice-auditions.html`. The page compares the selected voices at one playback gain and includes fitted-formant results and preflight findings. Use `--singers tenor tenor-2 bass` or `--singers contralto soprano soprano-2` for the reconstructed profiles.
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.
 

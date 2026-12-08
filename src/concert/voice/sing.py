@@ -158,6 +158,27 @@ def render(lines, cfg=None, workers=2, singer=SG.DEFAULT, *, perf=None):
     return {r[0]: r for r in res}
 
 
+def timeline(
+    perf: dict, lines: list[int], *, offset_ms: float = 0, workers: int = 2
+) -> array.array:
+    """Place the selected rendered phrases on the production's sample clock."""
+    rendered = (
+        render(lines, {"persona": 1}, workers, perf["_score"]["singer"], perf=perf)
+        if lines
+        else {}
+    )
+    samples = array.array("d", bytes(8 * math.ceil(perf["total"] * SR)))
+    offset = round(offset_ms * SR / 1000)
+    for line in sorted(rendered):
+        _, start, phrase, _ = rendered[line]
+        start += offset
+        left = max(0, -start)
+        right = min(len(phrase), len(samples) - start)
+        for index in range(left, right):
+            samples[start + index] += phrase[index]
+    return samples
+
+
 def write(path, y, peak_db=-3.0, *, reference_peak: float | None = None):
     """Write a 16-bit WAV normalised to its own or a shared reference peak."""
     d = os.path.dirname(os.path.abspath(path))

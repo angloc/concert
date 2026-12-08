@@ -32,24 +32,6 @@ def opened(sh, name, f0):
     return s
 
 
-VOW = {
-    "AA",
-    "AE",
-    "AH",
-    "AO",
-    "AW",
-    "AY",
-    "EH",
-    "ER",
-    "EY",
-    "IH",
-    "IY",
-    "OW",
-    "OH",
-    "OY",
-    "UH",
-    "UW",
-}
 # per-articulator lead (s before the syllable's first consonant) and settle (s after vowel onset)
 LEAD = {
     "J": 0.050,
@@ -82,6 +64,10 @@ DIPH = {
     "AW": ("A", "UH", 1.1),
     "EY": ("EY", "IY", 0.75),
     "OW": ("O", "UW", 0.62),
+    "GOAT_CENTRAL": ("AX", "UH", 0.90),
+    "NEAR_GLIDE": ("IH", "AX", 0.85),
+    "SQUARE_GLIDE": ("EH", "AX", 0.85),
+    "CURE_GLIDE": ("UH", "AX", 0.85),
 }
 
 # vowel-inherent movement: (toward, how far)
@@ -225,6 +211,9 @@ def mix(a, b, u):
     return {k: a[k] + (b[k] - a[k]) * u for k in BODY}
 
 
+BLENDED_VOWELS = {"LOT_ROUNDED": ("AA", "AO"), "GOOSE_CENTRAL": ("UW", "IY")}
+
+
 def vowel_targets(sh, g, nxt, line):
     """The nucleus `g`'s (posture, glide posture or None), from shape table `sh`."""
     p = g["ph"]
@@ -235,8 +224,14 @@ def vowel_targets(sh, g, nxt, line):
         return A, mix(A, opened(sh, b, fz), u)
     if p == "AH":
         s = opened(sh, "AX" if g.get("weak") else "AH", fz)
-    elif p == "OH":
-        s = opened(sh, "O", fz)  # pure [o:] (Irish GOAT)
+    elif p in ("OH", "E_MONO"):
+        s = opened(sh, "O" if p == "OH" else "EY", fz)
+    elif p == "LOT_ROUNDED":
+        s = mix(opened(sh, "AA", fz), opened(sh, "AO", fz), 0.5)
+    elif p == "GOOSE_CENTRAL":
+        rounded = opened(sh, "UW", fz)
+        s = mix(rounded, opened(sh, "IY", fz), 0.4)
+        s.update(LA=rounded["LA"], LP=rounded["LP"])
     elif p == "AO" and nxt and nxt["ph"] == "R":
         s = opened(sh, "OR", fz)
     elif p in sh:
@@ -355,8 +350,10 @@ class Score:
                 # diphthong glide late, ending just into the next consonant
                 last = i + 1 >= n
                 te = g["t1"] + (0.02 if not last else -0.05)
+                advance = min(g.get("glide_advance_ms", 0) / 1000, 0.25 * d)
                 for k in BODY:
-                    T[k].to(te - w * (1.0 if k not in ("LP",) else 1.15), te, v2[k])
+                    start = te - w * (1.15 if k == "LP" else 1.0)
+                    T[k].to(start, te - advance, v2[k])
         if LEGATO.get(
             "release"
         ):  # phrase end: the glottis opens as the breath is let go
@@ -427,9 +424,9 @@ class Score:
             (LEGATO.get("finalrel") or "final-stop-release" in g.get("compromises", {}))
             and nxt is None
             and not on
-            and p in ("B", "D", "G")
+            and p in ("B", "D", "D_DENTAL", "G")
         )
-        uv = ("P", "T", "K", "S", "SH", "CH", "F", "HH", "TH")
+        uv = ("P", "T", "T_DENTAL", "K", "X", "S", "SH", "CH", "F", "HH", "TH", "WH")
         nuv = nxt is not None and nxt["ph"] in uv
         puv = prev is not None and prev["ph"] in uv
 
@@ -450,16 +447,17 @@ class Score:
                 lip_start = max(lip_start, prev["t1"] - 0.020)
             T["cLI"].add(lip_start, t0 + 0.012, t0 + cl - 0.003, t0 + cl + 0.080, -0.20)
             body({"J": vsh["J"] * 0.55}, lead=0.05, at=0.2)
-        if p in ("T", "D", "N"):
-            if p == "T":
+        if p in ("T", "D", "N", "T_DENTAL", "D_DENTAL"):
+            if p in ("T", "T_DENTAL"):
                 cl = d * (0.50 if on else (0.75 if nextvoiced else 0.9))
                 if nuv:
                     cl = d * 0.8
-            elif p == "D":
+            elif p in ("D", "D_DENTAL"):
                 cl = d * (0.55 if fin else 0.86)
             else:
                 cl = d * 0.95
-            ttp(t0 - 0.11, t0 - 0.05, 14.75, 0.28)
+            place = 15.25 if p in ("T_DENTAL", "D_DENTAL") else 14.75
+            ttp(t0 - 0.11, t0 - 0.05, place, 0.28)
             T["cTT"].add(
                 t0 - 0.080, t0 + 0.012, t0 + cl - 0.003, t0 + cl + 0.070, -0.18
             )
@@ -505,7 +503,7 @@ class Score:
             )
             AV(0.92)
         # ---- glottal abduction for voiceless sounds (peak at the release, closed again as the vowel starts)
-        if p in ("P", "T", "K"):
+        if p in ("P", "T", "T_DENTAL", "K"):
             pk = (
                 (
                     0.10
@@ -525,13 +523,20 @@ class Score:
                 f0 = t0 + cl - 0.01
                 f1 = t0 + cl + 0.012  # coda stop: glottis closes at the release
             T["GA"].add(t0 - 0.012, t0 + max(0.03, cl * 0.9), f0, f1, pk)
-        if p in ("B", "D", "G"):
+        if p in ("B", "D", "D_DENTAL", "G"):
             T["VST"].add(t0 - 0.02, t0 + 0.01, t0 + cl, t0 + cl + 0.02, 1.0)
             if fin:
                 for k, v in shape(self.sh, "AX").items():
                     if k in ("J", "X", "Y", "TR"):
                         T[k].to(t0 + cl, t0 + cl + 0.05, v)
             T["AV"].add(t0 - 0.01, t0 + 0.03, t0 + cl - 0.006, t0 + cl + 0.016, 0.55)
+        if p == "X":
+            # Dorsal friction stays open at a site that moves forward after front vowels.
+            place = 10.0 + min(0.85, max(-0.85, vsh["X"])) * 1.5
+            T["sTD"].to(t0 - 0.08, t0 - 0.025, place)
+            T["hTD"].to(t0 - 0.08, t0 - 0.025, 0.6)
+            T["cTD"].add(t0 - 0.06, t0 + 0.012, t1 - 0.01, t1 + 0.09, 0.42)
+            T["GA"].add(t0 - 0.035, t0 + 0.32 * d, t1 - 0.04, t1 + 0.02, 0.23)
         # ---- fricatives
         if p in ("S", "Z"):
             ttp(t0 - 0.12, t0 - 0.03, 14.92, 0.42)
@@ -629,7 +634,7 @@ class Score:
             body({"J": 0.14, "X": max(vsh["X"], 0.2)}, lead=0.05, at=0.3)
             T["GA"].add(t0 - 0.03, t0 + 0.4 * d, t1 - 0.035, t1 + 0.02, 0.03)
             AV(0.60)
-        if p == "HH":
+        if p in ("HH", "WH"):
             T["GA"].add(t0 - 0.05, t0 + 0.45 * d, t1 - 0.03, t1 + 0.035, 0.13)
         # ---- sonorants
         if p == "L":
@@ -663,7 +668,7 @@ class Score:
                 at=0.4 if on else 0.6,
             )
 
-        if p == "W":
+        if p in ("W", "WH"):
             body(shape(self.sh, "W"), lead=0.07, at=0.40)
         if p == "Y":
             body(shape(self.sh, "Y"), lead=0.06, at=0.40)

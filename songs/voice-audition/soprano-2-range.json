@@ -1,0 +1,11 @@
+{
+  "audio": {
+    "singer": "soprano-2",
+    "score": "soprano-2-range.abc",
+    "voice_part": "Voice",
+    "lexicon": "lexicon.txt",
+    "accent": "../../accents/irish-performance.json",
+    "performance": "baritone-range-performance.json",
+    "cues": "cues.json"
+  }
+}

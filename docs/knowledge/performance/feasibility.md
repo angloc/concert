@@ -64,7 +64,7 @@ Each declaration is a `permissions` object whose keys are implemented rule IDs f
 - `"permitted"` lets the solver use the rule under pressure. The catalogue supplies this default.
 - `"mandated"` applies the rule wherever it is applicable, even when there is no shortfall. Mandates run before optional compromises, in catalogue order, and carry zero cost.
 
-The accent's `accent.json` has first say, followed by the singer's `profile.json`. The performance can decide only where those files are silent ([decision 0003](../../decisions/0003-permission-precedence.md)). In `performance.json`, a phrase's `words` entry overrides the phrase and the phrase overrides the whole performance. Key each word entry by the score position of its first sung syllable, using the same `bar:beat` notation as the phrase start. The word mark covers all syllables of that occurrence. For a rule that touches two words, a prohibition on either takes precedence over a mandate on the other.
+The accent profile has first say, followed by the singer's `profile.json`. The performance can decide only where those files are silent ([decision 0003](../../decisions/0003-permission-precedence.md)). In `performance.json`, a phrase's `words` entry overrides the phrase and the phrase overrides the whole performance. Key each word entry by the score position of its first sung syllable, using the same `bar:beat` notation as the phrase start. The word mark covers all syllables of that occurrence. For a rule that touches two words, a prohibition on either takes precedence over a mandate on the other.
 
 This entry keeps the final D of “and” before “I must bide” in the Danny Boy phrase that starts at `9:5/2`.
 
@@ -87,11 +87,15 @@ Preflight checks the completed vocal plan and writes `plan-check.json` even when
 - The applicable compromises the solver tried, the outcome of each, and why a shortfall remains.
 - The measured remedies that improve the syllable without worsening another. These are ordered by compromise cost, including the stacking premium, with ties broken by syllable and rule ID. Each remedy records the governing permission source and the deficits that would remain. A suggestion to change timing follows these remedies because the solver does not price moving a beat. Both a permission change and a timing change require consent.
 
-By default the audio build warns and uses the best plan the solver found. Strict mode reports the same shortfalls and stops the build before synthesis ([decision 0004](../../decisions/0004-shortfall-default.md)).
+By default the audio build warns and uses the best plan the solver found. `concert render --strict` reports the same shortfalls and stops the build before synthesis ([decision 0004](../../decisions/0004-shortfall-default.md)).
 
 ### Danny Boy acceptance
 
 The owner accepted the 13 vowel-glide warnings for the default [Danny Boy production](../../../songs/danny-boy/production.json) at its written tempo on 30 November 2026. Every syllable met the vowel-open-time and consonant-duration floors. The performance retains the final D in “and I must bide”.
+
+### Liverpool audition
+
+The [Liverpool production](../../../songs/leaving-of-liverpool/production.json) at 104 bpm flags 18 syllables with its earlier AY glide and two local timing edits. The tempo-only 104 bpm audition flagged 29. The earlier audition at 112 bpm flagged 42, and the 96 bpm trial with its original articulation flagged 25.
 
 ## Prerequisites
 

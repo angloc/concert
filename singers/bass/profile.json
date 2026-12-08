@@ -1,0 +1,88 @@
+{
+  "name": "bass",
+  "description": "Bass synthesis profile with an independent neutral tract area model and source settings.",
+  "mic": 0,
+  "tract_length_cm": 18.1,
+  "pitch_range_midi": [
+    36,
+    64
+  ],
+  "comfortable_range_midi": [
+    39,
+    59
+  ],
+  "register_transitions_midi": [
+    [
+      55,
+      59
+    ]
+  ],
+  "vibrato_rate_hz": [
+    4.7,
+    5.8
+  ],
+  "vibrato_extent_cents": [
+    10,
+    42
+  ],
+  "breath_noise_ratio": 0.75,
+  "agility_semitones_per_second": 96,
+  "model_defaults": {
+    "lev": 0.75,
+    "nu": 0.55,
+    "nm": 0.35,
+    "flut": 10,
+    "ep": 0.0,
+    "Kf": 1.0,
+    "Ka": 1.0,
+    "Ks": 1.0,
+    "Kt": 1.0,
+    "rd": 0.27,
+    "jit": 1.22,
+    "shim": 1.5,
+    "hf": 0.15,
+    "wr": 0.022,
+    "gload": 0.45,
+    "jhi": 1.0
+  },
+  "variation_seed": 1897,
+  "register_rd_delta": 0.13,
+  "tract_area_cm2": [
+    [
+      0,
+      0.62
+    ],
+    [
+      0.1,
+      0.7
+    ],
+    [
+      0.19,
+      1.74
+    ],
+    [
+      0.29,
+      2.58
+    ],
+    [
+      0.43,
+      2.87
+    ],
+    [
+      0.57,
+      2.6
+    ],
+    [
+      0.72,
+      2.68
+    ],
+    [
+      0.88,
+      2.31
+    ],
+    [
+      1,
+      1.36
+    ]
+  ]
+}

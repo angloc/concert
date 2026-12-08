@@ -1,32 +1,44 @@
 {
-  "audio": {
-    "score": "score.abc",
-    "voice_part": "Voice",
-    "lexicon": "lexicon.txt",
-    "accent": "../../accents/irish/accent.json",
-    "singer": "female",
-    "transpose": 4,
-    "performance": "performance.json",
-    "cues": "cues.json",
-    "arrangement": "arrangement.abc",
-    "mix": {
-      "room_change": {
-        "cue": "ghost-line",
-        "offset_seconds": -0.5
-      },
-      "fade": [
-        "fade-start",
-        "fade-end"
-      ]
+  "song": "danny-boy",
+  "arrangement": "band",
+  "lead": "lead",
+  "cast": {
+    "lead": {
+      "voice": "female",
+      "part": "Voice",
+      "accent": "irish-performance"
     },
-    "instruments": {
-      "Harp": "../../instruments/lever-harp/model.json",
-      "Bass": "../../instruments/cello/model.json",
-      "Tenor": "../../instruments/cello/model.json",
-      "Alto": "../../instruments/viola/model.json",
-      "Soprano": "../../instruments/viola/model.json",
-      "Whistle": "../../instruments/low-whistle/model.json",
-      "Pipes": "../../instruments/reed-pipes/model.json"
+    "Harp": {
+      "instrument": "lever-harp"
+    },
+    "Bass": {
+      "instrument": "cello"
+    },
+    "Tenor": {
+      "instrument": "cello"
+    },
+    "Alto": {
+      "instrument": "viola"
+    },
+    "Soprano": {
+      "instrument": "viola"
+    },
+    "Whistle": {
+      "instrument": "low-whistle"
+    },
+    "Pipes": {
+      "instrument": "reed-pipes"
     }
+  },
+  "transpose": 4,
+  "mix": {
+    "room_change": {
+      "cue": "ghost-line",
+      "offset_seconds": -0.5
+    },
+    "fade": [
+      "fade-start",
+      "fade-end"
+    ]
   }
 }

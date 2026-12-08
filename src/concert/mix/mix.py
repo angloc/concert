@@ -289,14 +289,16 @@ def _stem(build: Path, name: str) -> str:
     return str(build / f"stem_{name}.wav")
 
 
-def _stage_gains(angles: dict[str, float] | None) -> dict[str, tuple[float, float]]:
+def _stage_gains(
+    angles: dict[str, float] | None, stage: dict | None = None
+) -> dict[str, tuple[float, float]]:
     if angles is None:
         return {}
     if not isinstance(angles, dict):
         raise TypeError("mix.stage_degrees must map stem names to angles")
     gains = {}
     for name, angle in angles.items():
-        if name not in STAGE:
+        if name not in (STAGE if stage is None else stage):
             raise ValueError(f"Unknown mix.stage_degrees stem: {name}")
         if type(angle) not in (int, float) or not -90 <= angle <= 90:
             raise ValueError(f"mix.stage_degrees.{name} must be between -90 and 90")
@@ -339,8 +341,9 @@ def plan(vp, pool, rep, build: Path, frames: int, stage: dict) -> tuple:
             vp,
             {
                 k: stage[k][0]
-                for k in ("harp", "strings", *ADDITIONAL_STEMS)
+                for k in dict.fromkeys(("harp", "strings", *ADDITIONAL_STEMS, *stage))
                 if k in stage
+                and k.split("_", 1)[0] in ("harp", "strings", *ADDITIONAL_STEMS)
             },
             build,
         )
@@ -470,15 +473,16 @@ def _seg(a):
         mix_into(R, er, 0, es * 0.7071)
         mix_into(lateL, v, 0, ls * 0.7071)
         mix_into(lateR, v, 0, ls * 0.7071)
-    for k in STEMS + ADDITIONAL_STEMS:
-        if k not in stage:
+    for k in dict.fromkeys((*STEMS, *ADDITIONAL_STEMS, *stage)):
+        if k == "voice" or k not in stage:
             continue
         pcm = slab(_stem(build, k), s, n, PRE)
         if max(pcm) == 0 and min(pcm) == 0:
             continue
         g, es, ls, pos = stage[k]
         g /= 32768.0
-        w = WIDTH[k]
+        family = k.split("_", 1)[0]
+        w = WIDTH.get(family, 1.0)
         l = [p * g for p in pcm[0::2]]
         r = [p * g for p in pcm[1::2]]
         l, r = (
@@ -491,7 +495,7 @@ def _seg(a):
         if gb is not None:
             l = apply_gain(l, gb[1:], gb[0])
             r = apply_gain(r, gb[1:], gb[0])
-        dry = 0.30 if k == "other" else 1.0
+        dry = 0.30 if family == "other" else 1.0
         if k in seats:
             gl, gr = seats[k]
             # Move the midpoint and narrow the stereo spread towards the edge.
@@ -543,7 +547,7 @@ def run(
     room_enabled: bool = True,
 ) -> dict:
     """Mix the supplied voice and stems and return the mix report."""
-    seats = _stage_gains(stage_degrees)
+    seats = _stage_gains(stage_degrees, stage)
     if not isinstance(room_enabled, bool):
         raise TypeError("mix.room must be true or false")
     if not room_enabled:
@@ -739,14 +743,70 @@ def master(
     rep["true_peak_dbtp"] = round(db(tp), 2)
 
 
-def main() -> None:
-    """Command line: concert-mix [voice.wav] [-o out.wav] [options]; writes the mix and build/report.json."""
-    build = Path(ROOT) / "build"
+def mix_production(
+    voice: Path,
+    out: Path,
+    build: Path,
+    *,
+    band_only: bool = False,
+    trim: dict | None = None,
+    extra_stage: dict | None = None,
+    extra_angles: dict | None = None,
+    replaced_stems: set[str] | None = None,
+    settings: dict | None = None,
+    saved_stage: dict | None = None,
+) -> dict:
+    """Mix audio using the arranged performers and resolved effect cues."""
     timeline = json.loads((build / "production-timeline.json").read_text())
     cues = timeline["cues"]
-    settings = json.loads((build / "score.json").read_text())["mix"]
+    if settings is None:
+        settings = json.loads((build / "score.json").read_text())["mix"]
     room_change = settings.get("room_change")
     fade = settings.get("fade")
+    trim = trim or {}
+    replaced = replaced_stems or set()
+    kb = 10 ** (trim.get("--band", settings.get("band_db", 0)) / 20)
+    kw = 10 ** (trim.get("--wet", settings.get("wet_db", 0)) / 20)
+    stage = {
+        k: (g if k == "voice" else g * kb, e * kw, l * kw, p)
+        for k, (g, e, l, p) in STAGE.items()
+        if k not in replaced
+    }
+    stage.update(extra_stage or {})
+    angles = {
+        name: angle
+        for name, angle in (settings.get("stage_degrees") or {}).items()
+        if name not in replaced
+    } | (extra_angles or {})
+    if saved_stage is not None:
+        stage, angles = saved_stage["stage"], saved_stage["angles"]
+    rep = run(
+        str(voice),
+        str(out),
+        band_only,
+        build=build,
+        duration=timeline["duration"],
+        ghost_on=(
+            round(cues[room_change["cue"]], 4) + room_change.get("offset_seconds", 0)
+            if room_change
+            else None
+        ),
+        fade=(round(cues[fade[0]], 4), round(cues[fade[1]], 4)) if fade else None,
+        target=trim.get("--lufs", TARGET),
+        stage=stage,
+        stage_degrees=angles,
+        room_enabled=settings.get("room", True),
+    )
+    if not band_only:
+        (build / "mix-stage.json").write_text(
+            json.dumps({"stage": stage, "angles": angles}, indent=2) + "\n"
+        )
+    return rep
+
+
+def main() -> None:
+    """Mix the rendered production under build/."""
+    build = Path(ROOT) / "build"
     av = sys.argv[1:]
     out = str(build / "mix.wav")
     bo = "--band-only" in av
@@ -762,28 +822,12 @@ def main() -> None:
             i = av.index(o)
             trim[o] = float(av[i + 1])
             del av[i : i + 2]
-    kb = 10 ** (trim.get("--band", settings.get("band_db", 0)) / 20)
-    kw = 10 ** (trim.get("--wet", settings.get("wet_db", 0)) / 20)
-    stage = {
-        k: (g if k == "voice" else g * kb, e * kw, l * kw, p)
-        for k, (g, e, l, p) in STAGE.items()
-    }
-    rep = run(
-        av[0] if av else str(build / "voice.wav"),
-        out,
-        bo,
-        build=build,
-        duration=timeline["duration"],
-        ghost_on=(
-            round(cues[room_change["cue"]], 4) + room_change.get("offset_seconds", 0)
-            if room_change
-            else None
-        ),
-        fade=(round(cues[fade[0]], 4), round(cues[fade[1]], 4)) if fade else None,
-        target=trim.get("--lufs", TARGET),
-        stage=stage,
-        stage_degrees=settings.get("stage_degrees"),
-        room_enabled=settings.get("room", True),
+    rep = mix_production(
+        Path(av[0]) if av else build / "voice.wav",
+        Path(out),
+        build,
+        trim=trim,
+        band_only=bo,
     )
     print(json.dumps(rep))
     (build / ("report_band.json" if bo else "report.json")).write_text(

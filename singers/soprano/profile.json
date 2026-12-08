@@ -1,0 +1,89 @@
+{
+  "name": "soprano",
+  "description": "Soprano synthesis profile with an independent neutral tract area model and source settings.",
+  "mic": 1,
+  "tract_length_cm": 13.8,
+  "pitch_range_midi": [
+    60,
+    84
+  ],
+  "comfortable_range_midi": [
+    63,
+    82
+  ],
+  "register_transitions_midi": [
+    [
+      66,
+      70
+    ]
+  ],
+  "vibrato_rate_hz": [
+    4.7,
+    5.8
+  ],
+  "vibrato_extent_cents": [
+    10,
+    42
+  ],
+  "breath_noise_ratio": 0.8,
+  "agility_semitones_per_second": 96,
+  "model_defaults": {
+    "lev": 0.5,
+    "nu": 0.55,
+    "nm": 0.35,
+    "flut": 9,
+    "ep": 0.0,
+    "Kf": 1.3,
+    "Ka": 1.0,
+    "Ks": 1.0,
+    "Kt": 1.0,
+    "rd": 0.44,
+    "jit": 0.7,
+    "shim": 1.2,
+    "hf": 0.21,
+    "wr": 0.022,
+    "gload": 0.45,
+    "jhi": 0.35,
+    "ftune": 1.24
+  },
+  "variation_seed": 4759,
+  "register_rd_delta": 0.35,
+  "tract_area_cm2": [
+    [
+      0,
+      0.39
+    ],
+    [
+      0.1,
+      0.48
+    ],
+    [
+      0.19,
+      0.98
+    ],
+    [
+      0.29,
+      1.5
+    ],
+    [
+      0.43,
+      1.85
+    ],
+    [
+      0.57,
+      2.23
+    ],
+    [
+      0.72,
+      2.56
+    ],
+    [
+      0.88,
+      1.98
+    ],
+    [
+      1,
+      0.98
+    ]
+  ]
+}

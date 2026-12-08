@@ -1,0 +1,89 @@
+{
+  "name": "tenor-2",
+  "description": "Tenor 2 synthesis profile with an independent neutral tract area model and source settings.",
+  "mic": 0,
+  "tract_length_cm": 15.9,
+  "pitch_range_midi": [
+    47,
+    76
+  ],
+  "comfortable_range_midi": [
+    52,
+    71
+  ],
+  "register_transitions_midi": [
+    [
+      63,
+      67
+    ]
+  ],
+  "vibrato_rate_hz": [
+    4.7,
+    5.8
+  ],
+  "vibrato_extent_cents": [
+    10,
+    42
+  ],
+  "breath_noise_ratio": 0.75,
+  "agility_semitones_per_second": 96,
+  "model_defaults": {
+    "lev": 0.75,
+    "nu": 0.55,
+    "nm": 0.35,
+    "flut": 13,
+    "ep": 0.0,
+    "Kf": 1.0,
+    "Ka": 1.0,
+    "Ks": 1.0,
+    "Kt": 1.0,
+    "rd": 0.16,
+    "jit": 1.07,
+    "shim": 1.5,
+    "hf": 0.17,
+    "wr": 0.022,
+    "gload": 0.45,
+    "jhi": 1.3,
+    "ftune": 1.16
+  },
+  "variation_seed": 9841,
+  "register_rd_delta": 0.22,
+  "tract_area_cm2": [
+    [
+      0,
+      0.5
+    ],
+    [
+      0.1,
+      0.57
+    ],
+    [
+      0.19,
+      1.43
+    ],
+    [
+      0.29,
+      2.22
+    ],
+    [
+      0.43,
+      2.36
+    ],
+    [
+      0.57,
+      2.1
+    ],
+    [
+      0.72,
+      2.3
+    ],
+    [
+      0.88,
+      1.94
+    ],
+    [
+      1,
+      1.15
+    ]
+  ]
+}

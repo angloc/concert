@@ -17,11 +17,12 @@ The profile supplies two things to the design for planning a performance within 
 
 ## Profile and fit
 
-Each cast voice has a [profile](../../singers/) and a table of vowel and approximant targets. [The profile loader](../../src/concert/diction/singer.py) supplies the acoustic targets and capabilities to the fitter, planner and score checker. The baritone uses the 16.3 cm reference tract. The female recasting uses a uniformly scaled 13.692 cm tract and a lighter source.
+Each cast voice has a [profile](../../singers/) and a table of vowel and approximant targets. [The profile loader](../../src/concert/diction/singer.py) supplies the acoustic targets and capabilities to the fitter, planner and score checker. The baritone uses the 16.3 cm reference tract. The legacy female recasting uses a uniformly scaled 13.692 cm tract and a lighter source. The tenor, second tenor, bass, contralto and two sopranos describe individual neutral area functions and source settings. Their area functions and formants are reconstructed engineering starting points. They require calibration against recordings before making claims about anatomical or measured accuracy.
 
 | Field | Units and interpretation |
 | --- | --- |
 | Tract length | cm in the neutral posture. The renderer derives its tract scale from this length. |
+| Neutral area function | Optional `tract_area_cm2` pairs of fractional distance from glottis to lips and positive cross-section in cm². The fitter, renderer and jaw tuning use the same profile geometry. |
 | Formants | F1 through F4 in Hz for the actual tract. The steady fit tolerance for the audition is 5% per formant. |
 | Pitch range, comfortable range and register transition zones | Inclusive sounding MIDI semitones, with middle C at 60. The score check reports notes outside the declared pitch range after transposition. |
 | Vibrato rate and extent | Cycles per second and peak pitch displacement in cents. The planner uses these bounds before variation and note shaping. A performance can override vibrato on individual notes. |

@@ -3,7 +3,7 @@
 Read POLICY.md.
 
 ## Project
-bide renders a song from nothing: a physical model of a singing voice, modelled instruments, a mix and a hand-drawn film, assembled into one HTML page that plays offline. The current song is Danny Boy, sung by a female singer whose voice ages through the song. A second song, Wild Rover, is planned.
+bide renders a song from nothing: a physical model of a singing voice, modelled instruments, a mix and a hand-drawn film, assembled into one HTML page that plays offline. Bundled productions include Danny Boy, Wild Rover, Row Home and The Leaving of Liverpool.
 
 ## Mandates
 - **Deterministic builds.** Seed every random choice. The same source and `VERSION_TAG` must build a byte-identical page. Rationale: [architecture](docs/knowledge/architecture.md).
@@ -17,7 +17,7 @@ bide renders a song from nothing: a physical model of a singing voice, modelled 
 ## Commands
 - Render one line of the raw voice: `uv run concert-sing --lines 6 --out build/line6.wav`. Add `--persona` for the Danny Boy personas.
 - Experiment switches: set `BIDE_LEGATO` to a JSON object, for example `BIDE_LEGATO='{"keepcons": true}'`. See `src/concert/diction/opts.py`.
-- `make audio` builds the mix and resolved timeline from the selected production. Stage commands are console scripts: `concert-perform`, `concert-timeline`, `concert-fit`, `concert-sing`, `concert-band`, `concert-mix`, `concert-flac`, `concert-page`. Run each through `uv run`. `make package` runs the rendering stages. `concert-perform --fit` fits the cast singer before planning.
+- `make audio` builds the mix and resolved timeline from the selected production. Use `concert check`, `concert render`, `concert remix` and `concert export` for song production. Stage commands are console scripts: `concert-perform`, `concert-timeline`, `concert-fit`, `concert-sing`, `concert-band`, `concert-mix`, `concert-flac`, `concert-page`. Run each through `uv run`. `make package` runs the rendering stages. `concert-perform --fit` fits the cast singer before planning.
 - Fit a singer's vowel shapes: `uv run concert-fit --singer <name> [sound ...]`. `make package` fits `female`. Fit `baritone` before a render without `--persona` or `--singer`.
 - Review a render: `uv run concert-preflight build`.
 - Capture stills: `uv run concert-shot --at 10,40 --out build/x.jpg`. Draw a test sheet: `--fn worldSheet --k 5`.

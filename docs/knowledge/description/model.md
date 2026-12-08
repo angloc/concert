@@ -24,7 +24,7 @@ Danny Boy uses its [production definition](../../../songs/danny-boy/production.j
 | Arrangement | the instrumental parts | scores in the same formats, in `songs/<name>/` |
 | Performance | casting (singer, accent, instruments), key, personas over spans, tempo map, rule weights, mood presets, overrides, player parameters, mix | a data file in `songs/<name>/`, anchored to score positions |
 | Singer | measurable quantities of a voice; personas as presets over it | `singers/<name>/` ([singer profile](../singer-profile.md)) |
-| Accent | lexical sets to phones, consonant rewrites, permissions | `accents/<name>/` (built) |
+| Accent | lexical sets to phones, consonant rewrites, permissions | `accents/<name>.json` (built) |
 | Instrument | one instance of an instrument family: strings, body, tuning | data in `instruments/<name>/`; each family stays code |
 
 A word's phones come only from the lexicon through the accent. The score holds no phones.
@@ -37,7 +37,11 @@ Positions in the score are named by part, bar and beat, or by syllable index in 
 
 ## Production timeline
 
-The production definition contains an audio script. File references resolve relative to the definition. `make audio` uses it to write a mix and a resolved timeline. The Danny Boy package uses these files and the performance controls through its film adapter. A future video script can describe shots, cast, action and transitions. A video-only production can use elapsed time. [Decision 0024](../../decisions/0024-production-timeline.md)
+A production names a song and optionally an arrangement. The song descriptor owns the melody score, pronunciation lexicon, performance interpretation and cues. Arrangement descriptors add written vocal or instrumental parts and cast defaults. A production assigns a voice and accent or an instrument to each performer. Each performer can specify a stage angle and the sections in which they appear. Voice performers can also set a timing offset and seeded variation. The loader also accepts definitions with the original `audio` object.
+
+Named resources are looked up in the order of repeatable `--resource-path` options, then the roots in `CONCERT_PATH` (using the system path separator), then the bundled resources. A root can contain `songs/<name>/song.json`, `accents/<name>.json`, `singers/<name>/profile.json` and `instruments/<name>/model.json`. A named arrangement is a JSON file in the selected song's `arrangements/` directory. An explicit file path is relative to the descriptor that declares it.
+
+Section names belong to the song. For example, `refrain` can select every contiguous group of phrases labelled `{"mood": "chorus"}`, while `refrain-2` can additionally filter on `verse`. A span can also name a pair of phrase anchors in bar-and-beat notation, with `@end` selecting the end of a phrase. A performer without `sections` follows their whole written part. See the [Wild Rover ensemble](../../../songs/wild-rover/ensemble.json). `make audio` uses it to write a mix and a resolved timeline. The Danny Boy package uses these files and the performance controls through its film adapter. A future video script can describe shots, cast, action and transitions. A video-only production can use elapsed time. [Decision 0024](../../decisions/0024-production-timeline.md)
 
 The score uses metric time. The performance supplies the tempo map from metric positions to seconds for the voice, band and mix ([decision 0018](../../decisions/0018-metric-clock.md)). The resolved production timeline gives consumers a common origin, duration and named cues. A beat cue uses the tempo map. A cue for a particular occurrence of a word uses its performed onset or end. A cue specified in elapsed time keeps that time.
 
@@ -63,7 +67,23 @@ flowchart LR
 
 Caption: one performance supplies the tempo map and word timing used to resolve the production timeline.
 
+### The production build
+
+`concert check` resolves resources, checks each written part and prepares the shared musical clock without fitting voices or writing audio. `concert render` stores the master, timeline, dry tracks and a `production-build.json` manifest in the chosen build directory. The manifest records the resolved production roots, stem paths and render inputs. `concert remix` checks the current production and stem contents against the manifest, and reapplies the mix without synthesis. `concert export` encodes the build's current master as lossless FLAC.
+
+### New song and accent
+
+A local resource root can supply `accents/scouse.json` and `songs/leaving-of-liverpool/song.json`. Give the song a written vocal score, a lexical-set lexicon for its lyrics, phrase interpretation, and a cue file that can start empty. The production casts a voice, names the accent and assigns the melody. Add instrumental and harmony parts and section names when the arrangement needs them. A synthesiser or score author can produce those files independently of Concert. A custom instrument model goes in `instruments/<name>/model.json` and can use an existing rendering family. A family with different synthesis behaviour also needs a renderer.
+
+The bundled [Leaving of Liverpool production](../../../songs/leaving-of-liverpool/production.json) uses a four-verse adaptation of the Maitland-derived folk-revival tune at 104 bpm, with acoustic guitar and a tenor singing in the Scouse accent. The Library of Congress traces the folk-revival versions to Richard Maitland's version. [Library of Congress](https://blogs.loc.gov/folklife/2024/11/sung-by-women-too-patrick-tayluer-and-the-leaving-of-liverpool-part-2/)
+
+`accents/scouse.json` and `accents/irish.json` provide reusable Liverpool and supraregional southern Irish English pronunciations. They cover 24 stressed lexical sets, four weak sets and the 24 core English consonants. An accent can merge categories, and the score still determines the length of each sung note. Liverpool examples include FOOT–STRUT and NURSE–SQUARE mergers, the regional BOOK group, lexical linking R and a word-final postvocalic dorsal fricative. Both profiles also accept the optional BOOK, PRIDE and SOFT categories in the same lexicon. The Irish profile is rhotic and uses dental stops for the TH and DH inputs. These are synthesis baselines for named varieties. Some contextual variants and the quality of sustained vowels need listening calibration. Existing productions point to `irish-performance.json` to keep their previously tuned interpretation. [Liverpool English](https://eprints.lancs.ac.uk/id/eprint/4011/) · [Irish English phonology](https://api.pageplace.de/preview/DT0400.9783110197181_A19971649/preview-9783110197181_A19971649.pdf#page=108)
+
+The external-production test exercises an independently supplied harp model and a FOOT–STRUT vowel choice. The phoneme tests exercise all vowel and consonant categories separately from any song.
+
 ## Performance
+
+A performance can set `glide_advance_ms` by realised diphthong phone. Liverpool uses `{"AY": 50}`. The glide starts at its usual time and finishes up to 50 ms earlier, limited to a quarter of the vowel's duration. The same gesture is used for preflight and synthesis. The performance also uses two syllable `late` offsets, in seconds, to give the ends of “landing” and “Frederick” more time within their phrases.
 
 A performance is rule weights, mood presets and explicit overrides ([decision 0019](../../decisions/0019-performance-rules.md)). The rules start from a subset of the KTH performance rules. An override is a performing-edition mark in the score where notation has one (tenuto, fermata, caesura, hairpin, *senza vibrato*), and an entry in the performance file otherwise. Each mood label is a preset of rule weights and voice colour. Instrumental parts are played by a player model per instrument family.
 
@@ -98,7 +118,7 @@ The Danny Boy calibration uses the handwritten settings at [2741754](https://git
 
 The bowed-string player uses slurs to group notes under one stroke, up- and down-bow marks to set direction, and staccato to shorten notes. The score's `pizz.` and `arco` directions change the technique of the following notes. Bowing and plucking excite the same body model. The player holds open-string pitches steady. The fiddle's instrument settings govern bow pressure, noise, filter brightness and the default finger transition under a slur.
 
-The audio script names an `arrangement` score and maps its part names to reusable `instruments` file references. Each reference resolves against the production definition. The arrangement starts at the production origin. Its metric positions include the intro, any interludes and the outro. A vocal score can omit written instrumental music while still supplying those spans to the shared clock.
+The arrangement names its instrumental score. The production cast assigns reusable instrument models to the written parts. The arrangement starts at the production origin. Its metric positions include the intro, any interludes and the outro. A vocal score can omit written instrumental music while still supplying those spans to the shared clock.
 
 Guitar arpeggios are strums. Upstroke marks reverse string order and staccato damps a chord. The bodhrán reads unpitched events from an ABC percussion voice. An accent strengthens the strike and staccato damps the drumhead.
 
@@ -106,7 +126,7 @@ The `players` object in the performance file is keyed by written part name. Writ
 
 ## Mix settings
 
-In the audio script, `mix.stage_degrees` maps rendered stem names to angles as heard by the listener. Use `voice`, `harp`, `strings`, `whistle`, `other`, `guitar` or `bodhran`. Angles run from −90° on the left to 90° on the right, with 0° straight ahead. The `strings` stem seats the whole section, including the fiddle in Wild Rover.
+Use `stage_degrees` on an individual performer. The original grouped mixes use `mix.stage_degrees` to map rendered stems to angles as heard by the listener. Use `voice`, `harp`, `strings`, `whistle`, `other`, `guitar` or `bodhran`. Angles run from −90° on the left to 90° on the right, with 0° straight ahead. The `strings` stem seats the whole section, including the fiddle in Wild Rover.
 
 The mixer uses equal-power panning for the centre component of each configured stem and narrows the stereo spread towards the edges. Omitted stems use their existing placement. Stage angles affect direct sound. The chapel reflections use the room's own source positions.
 

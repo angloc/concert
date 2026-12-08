@@ -1,0 +1,26 @@
+{
+  "score": "../arrangement.abc",
+  "cast": {
+    "Harp": {
+      "part": "Harp"
+    },
+    "Bass": {
+      "part": "Bass"
+    },
+    "Tenor": {
+      "part": "Tenor"
+    },
+    "Alto": {
+      "part": "Alto"
+    },
+    "Soprano": {
+      "part": "Soprano"
+    },
+    "Whistle": {
+      "part": "Whistle"
+    },
+    "Pipes": {
+      "part": "Pipes"
+    }
+  }
+}

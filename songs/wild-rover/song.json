@@ -1,0 +1,66 @@
+{
+  "score": "score.abc",
+  "lexicon": "lexicon.txt",
+  "performance": "performance.json",
+  "cues": "cues.json",
+  "sections": {
+    "refrain": [
+      {
+        "mood": "chorus"
+      }
+    ],
+    "verse": [
+      {
+        "mood": "verse"
+      }
+    ],
+    "refrain-1": [
+      {
+        "verse": 1,
+        "mood": "chorus"
+      }
+    ],
+    "verse-1": [
+      {
+        "verse": 1,
+        "mood": "verse"
+      }
+    ],
+    "refrain-2": [
+      {
+        "verse": 2,
+        "mood": "chorus"
+      }
+    ],
+    "verse-2": [
+      {
+        "verse": 2,
+        "mood": "verse"
+      }
+    ],
+    "refrain-3": [
+      {
+        "verse": 3,
+        "mood": "chorus"
+      }
+    ],
+    "verse-3": [
+      {
+        "verse": 3,
+        "mood": "verse"
+      }
+    ],
+    "refrain-4": [
+      {
+        "verse": 4,
+        "mood": "chorus"
+      }
+    ],
+    "verse-4": [
+      {
+        "verse": 4,
+        "mood": "verse"
+      }
+    ]
+  }
+}

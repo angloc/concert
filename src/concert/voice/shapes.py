@@ -7,14 +7,21 @@ derived from them by concert-fit and written to build/<name>/shapes.json, so the
 import json
 import os
 from functools import cache
+from hashlib import sha256
 from pathlib import Path
 
 from concert import ROOT
 
 
+def build_path(build: Path, singer: str) -> Path:
+    """Keep fitted shapes in the build even for an external profile."""
+    key = sha256(singer.encode()).hexdigest() if Path(singer).is_absolute() else singer
+    return build / key / "shapes.json"
+
+
 def path(singer: str) -> str:
     """Where the fitted shape table of `singer` is written."""
-    return os.path.join(ROOT, "build", singer, "shapes.json")
+    return str(build_path(Path(ROOT, "build"), singer))
 
 
 @cache

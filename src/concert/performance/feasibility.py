@@ -10,6 +10,7 @@ from pathlib import Path
 from concert.performance.perform import OFF, OFF_CLUSTER, ON, ON_CLUSTER
 from concert.voice import gest
 from concert.voice.fit import SC
+from concert.voice.shapes import build_path
 
 OPEN_DIAMETER_CM = 1.0
 MIN_OPEN_MS = 50
@@ -219,6 +220,6 @@ def main(argv: list[str] | None = None) -> None:
     build = args.build
     perf = json.loads((build / "perf.json").read_text())
     score = json.loads((build / "score.json").read_text())
-    shapes = json.loads((build / score["singer"] / "shapes.json").read_text())
+    shapes = json.loads(build_path(build, score["singer"]).read_text())
     rows = measure(perf, score, shapes)
     (build / "feasibility.json").write_text(json.dumps(rows, indent=2) + "\n")

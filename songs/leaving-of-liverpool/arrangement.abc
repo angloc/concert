@@ -1,0 +1,25 @@
+%abc-2.1
+X:1
+T:The Leaving of Liverpool (guitar)
+M:4/4
+L:1/8
+V:G name="Guitar" clef=bass
+K:C
+[V:G]
+!p!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !p!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!A,,2 [E,A,CE]2 E,2 [E,A,CE]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!A,,2 [E,A,CE]2 E,2 [E,A,CE]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!A,,2 [E,A,CE]2 E,2 [E,A,CE]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mp!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!F,2 [A,CFA]2 C,2 [A,CFA]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!G,,2 [D,G,B,D]2 D,2 [D,G,B,D]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!A,,2 [E,A,CE]2 E,2 [E,A,CE]2 |
+!mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !mf!C,2 [G,CEG]2 G,,2 [G,CEG]2 | !p!F,2 [A,CFA]2 C,2 [A,CFA]2 | !p!C,2 [G,CEG]2 G,,2 [G,CEG]2 |]
