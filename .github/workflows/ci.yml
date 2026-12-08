@@ -12,98 +12,111 @@ env:
   VERSION_TAG: v0.0.0
 
 jobs:
-  fast:
+  tree:
     runs-on: ubuntu-latest
-    steps:
-      - if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - if: github.event_name == 'pull_request'
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - if: github.event_name == 'pull_request'
-        run: make install INSTALL_BROWSERS=0
-      - if: github.event_name == 'pull_request'
-        run: make test-fast
-      - if: github.event_name == 'push'
-        run: echo "The verify job covers this push."
-
-  verify:
-    permissions:
-      contents: read
-      actions: read
-    runs-on: ubuntu-latest
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+      unchanged: ${{ steps.tree.outputs.unchanged }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-      - name: Identify the checkout and toolchain
-        id: inputs
+      - name: Compare the candidate with its integration baseline
+        id: tree
         shell: bash
+        env:
+          BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
-          python=$(python -VV)
-          if [[ -n ${ImageOS:-} && -n ${ImageVersion:-} ]]; then
-            fingerprint=$(printf '%s\n' "$tree" "$VERSION_TAG" "$python" "$ImageOS" "$ImageVersion" "$RUNNER_ARCH" | sha256sum)
-            echo "fingerprint=${fingerprint%% *}" >> "$GITHUB_OUTPUT"
-            printf '%s\n' "$tree" "$VERSION_TAG" "$python" "$ImageOS" "$ImageVersion" "$RUNNER_ARCH" > "$RUNNER_TEMP/verified-ci.txt"
+          # The first parent of GitHub's trial merge is the actual PR base.
+          base=${BASE:-$(git rev-parse --verify HEAD^1)}
+          baseline=
+          if [[ $base != 0000000000000000000000000000000000000000 ]]; then
+            baseline=$(git rev-parse --verify "$base^{tree}" 2>/dev/null) ||
+              baseline=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$base" --jq .tree.sha)
           fi
-      - name: Look for successful verification of the same inputs
+          unchanged=false
+          if [[ $tree == "$baseline" ]]; then
+            unchanged=true
+            echo "The integration changes no files."
+          fi
+          printf 'tree=%s\nunchanged=%s\n' "$tree" "$unchanged" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: tree
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    concurrency:
+      group: concert-ci-tree-${{ needs.tree.outputs.tree }}
+      queue: max
+    steps:
+      - if: needs.tree.outputs.unchanged == 'true'
+        run: echo "No file changes to verify."
+      - if: needs.tree.outputs.unchanged != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Look for verification of this file tree
         id: reuse
-        if: github.event_name == 'push' && steps.inputs.outputs.fingerprint != ''
+        if: needs.tree.outputs.unchanged != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          FINGERPRINT: ${{ steps.inputs.outputs.fingerprint }}
+          TREE: ${{ needs.tree.outputs.tree }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          # Direct landing or the PR parent of a two-parent merge.
-          read -ra parents <<< "$(git show -s --format=%P "$GITHUB_SHA")"
-          heads=("$GITHUB_SHA")
-          if [[ ${#parents[@]} == 2 ]]; then
-            heads+=("${parents[1]}")
-          fi
-          tree=$(git rev-parse "$GITHUB_SHA^{tree}")
-          for head in "${heads[@]}"; do
-            if [[ $(git rev-parse "$head^{tree}") != "$tree" ]]; then
-              continue
-            fi
-            if ! runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-                -f event=pull_request -f status=success -f "head_sha=$head" -F per_page=20 \
-                --jq '.workflow_runs[] | [.id, .run_attempt] | @tsv'); then
-              break
-            fi
-            while read -r run attempt; do
-              [[ -n "$run" && -n "$attempt" ]] || continue
-              if evidence=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
-                  -F per_page=100 --jq '.artifacts[] | select(.expired == false) | .name') &&
-                  grep -Fxq "verified-ci-$FINGERPRINT-$attempt" <<< "$evidence"; then
-                echo "Reuse successful PR run $run for the same verification inputs."
-                echo 'reuse=true' >> "$GITHUB_OUTPUT"
-                exit 0
+          artifacts=$(gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+            -f "name=verified-ci-tree-$TREE" -F per_page=100 \
+            --jq '.artifacts[] | select(.expired == false and .workflow_run != null) | [.workflow_run.id, .workflow_run.head_sha] | @tsv')
+          second_parent=$(git rev-parse --verify HEAD^2 2>/dev/null || true)
+          while read -r run head; do
+            [[ -n "$run" && -n "$head" ]] || continue
+            workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .path)
+            [[ $workflow == .github/workflows/ci.yml ]] || continue
+
+            # Bind the evidence to the candidate, its PR, or a head with the same tree.
+            if [[ $head != "$GITHUB_SHA" && $head != "$PR_HEAD" && $head != "$second_parent" ]]; then
+              head_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)
+              if [[ $head_tree != "$TREE" ]]; then
+                landed_heads=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+                  --jq '.[] | select(.merged_at != null) | .head.sha')
+                grep -Fxq "$head" <<< "$landed_heads" || continue
               fi
-            done <<< "$runs"
-          done
-          echo "No matching successful PR verification. Run the full check."
-      - if: steps.reuse.outputs.reuse != 'true'
+            fi
+            echo "Reuse CI run $run for file tree $TREE."
+            echo 'reuse=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          done <<< "$artifacts"
+      - if: needs.tree.outputs.unchanged != 'true' && steps.reuse.outputs.reuse != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - if: needs.tree.outputs.unchanged != 'true' && steps.reuse.outputs.reuse != 'true'
         run: make install
-      - if: steps.reuse.outputs.reuse != 'true'
+      - if: needs.tree.outputs.unchanged != 'true' && steps.reuse.outputs.reuse != 'true'
         run: make verify
-      - name: Record the inputs verified by this PR run
-        if: github.event_name == 'pull_request' && steps.inputs.outputs.fingerprint != ''
+      - name: Save the verified tree
+        if: needs.tree.outputs.unchanged != 'true' && steps.reuse.outputs.reuse != 'true'
+        env:
+          TREE: ${{ needs.tree.outputs.tree }}
+        run: printf '%s\n' "$TREE" > "$RUNNER_TEMP/verified-ci.txt"
+      - name: Record successful verification
+        if: needs.tree.outputs.unchanged != 'true' && steps.reuse.outputs.reuse != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: verified-ci-${{ steps.inputs.outputs.fingerprint }}-${{ github.run_attempt }}
+          name: verified-ci-tree-${{ needs.tree.outputs.tree }}
           path: ${{ runner.temp }}/verified-ci.txt
+          overwrite: true
           if-no-files-found: error
 
   ci:
-    needs: [fast, verify]
+    needs: [tree, verify]
     if: always()
     runs-on: ubuntu-latest
     steps:
