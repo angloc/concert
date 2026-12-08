@@ -753,11 +753,14 @@ def mix_production(
     extra_stage: dict | None = None,
     extra_angles: dict | None = None,
     replaced_stems: set[str] | None = None,
+    settings: dict | None = None,
+    saved_stage: dict | None = None,
 ) -> dict:
     """Mix audio using the arranged performers and resolved effect cues."""
     timeline = json.loads((build / "production-timeline.json").read_text())
     cues = timeline["cues"]
-    settings = json.loads((build / "score.json").read_text())["mix"]
+    if settings is None:
+        settings = json.loads((build / "score.json").read_text())["mix"]
     room_change = settings.get("room_change")
     fade = settings.get("fade")
     trim = trim or {}
@@ -775,6 +778,8 @@ def mix_production(
         for name, angle in (settings.get("stage_degrees") or {}).items()
         if name not in replaced
     } | (extra_angles or {})
+    if saved_stage is not None:
+        stage, angles = saved_stage["stage"], saved_stage["angles"]
     rep = run(
         str(voice),
         str(out),

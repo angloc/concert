@@ -1,0 +1,187 @@
+{
+  "name": "scouse",
+  "inventory": "english",
+  "description": "A sung baseline for Liverpool English, with postvocalic word-final K frication.",
+  "source": "https://eprints.lancs.ac.uk/id/eprint/4011/",
+  "rhotic": false,
+  "r_optional": "R",
+  "vowels": {
+    "FLEECE": [
+      "IY"
+    ],
+    "happY": [
+      "IY"
+    ],
+    "KIT": [
+      "IH"
+    ],
+    "DRESS": [
+      "EH"
+    ],
+    "TRAP": [
+      "AE"
+    ],
+    "STRUT": [
+      "UH"
+    ],
+    "commA": [
+      "AX"
+    ],
+    "FOOT": [
+      "UH"
+    ],
+    "GOOSE": [
+      "GOOSE_CENTRAL"
+    ],
+    "LOT": [
+      "LOT_ROUNDED"
+    ],
+    "CLOTH": [
+      "LOT_ROUNDED"
+    ],
+    "THOUGHT": [
+      "AO"
+    ],
+    "PALM": [
+      "AA"
+    ],
+    "BATH": [
+      "AE"
+    ],
+    "FACE": [
+      "EY"
+    ],
+    "GOAT": [
+      "GOAT_CENTRAL"
+    ],
+    "PRICE": [
+      "AY"
+    ],
+    "CHOICE": [
+      "OY"
+    ],
+    "MOUTH": [
+      "AW"
+    ],
+    "NURSE": [
+      "E_MONO"
+    ],
+    "lettER": [
+      "AX"
+    ],
+    "START": [
+      "A"
+    ],
+    "NORTH": [
+      "AO"
+    ],
+    "FORCE": [
+      "AO"
+    ],
+    "NEAR": [
+      "NEAR_GLIDE"
+    ],
+    "SQUARE": [
+      "E_MONO"
+    ],
+    "CURE": [
+      "AO"
+    ],
+    "horsES": [
+      "IH"
+    ],
+    "BOOK": [
+      "GOOSE_CENTRAL"
+    ],
+    "PRIDE": [
+      "AY"
+    ],
+    "SOFT": [
+      "LOT_ROUNDED"
+    ]
+  },
+  "consonants": {
+    "B": [
+      "B"
+    ],
+    "CH": [
+      "CH"
+    ],
+    "D": [
+      "D"
+    ],
+    "DH": [
+      "DH"
+    ],
+    "F": [
+      "F"
+    ],
+    "G": [
+      "G"
+    ],
+    "HH": [
+      "HH"
+    ],
+    "JH": [
+      "JH"
+    ],
+    "K": [
+      "K"
+    ],
+    "L": [
+      "L"
+    ],
+    "M": [
+      "M"
+    ],
+    "N": [
+      "N"
+    ],
+    "NG": [
+      "NG"
+    ],
+    "P": [
+      "P"
+    ],
+    "R": [
+      "R"
+    ],
+    "S": [
+      "S"
+    ],
+    "SH": [
+      "SH"
+    ],
+    "T": [
+      "T"
+    ],
+    "TH": [
+      "TH"
+    ],
+    "V": [
+      "V"
+    ],
+    "W": [
+      "W"
+    ],
+    "WH": [
+      "W"
+    ],
+    "X": [
+      "X"
+    ],
+    "Y": [
+      "Y"
+    ],
+    "Z": [
+      "Z"
+    ],
+    "ZH": [
+      "ZH"
+    ]
+  },
+  "word_final_after_vowel": {
+    "K": "X"
+  },
+  "linking_r": true
+}

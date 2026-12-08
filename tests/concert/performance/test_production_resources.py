@@ -84,6 +84,18 @@ def test_wild_rover_cast_shares_the_clock():
         assert backing["total"] == lead["total"]
 
 
+def test_check_rejects_an_invalid_backing_part(tmp_path):
+    """Find cast errors before running voice synthesis."""
+    from concert.performance.cli import main
+
+    source = Path(ROOT, "songs/wild-rover/ensemble.json")
+    data = json.loads(source.read_text())
+    data["cast"]["low"]["part"] = "Missing bass part"
+    path = write(tmp_path / "bad.json", data)
+    with pytest.raises(SystemExit, match="1"):
+        main(["check", str(path)])
+
+
 def test_seeded_variation_is_local_to_the_singer():
     """Repeat a singer's variation independently of another singer's seed."""
     from copy import deepcopy
@@ -110,33 +122,49 @@ def test_external_ensemble_renders_named_players_in_their_section(
     import wave
 
     from concert.band.dsp import SR
-    from concert.performance.render import main
+    from concert.performance.cli import main
 
-    song = tmp_path / "song"
+    resources = tmp_path / "resources"
+    song = resources / "songs" / "accent-probe"
     shutil.copytree(Path(ROOT, "songs/row-home"), song)
     definition = song / "song.json"
     data = json.loads(definition.read_text())
     data["sections"] = {"last-verse": [["4:0", "4:0@end"]]}
     write(definition, data)
     music = song / data["score"]
-    music.write_text(music.read_text().replace("1/4=90", "1/4=360"))
+    music.write_text(
+        music.read_text().replace("1/4=90", "1/4=360").replace("Row", "Love")
+    )
+    with (song / data["lexicon"]).open("a") as lexicon:
+        lexicon.write("\nlove L STRUT1 V\n")
+    accent = json.loads(Path(ROOT, "accents/irish.json").read_text())
+    accent.update(rhotic=False)
+    accent["vowels"]["STRUT"] = ["UH"]
+    accent_path = write(resources / "accents/scouse-probe.json", accent)
+    instrument = json.loads(Path(ROOT, "instruments/lever-harp/model.json").read_text())
+    instrument["tuning_cents"] += 8
+    write(resources / "instruments/audition-harp/model.json", instrument)
     path = write(
         tmp_path / "production.json",
         {
-            "song": "./song/song.json",
+            "song": "accent-probe",
             "arrangement": "band",
             "mix": {"room": False},
             "cast": {
-                "lead": {"voice": "baritone", "accent": "irish", "part": "Voice"},
+                "lead": {
+                    "voice": "baritone",
+                    "accent": "scouse-probe",
+                    "part": "Voice",
+                },
                 "answer": {
                     "voice": "baritone",
-                    "accent": "irish",
+                    "accent": "scouse-probe",
                     "part": "Voice",
                     "sections": ["last-verse"],
                     "stage_degrees": 35,
                 },
                 "harpist": {
-                    "instrument": "lever-harp",
+                    "instrument": "audition-harp",
                     "part": "Harp",
                     "sections": ["last-verse"],
                     "stage_degrees": -35,
@@ -147,8 +175,12 @@ def test_external_ensemble_renders_named_players_in_their_section(
     build = tmp_path / "build"
     plan_shapes(build, "baritone")
     plan_shapes(build / "cast/answer", "baritone")
-    main(["--production", str(path), "--out", str(build)])
+    main(["check", str(path), "--resource-path", str(resources)])
+    main(
+        ["render", str(path), "--build", str(build), "--resource-path", str(resources)]
+    )
     played = json.loads((build / "score.json").read_text())
+    assert played["lines"][0]["syl"][0]["ph"] == ["L", "UH", "V"]
     cut = int(played["lines"][0]["t1"] * SR)
     for name in ("stem_voice_answer.wav", "stem_harp_harpist.wav"):
         with wave.open(str(build / name), "rb") as track:
@@ -157,6 +189,32 @@ def test_external_ensemble_renders_named_players_in_their_section(
     stage = json.loads((build / "mix-stage.json").read_text())
     assert stage["angles"] == {"harp_harpist": -35, "voice_answer": 35}
     assert json.loads((build / "report.json").read_text())["clipped"] == 0
+
+    stems = {track.name: track.read_bytes() for track in build.glob("stem_*.wav")}
+    master = (build / "mix.wav").read_bytes()
+    production = json.loads(path.read_text())
+    production["cast"]["answer"]["stage_degrees"] = -15
+    write(path, production)
+    main(["remix", "--build", str(build)])
+    stage = json.loads((build / "mix-stage.json").read_text())
+    assert stage["angles"]["voice_answer"] == -15
+    assert {
+        track.name: track.read_bytes() for track in build.glob("stem_*.wav")
+    } == stems
+    assert (build / "mix.wav").read_bytes() != master
+    output = tmp_path / "external.flac"
+    main(["export", "--build", str(build), "--out", str(output)])
+    assert output.read_bytes().startswith(b"fLaC")
+    accent["vowels"]["STRUT"] = ["AH"]
+    write(accent_path, accent)
+    with pytest.raises(SystemExit, match="1"):
+        main(["remix", "--build", str(build)])
+    accent["vowels"]["STRUT"] = ["UH"]
+    write(accent_path, accent)
+    production["cast"]["answer"]["offset_ms"] = 10
+    write(path, production)
+    with pytest.raises(SystemExit, match="1"):
+        main(["remix", "--build", str(build)])
 
 
 def test_new_voice_profiles_have_individual_geometry():

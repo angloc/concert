@@ -12,8 +12,11 @@ from concert.band import arrange
 from concert.band import render as band
 from concert.band.dsp import write_wav
 from concert.mix import mix
-from concert.performance import perform
+from concert.performance import perform, remix
+from concert.performance import score as score_model
 from concert.performance.production import DEFAULT, Production
+from concert.performance.resources import resource_roots
+from concert.score.check import Diagnostic
 from concert.tempo import TempoMap
 from concert.voice import shapes, sing
 from concert.voice.persona import transpose
@@ -62,6 +65,36 @@ def section_windows(
     return merged
 
 
+def validate(production: Production) -> tuple[Diagnostic, ...]:
+    """Check every written part, section and backing tempo before rendering."""
+    findings = production.check_scores(whole_cast=True)
+    errors = [str(finding) for finding in findings if finding.severity == "error"]
+    if errors:
+        raise ValueError("\n".join(errors))
+    lead = score_model.build(production=production)
+    clock = TempoMap(**lead["tempo"])
+    if not production.cast:
+        arrange.from_score(lead, production=production)
+    for name, member in production.cast.items():
+        if member.get("sections"):
+            for section in member["sections"]:
+                if not section_windows(production, lead, [section]):
+                    raise ValueError(
+                        f"{name}: section {section!r} does not select any phrases"
+                    )
+        if "instrument" in member:
+            model = json.loads(Path(member["instrument"]).read_text())
+            arrange.from_score(
+                lead,
+                production=production,
+                player=member | {"model": model},
+                windows=_windows(production, lead, member),
+            )
+        elif name != production.lead:
+            score_model.build(production=production.for_voice(name), shared_clock=clock)
+    return findings
+
+
 def _plan(source, production, build, strict, fit, *, clock=None):
     args = ["--production", str(source), "--out", str(build)]
     if strict:
@@ -104,12 +137,7 @@ def _backing_stem(path, samples, windows, duration, level):
     return 1 / headroom
 
 
-def _seat(angle, radius=2.8, height=1.6):
-    radians = math.radians(angle)
-    return (4 + radius * math.sin(radians), 4.4 + radius * math.cos(radians), height)
-
-
-def _band(production, score, build, stage, angles):
+def _band(production, score, build, stage, angles, tracks):
     players = {
         name: member
         for name, member in production.cast.items()
@@ -144,6 +172,7 @@ def _band(production, score, build, stage, angles):
             windows=_windows(production, score, member),
         )
         stem = f"{family}_{name}"
+        tracks[name] = stem
         band.render(
             player,
             build,
@@ -161,7 +190,7 @@ def _band(production, score, build, stage, angles):
         if angle is not None:
             angles[stem] = angle
         if "stage_degrees" in member:
-            position = _seat(angle, height=position[2])
+            position = remix.seat(angle, height=position[2])
         stage[stem] = (gain * loudness, early * wet, late * wet, position)
     (build / "events.json").write_text(
         json.dumps(
@@ -182,9 +211,14 @@ def render(
     *,
     strict: bool = False,
     fit: bool = False,
+    roots: tuple[Path, ...] = (),
 ) -> dict:
     """Render the cast and master its stereo mix in the specified build directory."""
+    validate(production)
+    rendered_inputs = remix.inputs(production)
     build.mkdir(parents=True, exist_ok=True)
+    (build / remix.MANIFEST).unlink(missing_ok=True)
+    tracks = {production.lead: "voice"} if production.lead else {}
     score = _plan(source, production, build, strict, fit)
     duration = score["total"]
     wet = 10 ** (score["mix"].get("wet_db", 0) / 20)
@@ -200,10 +234,10 @@ def render(
             gain,
             early * wet,
             late * wet,
-            position if angle == 0 else _seat(angle, 1.6),
+            position if angle == 0 else remix.seat(angle, 1.6),
         )
 
-    replaced = _band(production, score, build, stage, angles)
+    replaced = _band(production, score, build, stage, angles, tracks)
     for name, member in production.cast.items():
         if name == production.lead or "voice" not in member:
             continue
@@ -218,6 +252,7 @@ def render(
         )
         windows = _windows(production, score, member)
         stem = f"voice_{name}"
+        tracks[name] = stem
         gain = _backing_stem(
             build / f"stem_{stem}.wav",
             _voice(folder, windows, member),
@@ -226,7 +261,7 @@ def render(
             member.get("level_lufs", -23),
         )
         angle = angles[stem] = member.get("stage_degrees", 0)
-        stage[stem] = (gain, 0.42 * wet, 0.42 * wet, _seat(angle))
+        stage[stem] = (gain, 0.42 * wet, 0.42 * wet, remix.seat(angle))
 
     report = mix.mix_production(
         path,
@@ -237,6 +272,9 @@ def render(
         replaced_stems=replaced,
     )
     (build / "report.json").write_text(json.dumps(report, indent=1))
+    remix.save(
+        source, production, build, roots or resource_roots(), rendered_inputs, tracks
+    )
     return report
 
 
@@ -261,6 +299,7 @@ def main(argv: list[str] | None = None) -> None:
                     args.out,
                     strict=args.strict,
                     fit=args.fit,
+                    roots=resource_roots(args.resource_path),
                 )
             )
         )

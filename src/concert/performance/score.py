@@ -1,5 +1,6 @@
 """Apply a performance tempo map and lexicon to a written vocal score."""
 
+import math
 from fractions import Fraction
 from itertools import pairwise
 
@@ -8,6 +9,7 @@ from concert.performance.production import Production
 from concert.performance.rules import RuleSet
 from concert.score.model import Note, Part, Position
 from concert.tempo import TempoMap
+from concert.voice.gest import DIPH
 
 
 def _anchor(position: Position) -> str:
@@ -49,12 +51,18 @@ def _set_phones(
 ) -> list[str]:
     display = []
     pieces = []
+    previous_links = False
     for syllable in syllables:
         pieces.append(syllable)
         if syllable["word"].endswith("-"):
             continue
         word = "".join(s["word"].rstrip("-") for s in pieces)
         sounds = lexicon.sung(word, words, accent)
+        if previous_links and sounds[0][0] in lexicon.VOWEL_PHONES:
+            sounds[0].insert(0, accent.get("r_optional", "R"))
+        previous_links = lexicon.links_r(words[word.lower()], accent) and pieces[-1][
+            "text"
+        ][-1:] not in (",", ".", ";", ":", "!", "?")
         if len(sounds) != len(pieces):
             raise ValueError(f"{word!r}: expected {len(pieces)} sung syllables")
         for piece, phones in zip(pieces, sounds, strict=True):
@@ -81,6 +89,17 @@ def build(
         part for part in written.parts if part.name == production.audio["voice_part"]
     )
     perf = production.data("performance")
+    glide_advance = perf.get("glide_advance_ms", {})
+    if not isinstance(glide_advance, dict) or any(
+        phone not in DIPH
+        or type(value) not in (int, float)
+        or not math.isfinite(value)
+        or value < 0
+        for phone, value in glide_advance.items()
+    ):
+        raise ValueError(
+            "glide_advance_ms must map diphthongs to non-negative milliseconds"
+        )
     lex, accent = production.lexicon, production.accent
     if bpm is None:
         bpm = float(
@@ -309,6 +328,7 @@ def build(
             report["replaced"] = baseline["overrides"] - remaining
     return {
         **({"rule_report": report} if rules else {}),
+        **({"glide_advance_ms": glide_advance} if glide_advance else {}),
         "title": written.title,
         "bpm": bpm,
         "singer": production.audio["singer"],

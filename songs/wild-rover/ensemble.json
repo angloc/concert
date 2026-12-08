@@ -5,7 +5,7 @@
   "cast": {
     "lead": {
       "voice": "tenor",
-      "accent": "irish",
+      "accent": "irish-performance",
       "stage_degrees": 0,
       "variation": {
         "seed": 6103,
@@ -15,7 +15,7 @@
     },
     "second": {
       "voice": "tenor-2",
-      "accent": "irish",
+      "accent": "irish-performance",
       "stage_degrees": -34,
       "variation": {
         "seed": 9841,
@@ -27,7 +27,7 @@
     },
     "middle": {
       "voice": "baritone",
-      "accent": "irish",
+      "accent": "irish-performance",
       "stage_degrees": 16,
       "variation": {
         "seed": 7219,
@@ -39,7 +39,7 @@
     },
     "low": {
       "voice": "bass",
-      "accent": "irish",
+      "accent": "irish-performance",
       "stage_degrees": 31,
       "variation": {
         "seed": 1897,
