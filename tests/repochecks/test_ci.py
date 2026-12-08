@@ -1,4 +1,4 @@
-"""Exercise the CI reuse decision with real Git state and stubbed GitHub API calls."""
+"""Exercise CI decisions against real Git history and controlled GitHub evidence."""
 
 import os
 import subprocess
@@ -11,8 +11,8 @@ from concert import ROOT
 
 
 @pytest.fixture
-def reuse(tmp_path):
-    """Run the workflow's lookup with a local merge and controlled API evidence."""
+def ci(tmp_path):
+    """Run the CI workflow's shell steps against a temporary repository."""
     repo = tmp_path / "repo"
     repo.mkdir()
 
@@ -23,85 +23,126 @@ def reuse(tmp_path):
     git("config", "user.name", "Test")
     git("config", "user.email", "test@example.com")
     git("commit", "-qm", "Base", "--allow-empty")
+    base = git("rev-parse", "HEAD")
     git("switch", "-qc", "feature")
     (repo / "work").write_text("feature")
     git("add", "work")
     git("commit", "-qm", "Feature")
-    feature = git("rev-parse", "HEAD")
+    head = git("rev-parse", "HEAD")
+    git("commit", "-qm", "Empty", "--allow-empty")
+    empty = git("rev-parse", "HEAD")
     git("switch", "-q", "main")
     git("merge", "-q", "--no-ff", "--no-edit", "feature")
     merge = git("rev-parse", "HEAD")
-    git("switch", "-qc", "changed", "HEAD^1")
-    (repo / "other").write_text("independent change")
+    git("switch", "-qc", "squash", base)
+    (repo / "other").write_text("change from the base branch")
     git("add", "other")
-    git("commit", "-qm", "Other work")
-    git("merge", "-q", "--no-ff", "--no-edit", "feature")
-    diff_merge = git("rev-parse", "HEAD")
+    git("commit", "-qm", "Other")
+    git("merge", "--squash", "feature")
+    git("commit", "-qm", "Squashed feature")
+    squash = git("rev-parse", "HEAD")
 
     workflow = yaml.safe_load(Path(ROOT, ".github/workflows/ci.yml").read_text())
-    steps = workflow["jobs"]["verify"]["steps"]
-    script = next(step["run"] for step in steps if step.get("id") == "reuse")
     stub = tmp_path / "gh"
-    stub.write_text(
-        """#!/usr/bin/env python3
+    stub.write_text("""#!/usr/bin/env python3
 import os
 import sys
+
 args = sys.argv
-if any("ci.yml/runs" in arg for arg in args):
-    assert "event=pull_request" in args and "status=success" in args
-    if os.environ["CASE"] == "unavailable":
-        raise SystemExit(1)
-    if f"head_sha={os.environ['PR_HEAD']}" in args:
-        print("42", "2")
-elif any(arg.endswith("/42/artifacts") for arg in args):
-    if os.environ["CASE"] == "match":
-        print("verified-ci-" + os.environ["FINGERPRINT"] + "-2")
-    elif os.environ["CASE"] == "older-attempt":
-        print("verified-ci-" + os.environ["FINGERPRINT"] + "-1")
-    elif os.environ["CASE"] == "wrong-tree":
-        print("verified-ci-" + "a" * 64 + "-2")
-"""
-    )
+case = os.environ["CASE"]
+if any(arg.endswith("/actions/artifacts") for arg in args):
+    if case == "unavailable":
+        sys.exit(1)
+    assert "--paginate" in args
+    assert f"name=verified-ci-tree-{os.environ['TREE']}" in args
+    if case in {"match", "other-workflow", "other-tree", "landed"}:
+        print("42", os.environ["HEAD"], sep="\t")
+elif any(arg.endswith("/actions/runs/42") for arg in args):
+    print("other.yml" if case == "other-workflow" else ".github/workflows/ci.yml")
+elif any("/git/commits/" in arg for arg in args):
+    print("unrelated" if case in {"other-tree", "landed"} else os.environ["TREE"])
+elif any("/commits/" in arg and arg.endswith("/pulls") for arg in args):
+    if case == "landed":
+        print(os.environ["HEAD"])
+""")
     stub.chmod(0o755)
 
-    def run(case, landing):
+    def run(job, step_id, landing, *, case="miss", before="base", branch_head="head"):
+        step = next(s for s in workflow["jobs"][job]["steps"] if s.get("id") == step_id)
+        refs = {
+            "base": base,
+            "head": head,
+            "empty": empty,
+            "merge": merge,
+            "squash": squash,
+        }
+        sha = refs[landing]
+        tree = git("rev-parse", f"{sha}^{{tree}}")
+        git("checkout", "-q", "--detach", sha)
         output = tmp_path / "output"
         output.write_text("")
-        subprocess.run(
-            ["bash", "-euo", "pipefail", "-c", script],
+        result = subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", step["run"]],
             cwd=repo,
             env={
                 **os.environ,
+                "BASE": refs[before] if before else "",
                 "CASE": case,
-                "FINGERPRINT": "b" * 64,
                 "GITHUB_OUTPUT": str(output),
                 "GITHUB_REPOSITORY": "example/concert",
-                "GITHUB_SHA": {
-                    "direct": feature,
-                    "merge": merge,
-                    "changed": diff_merge,
-                }[landing],
+                "GITHUB_SHA": sha,
+                "HEAD": head,
                 "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-                "PR_HEAD": feature,
+                "PR_HEAD": refs[branch_head] if branch_head else "",
+                "TREE": tree,
             },
-            check=True,
+            check=False,
         )
-        return output.read_text()
+        return result.returncode, output.read_text().splitlines()
 
     return run
 
 
 @pytest.mark.parametrize(
-    ("case", "landing", "expected"),
+    ("landing", "before", "unchanged"),
     [
-        ("match", "merge", "reuse=true\n"),
-        ("match", "direct", "reuse=true\n"),
-        ("wrong-tree", "merge", ""),
-        ("unavailable", "merge", ""),
-        ("no-evidence", "merge", ""),
-        ("older-attempt", "merge", ""),
-        ("match", "changed", ""),
+        ("empty", "head", True),
+        ("empty", "base", False),
+        ("merge", "base", False),
+        ("merge", None, False),
+        ("empty", None, True),
+        ("merge", "head", True),
     ],
 )
-def test_main_reuses_only_exact_verification(reuse, case, landing, expected):
-    assert reuse(case, landing) == expected
+def test_no_file_change_uses_the_integration_baseline(ci, landing, before, unchanged):
+    status, outputs = ci("tree", "tree", landing, before=before)
+    assert status == 0
+    assert f"unchanged={str(unchanged).lower()}" in outputs
+
+
+@pytest.mark.parametrize(
+    ("case", "landing", "branch_head", "expected"),
+    [
+        ("match", "merge", "", ["reuse=true"]),
+        ("match", "head", "head", ["reuse=true"]),
+        ("match", "empty", "", ["reuse=true"]),
+        ("other-workflow", "merge", "", []),
+        ("other-tree", "empty", "", []),
+        ("landed", "squash", "", ["reuse=true"]),
+        ("other-tree", "squash", "", []),
+        ("miss", "head", "head", []),
+    ],
+)
+def test_both_events_reuse_only_matching_ci_evidence(
+    ci, case, landing, branch_head, expected
+):
+    assert ci("verify", "reuse", landing, case=case, branch_head=branch_head) == (
+        0,
+        expected,
+    )
+
+
+def test_ci_does_not_recheck_when_evidence_lookup_fails(ci):
+    status, outputs = ci("verify", "reuse", "head", case="unavailable")
+    assert status != 0
+    assert outputs == []

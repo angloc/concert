@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from concert.mix import flac
+from concert.performance import check as checking
 from concert.performance import remix, render
 from concert.performance.production import Production
 from concert.performance.resources import resource_roots
@@ -16,6 +17,9 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="validate the complete cast and score")
+    check.add_argument(
+        "--json", action="store_true", help="write a versioned JSON report"
+    )
     produce = commands.add_parser("render", help="plan, synthesise and mix")
     reuse = commands.add_parser("remix", help="apply mix edits to the existing stems")
     export = commands.add_parser(
@@ -32,27 +36,25 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     try:
-        if args.command in {"check", "render"}:
+        if args.command == "check":
+            if not checking.run(args.production, args.resource_path, as_json=args.json):
+                parser.exit(1)
+        elif args.command == "render":
             production = Production.load(
                 args.production, resource_paths=args.resource_path
             )
-            if args.command == "check":
-                for finding in render.validate(production):
-                    print(finding)
-                print(f"Production checks passed: {args.production}")
-            else:
-                print(
-                    json.dumps(
-                        render.render(
-                            args.production,
-                            production,
-                            args.build,
-                            fit=args.fit,
-                            strict=args.strict,
-                            roots=resource_roots(args.resource_path),
-                        )
+            print(
+                json.dumps(
+                    render.render(
+                        args.production,
+                        production,
+                        args.build,
+                        fit=args.fit,
+                        strict=args.strict,
+                        roots=resource_roots(args.resource_path),
                     )
                 )
+            )
         elif args.command == "remix":
             print(json.dumps(remix.run(args.build)))
         else:

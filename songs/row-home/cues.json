@@ -1,4 +1,14 @@
 {
-  "interlude": {"beat": ["interlude", 0]},
-  "second-row": {"word": "row", "occurrence": 2, "edge": "onset"}
+  "format_version": 1,
+  "cues": {
+    "interlude": {
+      "section": "interlude",
+      "offset_quarters": 0
+    },
+    "second-row": {
+      "word": "row",
+      "occurrence": 2,
+      "edge": "onset"
+    }
+  }
 }

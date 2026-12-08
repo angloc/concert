@@ -258,10 +258,20 @@ def test_danny_boy_full_score_survives_round_trip(tmp_path):
         "Cmadd9",
     ]
     # The vocal transcription has 180 events before three barline ties are split.
-    # These digests cover the exact notation, including rests, lyrics and mark positions.
+    # Keep the original notation digest. Score checks cover authored labels separately.
     voice_digest = hashlib.sha256(
         json.dumps(
-            asdict(voice), default=str, sort_keys=True, separators=(",", ":")
+            asdict(
+                voice,
+                dict_factory=lambda fields: {
+                    key: value
+                    for key, value in fields
+                    if key not in {"written_label", "occurrence"}
+                },
+            ),
+            default=str,
+            sort_keys=True,
+            separators=(",", ":"),
         ).encode()
     ).hexdigest()
     assert (

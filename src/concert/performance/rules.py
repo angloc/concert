@@ -3,7 +3,6 @@
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from fractions import Fraction
 from statistics import median
 
 from concert.score.model import Chord, Note, Part, Position
@@ -72,11 +71,9 @@ class RuleSet:
             if m.kind in {"breath-mark", "caesura", "fermata"}
         }
 
-        def metric(position: Position) -> tuple[int, str, Fraction]:
-            return position.bar, position.suffix, position.beat
-
-        self._metric = metric
-        self._harmony = sorted((metric(chord.position), chord.root) for chord in chords)
+        self._harmony = sorted(
+            (chord.position.order_key, chord.root) for chord in chords
+        )
         self._keys = sorted(
             (at(m.position), int(key[0]) * 7 + (9 if key[1:] == ["minor"] else 0))
             for m in part.marks
@@ -147,7 +144,7 @@ class RuleSet:
 
             position = self._at(note.position)
             tonic = next((p for at, p in reversed(self._keys) if at <= position), 0)
-            metric_position = self._metric(note.position)
+            metric_position = note.position.order_key
             root = next(
                 (p for at, p in reversed(self._harmony) if at <= metric_position), tonic
             )

@@ -41,14 +41,11 @@ class Arrangement:
     bodhran: list[tuple[float, float, bool, float]] = field(default_factory=list)
 
 
-def _anchor(position: Position) -> str:
-    return f"{position.bar}{position.suffix}:{position.beat}"
-
-
 @dataclass(frozen=True)
 class _Entry:
     note: Note
     beat: Fraction
+    anchor: str
     dynamic: float
     marks: frozenset[str]
     override: dict
@@ -65,12 +62,11 @@ class _Entry:
         return round(clock.at(float(beat) + offset), 12) + correction
 
 
-def _entries(part: Part, overrides: dict, *, unpitched: bool = False) -> list[_Entry]:
-    bars = {}
-    beat = Fraction(0)
-    for bar in part.bars:
-        bars[bar.number, bar.suffix] = beat
-        beat += bar.duration
+def _entries(
+    part: Part, overrides: dict, *, unpitched: bool, versioned: bool
+) -> list[_Entry]:
+    def written_at(position: Position) -> Fraction:
+        return part.bar_starts[position.label] + position.beat
 
     marks = defaultdict(list)
     for mark in part.marks:
@@ -78,7 +74,7 @@ def _entries(part: Part, overrides: dict, *, unpitched: bool = False) -> list[_E
     directions = iter(
         sorted(
             (mark for mark in part.marks if mark.kind == "string-technique"),
-            key=lambda mark: mark.position,
+            key=lambda mark: written_at(mark.position),
         )
     )
     direction = next(directions, None)
@@ -88,7 +84,7 @@ def _entries(part: Part, overrides: dict, *, unpitched: bool = False) -> list[_E
     dynamics = defaultdict(lambda: DYNAMICS["mp"])
     slurs = defaultdict(int)
     seen = set()
-    for note in sorted(part.notes, key=lambda n: n.position):
+    for note in sorted(part.notes, key=lambda n: written_at(n.position)):
         if note.rest:
             continue
         pitch = note.pitch
@@ -97,9 +93,11 @@ def _entries(part: Part, overrides: dict, *, unpitched: bool = False) -> list[_E
         ):
             expected = "an unpitched hit" if unpitched else "a semitone pitch"
             raise ValueError(
-                f"{part.name}: expected {expected} at {_anchor(note.position)}"
+                f"{part.name}: expected {expected} at {note.position.anchor}"
             )
-        while direction is not None and direction.position <= note.position:
+        while direction is not None and written_at(direction.position) <= written_at(
+            note.position
+        ):
             techniques[direction.staff, direction.voice] = direction
             direction = next(directions, None)
         voice = (note.staff, note.voice)
@@ -109,7 +107,7 @@ def _entries(part: Part, overrides: dict, *, unpitched: bool = False) -> list[_E
                 for key in ((note.staff, None), voice)
                 if (mark := techniques.get(key)) is not None
             ),
-            key=lambda mark: mark.position,
+            key=lambda mark: written_at(mark.position),
             default=None,
         )
         kinds = {"slur"} if slurs[voice] else set()
@@ -144,13 +142,15 @@ def _entries(part: Part, overrides: dict, *, unpitched: bool = False) -> list[_E
         if note.tie == "start":
             ties[tie] = len(entries)
         pitch_key = str(int(pitch)) if pitch is not None else "unpitched"
-        key = f"{_anchor(note.position)}:{pitch_key}"
+        anchor = note.position.anchor if versioned else note.position.legacy_anchor
+        key = f"{anchor}:{pitch_key}"
         if key in overrides:
             seen.add(key)
         entries.append(
             _Entry(
                 note,
-                bars[note.position.bar, note.position.suffix] + note.position.beat,
+                written_at(note.position),
+                anchor,
                 dynamics[note.staff],
                 frozenset(kinds),
                 overrides.get(key, {}),
@@ -246,7 +246,7 @@ def _phrases(entries: list[_Entry], settings: dict) -> list[tuple[dict, list[_En
     starts = settings.get("phrases", {})
     phrases = []
     for entry in entries:
-        anchor = _anchor(entry.note.position)
+        anchor = entry.anchor
         if anchor in starts or not phrases:
             phrases.append((starts.get(anchor, {}), []))
         phrases[-1][1].append(entry)
@@ -358,7 +358,7 @@ def from_score(
     if selected.arrangement is None:
         return band
     clock = TempoMap(**sc["tempo"])
-    performance = selected.data(
+    performance = selected.performance(
         "band_performance" if "band_performance" in selected.audio else "performance"
     )
     for part in selected.arrangement.parts:
@@ -373,7 +373,12 @@ def from_score(
         overrides = settings.get("overrides", {})
         band.overrides[part.name] = len(overrides)
         family = instrument["family"]
-        entries = _entries(part, overrides, unpitched=family == "bodhran")
+        entries = _entries(
+            part,
+            overrides,
+            unpitched=family == "bodhran",
+            versioned="format_version" in performance,
+        )
         if windows is not None:
             entries = [
                 entry

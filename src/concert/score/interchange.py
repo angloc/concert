@@ -3,6 +3,8 @@
 import re
 import subprocess
 import sys
+from collections import Counter
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement, tostring
@@ -303,22 +305,30 @@ def _part(element: Element, name: str) -> Part:
     wedges: dict[tuple[int, str], tuple[Position, str]] = {}
     parser = MeasureParser()
     divisions = 1
-    for index, measure in enumerate(element.findall("measure"), 1):
-        label = measure.get("number", str(index))
+    measures = element.findall("measure")
+    labels = [measure.get("number", str(i)) for i, measure in enumerate(measures, 1)]
+    counts = Counter(labels)
+    occurrences: Counter[str] = Counter()
+    for index, (measure, label) in enumerate(zip(measures, labels, strict=True), 1):
         match = _BAR_NUMBER.fullmatch(label)
         bar, suffix = (int(match[1]), match[2]) if match else (index, label)
+        occurrence = 0
+        if counts[label] > 1:
+            occurrences[label] += 1
+            occurrence = occurrences[label]
+        start = Position(bar, Fraction(0), suffix, label, occurrence)
         beat = maximum = last_onset = Fraction(0)
         for entry in measure:
             staff = int(entry.findtext("staff", "1"))
             duration = Fraction(entry.findtext("duration", "0")) / divisions
-            position = Position(bar, beat, suffix)
+            position = replace(start, beat=beat)
             match entry.tag:
                 case "attributes":
                     divisions = int(entry.findtext("divisions", str(divisions)))
                     marks.extend(_attribute_marks(entry, position))
                 case "note":
                     if entry.find("chord") is not None:
-                        position = Position(bar, last_onset, suffix)
+                        position = replace(start, beat=last_onset)
                     else:
                         last_onset = beat
                         beat += duration
@@ -333,7 +343,7 @@ def _part(element: Element, name: str) -> Part:
                     maximum = max(maximum, beat)
                 case "direction" | "harmony" | "sound":
                     offset = Fraction(entry.findtext("offset", "0")) / divisions
-                    position = Position(bar, beat + offset, suffix)
+                    position = replace(start, beat=beat + offset)
                     if entry.tag == "direction":
                         _direction_marks(entry, position, staff, wedges, marks)
                     elif entry.tag == "harmony":
@@ -343,7 +353,16 @@ def _part(element: Element, name: str) -> Part:
                         marks.append(
                             Mark(position, "tempo", entry.attrib["tempo"], staff)
                         )
-        bars.append(Bar(bar, suffix, maximum, measure.get("implicit") == "yes"))
+        bars.append(
+            Bar(
+                bar,
+                suffix,
+                maximum,
+                measure.get("implicit") == "yes",
+                label,
+                occurrence,
+            )
+        )
     return Part(
         element.attrib["id"],
         name,

@@ -1,4 +1,5 @@
 {
+  "format_version": 1,
   "rules": {},
   "colour": {"plain": [0.42, 0.32]},
   "mood_presets": {"plain": {"colour": "plain"}},
@@ -17,11 +18,11 @@
     }
   ],
   "instrumental_sections": [
-    {"name": "intro", "before": "2:0", "eighths": 6, "performed_eighths": 6},
-    {"name": "interlude", "before": "4:0", "eighths": 6, "performed_eighths": 6},
-    {"name": "outro", "eighths": 6, "performed_eighths": 6}
+    {"name": "intro", "before": "2:0", "duration_quarters": 3, "performed_quarters": 3},
+    {"name": "interlude", "before": "4:0", "duration_quarters": 3, "performed_quarters": 3},
+    {"name": "outro", "duration_quarters": 3, "performed_quarters": 3}
   ],
   "players": {
-    "Harp": {"seed": 4, "lay_back": 0.025, "timing_spread": 0.006, "velocity_spread": 0.012}
+    "Harp": {"seed": 4, "lay_back_seconds": 0.025, "timing_spread_seconds": 0.006, "velocity_spread": 0.012}
   }
 }

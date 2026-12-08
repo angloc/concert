@@ -1,4 +1,5 @@
 {
+  "format_version": 1,
   "colour": {
     "plain": [
       0.42,
@@ -20,17 +21,17 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "Low limit, soft",
       "syllables": {
         "1:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0
         }
       }
@@ -49,17 +50,17 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "Low limit, loud",
       "syllables": {
         "2:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0
         }
       }
@@ -78,17 +79,17 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "Mid-range, soft",
       "syllables": {
         "3:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0
         }
       }
@@ -107,17 +108,17 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "Mid-range, loud",
       "syllables": {
         "4:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0
         }
       }
@@ -136,17 +137,17 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "High limit, soft",
       "syllables": {
         "5:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0
         }
       }
@@ -165,17 +166,17 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "High limit, loud",
       "syllables": {
         "6:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0
         }
       }
@@ -194,19 +195,19 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "Glissando from low to high",
       "syllables": {
         "7:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0,
-          "pitch_slide": 24
+          "pitch_slide_semitones": 24
         }
       }
     },
@@ -224,19 +225,19 @@
         0
       ],
       "tempo": {
-        "pickup": 0,
+        "pickup_quarters": 0,
         "body_stretch": 1,
         "final_stretch": 1
       },
       "label": "Glissando from high to low",
       "syllables": {
         "8:0": {
-          "vibrato": [
-            0,
-            0
-          ],
+          "vibrato": {
+            "extent_semitones": 0,
+            "onset_seconds": 0
+          },
           "drift": 0,
-          "pitch_slide": -24
+          "pitch_slide_semitones": -24
         }
       }
     }

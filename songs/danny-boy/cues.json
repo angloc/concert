@@ -1,43 +1,33 @@
 {
-  "intro": {
-    "beat": [
-      "intro",
-      0
-    ]
-  },
-  "first-vocal": {
-    "word": "oh",
-    "occurrence": 1,
-    "edge": "onset"
-  },
-  "interlude": {
-    "beat": [
-      "interlude",
-      0
-    ]
-  },
-  "outro": {
-    "beat": [
-      "outro",
-      0
-    ]
-  },
-  "ghost-line": {
-    "beat": [
-      12,
-      0
-    ]
-  },
-  "fade-start": {
-    "beat": [
-      "outro",
-      19.5166667
-    ]
-  },
-  "fade-end": {
-    "beat": [
-      "outro",
-      23.2541667
-    ]
+  "format_version": 1,
+  "cues": {
+    "intro": {
+      "section": "intro",
+      "offset_quarters": 0
+    },
+    "first-vocal": {
+      "word": "oh",
+      "occurrence": 1,
+      "edge": "onset"
+    },
+    "interlude": {
+      "section": "interlude",
+      "offset_quarters": 0
+    },
+    "outro": {
+      "section": "outro",
+      "offset_quarters": 0
+    },
+    "ghost-line": {
+      "at": "29:5/2"
+    },
+    "fade-start": {
+      "section": "outro",
+      "offset_quarters": "195166667/20000000"
+    },
+    "fade-end": {
+      "section": "outro",
+      "offset_quarters": "232541667/20000000"
+    }
   }
 }

@@ -33,7 +33,7 @@ A word's phones come only from the lexicon through the accent. The score holds n
 
 Scores are written in ABC 2.1 by an AI, or arrive as MusicXML from a notation program. ABC is read through abc2xml into MusicXML, and MusicXML is read with music21, into one score model in metric time ([decision 0016](../../decisions/0016-score-format.md)). Chord symbols are kept as written and parsed by the project ([decision 0017](../../decisions/0017-chord-symbols.md)). The evidence is in [score format evidence](score-format.md).
 
-Positions in the score are named by part, bar and beat, or by syllable index in the words. Overrides and persona spans use these anchors, never times or line-and-word keys.
+The [coordinate reference](coordinates.md) defines the position syntax used by checks, performance edits and score cues.
 
 ## Production timeline
 
@@ -43,9 +43,11 @@ Named resources are looked up in the order of repeatable `--resource-path` optio
 
 Section names belong to the song. For example, `refrain` can select every contiguous group of phrases labelled `{"mood": "chorus"}`, while `refrain-2` can additionally filter on `verse`. A span can also name a pair of phrase anchors in bar-and-beat notation, with `@end` selecting the end of a phrase. A performer without `sections` follows their whole written part. See the [Wild Rover ensemble](../../../songs/wild-rover/ensemble.json). `make audio` uses it to write a mix and a resolved timeline. The Danny Boy package uses these files and the performance controls through its film adapter. A future video script can describe shots, cast, action and transitions. A video-only production can use elapsed time. [Decision 0024](../../decisions/0024-production-timeline.md)
 
-The score uses metric time. The performance supplies the tempo map from metric positions to seconds for the voice, band and mix ([decision 0018](../../decisions/0018-metric-clock.md)). The resolved production timeline gives consumers a common origin, duration and named cues. A beat cue uses the tempo map. A cue for a particular occurrence of a word uses its performed onset or end. A cue specified in elapsed time keeps that time.
+The score uses metric time. The performance supplies the tempo map from metric positions to seconds for the voice, band and mix ([decision 0018](../../decisions/0018-metric-clock.md)). The resolved production timeline gives consumers a common origin, duration and named cues. A musical cue uses the tempo map. A cue for a particular occurrence of a word uses its performed onset or end. A cue specified in elapsed time keeps that time.
 
-Danny Boy declares cues in [`cues.json`](../../../songs/danny-boy/cues.json). A `beat` cue pairs a zero-based line number or a named instrumental section with an offset in eighth notes. A `word` cue names the word, its one-based `occurrence` in the song and the `edge` (`onset` or `end`). An `elapsed` cue gives seconds from the production origin. The resolved file contains the origin, duration, named cue times and performed word spans in seconds. The film adapter uses the duration and word spans in its existing format. Its authored scene cuts remain elapsed-time positions.
+The [coordinate reference](coordinates.md#cues) gives the cue selectors and version rules. An arrangement can select its own cue sheet when it supplies a different lead score.
+
+The resolved timeline contains the origin, duration, named cue times and performed word spans in seconds. The film adapter uses the duration and word spans in its existing format. Its authored scene cuts remain elapsed-time positions.
 
 ```mermaid
 flowchart LR
@@ -69,7 +71,7 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 ### The production build
 
-`concert check` resolves resources, checks each written part and prepares the shared musical clock without fitting voices or writing audio. `concert render` stores the master, timeline, dry tracks and a `production-build.json` manifest in the chosen build directory. The manifest records the resolved production roots, stem paths and render inputs. `concert remix` checks the current production and stem contents against the manifest, and reapplies the mix without synthesis. `concert export` encodes the build's current master as lossless FLAC.
+`concert check` validates authored JSON, resolves resources, checks each written part and prepares the shared musical clock without fitting voices or writing audio. The [check report](../../user/formats-v1.md#check-report) identifies input locations and lists resolved resources and cast. `concert render` stores the master, timeline, dry tracks and a `production-build.json` manifest in the chosen build directory. The manifest records the resolved production roots, stem paths and render inputs. `concert remix` checks the current production and stem contents against the manifest, and reapplies the mix without synthesis. `concert export` encodes the build's current master as lossless FLAC.
 
 ### New song and accent
 
@@ -83,7 +85,7 @@ The external-production test exercises an independently supplied harp model and 
 
 ## Performance
 
-A performance can set `glide_advance_ms` by realised diphthong phone. Liverpool uses `{"AY": 50}`. The glide starts at its usual time and finishes up to 50 ms earlier, limited to a quarter of the vowel's duration. The same gesture is used for preflight and synthesis. The performance also uses two syllable `late` offsets, in seconds, to give the ends of “landing” and “Frederick” more time within their phrases.
+A performance can set `glide_advance_ms` by realised diphthong phone. Liverpool uses `{"AY": 50}`. The glide starts at its usual time and finishes up to 50 ms earlier, limited to a quarter of the vowel's duration. The same gesture is used for preflight and synthesis. The performance also uses two syllable `late_seconds` offsets to give the ends of “landing” and “Frederick” more time within their phrases.
 
 A performance is rule weights, mood presets and explicit overrides ([decision 0019](../../decisions/0019-performance-rules.md)). The rules start from a subset of the KTH performance rules. An override is a performing-edition mark in the score where notation has one (tenuto, fermata, caesura, hairpin, *senza vibrato*), and an entry in the performance file otherwise. Each mood label is a preset of rule weights and voice colour. Instrumental parts are played by a player model per instrument family.
 
@@ -98,11 +100,11 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Checks
 
-`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part, bar and beat in quarter notes, with beat 1 at the start of the bar. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. A production check also reports notes outside the cast singer’s or instrument model’s declared range in sounding MIDI pitch. Range findings are advisories.
+`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part and the written `bar:offset` coordinate. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. A production check also reports notes outside the cast singer’s or instrument model’s declared range in sounding MIDI pitch. Range findings are advisories.
 
 ## Performance inputs
 
-`performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase selects a mood and can set explicit tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start.
+`performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase selects a mood and can set explicit tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. See [authored units](coordinates.md#performance-and-instrumental-units) for timing and pitch fields.
 
 ### Performance rules
 
@@ -122,7 +124,7 @@ The arrangement names its instrumental score. The production cast assigns reusab
 
 Guitar arpeggios are strums. Upstroke marks reverse string order and staccato damps a chord. The bodhrán reads unpitched events from an ABC percussion voice. An accent strengthens the strike and staccato damps the drumhead.
 
-The `players` object in the performance file is keyed by written part name. Write pitches, chords, note values, dynamics, ties, rolls and harp harmonics in the score. Player settings specify features such as a harp's lay-back and the spread of arpeggios. Sustained parts can declare phrase starts, player counts and gain. A note override identifies the written bar, zero-based quarter-note offset and MIDI pitch, such as `3:5/2:63`. Timing overrides give an offset in eighth notes and a fine correction in seconds. Each note with overrides counts once in the band report. Footfalls are timed effects in the performance and use an absolute eighth-note position, an offset in seconds and a weight.
+The `players` object in the performance file is keyed by written part name. Write pitches, chords, note values, dynamics, ties, rolls and harp harmonics in the score. Player settings specify features such as a harp's lay-back and the spread of arpeggios. Sustained parts can declare phrase starts, player counts and gain. A note override's `start` or `end` can specify `offset_quarters` on the metric clock and a fine `offset_seconds` correction. Each note with overrides counts once in the band report. Pipe envelope points in `shape_quarters` use quarter-note offsets from the note's written start. A footfall specifies `at_quarters` from the production clock origin, `offset_seconds` and `weight`. Player lay-back, timing spread, roll spread, strum spread and note ring lengths use the `_seconds` suffix.
 
 ## Mix settings
 

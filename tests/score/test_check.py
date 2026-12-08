@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -43,9 +44,9 @@ def test_short_bar_and_lyric_mismatch_warn_by_default_and_fail_in_strict_mode(ab
     assert ordinary.returncode == 0, ordinary.stderr
     assert strict.returncode == 1, strict.stderr
     assert strict.stderr == ordinary.stderr
-    assert "bar 2, beat 1: error [bar-length]" in strict.stderr
+    assert "2:0: error [bar-length]" in strict.stderr
     assert "3 quarter notes, expected 4" in strict.stderr
-    assert "bar 2, beat 1: error [lyric-syllables]" in strict.stderr
+    assert "2:0: error [lyric-syllables]" in strict.stderr
     assert "verse 2" in strict.stderr
     assert "'boy' has 2 written syllables, expected 1" in strict.stderr
 
@@ -69,7 +70,7 @@ def test_accidental_scope_and_passing_note_are_advisories(abc):
     assert {d.severity for d in diagnostics} == {"advisory"}
     strict = run_check(abc('"C"C D E G |]\n'), "--strict")
     assert strict.returncode == 0, strict.stderr
-    assert "bar 1, beat 2: advisory [out-of-chord]" in strict.stderr
+    assert "1:1: advisory [out-of-chord]" in strict.stderr
 
 
 def test_chord_line_checks_other_parts_and_tracks_changes(abc):
@@ -117,12 +118,34 @@ def test_musicxml_implicit_measure_and_additive_metre(tmp_path):
           </measure>
           <measure number="1"><note><rest/><duration>5</duration></note></measure>
           <measure number="2a" implicit="yes"><note><rest/><duration>2</duration></note></measure>
+          <measure number="2a" implicit="yes"><note><rest/><duration>2</duration></note></measure>
+          <measure number="2b" implicit="yes"><note><rest/><duration>2</duration></note></measure>
         </part>
         </score-partwise>""",
         encoding="utf-8",
     )
 
-    assert check_score(read_score(path)) == ()
+    score = read_score(path)
+    assert check_score(score) == ()
+    (part,) = score.parts
+    assert [note.position.anchor for note in part.notes] == [
+        "0:0",
+        "1:0",
+        "2a#1:0",
+        "2a#2:0",
+        "2b:0",
+    ]
+    assert part.resolve_anchor("0:0") == 0
+    assert part.resolve_anchor("2a#2:1/2") == Fraction(9, 2)
+    assert part.resolve_anchor("2b:0") == 5
+    with pytest.raises(ValueError, match="ambiguous bar '2a'"):
+        part.resolve_anchor("2a:0")
+    with pytest.raises(ValueError, match="outside bar"):
+        part.resolve_anchor("0:1/2")
+    with pytest.raises(ValueError, match="unknown bar"):
+        part.resolve_anchor("99:0")
+    with pytest.raises(ValueError, match="invalid score coordinate"):
+        part.resolve_anchor("2b:1/0")
 
 
 def test_checker_requires_accent_and_lexicon_for_lyrics(abc):
@@ -176,5 +199,5 @@ def test_production_check_uses_voice_and_instrument_cast(tmp_path):
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "Voice, bar 2, beat 1: advisory [out-of-range]" in result.stderr
-    assert "Harp, bar 1, beat 1: advisory [out-of-range]" in result.stderr
+    assert "Voice, 2:0: advisory [out-of-range]" in result.stderr
+    assert "Harp, 1:0: advisory [out-of-range]" in result.stderr

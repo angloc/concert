@@ -7,6 +7,7 @@ import json
 import math
 import random
 import sys
+from bisect import bisect_right
 from pathlib import Path
 
 from concert import ROOT
@@ -14,8 +15,10 @@ from concert.diction import connected as CS
 from concert.diction import singer
 from concert.diction.opts import LEGATO
 from concert.diction.phones import VOWEL_PHONES as VOW
-from concert.performance import score
+from concert.performance import formats, score
+from concert.performance.authoring import InputError, at_source, pointer
 from concert.performance.production import DEFAULT, Production
+from concert.score.model import Part
 from concert.tempo import TempoMap
 from concert.voice.fit import fit_shapes
 from concert.voice.shapes import build_path
@@ -659,26 +662,132 @@ def performed_words(sc: dict, segs: list[dict]) -> list[dict]:
     return words
 
 
-def production_timeline(sc: dict, segs: list[dict], cues: dict) -> dict:
+def _score_time(sc: dict, clock: TempoMap, part: Part, anchor: str) -> float:
+    written = float(part.resolve_anchor(anchor) * 2)
+    knots = sc["written_clock"]
+    index = bisect_right(knots, written, key=lambda knot: knot[0])
+    start, origin = knots[index - 1]
+    if start == written:
+        return clock.at(origin)
+    end, target = knots[index]
+    return clock.at(origin + (written - start) * (target - origin) / (end - start))
+
+
+def _word_occurrence(words: list[str], cue: dict) -> int:
+    matches = [
+        i for i, word in enumerate(words) if word.casefold() == cue["word"].casefold()
+    ]
+    occurrence = cue["occurrence"]
+    if type(occurrence) is not int or not 1 <= occurrence <= len(matches):
+        raise ValueError(f"no occurrence {occurrence!r} of {cue['word']!r}")
+    return matches[occurrence - 1]
+
+
+def _planned_words(sc: dict) -> list[str]:
+    words = []
+    for line in sc["lines"]:
+        word = ""
+        for syllable in line["syl"]:
+            piece = syllable["word"]
+            word += piece.rstrip("-")
+            if not piece.endswith("-"):
+                words.append(word)
+                word = ""
+    return words
+
+
+def validate_cues(sc: dict, cues: dict, part: Part, source: Path) -> set[str]:
+    """Check cue targets against the planned vocal text and the shared clock."""
+    versioned = formats.version(cues, source)
+    if versioned:
+        with at_source(source, "cues", code="invalid-cue"):
+            musical_cues(sc, cues, part, source=source)
+    entries = cues["cues"] if versioned else cues
+    words = _planned_words(sc)
+    for name, cue in entries.items():
+        field = ("cues", name) if versioned else (name,)
+        if "word" in cue:
+            with at_source(source, *field, "word", code="invalid-cue"):
+                _word_occurrence(words, cue)
+            with at_source(source, *field, "edge", code="invalid-cue"):
+                if cue["edge"] not in {"onset", "end"}:
+                    raise ValueError("Expected onset or end")
+        elif not versioned and "beat" in cue:
+            with at_source(source, *field, "beat", code="invalid-cue"):
+                _legacy_beat(sc, TempoMap(**sc["tempo"]), cue)
+        elif not versioned:
+            with at_source(source, *field, "elapsed", code="invalid-cue"):
+                float(cue["elapsed"])
+    return set(entries)
+
+
+def _legacy_beat(sc: dict, clock: TempoMap, cue: dict) -> float:
+    anchor, offset = cue["beat"]
+    positions = sc["sections"] if isinstance(anchor, str) else sc["line_positions"]
+    return clock.at(offset, origin=positions[anchor])
+
+
+def musical_cues(
+    sc: dict, cues: dict, part: Part, *, source: Path | None = None
+) -> dict[str, float]:
+    """Resolve versioned score and section cues before synthesis."""
+    clock = TempoMap(**sc["tempo"])
+    resolved = {}
+    for name, cue in cues["cues"].items():
+        selectors = {"at", "section", "word", "elapsed_seconds"} & cue.keys()
+        try:
+            if len(selectors) != 1:
+                raise ValueError(
+                    "expected exactly one of at, section, word or elapsed_seconds"
+                )
+            if "at" in cue:
+                resolved[name] = _score_time(sc, clock, part, cue["at"])
+            elif "section" in cue:
+                section = cue["section"]
+                if section not in sc["sections"]:
+                    raise ValueError(f"unknown instrumental section {section!r}")
+                offset = formats.eighths(cue.get("offset_quarters", 0))
+                resolved[name] = clock.at(offset, origin=sc["sections"][section])
+        except ValueError as error:
+            if source is not None:
+                field = (next(iter(selectors)),) if len(selectors) == 1 else ()
+                raise InputError(
+                    source,
+                    pointer("cues", name, *field),
+                    f"Cue {name!r}: {error}",
+                    "invalid-cue",
+                ) from error
+            raise ValueError(f"Cue {name!r}: {error}") from error
+    return resolved
+
+
+def production_timeline(
+    sc: dict, segs: list[dict], cues: dict, *, part: Part | None = None
+) -> dict:
     """Resolve named musical, sung-word and elapsed cues for a performance."""
     clock = TempoMap(**sc["tempo"])
     words = performed_words(sc, segs)
+    versioned = formats.version(cues, "Cue document")
+    musical = {}
+    if versioned:
+        if part is None:
+            raise ValueError("Versioned cues need a written vocal part")
+        musical = musical_cues(sc, cues, part)
+        cues = cues["cues"]
     resolved = {}
     for name, cue in cues.items():
-        if "beat" in cue:
-            anchor, offset = cue["beat"]
-            positions = (
-                sc["sections"] if isinstance(anchor, str) else sc["line_positions"]
-            )
-            resolved[name] = clock.at(offset, origin=positions[anchor])
+        if name in musical:
+            resolved[name] = musical[name]
+        elif not versioned and "beat" in cue:
+            resolved[name] = _legacy_beat(sc, clock, cue)
         elif "word" in cue:
-            occurrences = [
-                word for word in words if word["w"].casefold() == cue["word"].casefold()
-            ]
-            word = occurrences[cue["occurrence"] - 1]
+            try:
+                word = words[_word_occurrence([word["w"] for word in words], cue)]
+            except ValueError as error:
+                raise ValueError(f"Cue {name!r}: {error}") from error
             resolved[name] = word[{"onset": "t0", "end": "t1"}[cue["edge"]]]
         else:
-            resolved[name] = cue["elapsed"]
+            resolved[name] = cue["elapsed_seconds" if versioned else "elapsed"]
     return {
         "origin": clock.times[0],
         "duration": sc["total"],
@@ -714,8 +823,12 @@ def main(
         print(diagnostic, file=sys.stderr)
     if any(diagnostic.severity == "error" for diagnostic in diagnostics):
         parser.exit(1, "The production score has errors.\n")
+    cues = selected.data("cues") if shared_clock is None else {}
     sc0 = score.build(
-        production=selected, rule_scales=rule_scales, shared_clock=shared_clock
+        production=selected,
+        rule_scales=rule_scales,
+        shared_clock=shared_clock,
+        include_coordinates=bool(formats.version(cues, "Cue document")),
     )
     sc0["production"] = str(args.production.resolve())
     build = args.out
@@ -742,9 +855,8 @@ def main(
     if args.strict and unresolved:
         parser.exit(1, "Preflight refused the performance.\n")
     br = breaths(sc, segs)
-    production = production_timeline(
-        sc0, segs, selected.data("cues") if shared_clock is None else {}
-    )
+    production = production_timeline(sc0, segs, cues, part=selected.vocal_part)
+    sc0.pop("written_clock", None)
     (build / "production-timeline.json").write_text(json.dumps(production))
     (build / "score.json").write_text(json.dumps(sc0, indent=1))
     (build / "perf.json").write_text(

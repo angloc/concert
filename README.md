@@ -63,7 +63,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 
 ### Producing a song
 
-Run these commands from the checkout, using the same build directory throughout.
+See the [operator and song-authoring guide](docs/user/README.md) for authoring outside the checkout, checking a production and interpreting diagnostics. Run this bundled example from the checkout, using the same build directory throughout.
 
 ```bash
 uv run concert check songs/leaving-of-liverpool/production.json
@@ -72,7 +72,9 @@ uv run concert remix --build build/liverpool
 uv run concert export --build build/liverpool --out build/liverpool.flac
 ```
 
-`check` validates every cast member and the shared timing. Add `--resource-path PATH` to `check` or `render` for resources outside the checkout, or set `CONCERT_PATH`. Add `--fit` to refit the voice shapes. After a render, edit the production's stage positions, backing levels or mix settings and run `remix`. It reuses the recorded tracks, and reports when a score, accent, instrument model, voice or timing change requires a new render. An instrument already in a grouped stem needs an individually positioned render before its individual seat can be adjusted in a remix. `export` writes lossless FLAC from the existing master.
+`check` validates every cast member and the shared timing. Use `--json` for resolved resources, cast and source-located findings. Add `--resource-path PATH` to `check` or `render` for resources outside the checkout, or set `CONCERT_PATH`. Add `--fit` to refit the voice shapes. After a render, edit the production's stage positions, backing levels or mix settings and run `remix`. It reuses the recorded tracks, and reports when a score, accent, instrument model, voice or timing change requires a new render. An instrument already in a grouped stem needs an individually positioned render before its individual seat can be adjusted in a remix. `export` writes lossless FLAC from the existing master.
+
+Score diagnostics print a written `bar:offset` coordinate you can reuse in cues and performance edits. New production inputs declare `"format_version": 1`. See the [coordinate and cue reference](docs/knowledge/description/coordinates.md) for units and legacy compatibility.
 
 The bundled [Leaving of Liverpool production](songs/leaving-of-liverpool/production.json) casts a Scouse tenor and acoustic guitar at 104 bpm. The [production format](docs/knowledge/description/model.md#production-timeline) describes the file layout. Use `"accent": "scouse"` or `"accent": "irish"` to select one of the full English accent profiles in a production. The default `make audio` production is [Danny Boy](songs/danny-boy/production.json). Use `PRODUCTION=path/to/production.json` to select another. The standalone stage commands remain available for auditions, diagnostics and film work.
 
