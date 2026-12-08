@@ -1,24 +1,5 @@
 # Project plan
 
-## I26: Standardise score coordinates and units
-
-Benefit: an author can copy a score position from a diagnostic into a cue or performance edit without converting units.
-
-Deliver:
-- Use `bar:offset` for written positions, with the written bar label and an exact, zero-based offset in quarter-note units. Define pickup labels, bar suffixes and disambiguation for repeated labels.
-- Give musical cues a written position or a named section plus an offset in quarter-note units. Preserve sung-word cues and elapsed-time cues with their existing meanings.
-- Make timing and pitch adjustment units explicit. Version the affected production input formats and migrate the bundled files. Read unversioned files with their original semantics.
-
-Docs: change README.md, change docs/knowledge/description/model.md
-
-Publishes: none
-
-Acceptance:
-- A coordinate from a diagnostic resolves to the same written position when used in a cue or performance edit. Cover pickups, fractional offsets, alternate endings, ambiguous labels and a cue inside an instrumental section.
-- With the same toolchain, fitted shapes and seeds, all four bundled songs and the Wild Rover ensemble retain identical cue times, vocal plans, dry stems and mix audio. Compare the packaged release artifacts as well.
-
-Read first: [description model](docs/knowledge/description/model.md), [score format evidence](docs/knowledge/description/score-format.md), [metric clock](docs/decisions/0018-metric-clock.md)
-
 ## I27: Validate new songs and document the authoring workflow
 
 Benefit: a fresh agent can author, check and render a short new song from a musical brief.
@@ -36,7 +17,7 @@ Acceptance:
 - A fresh agent given the brief, skills and CLI authors a song outside the checkout, repairs a broken reference from the diagnostic, explains the remaining advisories, and produces a listening take and FLAC.
 - Checks identify a misspelt setting and a reference to a missing sung word before synthesis.
 
-Read first: [description model](docs/knowledge/description/model.md), [score format evidence](docs/knowledge/description/score-format.md), [named production resources](docs/decisions/0030-named-production-resources.md)
+Read first: [score coordinates and units](docs/knowledge/description/coordinates.md), [description model](docs/knowledge/description/model.md), [score format evidence](docs/knowledge/description/score-format.md), [named production resources](docs/decisions/0030-named-production-resources.md)
 
 ## I28: Expose production planning and short auditions
 
