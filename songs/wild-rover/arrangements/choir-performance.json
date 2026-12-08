@@ -1,4 +1,5 @@
 {
+  "format_version": 1,
   "rules": {
     "weights": {
       "phrase_arch": 1.2,
@@ -49,7 +50,7 @@
       },
       "syllables": {
         "6:0": {
-          "late": 0.015
+          "late_seconds": 0.015
         }
       }
     },
@@ -273,13 +274,13 @@
     {
       "name": "intro",
       "before": "1:5/2",
-      "eighths": 5,
-      "performed_eighths": 5
+      "duration_quarters": 2.5,
+      "performed_quarters": 2.5
     },
     {
       "name": "outro",
-      "eighths": 6,
-      "performed_eighths": 6
+      "duration_quarters": 3,
+      "performed_quarters": 3
     }
   ],
   "players": {
@@ -288,11 +289,11 @@
       "gain": 0.74
     },
     "Guitar": {
-      "strum_spread": 0.018,
-      "lay_back": 0.012
+      "strum_spread_seconds": 0.018,
+      "lay_back_seconds": 0.012
     },
     "Bodhran": {
-      "lay_back": 0.01
+      "lay_back_seconds": 0.01
     }
   }
 }

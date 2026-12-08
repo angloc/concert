@@ -12,7 +12,7 @@ from concert.band import arrange
 from concert.band import render as band
 from concert.band.dsp import write_wav
 from concert.mix import mix
-from concert.performance import perform, remix
+from concert.performance import formats, perform, remix
 from concert.performance import score as score_model
 from concert.performance.production import DEFAULT, Production
 from concert.performance.resources import resource_roots
@@ -71,7 +71,13 @@ def validate(production: Production) -> tuple[Diagnostic, ...]:
     errors = [str(finding) for finding in findings if finding.severity == "error"]
     if errors:
         raise ValueError("\n".join(errors))
-    lead = score_model.build(production=production)
+    cues = production.data("cues") if "cues" in production.audio else {}
+    versioned_cues = formats.version(cues, "Cue document")
+    lead = score_model.build(
+        production=production, include_coordinates=bool(versioned_cues)
+    )
+    if versioned_cues:
+        perform.musical_cues(lead, cues, production.vocal_part)
     clock = TempoMap(**lead["tempo"])
     if not production.cast:
         arrange.from_score(lead, production=production)

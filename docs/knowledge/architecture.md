@@ -76,7 +76,7 @@ An accent maps English lexical sets and consonants to renderable phones in `acce
 
 ### Score
 
-Hides how a written score is read. `read_score(path)` reads ABC through the abc2xml command or reads MusicXML directly, using music21 to interpret notation. The read-only score exposes parts, bars, notes, lyric syllables, marks and chord symbols. Beat offsets and durations use exact fractions of a quarter note. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The audio build checks the production score before rendering. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
+Hides how a written score is read. `read_score(path)` reads ABC through the abc2xml command or reads MusicXML directly, using music21 to interpret notation. The read-only score exposes parts, bars, notes, lyric syllables, marks and chord symbols. The score exposes written `bar:offset` coordinates, with exact quarter-note offsets. Diagnostics use those coordinates directly. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The audio build checks the production score before rendering. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
 
 ### Production
 
@@ -84,7 +84,7 @@ Hides how a written score is read. `read_score(path)` reads ABC through the abc2
 
 ### Tempo map
 
-Hides how metric time becomes seconds. The performance builds a piecewise-linear map in eighth notes, with knots for the vocal notes, rests and instrumental passages. `build/score.json` carries the map and the resolved voice score. The band reads the map directly, and the production timeline uses it to resolve beat cues for consumers such as the mix. Decision: [0018](../decisions/0018-metric-clock.md). Code: [src/concert/tempo/](../../src/concert/tempo/).
+Hides how metric time becomes seconds. The performance builds a piecewise-linear map in eighth notes, with knots for the vocal notes, rests and instrumental passages. `build/score.json` carries the map and the resolved voice score. Versioned documents use quarter-note units at the authoring boundary. The production input loader converts them to the internal clock units used by the band and the timeline. Written cue targets also project through the lead’s score positions to account for inserted sections. Decision: [0018](../decisions/0018-metric-clock.md). Code: [src/concert/tempo/](../../src/concert/tempo/).
 
 ### Diction
 

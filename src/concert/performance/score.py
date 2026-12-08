@@ -1,7 +1,6 @@
 """Apply a performance tempo map and lexicon to a written vocal score."""
 
 import math
-from fractions import Fraction
 from itertools import pairwise
 
 from concert.diction import lexicon, singer
@@ -10,10 +9,6 @@ from concert.performance.rules import RuleSet
 from concert.score.model import Note, Part, Position
 from concert.tempo import TempoMap
 from concert.voice.gest import DIPH
-
-
-def _anchor(position: Position) -> str:
-    return f"{position.bar}{position.suffix}:{position.beat}"
 
 
 def _vocal_syllables(part: Part) -> list[tuple[Note, dict]]:
@@ -31,7 +26,7 @@ def _vocal_syllables(part: Part) -> list[tuple[Note, dict]]:
             }
             syllables.append((note, syl))
         elif not syllables or not (note.tie or note.lyrics):
-            raise ValueError(f"Vocal note at {_anchor(note.position)} has no lyric")
+            raise ValueError(f"Vocal note at {note.position.anchor} has no lyric")
         else:
             syl = syllables[-1][1]
         duration = float(note.duration * 2)
@@ -39,9 +34,7 @@ def _vocal_syllables(part: Part) -> list[tuple[Note, dict]]:
             syl["notes"][-1]["d"] += duration
         else:
             if note.pitch is None or note.pitch.denominator != 1:
-                raise ValueError(
-                    f"Expected a semitone pitch at {_anchor(note.position)}"
-                )
+                raise ValueError(f"Expected a semitone pitch at {note.position.anchor}")
             syl["notes"].append({"midi": int(note.pitch), "d": duration})
     return syllables
 
@@ -80,15 +73,14 @@ def build(
     production: Production | None = None,
     rule_scales: dict[str, float] | None = None,
     include_notation: bool = False,
+    include_coordinates: bool = False,
     shared_clock: TempoMap | None = None,
 ) -> dict:
     """Resolve vocal timing and optionally include written positions for authoring."""
     production = production or Production.load()
     written = production.score
-    part = next(
-        part for part in written.parts if part.name == production.audio["voice_part"]
-    )
-    perf = production.data("performance")
+    part = production.vocal_part
+    perf = production.performance()
     glide_advance = perf.get("glide_advance_ms", {})
     if not isinstance(glide_advance, dict) or any(
         phone not in DIPH
@@ -113,9 +105,24 @@ def build(
     eighth = 60.0 / bpm / 2.0
 
     syllables = _vocal_syllables(part)
-    starts = {_anchor(note.position): i for i, (note, _) in enumerate(syllables)}
+    versioned = "format_version" in perf
+
+    def authored_anchor(position: Position) -> str:
+        return position.anchor if versioned else position.legacy_anchor
+
+    starts = {
+        authored_anchor(note.position): i for i, (note, _) in enumerate(syllables)
+    }
     phrases = perf["phrases"]
-    indices = [starts[phrase["start"]] for phrase in phrases] + [len(syllables)]
+    indices = []
+    for phrase in phrases:
+        start = phrase["start"]
+        if start not in starts:
+            if versioned:
+                part.resolve_anchor(start)
+            raise ValueError(f"{part.name}: no sung syllable at phrase start {start!r}")
+        indices.append(starts[start])
+    indices.append(len(syllables))
     if not phrases or indices[0] != 0 or any(a >= b for a, b in pairwise(indices)):
         raise ValueError("Phrase starts must cover the vocal part in score order")
 
@@ -129,13 +136,12 @@ def build(
         section.get("before"): section
         for section in perf.get("instrumental_sections", [])
     }
-    written_positions = {}
-    bar_position = Fraction(0)
-    for bar in part.bars:
-        written_positions[bar.number, bar.suffix] = bar_position
-        bar_position += bar.duration * 2
+    written_positions = {key: at * 2 for key, at in part.bar_starts.items()}
+    coordinate_knots = [(0.0, 0.0)]
 
-    bar_starts = {float(at): number for (number, _), at in written_positions.items()}
+    bar_starts = {
+        float(written_positions[bar.start.label]): bar.number for bar in part.bars
+    }
 
     def advance(beats: float, duration: float) -> None:
         nonlocal position
@@ -154,7 +160,7 @@ def build(
             advance(length, duration)
 
     def written_at(p: Position) -> float:
-        return float(written_positions[p.bar, p.suffix] + p.beat * 2)
+        return float(written_positions[p.label] + p.beat * 2)
 
     metres = sorted(
         (written_at(mark.position), mark.staff, mark.value)
@@ -182,18 +188,29 @@ def build(
         if interpretation:
             remaining += interpretation.overrides
         origin = written_at(entries[0][0].position)
+        if include_coordinates:
+            coordinate_knots.append((origin, position))
         first_bars.setdefault(verse, entries[0][0].position.bar)
         pieces = [syl for _, syl in entries]
+        syllable_settings = phrase.get("syllables", {})
+        if versioned:
+            for anchor in sorted(
+                syllable_settings.keys() - {note.position.anchor for note, _ in entries}
+            ):
+                part.resolve_anchor(anchor)
+                raise ValueError(
+                    f"{part.name}: no sung syllable at {anchor!r} in phrase {start}"
+                )
         text = _set_phones(pieces, lex, accent)
         elapsed = 0.0
         word_settings = dict(phrase.get("words", {}))
         for j, (written_note, syllable) in enumerate(entries):
-            anchor = _anchor(written_note.position)
+            anchor = authored_anchor(written_note.position)
             if (j == 0 or not pieces[j - 1]["word"].endswith("-")) and (
                 settings := word_settings.pop(anchor, None)
             ):
                 syllable["word_settings"] = settings
-            syllable["interpretation"] = phrase.get("syllables", {}).get(anchor, {})
+            syllable["interpretation"] = syllable_settings.get(anchor, {})
             relative = written_at(written_note.position) - origin
             if relative > elapsed:
                 rest = relative - elapsed
@@ -264,13 +281,13 @@ def build(
             vocal_metres = [
                 (at, value) for at, staff, value in metres if staff in (0, note.staff)
             ]
-            first_bar = float(written_positions[first_note.bar, first_note.suffix])
+            first_bar = float(written_positions[first_note.label])
             end = origin + elapsed
             lines[-1]["notation"] = {
                 "beats": (end - first_bar) / 2,
                 "bars": [
                     [
-                        f"{number}{suffix}",
+                        label,
                         (float(at) - first_bar) / 2,
                         next(
                             (
@@ -281,13 +298,15 @@ def build(
                             "",
                         ),
                     ]
-                    for (number, suffix), at in written_positions.items()
+                    for label, at in written_positions.items()
                     if first_bar <= at < end
                 ],
                 "starts": [
                     (written_at(note.position) - first_bar) / 2 for note, _ in entries
                 ],
             }
+        if include_coordinates:
+            coordinate_knots.append((origin + elapsed, position))
         if i + 1 < len(phrases) and phrases[i + 1]["start"] not in instrumental:
             next_start = written_at(syllables[indices[i + 1]][0].position)
             rest = next_start - origin - elapsed
@@ -327,6 +346,19 @@ def build(
             report["baseline"] = baseline
             report["replaced"] = baseline["overrides"] - remaining
     return {
+        **(
+            {
+                "written_clock": [
+                    *coordinate_knots,
+                    (
+                        float(sum(b.duration for b in part.bars) * 2),
+                        clock.positions[-1],
+                    ),
+                ]
+            }
+            if include_coordinates
+            else {}
+        ),
         **({"rule_report": report} if rules else {}),
         **({"glide_advance_ms": glide_advance} if glide_advance else {}),
         "title": written.title,

@@ -1,0 +1,34 @@
+{
+  "format_version": 1,
+  "cues": {
+    "chorus": {
+      "word": "no",
+      "occurrence": 2,
+      "edge": "onset"
+    },
+    "verse-1": {
+      "at": "1:5/2"
+    },
+    "chorus-1": {
+      "at": "17:2"
+    },
+    "verse-2": {
+      "at": "32:5/2"
+    },
+    "chorus-2": {
+      "at": "48:2"
+    },
+    "verse-3": {
+      "at": "63:5/2"
+    },
+    "chorus-3": {
+      "at": "79:2"
+    },
+    "verse-4": {
+      "at": "94:5/2"
+    },
+    "chorus-4": {
+      "at": "110:2"
+    }
+  }
+}

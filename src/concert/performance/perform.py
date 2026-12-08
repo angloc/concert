@@ -7,6 +7,7 @@ import json
 import math
 import random
 import sys
+from bisect import bisect_right
 from pathlib import Path
 
 from concert import ROOT
@@ -14,8 +15,9 @@ from concert.diction import connected as CS
 from concert.diction import singer
 from concert.diction.opts import LEGATO
 from concert.diction.phones import VOWEL_PHONES as VOW
-from concert.performance import score
+from concert.performance import formats, score
 from concert.performance.production import DEFAULT, Production
+from concert.score.model import Part
 from concert.tempo import TempoMap
 from concert.voice.fit import fit_shapes
 from concert.voice.shapes import build_path
@@ -659,13 +661,59 @@ def performed_words(sc: dict, segs: list[dict]) -> list[dict]:
     return words
 
 
-def production_timeline(sc: dict, segs: list[dict], cues: dict) -> dict:
+def _score_time(sc: dict, clock: TempoMap, part: Part, anchor: str) -> float:
+    written = float(part.resolve_anchor(anchor) * 2)
+    knots = sc["written_clock"]
+    index = bisect_right(knots, written, key=lambda knot: knot[0])
+    start, origin = knots[index - 1]
+    if start == written:
+        return clock.at(origin)
+    end, target = knots[index]
+    return clock.at(origin + (written - start) * (target - origin) / (end - start))
+
+
+def musical_cues(sc: dict, cues: dict, part: Part) -> dict[str, float]:
+    """Resolve versioned score and section cues before synthesis."""
+    clock = TempoMap(**sc["tempo"])
+    resolved = {}
+    for name, cue in cues["cues"].items():
+        try:
+            selectors = {"at", "section", "word", "elapsed_seconds"} & cue.keys()
+            if len(selectors) != 1:
+                raise ValueError(
+                    "expected exactly one of at, section, word or elapsed_seconds"
+                )
+            if "at" in cue:
+                resolved[name] = _score_time(sc, clock, part, cue["at"])
+            elif "section" in cue:
+                section = cue["section"]
+                if section not in sc["sections"]:
+                    raise ValueError(f"unknown instrumental section {section!r}")
+                offset = formats.eighths(cue.get("offset_quarters", 0))
+                resolved[name] = clock.at(offset, origin=sc["sections"][section])
+        except ValueError as error:
+            raise ValueError(f"Cue {name!r}: {error}") from error
+    return resolved
+
+
+def production_timeline(
+    sc: dict, segs: list[dict], cues: dict, *, part: Part | None = None
+) -> dict:
     """Resolve named musical, sung-word and elapsed cues for a performance."""
     clock = TempoMap(**sc["tempo"])
     words = performed_words(sc, segs)
+    versioned = formats.version(cues, "Cue document")
+    musical = {}
+    if versioned:
+        if part is None:
+            raise ValueError("Versioned cues need a written vocal part")
+        musical = musical_cues(sc, cues, part)
+        cues = cues["cues"]
     resolved = {}
     for name, cue in cues.items():
-        if "beat" in cue:
+        if name in musical:
+            resolved[name] = musical[name]
+        elif not versioned and "beat" in cue:
             anchor, offset = cue["beat"]
             positions = (
                 sc["sections"] if isinstance(anchor, str) else sc["line_positions"]
@@ -675,10 +723,15 @@ def production_timeline(sc: dict, segs: list[dict], cues: dict) -> dict:
             occurrences = [
                 word for word in words if word["w"].casefold() == cue["word"].casefold()
             ]
-            word = occurrences[cue["occurrence"] - 1]
+            occurrence = cue["occurrence"]
+            if type(occurrence) is not int or not 1 <= occurrence <= len(occurrences):
+                raise ValueError(
+                    f"Cue {name!r}: no occurrence {occurrence!r} of {cue['word']!r}"
+                )
+            word = occurrences[occurrence - 1]
             resolved[name] = word[{"onset": "t0", "end": "t1"}[cue["edge"]]]
         else:
-            resolved[name] = cue["elapsed"]
+            resolved[name] = cue["elapsed_seconds" if versioned else "elapsed"]
     return {
         "origin": clock.times[0],
         "duration": sc["total"],
@@ -714,8 +767,12 @@ def main(
         print(diagnostic, file=sys.stderr)
     if any(diagnostic.severity == "error" for diagnostic in diagnostics):
         parser.exit(1, "The production score has errors.\n")
+    cues = selected.data("cues") if shared_clock is None else {}
     sc0 = score.build(
-        production=selected, rule_scales=rule_scales, shared_clock=shared_clock
+        production=selected,
+        rule_scales=rule_scales,
+        shared_clock=shared_clock,
+        include_coordinates=bool(formats.version(cues, "Cue document")),
     )
     sc0["production"] = str(args.production.resolve())
     build = args.out
@@ -742,9 +799,8 @@ def main(
     if args.strict and unresolved:
         parser.exit(1, "Preflight refused the performance.\n")
     br = breaths(sc, segs)
-    production = production_timeline(
-        sc0, segs, selected.data("cues") if shared_clock is None else {}
-    )
+    production = production_timeline(sc0, segs, cues, part=selected.vocal_part)
+    sc0.pop("written_clock", None)
     (build / "production-timeline.json").write_text(json.dumps(production))
     (build / "score.json").write_text(json.dumps(sc0, indent=1))
     (build / "perf.json").write_text(

@@ -9,10 +9,11 @@ from typing import Self
 
 from concert import ROOT
 from concert.diction import lexicon, singer
+from concert.performance import formats
 from concert.performance.resources import resolve, resource_roots
 from concert.score.check import Diagnostic, PitchRange, check_score
 from concert.score.interchange import read_score
-from concert.score.model import Score
+from concert.score.model import Part, Score
 from concert.voice.persona import transpose
 
 DEFAULT = Path(ROOT, "songs", "danny-boy", "production.json")
@@ -42,6 +43,11 @@ class Production:
         """Load the production and resolve its reusable resources."""
         path = path.resolve()
         data = json.loads(path.read_text())
+        if formats.version(data, path):
+            try:
+                formats.production_units(data.get("audio", data))
+            except ValueError as error:
+                raise ValueError(f"{path}: {error}") from error
         if "audio" in data:
             return cls(path.parent, data["audio"])
         roots = resource_roots(resource_paths, environ=environ)
@@ -73,6 +79,8 @@ class Production:
                 vocal_score = str(arrangement_folder / score)
             if interpretation := written.get("performance"):
                 audio["performance"] = str(arrangement_folder / interpretation)
+            if formats.version(written, arrangement) and (cues := written.get("cues")):
+                audio["cues"] = str(arrangement_folder / cues)
             written_cast = written.get("cast", {})
         cast = {}
         for name, performer in data["cast"].items():
@@ -180,8 +188,19 @@ class Production:
         return path
 
     def data(self, name: str) -> dict:
-        """Read a named JSON input."""
+        """Read a named JSON input in its authored representation."""
         return json.loads(self.path(name).read_text())
+
+    def performance(self, name: str = "performance") -> dict:
+        """Read an interpretation using the renderer's internal units."""
+        path = self.path(name)
+        data = json.loads(path.read_text())
+        if formats.version(data, path):
+            try:
+                formats.performance_units(data)
+            except (KeyError, ValueError) as error:
+                raise ValueError(f"{path}: invalid authored units ({error})") from error
+        return data
 
     def instrument(self, part: str) -> dict:
         """Load the reusable instrument selected for a written part."""
@@ -191,6 +210,15 @@ class Production:
     def score(self) -> Score:
         """Read the selected ABC or MusicXML score."""
         return read_score(self.path("score"))
+
+    @cached_property
+    def vocal_part(self) -> Part:
+        """Return the written part used by the selected singer."""
+        name = self.audio["voice_part"]
+        for part in self.score.parts:
+            if part.name == name:
+                return part
+        raise ValueError(f"Unknown vocal part {name!r}")
 
     @cached_property
     def arrangement(self) -> Score | None:
@@ -211,8 +239,7 @@ class Production:
 
     def _check_voice(self) -> tuple[Diagnostic, ...]:
         """Check a singer’s written score and range."""
-        if not any(part.name == self.audio["voice_part"] for part in self.score.parts):
-            raise ValueError(f"Unknown vocal part {self.audio['voice_part']!r}")
+        part = self.vocal_part
         limits = singer.describe(self.audio["singer"]).pitch_range
         voice_range = PitchRange(
             limits.low,
@@ -224,7 +251,7 @@ class Production:
             self.lexicon,
             self.accent,
             ranges={self.audio["voice_part"]: voice_range},
-            part_names={self.audio["voice_part"]},
+            part_names={part.name},
         )
 
     def check_scores(self, *, whole_cast: bool = False) -> tuple[Diagnostic, ...]:

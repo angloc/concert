@@ -31,9 +31,8 @@ class Diagnostic:
     message: str
 
     def __str__(self) -> str:
-        bar = f"{self.position.bar}{self.position.suffix}"
         return (
-            f"{self.part}, bar {bar}, beat {self.position.beat + 1}: "
+            f"{self.part}, {self.position.anchor}: "
             f"{self.severity} [{self.code}] {self.message}"
         )
 
@@ -70,20 +69,16 @@ def _check_range(part: Part, name: str, limits: PitchRange) -> list[Diagnostic]:
     return diagnostics
 
 
-def _position(position: Position) -> tuple[int, str, Fraction]:
-    return position.bar, position.suffix, position.beat
-
-
 def _bar_lengths(part: Part, name: str) -> list[Diagnostic]:
     metres = {
-        (mark.position.bar, mark.position.suffix): mark.value
+        mark.position.label: mark.value
         for mark in part.marks
         if mark.kind == "metre" and mark.position.beat == 0 and mark.staff in {0, 1}
     }
     lengths = []
     metre = ""
     for bar in part.bars:
-        metre = metres.get((bar.number, bar.suffix), metre)
+        metre = metres.get(bar.start.label, metre)
         expected = (
             4 * sum(map(Fraction, metre.split("+")))
             if metre and metre != "senza misura"
@@ -110,7 +105,7 @@ def _bar_lengths(part: Part, name: str) -> list[Diagnostic]:
         diagnostics.append(
             Diagnostic(
                 name,
-                Position(bar.number, Fraction(0), bar.suffix),
+                bar.start,
                 "error",
                 "bar-length",
                 f"{bar.duration} quarter notes, expected {expected}",
@@ -128,19 +123,19 @@ def _check_pitches(
     part: Part, name: str, chords: tuple[Chord, ...]
 ) -> list[Diagnostic]:
     signature_changes = defaultdict(list)
-    for mark in sorted(part.marks, key=lambda mark: _position(mark.position)):
+    for mark in sorted(part.marks, key=lambda mark: mark.position.order_key):
         fifths = mark.value.split(maxsplit=1)
         if mark.kind == "key" and fifths and fifths[0].lstrip("-").isdigit():
             signature_changes[mark.staff].append(
-                (_position(mark.position), _key_pitches(int(fifths[0])))
+                (mark.position.order_key, _key_pitches(int(fifths[0])))
             )
 
-    chord_positions = [_position(chord.position) for chord in chords]
+    chord_positions = [chord.position.order_key for chord in chords]
     diagnostics = []
     for note in part.notes:
         if note.pitch is None:
             continue
-        position = _position(note.position)
+        position = note.position.order_key
         pitch_class = note.pitch % 12
         changes = signature_changes[note.staff] + signature_changes[0]
         signature = max(
@@ -176,7 +171,7 @@ def _check_lyrics(
     part: Part, name: str, lexicon: dict[str, list[str]] | None, accent: dict | None
 ) -> list[Diagnostic]:
     verses: dict[tuple[int, str, str], list[tuple[Position, Lyric]]] = defaultdict(list)
-    for note in sorted(part.notes, key=lambda note: _position(note.position)):
+    for note in sorted(part.notes, key=lambda note: note.position.order_key):
         for lyric in note.lyrics:
             if lyric.text:
                 verses[note.staff, note.voice, lyric.verse].append(
@@ -251,9 +246,7 @@ def check_score(
     part_names: set[str] | None = None,
 ) -> tuple[Diagnostic, ...]:
     """Report score errors and advisories, using a lexicon and accent for lyrics."""
-    chords = tuple(
-        sorted(score.chord_line, key=lambda chord: _position(chord.position))
-    )
+    chords = tuple(sorted(score.chord_line, key=lambda chord: chord.position.order_key))
 
     diagnostics = []
     for part in score.parts:
@@ -268,7 +261,7 @@ def check_score(
         if ranges and name in ranges:
             findings += _check_range(part, name, ranges[name])
         diagnostics.extend(
-            sorted(findings, key=lambda finding: _position(finding.position))
+            sorted(findings, key=lambda finding: finding.position.order_key)
         )
     return tuple(diagnostics)
 

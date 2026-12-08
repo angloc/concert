@@ -1,4 +1,5 @@
 {
+  "format_version": 1,
   "audio": {
     "singer": "soprano",
     "score": "common.abc",
@@ -7,6 +8,6 @@
     "accent": "../../accents/irish-performance.json",
     "performance": "common-performance.json",
     "cues": "cues.json",
-    "transpose": 0
+    "transpose_semitones": 0
   }
 }

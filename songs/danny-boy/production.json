@@ -1,4 +1,5 @@
 {
+  "format_version": 1,
   "song": "danny-boy",
   "arrangement": "band",
   "lead": "lead",
@@ -30,7 +31,7 @@
       "instrument": "reed-pipes"
     }
   },
-  "transpose": 4,
+  "transpose_semitones": 4,
   "mix": {
     "room_change": {
       "cue": "ghost-line",

@@ -118,19 +118,23 @@ def test_liverpool_uses_local_timing_and_earlier_price_glides():
 def test_shared_timeline_tracks_tempo_and_performed_word_occurrences():
     from concert.band import arrange
     from concert.performance import perform, score
+    from concert.performance.production import Production
 
     def resolve(bpm, late=None):
-        written = score.build(bpm=bpm)
+        production = Production.load()
+        written = score.build(bpm=bpm, production=production, include_coordinates=True)
         sung = perform.linger(written, late=late)
         segments = perform.segments(sung)
-        cues = json.loads(Path(ROOT, "songs", "danny-boy", "cues.json").read_text())
-        cues |= {
-            "downbeat": {"beat": [0, 3]},
+        cues = production.data("cues")
+        cues["cues"] |= {
+            "downbeat": {"at": "4:0"},
             "first": {"word": "the", "occurrence": 1, "edge": "onset"},
             "second": {"word": "the", "occurrence": 2, "edge": "end"},
-            "fixed": {"elapsed": 4.0},
+            "fixed": {"elapsed_seconds": 4.0},
         }
-        timeline = perform.production_timeline(written, segments, cues)
+        timeline = perform.production_timeline(
+            written, segments, cues, part=production.vocal_part
+        )
         return timeline, written, arrange.from_score(written)
 
     original, written, band = resolve(69)

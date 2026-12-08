@@ -230,3 +230,72 @@ def test_new_voice_profiles_have_individual_geometry():
         declared, _ = areas(NEUTRAL, contour=contour)
         assert declared != legacy
         assert singer.load(name)["tract_contour"] == contour
+
+
+def test_versioned_cues_share_score_coordinates_and_quarter_note_units(
+    tmp_path, plan_shapes
+):
+    import shutil
+
+    from concert.performance import perform, render
+    from concert.score.check import PitchRange, check_score
+
+    song = tmp_path / "row-home"
+    shutil.copytree(Path(ROOT, "songs/row-home"), song)
+    path = song / "production.json"
+    definition = json.loads(path.read_text())
+    write(path, definition | {"format_version": 1, "song": "./song.json"})
+    build = tmp_path / "build"
+    plan_shapes(build, "baritone")
+    args = ["--production", str(path), "--out", str(build)]
+    word_cue = {"word": "row", "occurrence": 2, "edge": "onset"}
+    write(
+        song / "cues.json",
+        {"interlude": {"beat": ["interlude", 0]}, "second-row": word_cue},
+    )
+    perform.main(args)
+    original = json.loads((build / "production-timeline.json").read_text())
+    production = Production.load(path)
+    diagnostics = check_score(
+        production.score,
+        production.lexicon,
+        production.accent,
+        ranges={"Voice": PitchRange(0, 0)},
+    )
+    sounding = next(d for d in diagnostics if d.code == "out-of-range")
+    assert sounding.position.anchor in str(sounding)
+
+    cues = {
+        "interlude": {"section": "interlude"},
+        "inside-interlude": {"section": "interlude", "offset_quarters": "1/2"},
+        "written-interlude": {"at": "3:1/2"},
+        "first-note": {"at": sounding.position.anchor},
+        "elapsed": {"elapsed_seconds": 1.25},
+        "second-row": word_cue,
+    }
+    write(song / "cues.json", {"format_version": 1, "cues": cues})
+    perform.main(args)
+    updated = json.loads((build / "production-timeline.json").read_text())
+    assert updated["cues"]["interlude"] == original["cues"]["interlude"]
+    assert updated["cues"]["second-row"] == original["cues"]["second-row"]
+    assert updated["cues"]["inside-interlude"] == updated["cues"]["written-interlude"]
+    assert updated["cues"]["first-note"] == 2
+    assert updated["cues"]["elapsed"] == 1.25
+    cues["first-note"] = {"at": "99:0"}
+    write(song / "cues.json", {"format_version": 1, "cues": cues})
+    with pytest.raises(ValueError, match="Cue 'first-note'.*unknown bar.*99:0"):
+        render.validate(Production.load(path))
+
+
+def test_ensemble_cues_follow_the_arrangement_melody():
+    from concert.performance import perform, score
+
+    production = Production.load(Path(ROOT, "songs/wild-rover/ensemble.json"))
+    written = score.build(production=production, include_coordinates=True)
+    cues = perform.musical_cues(written, production.data("cues"), production.vocal_part)
+    assert [cues[f"chorus-{verse}"] for verse in range(1, 5)] == [
+        23.33613961398203,
+        66.71840608643075,
+        110.11998491363292,
+        153.50724955667116,
+    ]
