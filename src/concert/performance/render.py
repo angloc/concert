@@ -4,8 +4,10 @@ import argparse
 import json
 import math
 from array import array
+from dataclasses import asdict, dataclass
 from itertools import groupby
 from pathlib import Path
+from time import perf_counter
 
 from concert import ROOT
 from concert.band import arrange
@@ -17,6 +19,8 @@ from concert.performance import score as score_model
 from concert.performance.authoring import at_source
 from concert.performance.production import DEFAULT, Production
 from concert.performance.resources import resource_roots
+from concert.prosody import catalogue
+from concert.prosody import edits as prosody_edits
 from concert.score.check import Diagnostic
 from concert.tempo import TempoMap
 from concert.voice import shapes, sing
@@ -68,15 +72,28 @@ def section_windows(
 
 def validate(production: Production) -> tuple[Diagnostic, ...]:
     """Check every written part, section and backing tempo before rendering."""
-    findings = production.check_scores(whole_cast=True)
-    errors = [str(finding) for finding in findings if finding.severity == "error"]
-    if errors:
-        raise ValueError("\n".join(errors))
+    findings = _written_findings(production)
     validate_references(production)
     return findings
 
 
-def validate_references(production: Production) -> None:
+def _written_findings(production: Production) -> tuple[Diagnostic, ...]:
+    findings = production.check_scores(whole_cast=True)
+    errors = [str(finding) for finding in findings if finding.severity == "error"]
+    if errors:
+        raise ValueError("\n".join(errors))
+    return findings
+
+
+@dataclass
+class BandPlan:
+    """Resolved arrangement for grouped and individual stems."""
+
+    group: arrange.Arrangement
+    players: dict[str, tuple[str, arrange.Arrangement]]
+
+
+def validate_references(production: Production) -> BandPlan:
     """Resolve production references without fitting voices or writing audio."""
     source = production.documents.get(
         "production", production.folder / "production.json"
@@ -97,9 +114,7 @@ def validate_references(production: Production) -> None:
             if cue not in names:
                 raise ValueError(f"Unknown cue {cue!r}")
     clock = TempoMap(**lead["tempo"])
-    if not production.cast:
-        with at_source(source, "audio", code="invalid-arrangement"):
-            arrange.from_score(lead, production=production)
+    players = {}
     for section in production.sections:
         with at_source(
             production.documents.get("song", source),
@@ -119,27 +134,157 @@ def validate_references(production: Production) -> None:
                 member["part"],
                 code="invalid-player",
             ):
-                arrange.from_score(
+                instrument = arrange.from_score(
                     lead,
                     production=production,
                     player=member | {"model": model},
                     windows=_windows(production, lead, member),
                 )
+                family = {"bowed": "strings", "pipes": "other"}.get(
+                    model["family"], model["family"]
+                )
+                players[name] = family, instrument
         elif name != production.lead:
             with at_source(Path(member["performance"]), code="invalid-performance"):
                 score_model.build(
                     production=production.for_voice(name), shared_clock=clock
                 )
 
+    with at_source(source, "audio", code="invalid-arrangement"):
+        return BandPlan(arrange.from_score(lead, production=production), players)
 
-def _plan(source, production, build, strict, fit, *, clock=None):
-    args = ["--production", str(source), "--out", str(build)]
-    if strict:
-        args.append("--strict")
-    if fit:
-        args.append("--fit")
-    perform.main(args, production=production, shared_clock=clock)
-    return json.loads((build / "score.json").read_text())
+
+@dataclass
+class ProductionPlan:
+    """Render-ready vocal and instrumental plans on one common clock."""
+
+    lead: str
+    voices: dict[str, perform.VoicePlan]
+    windows: dict[str, list[tuple[float, float]] | None]
+    band: BandPlan
+    timings: dict
+    edited_lines: list[int]
+
+    @property
+    def score(self) -> dict:
+        """The lead score supplies the clock and mix settings."""
+        return self.voices[self.lead].score
+
+
+def build_plan(
+    source: Path,
+    production: Production,
+    build: Path,
+    *,
+    strict: bool = False,
+    fit: bool = False,
+    prosody: Path | None = None,
+    editor_score: bool = False,
+    fitted_from: Path | None = None,
+) -> ProductionPlan:
+    """Plan the whole cast and publish the resolved inputs and feasibility findings."""
+    started = perf_counter()
+    findings = _written_findings(production)
+    band_plan = validate_references(production)
+    edits = prosody_edits.read(prosody, source, production) if prosody else {}
+    lead = production.lead or "voice"
+    cast = production.cast or {
+        lead: {
+            "voice": production.audio["singer"],
+            "part": production.audio["voice_part"],
+        }
+    }
+    voices, files = {}, {}
+    clock = None
+    ready = True
+    timings = {"validation_seconds": perf_counter() - started, "voices": {}}
+    for name in (lead, *(name for name in cast if name != lead)):
+        member = cast[name]
+        written = production.check_performer(name) if production.cast else findings
+        files[name] = {
+            "part": member["part"],
+            "written_findings": [str(f) for f in written if f.part == member["part"]],
+        }
+        if "instrument" in member:
+            continue
+        selected = production if name == lead else production.for_voice(name)
+        relative = Path() if name == lead else Path("cast", name)
+        folder = build / relative
+        plan, elapsed = perform.prepare_voice(
+            source,
+            selected,
+            folder,
+            fit=fit,
+            clock=clock,
+            edits=edits if name == lead else None,
+            fitted_from=fitted_from / relative if fitted_from is not None else None,
+        )
+        if name == lead:
+            clock = TempoMap(**plan.score["tempo"])
+        voices[name] = plan
+        timings["voices"][name] = elapsed
+        files[name]["findings"] = str(relative / "plan-check.json")
+        if perform.write_voice_plan(plan, folder, strict=strict):
+            (folder / "voice-settings.json").write_text(json.dumps(plan.voice_settings))
+            files[name].update(
+                score=str(relative / "score.json"),
+                controls=str(relative / "perf.json"),
+                shapes=str(shapes.build_path(relative, plan.score["singer"])),
+                voice_settings=str(relative / "voice-settings.json"),
+            )
+        else:
+            ready = False
+    voice = voices[lead]
+    if "score" not in files[lead]:
+        (build / "production-timeline.json").write_text(json.dumps(voice.timeline))
+    windows = {
+        name: _windows(production, voice.score, member) for name, member in cast.items()
+    }
+    for name, spans in windows.items():
+        files[name]["windows"] = spans
+    if editor_score:
+        ref = prosody_edits.reference(source)
+        (build / "prosody-score.json").write_text(
+            json.dumps(
+                {
+                    "version": 2,
+                    "production": ref,
+                    "score": catalogue(production, ref),
+                    "lines": {},
+                }
+            )
+        )
+    (build / "arrangement-plan.json").write_text(
+        json.dumps(asdict(band_plan), default=sorted) + "\n"
+    )
+    edited_lines = [i + 1 for i in edits]
+    (build / "resolved-plan.json").write_text(
+        json.dumps(
+            {
+                "format_version": 1,
+                "production": str(source.resolve()),
+                "lead": lead,
+                "duration": voice.score["total"],
+                "timeline": "production-timeline.json",
+                "arrangement": "arrangement-plan.json",
+                "performers": files,
+                "ready": ready,
+                "edited_lines": edited_lines,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    timings["workload"] = {
+        "title": voice.score["title"],
+        "duration_seconds": voice.score["total"],
+        "voices": len(voices),
+        "instruments": len(band_plan.players),
+    }
+    timings["planning_seconds"] = perf_counter() - started
+    if not ready:
+        raise ValueError("Preflight refused the performance.")
+    return ProductionPlan(lead, voices, windows, band_plan, timings, edited_lines)
 
 
 def _windows(production, score, member):
@@ -150,16 +295,27 @@ def _windows(production, score, member):
     )
 
 
-def _voice(build, windows, member):
-    perf = sing.load(True, build=build)
-    singer = perf["_score"]["singer"]
-    perf["_shapes"] = json.loads(shapes.build_path(build, singer).read_text())
+def voice_audio(
+    plan: perform.VoicePlan,
+    windows: list[tuple[float, float]] | None,
+    member: dict,
+    *,
+    line: int | None = None,
+    span: tuple[int, int] | None = None,
+) -> array:
+    """Render selected preplanned phrases on the common sample clock."""
+    perf = sing.prepare(plan.controls, plan.score)
+    perf["_shapes"] = plan.shapes
+    perf["_line_cfg"] = plan.voice_settings
     lines = [
-        line["i"]
-        for line in perf["_score"]["lines"]
-        if windows is None or any(start <= line["t0"] < end for start, end in windows)
+        item["i"]
+        for item in plan.score["lines"]
+        if (line is None or item["i"] == line)
+        and (
+            windows is None or any(start <= item["t0"] < end for start, end in windows)
+        )
     ]
-    return sing.timeline(perf, lines, offset_ms=member.get("offset_ms", 0))
+    return sing.timeline(perf, lines, offset_ms=member.get("offset_ms", 0), span=span)
 
 
 def _backing_stem(path, samples, windows, duration, level):
@@ -174,7 +330,8 @@ def _backing_stem(path, samples, windows, duration, level):
     return 1 / headroom
 
 
-def _band(production, score, build, stage, angles, tracks):
+def _band(production, plan, build, stage, angles, tracks):
+    score = plan.score
     players = {
         name: member
         for name, member in production.cast.items()
@@ -186,7 +343,7 @@ def _band(production, score, build, stage, angles, tracks):
         "stage_degrees" in member or "sections" in member for member in players.values()
     )
     shift = transpose(score)
-    group = arrange.from_score(score, production=production)
+    group = plan.band.group
     if not individual:
         band.render(group, build, shift=shift)
         return set()
@@ -198,16 +355,7 @@ def _band(production, score, build, stage, angles, tracks):
     wet = 10 ** (score["mix"].get("wet_db", 0) / 20)
     loudness = 10 ** (score["mix"].get("band_db", 0) / 20)
     for name, member in players.items():
-        model = json.loads(Path(member["instrument"]).read_text())
-        family = {"bowed": "strings", "pipes": "other"}.get(
-            model["family"], model["family"]
-        )
-        player = arrange.from_score(
-            score,
-            production=production,
-            player=member | {"model": model},
-            windows=_windows(production, score, member),
-        )
+        family, player = plan.band.players[name]
         stem = f"{family}_{name}"
         tracks[name] = stem
         band.render(
@@ -251,19 +399,21 @@ def render(
     roots: tuple[Path, ...] = (),
 ) -> dict:
     """Render the cast and master its stereo mix in the specified build directory."""
-    validate(production)
+    started = perf_counter()
     rendered_inputs = remix.inputs(production)
     build.mkdir(parents=True, exist_ok=True)
     (build / remix.MANIFEST).unlink(missing_ok=True)
     tracks = {production.lead: "voice"} if production.lead else {}
-    score = _plan(source, production, build, strict, fit)
+    plan = build_plan(source, production, build, strict=strict, fit=fit)
+    score = plan.score
+    lead_started = perf_counter()
     duration = score["total"]
     wet = 10 ** (score["mix"].get("wet_db", 0) / 20)
     angles = {}
     stage = {}
     lead = production.cast.get(production.lead, {})
     path = build / "voice.wav"
-    sing.write(path, _voice(build, _windows(production, score, lead), lead))
+    sing.write(path, voice_audio(plan.voices[plan.lead], plan.windows[plan.lead], lead))
     if "stage_degrees" in lead:
         angle = angles["voice"] = lead["stage_degrees"]
         gain, early, late, position = mix.STAGE["voice"]
@@ -274,25 +424,20 @@ def render(
             position if angle == 0 else remix.seat(angle, 1.6),
         )
 
-    replaced = _band(production, score, build, stage, angles, tracks)
+    lead_seconds = perf_counter() - lead_started
+    band_started = perf_counter()
+    replaced = _band(production, plan, build, stage, angles, tracks)
+    band_seconds = perf_counter() - band_started
+    backing_started = perf_counter()
     for name, member in production.cast.items():
         if name == production.lead or "voice" not in member:
             continue
-        folder = build / "cast" / name
-        _plan(
-            source,
-            production.for_voice(name),
-            folder,
-            strict,
-            fit,
-            clock=TempoMap(**score["tempo"]),
-        )
-        windows = _windows(production, score, member)
+        windows = plan.windows[name]
         stem = f"voice_{name}"
         tracks[name] = stem
         gain = _backing_stem(
             build / f"stem_{stem}.wav",
-            _voice(folder, windows, member),
+            voice_audio(plan.voices[name], windows, member),
             windows,
             duration,
             member.get("level_lufs", -23),
@@ -300,6 +445,8 @@ def render(
         angle = angles[stem] = member.get("stage_degrees", 0)
         stage[stem] = (gain, 0.42 * wet, 0.42 * wet, remix.seat(angle))
 
+    backing_seconds = perf_counter() - backing_started
+    mix_started = perf_counter()
     report = mix.mix_production(
         path,
         build / "mix.wav",
@@ -311,6 +458,20 @@ def render(
     (build / "report.json").write_text(json.dumps(report, indent=1))
     remix.save(
         source, production, build, roots or resource_roots(), rendered_inputs, tracks
+    )
+    (build / "stage-timings.json").write_text(
+        json.dumps(
+            plan.timings
+            | {
+                "lead_synthesis_seconds": lead_seconds,
+                "band_synthesis_seconds": band_seconds,
+                "backing_synthesis_seconds": backing_seconds,
+                "mix_and_save_seconds": perf_counter() - mix_started,
+                "total_seconds": perf_counter() - started,
+            },
+            indent=2,
+        )
+        + "\n"
     )
     return report
 

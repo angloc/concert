@@ -79,9 +79,12 @@ def _track_offsets(persona: dict) -> tuple[float, float, float] | None:
     )
 
 
-def line_cfg(score: dict, li: int, user: dict | None = None) -> dict:
+def line_cfg(
+    score: dict, li: int, user: dict | None = None, *, voice: dict | None = None
+) -> dict:
     """Combine the cast singer's profile, persona and any caller settings."""
-    c = dict(SG.load(score["singer"]), xpose=transpose(score))
+    base = SG.load(score["singer"]) if voice is None else voice
+    c = dict(base, xpose=transpose(score))
     persona = _persona(score, score["lines"][li])
     c.update(_voice_controls(c, persona.get("controls", {})))
     c.update(persona.get("voice", {}))

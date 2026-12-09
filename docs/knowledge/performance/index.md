@@ -5,3 +5,4 @@
 * [Consonant timing](consonant-timing.md) - how a short note is shared between consonants and vowel, and the evidence on human rates
 * [Model corrections](model-corrections.md) - corrections to the voice model: on by default, candidates, and not adopted
 * [Listening verdicts](listening-verdicts.md) - listening judgements on builds and experiments, for calibration
+* [Production audition measurements](audition-evidence.md) - stage timings and parity for full renders and an editor-driven audition

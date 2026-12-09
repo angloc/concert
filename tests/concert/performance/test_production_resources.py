@@ -205,6 +205,36 @@ def test_external_ensemble_renders_named_players_in_their_section(
     output = tmp_path / "external.flac"
     main(["export", "--build", str(build), "--out", str(output)])
     assert output.read_bytes().startswith(b"fLaC")
+    audition_build = tmp_path / "audition"
+    plan_shapes(audition_build, "baritone")
+    plan_shapes(audition_build / "cast/answer", "baritone")
+    audition_wav = tmp_path / "phrase.wav"
+    main(
+        [
+            "audition",
+            str(path),
+            "--resource-path",
+            str(resources),
+            "--build",
+            str(audition_build),
+            "--from-render",
+            str(build),
+            "--line",
+            "2",
+            "--out",
+            str(audition_wav),
+        ]
+    )
+    listened = json.loads((audition_build / "audition.json").read_text())
+    assert "stem_voice_answer.wav" in listened["reused_stems"]
+    assert "stem_harp_harpist.wav" in listened["reused_stems"]
+    assert {
+        track.name: track.read_bytes() for track in build.glob("stem_*.wav")
+    } == stems
+    with wave.open(str(audition_wav), "rb") as wav:
+        assert wav.getnchannels() == 2
+        assert any(wav.readframes(wav.getnframes()))
+
     accent["vowels"]["STRUT"] = ["AH"]
     write(accent_path, accent)
     with pytest.raises(SystemExit, match="1"):

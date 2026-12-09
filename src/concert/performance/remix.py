@@ -150,6 +150,18 @@ def load(build: Path) -> dict:
     return manifest
 
 
+def verify_stems(build: Path, manifest: dict) -> None:
+    """Check the saved stems against a completed render's manifest."""
+    for file, fingerprint in manifest["files"].items():
+        if Path(file).name != file or file.startswith("."):
+            raise ValueError(f"Invalid stem filename {file!r} in the completed render")
+        path = build / file
+        if not path.is_file() or _fingerprint(path) != fingerprint:
+            raise ValueError(
+                f"{path}: rendered stem is missing or changed. Run concert render."
+            )
+
+
 def run(build: Path) -> dict:
     """Remix the build from the current production and its original track list."""
     original = load(build)
@@ -172,12 +184,7 @@ def run(build: Path) -> dict:
         raise ValueError(
             f"Render inputs changed for {', '.join(sorted(changed))}. Run concert render."
         )
-    for file, fingerprint in original["files"].items():
-        path = build / file
-        if not path.is_file() or _fingerprint(path) != fingerprint:
-            raise ValueError(
-                f"{path}: rendered stem is missing or changed. Run concert render."
-            )
+    verify_stems(build, original)
 
     settings = production.audio.get("mix", {})
     old_settings = original["mix"]

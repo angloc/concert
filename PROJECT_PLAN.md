@@ -1,24 +1,5 @@
 # Project plan
 
-## I28: Expose production planning and short auditions
-
-Benefit: a director can hear a revised line and inspect its feasibility without rendering the whole song again.
-
-Deliver:
-- Expose whole-cast plan-only checks and short auditions through the production CLI. Write the resolved timeline and per-performer findings using the same planner as a full render.
-- Connect a prosody editor export to an audition. Reuse fitted shapes and unaffected tracks when their inputs still match.
-- Make the resolved plan inspectable and reusable by the Python renderer. Keep file lookup, playback and worker management outside the audio calculations. Record stage timings for representative renders.
-
-Docs: change README.md, change docs/user/README.md, change skills/operate/SKILL.md, change docs/knowledge/architecture.md
-
-Publishes: change the offline prosody editor
-
-Acceptance:
-- Change a syllable in the editor, check the resulting plan and hear the revised line. An unchanged track retains its audio when reused.
-- Record time from edit to first listen and stage timings for a full render, with the hardware, workload and cache state recorded.
-
-Read first: [description model](docs/knowledge/description/model.md), [vocal feasibility](docs/knowledge/performance/feasibility.md), [architecture](docs/knowledge/architecture.md)
-
 ## I29: Author a parametric bowed-string instrument
 
 Benefit: an author can create and evaluate a new instrument profile within an existing synthesis family.

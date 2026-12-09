@@ -8,8 +8,8 @@ from concert.performance import score
 from concert.performance.production import Production
 
 
-def _catalogue(production_path: Path) -> dict:
-    production = Production.load(production_path)
+def catalogue(production: Production, reference: str) -> dict:
+    """Describe the written lead phrases for the offline editor."""
     vocal = score.build(production=production, include_notation=True)
     lines = []
     for phrase, line in zip(
@@ -27,7 +27,7 @@ def _catalogue(production_path: Path) -> dict:
             }
         )
     return {
-        "production": production_path.resolve().relative_to(ROOT).as_posix(),
+        "production": reference,
         "title": vocal["title"],
         "bpm": vocal["bpm"],
         "lines": lines,
@@ -37,8 +37,11 @@ def _catalogue(production_path: Path) -> dict:
 def build_page(output: Path, version: str) -> None:
     """Build one editor with scores that can be opened without a separate file."""
     catalogues = [
-        _catalogue(Path(ROOT, "songs", name, "production.json"))
-        for name in ("wild-rover", "danny-boy")
+        catalogue(Production.load(Path(ROOT, ref)), ref)
+        for ref in (
+            "songs/wild-rover/production.json",
+            "songs/danny-boy/production.json",
+        )
     ]
     OfflinePage().write(
         "src/concert/prosody/editor.html",

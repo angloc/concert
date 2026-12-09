@@ -62,6 +62,10 @@ def test_one_editor_opens_portable_score_documents(playwright, prosody_page):
         expect(
             page.get_by_role("heading", name="Danny Boy", exact=True)
         ).to_be_visible()
+        page.get_by_text("Audition the edited line", exact=True).click()
+        expect(page.locator("[data-audition-command]")).to_contain_text("--line 1")
+        page.get_by_label("Song line").select_option(index=1)
+        expect(page.locator("[data-audition-command]")).to_contain_text("--line 2")
         with page.expect_download() as download:
             page.get_by_role("button", name="Download JSON").click()
         exported = download.value.path()
