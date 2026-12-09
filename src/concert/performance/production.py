@@ -254,7 +254,7 @@ class Production:
     def instrument(self, part: str) -> dict:
         """Load the reusable instrument selected for a written part."""
         return read_document(
-            self.folder / self.audio["instruments"][part], "instrument"
+            self.folder / self.audio["instruments"][part], "instrument", check=True
         )
 
     @cached_property
@@ -352,7 +352,7 @@ class Production:
         )
 
     def _instrument_range(self, model: Path) -> PitchRange | None:
-        instrument = read_document(model, "instrument")
+        instrument = read_document(model, "instrument", check=True)
         if bounds := instrument.get("pitch_range_midi"):
             with at_source(model, "pitch_range_midi", code="invalid-instrument"):
                 return PitchRange(

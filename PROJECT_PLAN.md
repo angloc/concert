@@ -1,23 +1,5 @@
 # Project plan
 
-## I29: Author a parametric bowed-string instrument
-
-Benefit: an author can create and evaluate a new instrument profile within an existing synthesis family.
-
-Deliver:
-- Document and validate the bowed-string parameters, units and capabilities. Use fiddle, viola and cello as references when authoring a double bass profile.
-- Provide a common-passage audition and a range and articulation probe at a shared playback gain. Write an instrument-authoring skill around those checks.
-
-Docs: change README.md, change docs/user/README.md, add skills/author-instrument/SKILL.md
-
-Publishes: none
-
-Acceptance:
-- The double bass profile validates, renders and can be compared with the reference instruments in both auditions.
-- Audition evidence records which behaviours the parameters reproduce and which require changes to the shared model.
-
-Read first: [instrumental performance](docs/knowledge/description/model.md#instrumental-performance), [architecture](docs/knowledge/architecture.md)
-
 ## I30: Test a shared native and browser audio renderer
 
 Benefit: measured native and browser results establish whether one audio implementation can serve both deployments.

@@ -53,3 +53,45 @@ def test_render_short_arrangement(tmp_path):
     assert events["whistle"] == [[0.25, 0.22, 67], [0.47, 0.18, 69]]
     assert events["footfalls"] == [0.3]
     assert events["harp"] == [[0.05, 60, 0.5, "harm"], [0.25, 60, 0.5, "pluck"]]
+
+
+def test_bow_register_voicing_changes_only_the_upper_note(tmp_path):
+    """Apply the profile above its threshold and preserve the earlier low note."""
+    phrase = {
+        "part": "S",
+        "kind": "cello",
+        "players": 1,
+        "notes": [
+            {"t": 0.15, "d": 0.25, "m": 36, "dyn": (0.3, 0.5, 0.3)},
+            {"t": 1.0, "d": 0.25, "m": 67, "dyn": (0.3, 0.5, 0.3)},
+        ],
+        "gain": 0.6,
+    }
+    arrangement = arrange.Arrangement(
+        duration=1.8,
+        score_lines=[],
+        strings=[phrase],
+        harp=[],
+        whistle=[],
+        drones=[],
+        feet=[],
+    )
+    register_voicing = {
+        "start_hz": 110,
+        "width_hz": 86,
+        "distance_reduction": 0.34,
+        "brightness_boost": 1.25,
+    }
+    render.render(arrangement, tmp_path, shift=0, stems=("strings",), stem_name="plain")
+    phrase["bow"] = {"register_voicing": register_voicing}
+    render.render(
+        arrangement, tmp_path, shift=0, stems=("strings",), stem_name="voiced"
+    )
+    with (
+        wave.open(str(tmp_path / "stem_plain.wav"), "rb") as plain,
+        wave.open(str(tmp_path / "stem_voiced.wav"), "rb") as voiced,
+    ):
+        assert plain.readframes(SR // 2) == voiced.readframes(SR // 2)
+        assert plain.readframes(plain.getnframes()) != voiced.readframes(
+            voiced.getnframes()
+        )

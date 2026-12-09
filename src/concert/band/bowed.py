@@ -224,6 +224,25 @@ def body(kind, seed):
     return m
 
 
+def voice_register(
+    ctl: list[tuple],
+    *,
+    start_hz: float,
+    width_hz: float,
+    distance_reduction: float,
+    brightness_boost: float,
+) -> tuple[list[tuple], list[float]]:
+    """Move the contact point inward and open the filter over a pitch range."""
+    controls = []
+    brightness = []
+    for f, speed, force, position, effort, stroke, gain in ctl:
+        amount = smooth((f - start_hz) / width_hz)
+        position *= 1 - distance_reduction * amount
+        controls.append((f, speed, force, position, effort, stroke, gain))
+        brightness.append(1 + brightness_boost * amount)
+    return controls, brightness
+
+
 def bow_light(
     x: Sequence[float],
     ctl: list[tuple],
@@ -231,6 +250,7 @@ def bow_light(
     *,
     brightness: float = 1.0,
     hiss: float = 0.15,
+    brightness_scales: Sequence[float] | None = None,
 ) -> list[float]:
     """Filter the bridge signal by bow effort and add stroke and sustained noise."""
     lo, hi, scratch = LO, HI, SCR
@@ -243,13 +263,15 @@ def bow_light(
     sc = 0.0
     r = random.Random(seed + 5).random
     n1 = n2 = 0.0
-    for c in ctl:
+    for index, c in enumerate(ctl):
+        scale = brightness_scales[index] if brightness_scales is not None else 1.0
         fc = min(
             6500.0,
             lo
             * (hi / lo) ** min(1.0, max(0.0, c[4]))
             * max(1.0, c[0] / 190.0) ** 0.6
-            * brightness,
+            * brightness
+            * scale,
         )
         a1 = 1 - math.exp(-TAU * fc / SR)
         if a0 is None:
@@ -274,22 +296,24 @@ def bow_light(
     return out
 
 
-def radiate(x: Sequence[float], kind: str, seed: int) -> Sequence[float]:
-    """Radiate a bowed string's bridge signal through the body resonances of `kind` (cello or viola)."""
-    run = make_bank(body(kind, seed))
+def radiate(
+    x: Sequence[float], kind: str, seed: int, *, scale: float = 1.0
+) -> Sequence[float]:
+    """Radiate the bridge signal through a body with scaled resonance frequencies."""
+    run = make_bank([(f * scale, q, gain, pan) for f, q, gain, pan in body(kind, seed)])
     L, _ = run(x)
     d = eq(
         x,
-        ("hp", 180.0 if kind == "cello" else 260.0, 0.6),
-        ("lp", 3200.0 if kind == "cello" else 3800.0, 0.6),
+        ("hp", (180.0 if kind == "cello" else 260.0) * scale, 0.6),
+        ("lp", (3200.0 if kind == "cello" else 3800.0) * scale, 0.6),
     )
     y = [a + 0.16 * b for a, b in zip(L, d)]
     return eq(
         y,
-        ("hp", 58.0 if kind == "cello" else 120.0, 0.7),
-        ("ls", 250.0, 0.6, 3.0),
-        ("peak", 350.0, 0.8, 1.2),
-        ("peak", 1000.0, 0.7, -2.8),
+        ("hp", (58.0 if kind == "cello" else 120.0) * scale, 0.7),
+        ("ls", 250.0 * scale, 0.6, 3.0),
+        ("peak", 350.0 * scale, 0.8, 1.2),
+        ("peak", 1000.0 * scale, 0.7, -2.8),
     )
 
 

@@ -304,7 +304,11 @@ def _sustained(
                     "notes": notes,
                     "gain": phrase.get("gain", settings.get("gain", 1.0)),
                     "order": phrase.get("order", len(phrases)),
-                    **({"bow": instrument["bow"]} if "bow" in instrument else {}),
+                    **{
+                        key: instrument[key]
+                        for key in ("bow", "body_scale")
+                        if key in instrument
+                    },
                 }
             )
         else:

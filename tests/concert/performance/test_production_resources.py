@@ -432,3 +432,50 @@ def test_check_reports_resources_and_source_diagnostics(tmp_path, capsys):
     assert "out-of-key" in output
     assert "Resources" in output
     assert "Cast" in output
+
+
+@pytest.mark.parametrize(
+    ("settings", "field"),
+    [
+        ({"body_scale": 0}, "/body_scale"),
+        (
+            {"bow": {"player": {"finger_transition": -1}}},
+            "/bow/player/finger_transition",
+        ),
+        ({"bow": {"filter": {"brightnes": 1}}}, "/bow/filter/brightnes"),
+        (
+            {
+                "bow": {
+                    "register_voicing": {
+                        "start_hz": 110,
+                        "width_hz": 86,
+                        "distance_reduction": 1,
+                        "brightness_boost": 1.25,
+                    }
+                }
+            },
+            "/bow/register_voicing/distance_reduction",
+        ),
+    ],
+)
+def test_versioned_bowed_instrument_settings(tmp_path, settings, field):
+    """Report invalid bowed settings at their declaring field."""
+    from concert.performance.authoring import InputError
+
+    profile = write(
+        tmp_path / "model.json",
+        {
+            "format_version": 1,
+            "family": "bowed",
+            "body": "cello",
+            "pitch_range_midi": [28, 67],
+            **settings,
+        },
+    )
+    definition = write(
+        tmp_path / "production.json",
+        {"audio": {"instruments": {"Strings": "model.json"}}},
+    )
+    with pytest.raises(InputError) as error:
+        Production.load(definition).instrument("Strings")
+    assert (error.value.file, error.value.field) == (profile, field)

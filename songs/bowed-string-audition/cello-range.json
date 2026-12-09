@@ -1,0 +1,8 @@
+{
+  "format_version": 1,
+  "audio": {
+    "arrangement": "cello-range.abc",
+    "performance": "performance.json",
+    "instruments": {"Bowed string": "../../instruments/cello/model.json"}
+  }
+}

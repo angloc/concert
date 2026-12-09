@@ -1,0 +1,11 @@
+%abc-2.1
+X:1
+T:Viola range audition
+M:4/4
+L:1/4
+Q:1/4=100
+V:S name="Bowed string"
+K:C
+[V:S]
+z4 | !mf!!open!C,2 !open!G,2 | !open!D2 !open!A2 | z4 |
+v(A B c d) | .e .f .g .a | z4 |]
