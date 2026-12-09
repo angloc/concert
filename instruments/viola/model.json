@@ -1,1 +1,7 @@
-{"family": "bowed", "body": "viola", "tuning_cents": 0, "pitch_range_midi": [46, 96]}
+{
+  "family": "bowed",
+  "body": "viola",
+  "tuning_cents": 0,
+  "pitch_range_midi": [46, 96],
+  "bow": {"friction_noise": 0.003}
+}

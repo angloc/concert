@@ -188,9 +188,14 @@ def _bow(a):
         1.2 if not solo else 0.75,
         **bow.get("player", {}),
     )
+    brightness_scales = None
+    if register_voicing := bow.get("register_voicing"):
+        ctl, brightness_scales = bowed.voice_register(ctl, **register_voicing)
     noise = bow.get("friction_noise", 0.03 if solo else 0.052)
     x = bowed.bow_string(ctl, seed=seed, noise=noise)
-    x = bowed.bow_light(x, ctl, seed, **bow.get("filter", {}))
+    x = bowed.bow_light(
+        x, ctl, seed, brightness_scales=brightness_scales, **bow.get("filter", {})
+    )
     x += [0.0] * int(0.4 * SR)
     for i, note in enumerate(ph["notes"]):
         if note.get("pizzicato"):
@@ -200,7 +205,12 @@ def _bow(a):
             for j, sample in enumerate(force[: len(x) - at], at):
                 x[j] += 0.32 * sample
     # the player's seat (and instrument) is fixed for the whole song
-    y = bowed.radiate(x, ph["kind"], 50 + 10 * "BTAS".index(ph["part"]) + pl)
+    y = bowed.radiate(
+        x,
+        ph["kind"],
+        50 + 10 * "BTAS".index(ph["part"]) + pl,
+        scale=ph.get("body_scale", 1.0),
+    )
     g = ph["gain"] * (1.0 if solo else 0.80 if ph["players"] == 2 else 0.66)
     n = int(0.02 * SR)
     e = len(y)

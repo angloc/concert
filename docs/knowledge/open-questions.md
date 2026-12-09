@@ -40,6 +40,10 @@ description: Unresolved questions and known risks in the voice model, the singer
 - **Vocal techniques.** Belting, growl, rap delivery and throat singing are outside what the tract and glottis models can do; songs in genres that need them are limited by the voice model, not by the score format.
 - **Recordings for calibration.** Measuring a profile from recordings needs recordings with the singer's consent and clear rights. A profile measured from a named person's voice is a question of likeness as well as of technique (deferred increment I18).
 
+## Bowed strings
+
+- **Residual bow artefacts and timbre.** Reduced stochastic bow-friction variation helped the cello's low open C and G and the viola's highest staccato notes in the dry range probes. Some cello bubbling and viola scratch remained in listening review. The profiles can change register colour, but the instruments still share a single-string exciter and fixed body responses. Investigate per-string behaviour, sympathetic vibration and coupling through the bridge to improve timbre. See [instrumental performance](description/model.md#instrumental-performance).
+
 ## Delivery
 
 - **Checking the picture automatically.** The end-to-end tests check that the player keeps drawing, not what it draws. Comparing screenshots was too flaky: headless WebKit sometimes captures the WebGL canvas as black. A visual check of the film and of the video export is deferred while video is not a focus.

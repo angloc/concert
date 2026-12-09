@@ -1,0 +1,12 @@
+%abc-2.1
+X:1
+T:Double bass range audition (sounding pitch)
+M:4/4
+L:1/4
+Q:1/4=100
+V:S name="Bowed string"
+K:C
+[V:S]
+z4 | !mf!!open!E,,,2 !open!A,,,2 | !open!D,,2 !open!G,,2 | z4 |
+v(G,, A,, B,, C,) | .D, .E, .F, .G, | z4 |
+!mf!C2 G2 | v(G F E D) | .G, .C .E .G | z4 |]

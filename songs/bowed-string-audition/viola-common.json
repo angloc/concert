@@ -1,0 +1,8 @@
+{
+  "format_version": 1,
+  "audio": {
+    "arrangement": "common.abc",
+    "performance": "performance.json",
+    "instruments": {"Bowed string": "../../instruments/viola/model.json"}
+  }
+}

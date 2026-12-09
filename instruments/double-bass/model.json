@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "family": "bowed",
+  "body": "cello",
+  "body_scale": 0.62,
+  "pitch_range_midi": [28, 67],
+  "bow": {
+    "friction_noise": 0.012,
+    "register_voicing": {
+      "start_hz": 110,
+      "width_hz": 86,
+      "distance_reduction": 0.34,
+      "brightness_boost": 1.25
+    },
+    "player": {"finger_transition": 0.018, "force_scale": 1.1},
+    "filter": {"brightness": 0.8, "hiss": 0.035}
+  }
+}

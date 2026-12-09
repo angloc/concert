@@ -48,3 +48,38 @@ Inspect `rehearsal/resolved-plan.json` for the resolved timeline, instrumental c
 With one edited line, the audition selects it automatically. For another line or multiple edits, pass `--line N` using the one-based number shown in the editor. Without `--from-render`, auditions are dry vocal takes. Use `--performer ID` to hear another cast singer's line without a lead edit. With `--from-render`, the lead audition uses the matching take's unaffected backing and instrument stems, cut to the same time span with the room disabled. If the take's render inputs or stem files have changed, the audition fails so you can refresh the take or listen to the voice on its own.
 
 The rehearsal outputs include `audition.json` with the excerpt bounds and reused stem hashes. `stage-timings.json` records planning, fitted-shape reuse and time to WAV. A full render records its synthesis and mix timings in the same filename.
+
+## Author and audition a bowed-string instrument
+
+Create `instruments/<name>/model.json` under a resource root. Assign the name to an instrumental cast member's `instrument` field. Start with the [fiddle](../../instruments/fiddle/model.json), [viola](../../instruments/viola/model.json), [cello](../../instruments/cello/model.json) or versioned [double bass](../../instruments/double-bass/model.json) profile.
+
+New bowed-string profiles declare `"format_version": 1` and `"family": "bowed"`. Concert checks versioned profiles when checking or rendering the instrument. Existing unversioned profiles still load.
+
+| Setting | Units and effect |
+| --- | --- |
+| `body` | Required. `cello` selects the lower body preset. `viola` and `violin` use the same upper body preset. |
+| `pitch_range_midi` | Required. Inclusive low and high sounding MIDI note numbers, in ascending order from 0 to 127. Write the supplied double bass scores at sounding pitch. |
+| `body_scale` | Frequency multiplier from 0.5 to 1.5, default 1. Scales the preset's resonances and output filter frequencies without transposing the notes. |
+| `tuning_cents` | Pitch offset in cents, default 0. |
+| `bow.friction_noise` | Non-negative, dimensionless modulation of the bow friction, default 0.03 for a solo or 0.052 for a group. |
+| `bow.player.finger_transition` | Positive seconds for a pitch change under a slur, default 0.035. A longer explicit portamento takes precedence. |
+| `bow.player.force_scale` | Positive multiplier on bow force, default 1. |
+| `bow.filter.brightness` | Positive multiplier on the bow filter's cutoff frequency, default 1. |
+| `bow.filter.hiss` | Non-negative gain for sustained bow noise, default 0.15. |
+| `bow.register_voicing` | Optional gradual change keyed to sounding pitch. `start_hz` and `width_hz` are positive frequencies in Hz. At the end of the band the bridge distance is multiplied by one minus `distance_reduction` (from 0 up to 1, exclusive), and the filter cutoff by one plus `brightness_boost` (non-negative), subject to the filter's cutoff cap. |
+
+From the checkout, render the shared written passage and each instrument's range and articulation probe:
+
+```bash
+for instrument in fiddle viola cello double-bass; do
+  for probe in common range; do
+    uv run python -m concert.band.audition \
+      "songs/bowed-string-audition/$instrument-$probe.json" \
+      --out "build/bowed-auditions/$instrument/$probe"
+  done
+done
+```
+
+Play each dry `stem_strings.wav` at the same volume. The common passage uses the same sounding notes and dynamics for all four instruments. Listen to the held note, slur, alternating strokes, staccato and pizzicato-to-arco change there. The range probes start with the open strings and continue into the stopped register. For a new profile, copy the common production and point it to the profile. Copy a range production and write a score for the new instrument. Keep the common score, seat and gain fixed, and resolve any score findings before comparing. Use `!open!` on open strings to suppress vibrato.
+
+The double bass renders the open E1 at about 41 Hz. In the supplied range probe, its steady RMS level is about 5 dB below the following open A1, measured from 0.35 to 0.95 seconds after each written onset. The profile lowers the body resonances. The chosen upper-register take moves the bow towards the bridge and opens the bow filter above 110 Hz. The range audition reaches sounding G4. The four open-string notes match the original audition sample for sample. The shared engine uses one bowed-string model and the same pizzicato exciter. Independent body modes and per-string tension, damping and bow behaviour would require engine changes.

@@ -20,6 +20,58 @@
       "required": ["format_version", "song", "cast"],
       "additionalProperties": false
     },
+    "instrument": {
+      "type": "object",
+      "properties": {
+        "format_version": {"const": 1},
+        "family": {"const": "bowed"},
+        "body": {"enum": ["cello", "viola", "violin"]},
+        "body_scale": {"type": "number", "minimum": 0.5, "maximum": 1.5},
+        "pitch_range_midi": {
+          "type": "array",
+          "items": {"type": "integer", "minimum": 0, "maximum": 127},
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "tuning_cents": {"type": "number"},
+        "bow": {
+          "type": "object",
+          "properties": {
+            "friction_noise": {"type": "number", "minimum": 0},
+            "register_voicing": {
+              "type": "object",
+              "properties": {
+                "start_hz": {"type": "number", "exclusiveMinimum": 0},
+                "width_hz": {"type": "number", "exclusiveMinimum": 0},
+                "distance_reduction": {"type": "number", "minimum": 0, "exclusiveMaximum": 1},
+                "brightness_boost": {"type": "number", "minimum": 0}
+              },
+              "required": ["start_hz", "width_hz", "distance_reduction", "brightness_boost"],
+              "additionalProperties": false
+            },
+            "player": {
+              "type": "object",
+              "properties": {
+                "finger_transition": {"type": "number", "exclusiveMinimum": 0},
+                "force_scale": {"type": "number", "exclusiveMinimum": 0}
+              },
+              "additionalProperties": false
+            },
+            "filter": {
+              "type": "object",
+              "properties": {
+                "brightness": {"type": "number", "exclusiveMinimum": 0},
+                "hiss": {"type": "number", "minimum": 0}
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["format_version", "family", "body", "pitch_range_midi"],
+      "additionalProperties": false
+    },
     "song": {
       "type": "object",
       "properties": {

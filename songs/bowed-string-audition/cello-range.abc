@@ -1,0 +1,11 @@
+%abc-2.1
+X:1
+T:Cello range audition
+M:4/4
+L:1/4
+Q:1/4=100
+V:S name="Bowed string"
+K:C
+[V:S]
+z4 | !mf!!open!C,,2 !open!G,,2 | !open!D,2 !open!A,2 | z4 |
+v(A, B, C D) | .E .F .G .A | z4 |]
