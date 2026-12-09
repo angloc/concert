@@ -8,7 +8,10 @@ import math
 import random
 import sys
 from bisect import bisect_right
+from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
+from time import perf_counter
 
 from concert import ROOT
 from concert.diction import connected as CS
@@ -18,8 +21,11 @@ from concert.diction.phones import VOWEL_PHONES as VOW
 from concert.performance import formats, score
 from concert.performance.authoring import InputError, at_source, pointer
 from concert.performance.production import DEFAULT, Production
+from concert.prosody import edits as prosody_edits
 from concert.score.model import Part
 from concert.tempo import TempoMap
+from concert.voice import fit as fitter
+from concert.voice import persona, tract
 from concert.voice.fit import fit_shapes
 from concert.voice.shapes import build_path
 
@@ -336,6 +342,8 @@ def segments(
     shapes: dict | None = None,
     reductions: list[dict] | None = None,
     diagnostics: dict[int, dict[int, dict]] | None = None,
+    inventory: dict | None = None,
+    profile: singer.Profile | None = None,
 ) -> list[dict]:
     """Plan phoneme times, choosing measured compromises when fitted shapes are supplied."""
     rnd = random.Random(11)
@@ -356,8 +364,8 @@ def segments(
     # Candidate changes keep the written pitch and clock. Use the same pitch
     # reference and random duration draws for every alternative to a line.
     reference = _finish_segments([dict(g) for _, _, line in planned for g in line])
-    pitch = tracks(sc, reference)["f0"]
-    inventory = CS.load()
+    pitch = tracks(sc, reference, profile=profile)["f0"]
+    inventory = CS.load() if inventory is None else inventory
     selection = LEGATO.get("reduce")
     result = []
 
@@ -404,7 +412,7 @@ def segments(
     return _finish_segments(result)
 
 
-def tracks(sc, segs):
+def tracks(sc, segs, *, profile: singer.Profile | None = None):
     """Control tracks at CR Hz for the whole song: pitch, level, tension and breath."""
     n = int(sc["total"] * CR) + 1
     rnd = random.Random(5)
@@ -426,7 +434,7 @@ def tracks(sc, segs):
         b += (a - b) * 0.06
         amwob[i] = b * 2.2
     voice = sc.get("singer", singer.DEFAULT)
-    profile = singer.describe(voice)
+    profile = singer.describe(voice) if profile is None else profile
     vibrato_low, vibrato_high = profile.vibrato_rate_hz
     extent_low, extent_high = profile.vibrato_extent_cents
     for L in sc["lines"]:
@@ -557,6 +565,8 @@ def tracks(sc, segs):
                 if u < pk
                 else (A[1] + (A[2] - A[1]) * sstep((u - pk) / (1 - pk)))
             )
+            if level := L["syl"][nt["syl"]].get("editor_level"):
+                dy = level
             lev = -13.5 * (1 - dy)
             lev += high_loud * (nt["m"] - 57)
             lev += nt["charge"]
@@ -796,6 +806,153 @@ def production_timeline(
     }
 
 
+@dataclass
+class VoicePlan:
+    """Score, timing, feasibility and the data needed by the voice engine."""
+
+    score: dict
+    timeline: dict
+    controls: dict
+    reductions: list
+    feasibility: list
+    search: dict
+    shapes: dict
+    voice_settings: dict[int, dict]
+
+
+def plan_voice(
+    sc: dict,
+    cues: dict,
+    part: Part,
+    lex: dict,
+    accent: dict,
+    shapes: dict,
+    *,
+    profile: singer.Profile,
+    inventory: dict,
+    voice_settings: dict[int, dict],
+    variation: dict | None,
+    edits: dict[int, tuple] | None,
+) -> VoicePlan:
+    """Resolve a vocal performance without doing file I/O or rendering samples."""
+    from concert.performance.feasibility import measure
+
+    performed = linger(sc)
+    if variation:
+        vary_singer(performed, variation)
+    if edits:
+        prosody_edits.apply(performed, edits)
+    reductions, search = [], {}
+    segs = segments(
+        performed,
+        lex=lex,
+        accent=accent,
+        shapes=shapes,
+        reductions=reductions,
+        diagnostics=search,
+        inventory=inventory,
+        profile=profile,
+    )
+    tr = tracks(performed, segs, profile=profile)
+    rows = measure({"cr": CR, "segs": segs, **tr}, performed, shapes)
+    timeline = production_timeline(sc, segs, cues, part=part)
+    clean = {k: v for k, v in sc.items() if k != "written_clock"}
+    controls = {
+        "cr": CR,
+        "total": timeline["duration"],
+        "segs": segs,
+        "breaths": breaths(performed, segs),
+        **tr,
+    }
+    return VoicePlan(
+        clean, timeline, controls, reductions, rows, search, shapes, voice_settings
+    )
+
+
+def prepare_voice(
+    source: Path,
+    production: Production,
+    build: Path,
+    *,
+    fit: bool,
+    clock: TempoMap | None = None,
+    edits: dict[int, tuple] | None = None,
+    rule_scales: dict[str, float] | None = None,
+    fitted_from: Path | None = None,
+) -> tuple[VoicePlan, dict]:
+    """Resolve score inputs and fitted shapes before calling the voice planner."""
+    started = perf_counter()
+    cues = production.data("cues") if clock is None else {}
+    sc = score.build(
+        production=production,
+        rule_scales=rule_scales,
+        shared_clock=clock,
+        include_coordinates=bool(formats.version(cues, "Cue document")),
+    )
+    sc["production"] = str(source.resolve())
+    voice = sc["singer"]
+    table = build_path(build, voice)
+    stamp = table.with_name("shape-inputs.sha256")
+    digest = sha256(singer.profile_path(voice).read_bytes())
+    digest.update(json.dumps(singer.targets(voice), sort_keys=True).encode())
+    for module in (fitter, tract):
+        digest.update(Path(module.__file__).read_bytes())
+    key = digest.hexdigest()
+    if fitted_from is not None and not table.exists() and not fit:
+        cached = build_path(fitted_from, voice)
+        inputs = cached.with_name(stamp.name)
+        if cached.is_file() and inputs.is_file() and inputs.read_text() == key:
+            table.parent.mkdir(parents=True, exist_ok=True)
+            table.write_bytes(cached.read_bytes())
+            stamp.write_text(key)
+    refit = fit or not table.is_file() or (stamp.is_file() and stamp.read_text() != key)
+    if refit:
+        fit_shapes(voice, table)
+        stamp.write_text(key)
+    fitted = json.loads(table.read_text())
+    profile, model = singer.describe(voice), singer.load(voice)
+    settings = {
+        line["i"]: persona.line_cfg(sc, line["i"], voice=model) for line in sc["lines"]
+    }
+    inventory = CS.load()
+    ready = perf_counter()
+    plan = plan_voice(
+        sc,
+        cues,
+        production.vocal_part,
+        production.lexicon,
+        production.accent,
+        fitted,
+        profile=profile,
+        voice_settings=settings,
+        inventory=inventory,
+        variation=production.audio.get("variation"),
+        edits=edits,
+    )
+    return plan, {
+        "inputs_and_shapes_seconds": ready - started,
+        "voice_planning_seconds": perf_counter() - ready,
+        "shapes": "fitted" if refit else "reused",
+    }
+
+
+def write_voice_plan(plan: VoicePlan, build: Path, *, strict: bool) -> bool:
+    """Write preflight findings and publish controls if the plan can proceed."""
+    from concert.performance.feasibility import report_shortfalls
+
+    build.mkdir(parents=True, exist_ok=True)
+    if (
+        report_shortfalls(plan.feasibility, plan.search, build, strict=strict)
+        and strict
+    ):
+        return False
+    (build / "production-timeline.json").write_text(json.dumps(plan.timeline))
+    (build / "score.json").write_text(json.dumps(plan.score, indent=1))
+    (build / "perf.json").write_text(json.dumps(plan.controls))
+    (build / "reductions.json").write_text(json.dumps(plan.reductions, indent=2) + "\n")
+    return True
+
+
 def main(
     argv: list[str] | None = None,
     *,
@@ -804,8 +961,6 @@ def main(
     shared_clock: TempoMap | None = None,
 ) -> None:
     """Check and perform a production, writing its audio controls and shared timeline."""
-    from concert.performance.feasibility import measure, report_shortfalls
-
     parser = argparse.ArgumentParser()
     parser.add_argument("--production", type=Path, default=DEFAULT)
     parser.add_argument("--resource-path", type=Path, action="append", default=[])
@@ -823,54 +978,17 @@ def main(
         print(diagnostic, file=sys.stderr)
     if any(diagnostic.severity == "error" for diagnostic in diagnostics):
         parser.exit(1, "The production score has errors.\n")
-    cues = selected.data("cues") if shared_clock is None else {}
-    sc0 = score.build(
-        production=selected,
+    plan, _ = prepare_voice(
+        args.production,
+        selected,
+        args.out,
+        fit=args.fit,
+        clock=shared_clock,
         rule_scales=rule_scales,
-        shared_clock=shared_clock,
-        include_coordinates=bool(formats.version(cues, "Cue document")),
     )
-    sc0["production"] = str(args.production.resolve())
-    build = args.out
-    table = build_path(build, sc0["singer"])
-    if args.fit or not table.exists():
-        fit_shapes(sc0["singer"], table)
-    sc = linger(sc0)
-    if variation := selected.audio.get("variation"):
-        vary_singer(sc, variation)
-    reductions = []
-    search = {}
-    shapes = json.loads(table.read_text())
-    segs = segments(
-        sc,
-        lex=selected.lexicon,
-        accent=selected.accent,
-        shapes=shapes,
-        reductions=reductions,
-        diagnostics=search,
-    )
-    tr = tracks(sc, segs)
-    rows = measure({"cr": CR, "segs": segs, **tr}, sc, shapes)
-    unresolved = report_shortfalls(rows, search, build, strict=args.strict)
-    if args.strict and unresolved:
+    if not write_voice_plan(plan, args.out, strict=args.strict):
         parser.exit(1, "Preflight refused the performance.\n")
-    br = breaths(sc, segs)
-    production = production_timeline(sc0, segs, cues, part=selected.vocal_part)
-    sc0.pop("written_clock", None)
-    (build / "production-timeline.json").write_text(json.dumps(production))
-    (build / "score.json").write_text(json.dumps(sc0, indent=1))
-    (build / "perf.json").write_text(
-        json.dumps(
-            {
-                "cr": CR,
-                "total": production["duration"],
-                "segs": segs,
-                "breaths": br,
-                **tr,
-            }
-        )
-    )
-    (build / "reductions.json").write_text(json.dumps(reductions, indent=2) + "\n")
+    sc0, segs = plan.score, plan.controls["segs"]
     if report := sc0.get("rule_report"):
         if "baseline" in report:
             print(

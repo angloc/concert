@@ -36,6 +36,12 @@ def load(persona=False, *, build: Path | None = None):
         PF.main([])
     perf = json.loads(p.read_text())
     sc = json.loads((folder / "score.json").read_text())
+    return prepare(perf, sc, persona=persona)
+
+
+def prepare(controls: dict, sc: dict, *, persona: bool = True) -> dict:
+    """Adapt reusable vocal controls to the synthesis engine."""
+    perf = dict(controls)
     for name, digits in (("f0", 3), ("db", 2), ("tension", 3), ("breath", 3)):
         perf[name] = array.array("d", (round(value, digits) for value in perf[name]))
     if persona:
@@ -61,7 +67,11 @@ def job(a):
         _P = load(bool(cfg.get("persona")))
     if cfg.get("persona"):
         user = {k: v for k, v in cfg.items() if k != "persona"}
-        cfg = PS.line_cfg(_P["_score"], li, user)
+        cfg = (
+            _P["_line_cfg"][li] | user
+            if "_line_cfg" in _P
+            else PS.line_cfg(_P["_score"], li, user)
+        )
     with contextlib.suppress(OSError):
         os.nice(10)
     t = time.time()
@@ -159,7 +169,12 @@ def render(lines, cfg=None, workers=2, singer=SG.DEFAULT, *, perf=None):
 
 
 def timeline(
-    perf: dict, lines: list[int], *, offset_ms: float = 0, workers: int = 2
+    perf: dict,
+    lines: list[int],
+    *,
+    offset_ms: float = 0,
+    workers: int = 2,
+    span: tuple[int, int] | None = None,
 ) -> array.array:
     """Place the selected rendered phrases on the production's sample clock."""
     rendered = (
@@ -167,8 +182,9 @@ def timeline(
         if lines
         else {}
     )
-    samples = array.array("d", bytes(8 * math.ceil(perf["total"] * SR)))
-    offset = round(offset_ms * SR / 1000)
+    origin, end = span or (0, math.ceil(perf["total"] * SR))
+    samples = array.array("d", bytes(8 * (end - origin)))
+    offset = round(offset_ms * SR / 1000) - origin
     for line in sorted(rendered):
         _, start, phrase, _ = rendered[line]
         start += offset

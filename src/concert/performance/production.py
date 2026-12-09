@@ -334,6 +334,34 @@ class Production:
             )
         return tuple(replace(finding, file=self.path("score")) for finding in findings)
 
+    def check_performer(self, name: str) -> tuple[Diagnostic, ...]:
+        """Check a written part against the named performer's resources."""
+        member = self.cast[name]
+        if "voice" in member:
+            return self.for_voice(name)._check_voice()
+        part = member["part"]
+        arrangement = self.arrangement
+        if arrangement is None:
+            raise ValueError("Instrumental performers need an arrangement score")
+        limits = self._instrument_range(Path(member["instrument"]))
+        findings = check_score(
+            arrangement, ranges={part: limits} if limits else None, part_names={part}
+        )
+        return tuple(
+            replace(finding, file=self.path("arrangement")) for finding in findings
+        )
+
+    def _instrument_range(self, model: Path) -> PitchRange | None:
+        instrument = read_document(model, "instrument")
+        if bounds := instrument.get("pitch_range_midi"):
+            with at_source(model, "pitch_range_midi", code="invalid-instrument"):
+                return PitchRange(
+                    *bounds,
+                    transpose=transpose({"transpose": self.audio.get("transpose", 0)})
+                    + instrument.get("tuning_cents", 0) / 100,
+                )
+        return None
+
     def check_scores(self, *, whole_cast: bool = False) -> tuple[Diagnostic, ...]:
         """Check the selected written parts and, optionally, every backing voice."""
         findings = self._check_voice()
@@ -376,15 +404,8 @@ class Production:
         )
         ranges = {}
         band_findings = ()
-        shift = transpose({"transpose": self.audio.get("transpose", 0)})
         for part, model in players:
-            instrument = read_document(model, "instrument")
-            if bounds := instrument.get("pitch_range_midi"):
-                with at_source(model, "pitch_range_midi", code="invalid-instrument"):
-                    limits = PitchRange(
-                        *bounds,
-                        transpose=shift + instrument.get("tuning_cents", 0) / 100,
-                    )
+            if limits := self._instrument_range(model):
                 if part in ranges and ranges[part] != limits:
                     band_findings += check_score(
                         self.arrangement, ranges={part: limits}

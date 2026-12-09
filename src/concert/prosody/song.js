@@ -181,6 +181,11 @@ class SongProsody extends HTMLElement {
     const loadLine = () => {
       const line = catalogue.lines[select.selectedIndex];
       editor.load(line, data.lines[line.anchor]);
+      this.querySelector("[data-audition-command]").textContent =
+        "concert audition production.json --build rehearsal --prosody edit.json " +
+        "--line " +
+        (select.selectedIndex + 1) +
+        " --out line.wav";
       controls();
     };
     const show = (score, edits) => {

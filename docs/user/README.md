@@ -30,3 +30,21 @@ A written score finding names a part and position. For example, `out-of-key` may
 Listen to `take/mix.wav` and inspect `take/plan-check.json` for vocal timing or articulation advisories. These are separate from written-score findings. For a mix-only change such as a stage angle or room level, use `concert remix --build take`, then run `concert export` again. Re-render after changes to the score, cast resources, cues or performance. Omit `--fit` when the same voice already has fitted shapes in the take directory. Keep the build directory with its stems and manifest if you intend to remix it.
 
 Pass `--resource-path PATH` to `check` or `render` to add a named resource root. Repeat the option for more roots. The command searches those roots in order, then `CONCERT_PATH`, then bundled resources. See [resource lookup](../knowledge/description/model.md#production-timeline) for root layouts.
+
+## Plan and audition a line
+
+Use a rehearsal build directory for plans and auditions. A full take can supply fitted shapes and accompaniment.
+
+```bash
+concert plan production.json --build rehearsal --from-render take
+concert plan production.json --build rehearsal --from-render take --prosody edit.json
+concert audition production.json --build rehearsal --from-render take --prosody edit.json --out line.wav
+```
+
+Open `rehearsal/prosody-score.json` in the offline editor if your production is absent from its score list. Select a line, change syllable timing or dynamics and download the edited document as `edit.json`. The current lead score must match the score in the export. The quarter-note positions use the performed tempo map, and the edit keeps the rest of the cast on its existing clock. A line edit supplies dynamics for the whole line.
+
+Inspect `rehearsal/resolved-plan.json` for the resolved timeline, instrumental controls and each performer's report. Instrumental findings cover written parts and arrangements. Vocal reports also cover feasibility and any unresolved syllables. `--strict` makes unresolved vocal shortfalls fail planning before synthesis. Add `--resource-path PATH` when your production uses a custom resource root.
+
+With one edited line, the audition selects it automatically. For another line or multiple edits, pass `--line N` using the one-based number shown in the editor. Without `--from-render`, auditions are dry vocal takes. Use `--performer ID` to hear another cast singer's line without a lead edit. With `--from-render`, the lead audition uses the matching take's unaffected backing and instrument stems, cut to the same time span with the room disabled. If the take's render inputs or stem files have changed, the audition fails so you can refresh the take or listen to the voice on its own.
+
+The rehearsal outputs include `audition.json` with the excerpt bounds and reused stem hashes. `stage-timings.json` records planning, fitted-shape reuse and time to WAV. A full render records its synthesis and mix timings in the same filename.
