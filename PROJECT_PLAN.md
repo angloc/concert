@@ -1,28 +1,11 @@
 # Project plan
 
-## I30: Test a shared native and browser audio renderer
-
-Benefit: measured native and browser results establish whether one audio implementation can serve both deployments.
-
-Deliver:
-- Port the room processor to Rust as the first test. Run the same implementation in a native executable and as WebAssembly in a browser worker. Feed both builds the same prepared stems and mix settings as the Python reference.
-- Record audio differences, elapsed time and peak memory on the same machine. Use the results to decide which interfaces to stabilise and which render stages to port next.
-
-Docs: change docs/knowledge/architecture.md, change docs/knowledge/tech-stack.md
-
-Publishes: none
-
-Acceptance:
-- Render the room stage natively and in the browser while the browser interface remains responsive. Compare both outputs against the Python reference using a documented audio-parity criterion.
-- Record results for a short production and a voice-heavy excerpt, then use the measurements to select the next bounded port.
-
-Read first: [mix settings](docs/knowledge/description/model.md#mix-settings), [architecture](docs/knowledge/architecture.md)
-
 ## I31: Render a complete production natively and in the browser
 
 Benefit: the same production can render on a server or locally in a browser through one audio engine.
 
 Deliver:
+- First render one dry lead-vocal phrase on both hosts from fitted shapes and resolved synthesis controls. Measure warm synthesis and cold fitting separately.
 - Port the remaining stages needed for one reference production in measured slices, in the order justified by the timings. Keep the resolved-plan interface shared across targets.
 - Connect the native and browser hosts to the shared engine and supply the planning operations needed for local excerpt auditions.
 
@@ -34,7 +17,7 @@ Acceptance:
 - Both hosts render the same reference production and a revised excerpt within the agreed audio-parity criteria.
 - Compare time to first listen, full-render time and peak memory with the Python baseline for both deployments.
 
-Read first: [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [platforms](docs/knowledge/platforms.md)
+Read first: [room renderer results](docs/knowledge/room-parity.md#next-renderer-slice), [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [platforms](docs/knowledge/platforms.md)
 
 ## Deferred
 

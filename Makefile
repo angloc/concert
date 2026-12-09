@@ -126,3 +126,27 @@ docs-check:
 # Build the standalone editor without rendering the songs.
 prosody:
 	$(UV) $(if $(COVER_PACKAGE),coverage run,) -m concert.prosody --version "$(VERSION)" --out "$(PROSODY_PAGE)"
+
+# The room experiment runs on Linux using Cargo, the pinned Rust targets and Chromium.
+ROOM_FIXTURES ?= $(BUILD)/i30-fixtures
+ROOM_RUST_BUILD := $(abspath $(BUILD)/i30-rust)
+.PHONY: room-build room-verify
+room-build:
+	cd benchmarks/room && cargo fmt --check
+	cd benchmarks/room && cargo test --locked --target-dir "$(ROOM_RUST_BUILD)"
+	cd benchmarks/room && cargo clippy --locked --all-targets --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
+	cd benchmarks/room && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
+	cd benchmarks/room && cargo build --locked --release --target-dir "$(ROOM_RUST_BUILD)"
+	cd benchmarks/room && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)"
+
+room-verify: room-build
+	mkdir -p "$(BUILD)"
+	results=$$(mktemp -d "$(BUILD)/i30-results.XXXXXX"); \
+		echo "Room benchmark results in $$results"; \
+		for name in row-home danny-boy; do \
+			fixture="$(ROOM_FIXTURES)/$$name"; \
+			$(UV) python benchmarks/i30_room.py replay "$$fixture" "$$results/python/$$name"; \
+			$(UV) python benchmarks/i30_room.py check "$$fixture" "$$results/python/$$name"; \
+			$(UV) python benchmarks/i30_targets.py native "$$fixture" "$$results/native/$$name" "$(ROOM_RUST_BUILD)/release/concert-room"; \
+			$(UV) python benchmarks/i30_targets.py browser "$$fixture" "$$results/browser/$$name" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm"; \
+		done
