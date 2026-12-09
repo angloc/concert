@@ -91,3 +91,11 @@ Both targets passed the original gate at all 349,621 frames. The largest absolut
 ## Offline audition
 
 Run `make voice-audition` after capturing the Danny Boy fixture above. Open `build/danny-boy-line-12-offline.html` directly in a browser and press **Play**. The file carries the control packet, WebAssembly module and worker. The worker renders the fixed phrase on each play, and Web Audio plays the returned mono signal at a peak of −3 dBFS. The page can stop or replay the phrase and runs without a network connection.
+
+## Replanning an edited phrase
+
+The [saved-plan audition](../user/README.md#plan-and-audition-a-line) can reuse feasibility search results when a single line changes. In Danny Boy line 12, moving the fifth syllable by an eighth of a beat and raising its dynamics required a new search for line 12. The other 15 lead lines reused their results. The derived tracks, diagnostics, reductions, timeline and completed listening WAV matched the full replan byte for byte.
+
+With fitted shapes already available, the median of three full replans was 4.408 s for planning and 9.931 s to the completed WAV. With the saved plan, the medians were 1.116 s and 6.743 s. Both auditions used the normal Python synthesiser. The measurement starts with the edited document and excludes preparing the original saved plan.
+
+A larger timing edit moved the second syllable earlier by three eighths of a beat. It changed the pitch context for later phrases. The saved-plan audition searched lines 12 to 16 again and matched the full replan byte for byte.

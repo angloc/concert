@@ -3,9 +3,10 @@
 import pytest
 
 from concert.diction import connected
-from concert.performance import perform, score
+from concert.performance import feasibility, perform, score
 from concert.performance.feasibility import shortfalls
 from concert.performance.production import Production
+from concert.voice import gest
 
 
 def test_compromise_inventory_has_costs_and_no_fixed_gates():
@@ -176,3 +177,31 @@ def test_bad_permissions_fail_before_planning(prior_shapes, declarations, messag
     written["permissions"] = declarations
     with pytest.raises(ValueError, match=message):
         perform.segments(written, shapes=prior_shapes("female"))
+
+
+def test_vowel_measurement_reuses_unchanged_gestures(prior_shapes, monkeypatch):
+    written = _clusters((0.75,))
+    segments = perform.segments(written)
+    controls = {"cr": perform.CR, "segs": segments, **perform.tracks(written, segments)}
+    shapes = prior_shapes("female")
+    original = gest.Track.sample
+    sampled = []
+
+    def observe(track, times):
+        sampled.append(len(times))
+        return original(track, times)
+
+    monkeypatch.setattr(gest.Track, "sample", observe)
+    cache = {}
+    first = feasibility.measure(controls, written, shapes, vowel_cache=cache)
+    assert sampled
+    sampled.clear()
+    assert feasibility.measure(controls, written, shapes, vowel_cache=cache) == first
+    assert sampled == []
+
+    changed = list(segments)
+    changed[0] = changed[0] | {"t0": changed[0]["t0"] - 0.03}
+    revised = controls | {"segs": changed}
+    assert feasibility.measure(
+        revised, written, shapes, vowel_cache=cache
+    ) == feasibility.measure(revised, written, shapes)

@@ -7,12 +7,14 @@ from array import array
 from dataclasses import asdict, dataclass
 from itertools import groupby
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 from concert import ROOT
 from concert.band import arrange
 from concert.band import render as band
 from concert.band.dsp import write_wav
+from concert.diction import connected
 from concert.mix import mix
 from concert.performance import formats, perform, remix
 from concert.performance import score as score_model
@@ -171,6 +173,10 @@ class ProductionPlan:
         return self.voices[self.lead].score
 
 
+def _phrase_inputs(production: Production) -> dict:
+    return {"production": remix.inputs(production), "rules": connected.load()}
+
+
 def build_plan(
     source: Path,
     production: Production,
@@ -181,12 +187,27 @@ def build_plan(
     prosody: Path | None = None,
     editor_score: bool = False,
     fitted_from: Path | None = None,
+    from_plan: Path | None = None,
 ) -> ProductionPlan:
     """Plan the whole cast and publish the resolved inputs and feasibility findings."""
     started = perf_counter()
     findings = _written_findings(production)
     band_plan = validate_references(production)
     edits = prosody_edits.read(prosody, source, production) if prosody else {}
+    reuse = None
+    if from_plan is not None:
+        if len(edits) != 1:
+            raise ValueError("--from-plan requires exactly one edited line")
+        reuse_file = from_plan / "audition-reuse.json"
+        if not reuse_file.is_file():
+            raise ValueError(
+                "Prepare the reuse directory with an unedited concert plan"
+            )
+        reuse = json.loads(reuse_file.read_text())
+        if reuse["format_version"] != 1 or reuse["inputs"] != _phrase_inputs(
+            production
+        ):
+            raise ValueError("The saved plan has different production inputs or rules")
     lead = production.lead or "voice"
     cast = production.cast or {
         lead: {
@@ -218,6 +239,8 @@ def build_plan(
             clock=clock,
             edits=edits if name == lead else None,
             fitted_from=fitted_from / relative if fitted_from is not None else None,
+            capture_context=editor_score and not edits and name == lead,
+            reuse=reuse if name == lead else None,
         )
         if name == lead:
             clock = TempoMap(**plan.score["tempo"])
@@ -284,6 +307,20 @@ def build_plan(
     timings["planning_seconds"] = perf_counter() - started
     if not ready:
         raise ValueError("Preflight refused the performance.")
+    if editor_score and not edits and voice.phrase_context:
+        snapshot = {
+            "format_version": 1,
+            "inputs": _phrase_inputs(production),
+            "context": voice.phrase_context,
+            "segments": voice.controls["segs"],
+            "shapes": voice.shapes,
+            "reductions": voice.reductions,
+            "search": voice.search,
+        }
+        with TemporaryDirectory(dir=build) as temporary:
+            path = Path(temporary) / "audition-reuse.json"
+            path.write_text(json.dumps(snapshot))
+            path.replace(build / path.name)
     return ProductionPlan(lead, voices, windows, band_plan, timings, edited_lines)
 
 

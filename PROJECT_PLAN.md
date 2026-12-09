@@ -5,9 +5,9 @@
 Benefit: the same production can render on a server or locally in a browser through one audio engine.
 
 Deliver:
-- Move vocal control-frame preparation into the shared engine so both hosts can render a phrase from fitted shapes and resolved performance controls.
+- Port single-line edits, affected-phrase planning and vocal control-frame preparation to shared Rust code. Use the saved Python plan and edited Danny Boy phrase as parity references.
 - Port the remaining stages needed for one reference production in measured slices, in the order justified by the timings. Keep the resolved-plan interface shared across targets.
-- Connect the native and browser hosts to the shared engine and supply the planning operations needed for local excerpt auditions.
+- Connect the native and browser hosts to the shared engine and bundle the data needed to edit and audition the reference production offline.
 
 Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/platforms.md
 
@@ -15,9 +15,28 @@ Publishes: change the offline prosody editor
 
 Acceptance:
 - Both hosts render the same reference production and a revised excerpt within the agreed audio-parity criteria.
+- The offline editor replans and plays a syllable edit with networking disabled. The native reference workflow runs without a Python installation.
 - Compare time to first listen, full-render time and peak memory with the Python baseline for both deployments.
 
-Read first: [dry vocal synthesis parity](docs/knowledge/vocal-parity.md), [room renderer results](docs/knowledge/room-parity.md), [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [platforms](docs/knowledge/platforms.md)
+Read first: [Rust application runtime](docs/decisions/0034-rust-application-runtime.md), [dry vocal synthesis parity](docs/knowledge/vocal-parity.md), [room renderer results](docs/knowledge/room-parity.md), [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [platforms](docs/knowledge/platforms.md)
+
+## I32: Complete the native application migration
+
+Benefit: the native Concert production workflow runs without a Python installation.
+
+Deliver:
+- Port the remaining user-facing production operations to Rust and route the native `concert` commands through the shared engine.
+- Keep build preparation, packaging, CI checks and parity reference runs available through Python tooling.
+
+Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/tech-stack.md
+
+Publishes: none
+
+Acceptance:
+- The documented native production workflow runs in an environment without Python, including checking, planning, auditioning, rendering, remixing and exporting.
+- Run the established application tests and parity fixtures against the migrated entry points. The build and CI retain their verification paths.
+
+Read first: [Rust application runtime](docs/decisions/0034-rust-application-runtime.md), [architecture](docs/knowledge/architecture.md), [dry vocal synthesis parity](docs/knowledge/vocal-parity.md)
 
 ## Deferred
 

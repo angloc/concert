@@ -98,10 +98,23 @@ class Track:
         te = max(te, ts + 0.004)
         self.tr.append((ts, te, v, div))
 
+    def _moves(self):
+        return sorted((ts, te, v, (te - ts) / dv) for ts, te, v, dv in self.tr)
+
+    def window_key(self, first: float, last: float) -> tuple:
+        """Identify the settled value and moves affecting the sample window."""
+        base = self.v0
+        moves = self._moves()
+        for i, (start, _, target, tau) in enumerate(moves):
+            if first - start <= 11 * tau:
+                return base, tuple(move for move in moves[i:] if move[0] <= last)
+            base = target
+        return base, ()
+
     def sample(self, times):
         """critically damped approach to each target (task dynamics); overlapping moves blend."""
         ex = math.exp
-        tr = sorted((ts, te, v, (te - ts) / dv) for ts, te, v, dv in self.tr)
+        tr = self._moves()
         n = len(tr)
         i = 0
         base = self.v0
@@ -136,6 +149,16 @@ class Bumps:
         f0 = max(f0, r1)
         f1 = max(f1, f0 + 0.004)
         self.b.append((r0, r1, f0, f1, v, pw))
+
+    def window_key(self, first: float, last: float) -> tuple:
+        """Identify the bumps that can affect any sample in the window."""
+        return (
+            self.rest,
+            self.mode,
+            tuple(
+                bump for bump in sorted(self.b) if bump[0] <= last and bump[3] > first
+            ),
+        )
 
     def sample(self, times):
         bs = sorted(self.b)

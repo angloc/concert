@@ -33,6 +33,9 @@ def main(argv: list[str] | None = None) -> None:
             "--from-render", type=Path, help="completed render with reusable inputs"
         )
     audition.add_argument("--line", type=int, help="one-based line number")
+    audition.add_argument(
+        "--from-plan", type=Path, help="unedited production plan for a single-line edit"
+    )
     audition.add_argument("--performer", help="voice cast ID, default the lead")
     audition.add_argument("--out", type=Path, required=True)
     produce = commands.add_parser("render", help="plan, synthesise and mix")
@@ -94,6 +97,7 @@ def main(argv: list[str] | None = None) -> None:
                             line=args.line,
                             performer=args.performer,
                             from_render=args.from_render,
+                            from_plan=args.from_plan,
                         )
                     )
                 )

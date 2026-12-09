@@ -334,6 +334,22 @@ def _finish_segments(segs: list[dict]) -> list[dict]:
     return segs
 
 
+class _PitchReads:
+    """Record the span of pitch samples used by one phrase's search."""
+
+    def __init__(self, samples: list[float]):
+        self.samples = samples
+        self.span: tuple[int, int] | None = None
+
+    def __getitem__(self, index: slice) -> list[float]:
+        start, end, _ = index.indices(len(self.samples))
+        if start < end:
+            if self.span is not None:
+                start, end = min(start, self.span[0]), max(end, self.span[1])
+            self.span = start, end
+        return self.samples[index]
+
+
 def segments(
     sc: dict,
     *,
@@ -344,6 +360,9 @@ def segments(
     diagnostics: dict[int, dict[int, dict]] | None = None,
     inventory: dict | None = None,
     profile: singer.Profile | None = None,
+    context: dict | None = None,
+    reuse: dict | None = None,
+    edited: set[int] | None = None,
 ) -> list[dict]:
     """Plan phoneme times, choosing measured compromises when fitted shapes are supplied."""
     rnd = random.Random(11)
@@ -358,18 +377,24 @@ def segments(
         return _finish_segments([g for _, _, line in planned for g in line])
 
     from concert.performance.compromises import choose
-    from concert.performance.feasibility import measure
+    from concert.performance.feasibility import VowelCache, measure
     from concert.performance.permissions import Permissions
 
     # Candidate changes keep the written pitch and clock. Use the same pitch
     # reference and random duration draws for every alternative to a line.
     reference = _finish_segments([dict(g) for _, _, line in planned for g in line])
     pitch = tracks(sc, reference, profile=profile)["f0"]
+    if context is not None:
+        context.update(pitch=pitch, windows={}, replanned_lines=[])
     inventory = CS.load() if inventory is None else inventory
     selection = LEGATO.get("reduce")
     result = []
 
     def resolve(line, state):
+        assessments: dict[str, list[dict]] = {}
+        vowel_cache: VowelCache = {}
+        reads = _PitchReads(pitch) if context is not None else pitch
+
         def plan(syllables):
             rnd.setstate(state)
             return _finish_segments(
@@ -377,8 +402,17 @@ def segments(
             )
 
         def assess(syllables):
-            performance = {"cr": CR, "f0": pitch, "segs": plan(syllables)}
-            return measure(performance, {"lines": [line]}, shapes)
+            segs = plan(syllables)
+            # The score line, pitch track and fitted shapes are fixed here.
+            key = json.dumps(segs, sort_keys=True, separators=(",", ":"))
+            if key in assessments:
+                return assessments[key]
+            performance = {"cr": CR, "f0": reads, "segs": segs}
+            rows = measure(
+                performance, {"lines": [line]}, shapes, vowel_cache=vowel_cache
+            )
+            assessments[key] = rows
+            return rows
 
         syllables = CS.from_score(line["syl"], lex, accent, line.get("text"))
         chosen, trace = choose(
@@ -402,9 +436,28 @@ def segments(
                 },
             ),
         )
+        if context is not None:
+            context["windows"][str(line["i"])] = reads.span
+            context["replanned_lines"].append(line["i"] + 1)
         return plan(chosen), trace
 
     for line, state, _ in planned:
+        index = line["i"]
+        if reuse is not None and index not in (edited or ()):
+            window = reuse["context"]["windows"][str(index)]
+            interval = slice(*window) if window is not None else slice(0, 0)
+            if pitch[interval] == reuse["context"]["pitch"][interval]:
+                result.extend(g for g in reuse["segments"] if g["line"] == index)
+                if reductions is not None:
+                    reductions.extend(
+                        g for g in reuse["reductions"] if g["line"] == index
+                    )
+                if diagnostics is not None:
+                    diagnostics[index] = {
+                        int(syl): findings
+                        for syl, findings in reuse["search"][str(index)].items()
+                    }
+                continue
         resolved, trace = resolve(line, state)
         result.extend(resolved)
         if reductions is not None:
@@ -818,6 +871,7 @@ class VoicePlan:
     search: dict
     shapes: dict
     voice_settings: dict[int, dict]
+    phrase_context: dict | None = None
 
 
 def plan_voice(
@@ -833,6 +887,8 @@ def plan_voice(
     voice_settings: dict[int, dict],
     variation: dict | None,
     edits: dict[int, tuple] | None,
+    capture_context: bool = False,
+    reuse: dict | None = None,
 ) -> VoicePlan:
     """Resolve a vocal performance without doing file I/O or rendering samples."""
     from concert.performance.feasibility import measure
@@ -843,6 +899,7 @@ def plan_voice(
     if edits:
         prosody_edits.apply(performed, edits)
     reductions, search = [], {}
+    context = {} if capture_context or reuse is not None else None
     segs = segments(
         performed,
         lex=lex,
@@ -852,6 +909,9 @@ def plan_voice(
         diagnostics=search,
         inventory=inventory,
         profile=profile,
+        context=context,
+        reuse=reuse,
+        edited=set(edits) if edits else None,
     )
     tr = tracks(performed, segs, profile=profile)
     rows = measure({"cr": CR, "segs": segs, **tr}, performed, shapes)
@@ -865,7 +925,15 @@ def plan_voice(
         **tr,
     }
     return VoicePlan(
-        clean, timeline, controls, reductions, rows, search, shapes, voice_settings
+        clean,
+        timeline,
+        controls,
+        reductions,
+        rows,
+        search,
+        shapes,
+        voice_settings,
+        context,
     )
 
 
@@ -879,6 +947,8 @@ def prepare_voice(
     edits: dict[int, tuple] | None = None,
     rule_scales: dict[str, float] | None = None,
     fitted_from: Path | None = None,
+    capture_context: bool = False,
+    reuse: dict | None = None,
 ) -> tuple[VoicePlan, dict]:
     """Resolve score inputs and fitted shapes before calling the voice planner."""
     started = perf_counter()
@@ -905,6 +975,10 @@ def prepare_voice(
             table.parent.mkdir(parents=True, exist_ok=True)
             table.write_bytes(cached.read_bytes())
             stamp.write_text(key)
+    if reuse is not None:
+        table.parent.mkdir(parents=True, exist_ok=True)
+        table.write_text(json.dumps(reuse["shapes"]))
+        stamp.write_text(key)
     refit = fit or not table.is_file() or (stamp.is_file() and stamp.read_text() != key)
     if refit:
         fit_shapes(voice, table)
@@ -928,6 +1002,8 @@ def prepare_voice(
         inventory=inventory,
         variation=production.audio.get("variation"),
         edits=edits,
+        capture_context=capture_context,
+        reuse=reuse,
     )
     return plan, {
         "inputs_and_shapes_seconds": ready - started,
