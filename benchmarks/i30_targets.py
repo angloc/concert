@@ -98,14 +98,20 @@ def tree_rss(root: int) -> int:
 
 
 def browser(
-    wasm: Path, source: Path, output: Path, names: list[str], runs: int
+    wasm: Path,
+    source: Path,
+    output: Path,
+    names: list[str],
+    runs: int,
+    *,
+    worker: Path = ASSETS / "worker.js",
 ) -> dict:
     """Serve fixture packets on loopback and drive a real Chromium worker."""
     files = {
         "/": (ASSETS / "index.html", "text/html"),
         "/page.js": (ASSETS / "page.js", "text/javascript"),
-        "/worker.js": (ASSETS / "worker.js", "text/javascript"),
-        "/concert_room.wasm": (wasm, "application/wasm"),
+        "/worker.js": (worker, "text/javascript"),
+        "/engine.wasm": (wasm, "application/wasm"),
     }
     files.update(
         {
@@ -176,13 +182,13 @@ def browser(
                 try:
                     page = chrom.new_page()
                     page.goto(f"http://127.0.0.1:{server.server_port}/")
-                    page.evaluate("window.roomReady")
+                    page.evaluate("window.benchmarkReady")
                     button = page.locator("#probe").bounding_box()
                     page.evaluate(
-                        "(runs) => { window.result = window.runRoom(runs); }", runs
+                        "(runs) => { window.result = window.runBenchmark(runs); }", runs
                     )
                     page.wait_for_function(
-                        "document.querySelector('#progress').value !== 'Preparing room'"
+                        "document.querySelector('#progress').value !== 'Preparing renderer'"
                     )
                     page.mouse.click(
                         button["x"] + button["width"] / 2,

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'"
+    />
+    <title>Danny Boy · Dry vocal audition</title>
+    {{ stylesheet("benchmarks/voice/audition.css") }}
+  </head>
+  <body>
+    <main>
+      <h1>Danny Boy</h1>
+      <p class="line">And kneel and say an Ave there for me</p>
+      <p>Line 12 · Dry voice · Rendered on this device</p>
+      <button type="button" id="play">Play</button>
+      <output id="status" aria-live="polite"></output>
+    </main>
+    <script id="worker-code" type="application/json">{{ worker | tojson }}</script>
+    <script id="engine" type="application/octet-stream">{{ engine }}</script>
+    <script id="controls" type="application/octet-stream">{{ controls }}</script>
+    {{ script("benchmarks/voice/audition.js") }}
+  </body>
+</html>

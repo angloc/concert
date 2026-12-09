@@ -95,6 +95,4 @@ Both builds passed the parity gate on every call. The largest sample error was `
 
 ## Next renderer slice
 
-I31 starts with the dry lead voice for one audition phrase. Carry fitted shapes, the resolved controls and the sample span into the engine, and return floating-point samples at the renderer's sample rate. Keep the room benchmark's binary packet private to the benchmark.
-
-The Python Danny Boy audition spent 6.17 seconds synthesising the phrase and 154.33 seconds planning with a fresh fit. Port the bounded synthesis call first and measure warm time to first listen with a verified fit. Measure cold fitting and the remaining plan separately so the next port addresses the cost still visible to an editor.
+The [dry vocal synthesis benchmark](vocal-parity.md) compares Python with native Rust and a browser worker at the floating-point output of one phrase.

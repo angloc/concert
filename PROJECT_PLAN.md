@@ -5,7 +5,7 @@
 Benefit: the same production can render on a server or locally in a browser through one audio engine.
 
 Deliver:
-- First render one dry lead-vocal phrase on both hosts from fitted shapes and resolved synthesis controls. Measure warm synthesis and cold fitting separately.
+- Move vocal control-frame preparation into the shared engine so both hosts can render a phrase from fitted shapes and resolved performance controls.
 - Port the remaining stages needed for one reference production in measured slices, in the order justified by the timings. Keep the resolved-plan interface shared across targets.
 - Connect the native and browser hosts to the shared engine and supply the planning operations needed for local excerpt auditions.
 
@@ -17,7 +17,7 @@ Acceptance:
 - Both hosts render the same reference production and a revised excerpt within the agreed audio-parity criteria.
 - Compare time to first listen, full-render time and peak memory with the Python baseline for both deployments.
 
-Read first: [room renderer results](docs/knowledge/room-parity.md#next-renderer-slice), [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [platforms](docs/knowledge/platforms.md)
+Read first: [dry vocal synthesis parity](docs/knowledge/vocal-parity.md), [room renderer results](docs/knowledge/room-parity.md), [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [platforms](docs/knowledge/platforms.md)
 
 ## Deferred
 
