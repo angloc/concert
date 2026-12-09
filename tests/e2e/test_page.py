@@ -1,7 +1,5 @@
 """The built page, end to end, in Chromium, Firefox and WebKit."""
 
-import time
-
 
 def clock(t):
     """A time as the player announces it, minutes:seconds."""
@@ -21,8 +19,7 @@ def test_built_page_plays_offline(visit, built):
 
     visit.play()
     drawn = visit.ev("BIDE.player.stats.drawn")
-    time.sleep(3)
-    assert visit.ev("BIDE.player.stats.drawn") > drawn
+    visit.page.wait_for_function("drawn => BIDE.player.stats.drawn > drawn", arg=drawn)
     assert visit.remote() == []
     assert visit.errors == []
 

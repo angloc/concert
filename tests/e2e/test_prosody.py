@@ -1,18 +1,15 @@
 """Exercise the prosody ruler in the standalone browser editor."""
 
 import json
-from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
 
-from concert import ROOT
-
 
 @pytest.fixture(scope="session")
-def prosody_page():
-    """Use the single editor that the release workflow publishes."""
-    pages = sorted(Path(ROOT, "dist").glob("prosody-editor_*.html"))
+def prosody_page(package_dir):
+    """Use the editor from the current package."""
+    pages = sorted(package_dir.glob("prosody-editor_*.html"))
     assert len(pages) == 1, f"expected one packaged editor, found {pages}"
     return pages[0]
 

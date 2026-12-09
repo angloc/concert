@@ -36,7 +36,7 @@ Caption: data and modules feed one another through files in `build/`, ending in 
 
 ## Behaviour
 
-`make package` renders Wild Rover first and keeps its mix in `build/wild-rover.wav` for the standalone lossless FLAC. It renders Danny Boy second so that the film stages and developer export use Danny Boy's controls and audio. The diagram follows the Danny Boy page build. Each stage reads the previous stage's files in `build/` and writes its own.
+`make package` renders Wild Rover first and keeps its mix in `build/wild-rover.wav` for the standalone lossless FLAC. It renders Danny Boy second so that the film stages and developer export use Danny Boy's controls and audio. Ordinary verification runs the same stages on the ten-second Row Home production and writes the test package to `build/verification/`. The diagram follows the Danny Boy page build. Each stage reads the previous stage's files in `build/` and writes its own.
 
 ```mermaid
 sequenceDiagram

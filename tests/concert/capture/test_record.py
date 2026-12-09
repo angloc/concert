@@ -42,10 +42,12 @@ def test_record_fails_clearly_when_ffmpeg_cannot_read_the_song(tmp_path):
 
 
 def test_record_keeps_the_song_in_step_with_an_excerpt(tmp_path):
-    """An excerpt from 30 s carries the song from 30 s: a click at 30.1 s in the song sounds 0.1 s into the video."""
+    """An excerpt from 4 s carries the song from 4 s: a click at 4.1 s in the song sounds 0.1 s into the video."""
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     song = tmp_path / "click.flac"
-    click = "aevalsrc=if(between(t\\,30.1\\,30.102)\\,0.8*sin(2*PI*1000*t)\\,0):s=48000:d=31"
+    click = (
+        "aevalsrc=if(between(t\\,4.1\\,4.102)\\,0.8*sin(2*PI*1000*t)\\,0):s=48000:d=5"
+    )
     subprocess.run(
         [
             ffmpeg,
@@ -62,7 +64,7 @@ def test_record_keeps_the_song_in_step_with_an_excerpt(tmp_path):
         check=True,
     )
     out = tmp_path / "excerpt.mp4"
-    record.main([str(out), str(song), "--from", "30", "--to", "30.25"])
+    record.main([str(out), str(song), "--from", "4", "--to", "4.25"])
     pcm = subprocess.run(
         [
             ffmpeg,

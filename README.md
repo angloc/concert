@@ -56,9 +56,11 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make prosody` | builds `build/prosody-editor.html`, an offline editor for syllable timing and dynamics |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
 | `make package` | builds `dist/bide_<version>.html` `dist/wild-rover_<version>.flac` and `dist/prosody-editor_<version>.html` with `SHA256SUMS` |
-| `make test` | packages, then runs the tests |
+| `make test` | packages a ten-second production into `build/verification/`, then runs the full application test suite |
+| `make verify-release` | builds the complete release into `dist/` once, then checks its checksums, structure and browser playback |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
 | `make fmt` | formats the Python code |
+| `make check-deliverables` | checks the built package's checksums, Baseline compliance and documented file list |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
 
 ### Producing a song

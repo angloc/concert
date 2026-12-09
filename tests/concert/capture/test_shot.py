@@ -20,7 +20,7 @@ def test_shot_writes_a_contact_sheet_of_the_chosen_times(tmp_path, capsys):
 
 def test_shot_only_evaluates_an_expression_and_prints_the_result(capsys):
     """With --eval and --only, the page is loaded and the expression's value printed as JSON."""
-    shot.main(["--eval", "BIDE.timeline.total > 60", "--only"])
+    shot.main(["--eval", "BIDE.timeline.total > 0", "--only"])
     assert capsys.readouterr().out.strip().splitlines()[0] == "true"
 
 

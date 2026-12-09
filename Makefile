@@ -12,18 +12,20 @@ VERSION     := $(VERSION_TAG:v%=%)
 PRODUCTION  ?= songs/danny-boy/production.json
 STRICT_PREFLIGHT ?= 0
 PROSODY_PAGE ?= build/prosody-editor.html
-DIST        := dist
+# Keep test media out of the release upload directory.
 BUILD       := build
+TEST_DIST   := $(BUILD)/verification
+DIST        := $(if $(FIXTURE_PACKAGE),$(TEST_DIST),dist)
+LOSSLESS_MIX := $(BUILD)/$(if $(FIXTURE_PACKAGE),mix,wild-rover).wav
 UV          := uv run --locked
 export COVERAGE_FILE := $(CURDIR)/.coverage
-# Test runs measure the Python stages that generate the page. The page contains
-# the same HTML, JavaScript and audio bytes as a normal package run.
+# Measure the Python package stages during verification.
 STAGE        = $(UV) $(if $(COVER_PACKAGE),sh -c 'exec coverage run "$$(command -v "$$0")" "$$@"')
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := verify
-.PHONY: install check verify audio package test test-fast fmt docs-check export prosody
+.PHONY: install check verify verify-release check-deliverables audio package test test-fast fmt docs-check export prosody
 
 # install sets up the programs that the other targets call. It changes the
 # machine, so it refuses to run outside a CI runner, a container or a
@@ -64,25 +66,38 @@ test-fast: check
 # tracked files. The coverage floor is fail_under in pyproject.toml.
 verify: check
 	$(MAKE) test
-	$(UV) baselinecheck $(DIST)/bide_$(VERSION).html
-	$(UV) baselinecheck $(DIST)/prosody-editor_$(VERSION).html
 	$(UV) coverage combine --quiet
 	$(UV) coverage report
+	$(MAKE) check-deliverables FIXTURE_PACKAGE=1
+
+# Tags build the release media once and exercise the files that will ship.
+verify-release: package
+	$(UV) pytest -q -p no:cacheprovider tests/e2e
+	$(MAKE) check-deliverables
+
+check-deliverables:
+	cd $(DIST) && sha256sum --check --strict SHA256SUMS
+	$(UV) baselinecheck $(DIST)/bide_$(VERSION).html
+	$(UV) baselinecheck $(DIST)/prosody-editor_$(VERSION).html
 	$(MAKE) docs-check
 
 # Build the selected audio production and its shared timing without film tooling.
 audio:
 	$(UV) $(if $(COVER_PACKAGE),coverage run -m,python -m) concert.performance.render --fit --production "$(PRODUCTION)" $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
 
-# Render each production once. Leave Danny Boy's audio and timing for the film.
+# The test build uses the same encoders and packagers with one short production.
 package:
+ifeq ($(FIXTURE_PACKAGE),1)
+	$(MAKE) audio PRODUCTION=songs/row-home/production.json
+else
 	$(MAKE) audio PRODUCTION=songs/wild-rover/production.json
 	mv $(BUILD)/mix.wav $(BUILD)/wild-rover.wav
 	$(MAKE) audio PRODUCTION=songs/danny-boy/production.json
+endif
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
-	$(STAGE) concert-flac $(BUILD)/wild-rover.wav $(DIST)/wild-rover_$(VERSION).flac --lossless --title "The Wild Rover"
-	$(STAGE) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000 --title "Danny Boy"
+	$(STAGE) concert-flac $(LOSSLESS_MIX) $(DIST)/wild-rover_$(VERSION).flac --lossless --title "$(if $(FIXTURE_PACKAGE),Row Home,The Wild Rover)"
+	$(STAGE) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000 --title "$(if $(FIXTURE_PACKAGE),Row Home,Danny Boy)"
 	$(STAGE) concert-timeline
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
@@ -93,8 +108,9 @@ package:
 # Python profile. A skipped test fails the run (tests/conftest.py).
 test:
 	rm -f .coverage .coverage.*
-	$(MAKE) package COVER_PACKAGE=1
-	$(UV) coverage run -m pytest -p no:cacheprovider --durations=20
+	$(MAKE) package FIXTURE_PACKAGE=1 COVER_PACKAGE=1
+	CONCERT_TEST_DIST=$(abspath $(TEST_DIST)) CONCERT_TEST_MIX=$(abspath $(BUILD)/mix.wav) \
+		$(UV) coverage run -m pytest -p no:cacheprovider --durations=20
 
 # export draws the whole film in headless Chromium and encodes it with the
 # song as an MP4 in build/. It is slow without a GPU.

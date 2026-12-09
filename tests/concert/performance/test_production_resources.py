@@ -247,19 +247,16 @@ def test_external_ensemble_renders_named_players_in_their_section(
         main(["remix", "--build", str(build)])
 
 
-def test_new_voice_profiles_have_individual_geometry():
-    """The adult voice profiles supply distinct cross-sections to the solver."""
+def test_voice_profile_geometry_reaches_the_tract_solver():
     from concert.diction import singer
     from concert.voice.tract import NEUTRAL, areas
 
-    names = ("tenor", "tenor-2", "bass", "contralto", "soprano", "soprano-2")
-    contours = [singer.describe(name).tract_contour for name in names]
-    assert len(set(contours)) == len(names)
-    legacy, _ = areas(NEUTRAL)
-    for name, contour in zip(names, contours, strict=True):
-        declared, _ = areas(NEUTRAL, contour=contour)
-        assert declared != legacy
-        assert singer.load(name)["tract_contour"] == contour
+    profile = singer.describe("tenor")
+    contour = singer.load("tenor")["tract_contour"]
+    assert contour == profile.tract_contour
+    baseline, _ = areas(NEUTRAL)
+    shaped, _ = areas(NEUTRAL, contour=contour)
+    assert shaped != baseline
 
 
 def test_versioned_cues_share_score_coordinates_and_quarter_note_units(

@@ -154,26 +154,14 @@ def test_emphasis_blocks_weak_forms_and_stacking(prior_shapes):
     }
 
 
-def test_danny_boy_keeps_the_d_in_and_i_must_bide(prior_shapes):
-    production = Production.load()
-    written = perform.linger(score.build(production=production))
-    line = written["lines"][3]
-    written["lines"] = [line]
-    assert line["syl"][6]["word_settings"] == {
+def test_word_permission_overrides_a_performance_wide_mandate(prior_shapes):
+    written = _clusters((0.17, 0.17))
+    written["permissions"] = {"td-prevocalic": "mandated"}
+    written["lines"][0]["syl"][0]["word_settings"] = {
         "permissions": {"td-prevocalic": "forbidden"}
     }
-    # This phrase would lose the D under a performance-wide mandate.
-    written["permissions"] = {"td-prevocalic": "mandated"}
-    segments = perform.segments(
-        written,
-        lex=production.lexicon,
-        accent=production.accent,
-        shapes=prior_shapes("female"),
-    )
-    assert any(
-        segment["line"] == 3 and segment["syl"] == 6 and segment["ph"] == "D"
-        for segment in segments
-    )
+    segments = perform.segments(written, shapes=prior_shapes("female"))
+    assert [segment["line"] for segment in segments if segment["ph"] == "D"] == [0]
 
 
 @pytest.mark.parametrize(

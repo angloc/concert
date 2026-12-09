@@ -15,13 +15,18 @@ def test_render_short_arrangement(tmp_path):
         strings=[
             {
                 "part": "S",
-                "kind": "violin",
+                "kind": "cello",
                 "players": 2,
                 "notes": [{"t": 0.25, "d": 0.2, "m": 67, "dyn": (0.3, 0.5, 0.3)}],
                 "gain": 0.6,
             }
         ],
-        whistle=[[{"t": 0.25, "d": 0.22, "m": 67, "b": (0.4, 0.6, 0.3)}]],
+        whistle=[
+            [
+                {"t": 0.25, "d": 0.22, "m": 67, "b": 0.5, "slide": -80, "cut": 2},
+                {"t": 0.47, "d": 0.18, "m": 69, "b": (0.4, 0.6, 0.3), "tongue": False},
+            ]
+        ],
         drones=[
             {
                 "t0": 0,
@@ -45,6 +50,6 @@ def test_render_short_arrangement(tmp_path):
             )
             assert any(stem.readframes(stem.getnframes()))
     events = json.loads((tmp_path / "events.json").read_text())
-    assert events["whistle"] == [[0.25, 0.22, 67]]
+    assert events["whistle"] == [[0.25, 0.22, 67], [0.47, 0.18, 69]]
     assert events["footfalls"] == [0.3]
     assert events["harp"] == [[0.05, 60, 0.5, "harm"], [0.25, 60, 0.5, "pluck"]]

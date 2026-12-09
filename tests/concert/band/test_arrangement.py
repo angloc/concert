@@ -168,39 +168,62 @@ def test_fiddle_keeps_the_open_e_steady_and_changes_slurred_pitch_quickly():
     assert all(c[1] and not c[5] for c in transition)
 
 
-def test_wild_rover_plays_damped_strums_and_unpitched_hits(tmp_path):
+def test_plays_damped_strums_and_unpitched_hits(tmp_path):
     from concert.band import render
     from concert.band.dsp import read_wav
     from concert.score import read_score, write_musicxml
 
-    production = Production.load(Path(ROOT, "songs/wild-rover/production.json"))
+    (tmp_path / "parts.abc").write_text(
+        "X:1\nT:Parts\nM:3/4\nL:1/4\n%%score G B\n"
+        'V:G name="Guitar"\nV:B name="Bodhran" clef=perc stafflines=1\nK:C\n'
+        "[V:G] v!arpeggio![CEG] u!arpeggio!.[CEG] z |\n"
+        "[V:B]\nI:percmap C C 36 normal\n!accent!C .C z |\n"
+    )
+    (tmp_path / "performance.json").write_text(
+        json.dumps(
+            {
+                "players": {
+                    "Guitar": {"lay_back": 0.012, "strum_spread": 0.018},
+                    "Bodhran": {"lay_back": 0.01},
+                }
+            }
+        )
+    )
+    production = Production(
+        tmp_path,
+        {
+            "arrangement": "parts.abc",
+            "performance": "performance.json",
+            "instruments": {
+                "Guitar": str(Path(ROOT, "instruments/acoustic-guitar/model.json")),
+                "Bodhran": str(Path(ROOT, "instruments/bodhran/model.json")),
+            },
+        },
+    )
     xml = tmp_path / "band.musicxml"
     write_musicxml(production.arrangement, xml)
     round_trip = read_score(xml)
     assert round_trip.parts == production.arrangement.parts
     (drum,) = [part for part in round_trip.parts if part.name == "Bodhran"]
-    first = [note for note in drum.notes if note.position.bar == 2 and not note.rest]
-    assert [(note.pitch, note.position.beat) for note in first] == [
+    assert [
+        (note.pitch, note.position.beat) for note in drum.notes if not note.rest
+    ] == [
         (None, 0),
         (None, 1),
-        (None, 2),
     ]
 
     timed = {
-        "total": 3.0,
+        "total": 1.5,
         "lines": [],
         "tempo": {"positions": [0, 6], "times": [0, 1.5]},
     }
     band = arrange.from_score(timed, production=production)
-    down = band.guitar[1:5]
-    up = band.guitar[5:9]
-    assert [note[1] for note in down] == [50, 55, 59, 67]
-    assert [note[1] for note in up] == [67, 59, 55, 50]
-    assert [note[0] for note in down] == pytest.approx([0.512, 0.530, 0.548, 0.566])
-    assert all(note[3] < 0.22 for note in up)
-    assert [hit[0] for hit in band.bodhran[:4]] == pytest.approx(
-        [0.01, 1.51, 2.01, 2.51]
-    )
+    down, up = band.guitar[:3], band.guitar[3:]
+    assert [note[1] for note in down] == [60, 64, 67]
+    assert [note[1] for note in up] == [67, 64, 60]
+    assert [note[0] for note in down] == pytest.approx([0.012, 0.030, 0.048])
+    assert [note[3] for note in up] == pytest.approx([0.2, 0.182, 0.164])
+    assert [hit[0] for hit in band.bodhran] == pytest.approx([0.01, 0.51])
     render.render(band, tmp_path, shift=0, stems=("guitar", "bodhran"))
     for stem in ("guitar", "bodhran"):
         _, channels = read_wav(str(tmp_path / f"stem_{stem}.wav"))

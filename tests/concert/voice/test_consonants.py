@@ -2,26 +2,43 @@
 
 import math
 
-from concert.voice import engine, persona, shapes, sing
+from concert.voice import engine
 
 
-def render(line):
-    perf = sing.load(True)
+def render(phones, shapes, breaths=(), *, pitch=196, settings=None, voice=None):
+    """Render one phrase with controlled pitch and timing."""
+    perf = {
+        "cr": 200,
+        "f0": [pitch] * 300,
+        "db": [-12.0] * 300,
+        "tension": [0.5] * 300,
+        "breath": [0.12] * 300,
+        "segs": [
+            {"line": 0, "syl": syl, "role": role, "ph": phone, "t0": start, "t1": stop}
+            for syl, role, phone, start, stop in phones
+        ],
+        "_voice": {0: voice or {}},
+        "breaths": [
+            {"line": 0, "t0": start, "t1": stop, "depth": depth}
+            for start, stop, depth in breaths
+        ],
+    }
     trace = {}
-    start, samples = engine.render_line(
-        perf,
-        line,
-        persona.line_cfg(perf["_score"], line),
-        trace,
-        shapes=shapes.load("female"),
+    start, samples = engine.render_line(perf, 0, settings, debug=trace, shapes=shapes)
+    return trace, start, samples
+
+
+def test_voiced_labiodental_friction_survives_before_nasal(prior_shapes):
+    trace, _, _ = render(
+        [
+            (0, "nuc", "AH", 0.2, 0.42),
+            (0, "off", "V", 0.42, 0.54),
+            (1, "on", "M", 0.54, 0.61),
+            (1, "nuc", "IY", 0.61, 0.85),
+        ],
+        prior_shapes("baritone"),
     )
-    return perf, trace, start, samples
-
-
-def test_voiced_labiodental_friction_survives_before_nasal():
-    perf, trace, _, _ = render(12)
-    coda = next(g for g in perf["segs"] if g["line"] == 12 and g["ph"] == "V")
-    middle = (coda["t0"] + coda["t1"]) / 2
+    middle = 0.48
     assert (
         max(
             fr
@@ -32,10 +49,12 @@ def test_voiced_labiodental_friction_survives_before_nasal():
     )
 
 
-def test_internal_breath_breaks_the_sustained_vowel():
-    perf, _, start, samples = render(15)
-    breath = [b for b in perf["breaths"] if b["line"] == 15][1]
-    middle = (breath["t0"] + breath["t1"]) / 2
+def test_internal_breath_breaks_the_sustained_vowel(prior_shapes):
+    _, start, samples = render(
+        [(0, "nuc", "AH", 0.2, 1.2)],
+        prior_shapes("baritone"),
+        breaths=[(0.1, 0.19, 0.4), (0.65, 0.85, 0.4)],
+    )
 
     def rms(t):
         index = round(t * engine.SR) - start
@@ -43,18 +62,21 @@ def test_internal_breath_breaks_the_sustained_vowel():
         return math.sqrt(sum(sample**2 for sample in window) / len(window))
 
     # Inhalation may be audible. The sustained vowel should still drop away.
-    assert rms(middle - 0.02) < 0.10 * rms(breath["t0"] - 0.32)
+    assert rms(0.73) < 0.10 * rms(0.33)
 
 
-def test_breath_initial_frication_builds_before_sustaining_f():
-    perf, trace, _, _ = render(1)
-    onset = next(g for g in perf["segs"] if g["line"] == 1 and g["ph"] == "F")
+def test_breath_initial_frication_builds_before_sustaining_f(prior_shapes):
+    trace, _, _ = render(
+        [(0, "on", "F", 0.2, 0.34), (0, "nuc", "AH", 0.34, 0.65)],
+        prior_shapes("baritone"),
+        breaths=[(0.1, 0.19, 0.4)],
+    )
 
     def mean_friction(begin, end):
         frames = [
             fr
             for t, fr in zip(trace["times"], trace["info"]["fr"])
-            if onset["t0"] + begin <= t < onset["t0"] + end
+            if 0.2 + begin <= t < 0.2 + end
         ]
         return sum(frames) / len(frames)
 
@@ -62,3 +84,32 @@ def test_breath_initial_frication_builds_before_sustaining_f():
     sustained = mean_friction(0.034, 0.050)
     assert 0 < early < 0.25 * sustained
     assert sustained > 0.1
+
+
+def test_high_front_vowel_opens_the_jaw_when_tuning_is_enabled(prior_shapes):
+    from concert.voice import persona
+
+    score = {
+        "singer": "female",
+        "transpose": 0,
+        "lines": [{"i": 0, "persona": {"controls": {"age": 0.5}}}],
+    }
+    settings = persona.line_cfg(score, 0) | {"register_rd": (60, 80, 0.12)}
+    phones = [
+        (0, "on", "D_DENTAL", 0.2, 0.3),
+        (0, "nuc", "IY", 0.3, 0.74),
+        (0, "off", "Z", 0.74, 0.86),
+        (1, "on", "K", 0.86, 0.98),
+        (1, "nuc", "OH", 0.98, 1.3),
+    ]
+    shapes = prior_shapes(score["singer"])
+    voice = {"instability": (0.3, 0.2, 20, 1, 0.1)}
+    tuned, _, samples = render(
+        phones, shapes, pitch=570, settings=settings, voice=voice
+    )
+    untuned, _, dry = render(
+        phones, shapes, pitch=570, settings=settings | {"ftune": 0}, voice=voice
+    )
+    frames = [i for i, t in enumerate(tuned["times"]) if 0.45 < t < 0.6]
+    assert max(tuned["S"]["J"][i] - untuned["S"]["J"][i] for i in frames) > 0.05
+    assert samples != dry

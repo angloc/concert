@@ -1,4 +1,4 @@
-"""Verify the released Wild Rover audio against its source mix."""
+"""Verify packaged lossless audio against its source mix."""
 
 import hashlib
 import os
@@ -11,7 +11,7 @@ import imageio_ffmpeg
 from concert import ROOT
 
 
-def test_wild_rover_release_is_lossless(built, tmp_path):
+def test_packaged_audio_is_lossless(built, tmp_path):
     page, version = built
     audio = page.with_name(f"wild-rover_{version}.flac")
     digest = hashlib.sha256(audio.read_bytes()).hexdigest()
@@ -35,7 +35,10 @@ def test_wild_rover_release_is_lossless(built, tmp_path):
         check=True,
         capture_output=True,
     ).stdout
-    with wave.open(str(Path(ROOT, "build", "wild-rover.wav")), "rb") as mix:
+    source = os.environ.get(
+        "CONCERT_TEST_MIX", str(Path(ROOT, "build", "wild-rover.wav"))
+    )
+    with wave.open(source, "rb") as mix:
         assert (mix.getnchannels(), mix.getsampwidth(), mix.getframerate()) == (
             2,
             2,
