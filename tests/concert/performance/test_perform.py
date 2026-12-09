@@ -65,54 +65,58 @@ print(json.dumps({
     assert all(end > start for _, _, start, end in performance["nuclei"])
 
 
-def test_peace_has_a_short_catch_breath_before_until():
+@pytest.mark.parametrize("gap", [0.10, 0.20])
+def test_catch_breath_uses_a_sufficient_gap(gap):
+    from concert.performance import perform
+
+    score = {
+        "lines": [
+            {
+                "i": 0,
+                "arc": [0.4, 0.4],
+                "syl": [
+                    {"interpretation": {"catch_breath": True}},
+                    {"interpretation": {}},
+                ],
+            }
+        ]
+    }
+    segments = [
+        {"line": 0, "syl": 0, "t0": 1, "t1": 1.5},
+        {"line": 0, "syl": 1, "t0": 1.5 + gap, "t1": 2},
+    ]
+    internal = [
+        breath for breath in perform.breaths(score, segments) if breath["t0"] > 1
+    ]
+    if gap > 0.14:
+        (breath,) = internal
+        assert 1.5 < breath["t0"] < breath["t1"] < 1.5 + gap
+    else:
+        assert internal == []
+
+
+def test_local_timing_and_glide_controls_reach_the_performance():
     from concert.performance import perform, score
-
-    sc = perform.linger(score.build())
-    segs = perform.segments(sc)
-    line = sc["lines"][15]
-    peace = next(
-        i for i, syllable in enumerate(line["syl"]) if syllable["word"] == "peace"
-    )
-    coda = next(
-        g
-        for g in segs
-        if g["line"] == line["i"] and g["syl"] == peace and g["role"] == "off"
-    )
-    onset = next(g for g in segs if g["line"] == line["i"] and g["syl"] == peace + 1)
-    assert 0.15 <= onset["t0"] - coda["t1"] <= 0.18
-    assert any(
-        b["line"] == line["i"] and coda["t1"] < b["t0"] < b["t1"] < onset["t0"]
-        for b in perform.breaths(sc, segs)
-    )
-
-
-def test_liverpool_uses_local_timing_and_earlier_price_glides():
-    from concert.performance import perform, render, score
     from concert.performance.production import Production
 
-    production = Production.load(
-        Path(ROOT, "songs/leaving-of-liverpool/production.json")
-    )
-    assert render.validate(production) == ()
+    production = Production.load(Path(ROOT, "songs/row-home/production.json"))
     written = score.build(production=production)
-    assert written["bpm"] == 104
-    baseline = deepcopy(written)
-    for line in baseline["lines"]:
-        for syllable in line["syl"]:
-            syllable["interpretation"].pop("late", None)
-
-    adjusted, original = perform.linger(written), perform.linger(baseline)
-    changed = {
-        (new["i"], a["word"])
-        for new, old in zip(adjusted["lines"], original["lines"], strict=True)
-        for a, b in zip(new["syl"], old["syl"], strict=True)
-        if a["d"] != b["d"]
-    }
-    assert changed == {(0, "ing"), (0, "Stage"), (24, "rick"), (24, "Street")}
+    original = perform.linger(written)
+    changed = deepcopy(written)
+    changed["lines"][0]["syl"][1]["interpretation"]["late"] = 0.1
+    changed["lines"][0]["syl"][1]["ph"] = ["R", "OW"]
+    changed["glide_advance_ms"] = {"OW": 50}
+    adjusted = perform.linger(changed)
+    assert adjusted["lines"][0]["syl"][1]["t"] > original["lines"][0]["syl"][1]["t"]
+    assert adjusted["lines"][1] == original["lines"][1]
     nuclei = [g for g in perform.segments(adjusted) if g["role"] == "nuc"]
-    assert {g["ph"] for g in nuclei if "glide_advance_ms" in g} == {"AY"}
-    assert all(g["glide_advance_ms"] == 50 for g in nuclei if g["ph"] == "AY")
+    (glide,) = [g for g in nuclei if "glide_advance_ms" in g]
+    assert (glide["line"], glide["syl"], glide["ph"], glide["glide_advance_ms"]) == (
+        0,
+        1,
+        "OW",
+        50,
+    )
 
 
 def test_shared_timeline_tracks_tempo_and_performed_word_occurrences():
@@ -285,22 +289,6 @@ def test_preflight_reports_infeasible_score(tmp_path, plan_shapes, strict):
     assert all(row["deficits"] and row["reason"] for row in shortfalls)
     assert all(row["remedies"][-1]["requires_consent"] for row in shortfalls)
     assert (out / "perf.json").exists() is not strict
-
-
-def test_danny_boy_uses_the_full_vowel_in_and_down(tmp_path, plan_shapes):
-    from concert.performance import perform
-
-    plan_shapes(tmp_path, "female")
-    perform.main(["--out", str(tmp_path)])
-    perf = json.loads((tmp_path / "perf.json").read_text())
-    assert (
-        next(
-            g["ph"]
-            for g in perf["segs"]
-            if g["line"] == 1 and g["syl"] == 4 and g["role"] == "nuc"
-        )
-        == "AE"
-    )
 
 
 def test_written_audition_reaches_both_ends_of_a_continuous_slide(

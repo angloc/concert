@@ -19,10 +19,16 @@ LOCAL = ("file:", "data:", "blob:", "about:")
 
 
 @pytest.fixture(scope="session")
-def built():
-    """The one page in dist/ and the version in its file name."""
-    pages = sorted(Path(ROOT, "dist").glob("bide_*.html"))
-    assert len(pages) == 1, f"expected one built page in dist/, found {pages}"
+def package_dir():
+    """Use the output directory selected by the test or release build."""
+    return Path(os.environ.get("CONCERT_TEST_DIST", Path(ROOT, "dist")))
+
+
+@pytest.fixture(scope="session")
+def built(package_dir):
+    """The one packaged film page and the version in its file name."""
+    pages = sorted(package_dir.glob("bide_*.html"))
+    assert len(pages) == 1, f"expected one built film page, found {pages}"
     return pages[0], pages[0].name[len("bide_") : -len(".html")]
 
 

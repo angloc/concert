@@ -11,6 +11,7 @@ bide renders a song from nothing: a physical model of a singing voice, modelled 
 - **Song data in song folders.** Put song-specific data (words, tune, interpretation, personas) only in `songs/<name>/`. Keep the engine, voice, band and mix song-neutral. Rationale: [decision 0007](docs/decisions/0007-songs-and-singers-in-folders.md).
 
 ## Exceptions
+- [Decision 0033](docs/decisions/0033-verify-with-short-productions.md) selects short test media in CI and tests full artefacts on tags.
 - [Decision 0032](docs/decisions/0032-verify-each-ci-tree-once.md): CI can omit full verification for an unchanged or previously verified tree.
 - [Decision 0012](docs/decisions/0012-film-exception.md): `film/` is outside the JavaScript profile.
 - [Decision 0022](docs/decisions/0022-baseline-exceptions.md): four features beyond Baseline 2025 stay in the page.

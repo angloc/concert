@@ -8,10 +8,9 @@ import pytest
 
 from concert.band.dsp import SR, write_wav
 from concert.review import preflight
-from concert.voice import shapes
 
 
-def test_preflight_reports_vowel_and_onset_levels(tmp_path):
+def test_preflight_reports_vowel_and_onset_levels(tmp_path, plan_shapes):
     voice = [0.2 * math.sin(2 * math.pi * 880 * i / SR) for i in range(SR // 2)]
     write_wav(str(tmp_path / "voice.wav"), [voice])
     for name in ("harp", "strings", "whistle", "other"):
@@ -34,10 +33,7 @@ def test_preflight_reports_vowel_and_onset_levels(tmp_path):
             {"singer": "female", "transpose": 4, "lines": [{"syl": [{"word": "test"}]}]}
         )
     )
-    singer = tmp_path / "female"
-    singer.mkdir()
-    table = shapes.load("female")
-    (singer / "shapes.json").write_text(json.dumps({"EH": table["EH"]}))
+    plan_shapes(tmp_path, "female")
 
     output = tmp_path / "review.csv"
     preflight.main([str(tmp_path), "--csv", str(output)])

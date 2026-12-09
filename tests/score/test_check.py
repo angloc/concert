@@ -95,15 +95,6 @@ def test_pickup_and_metre_change(abc):
     assert check_score(score) == ()
 
 
-def test_danny_boy_has_no_score_errors():
-    diagnostics = check_score(
-        read_score(DANNY_BOY / "score.abc"),
-        load_lexicon(str(DANNY_BOY / "lexicon.txt")),
-        load_accent(str(ACCENT)),
-    )
-    assert all(d.severity == "advisory" for d in diagnostics), diagnostics
-
-
 def test_musicxml_implicit_measure_and_additive_metre(tmp_path):
     path = tmp_path / "additive.musicxml"
     path.write_text(

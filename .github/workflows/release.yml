@@ -38,6 +38,12 @@ jobs:
           fi
       - name: Check the tagged commit
         run: |
+          ci_passed="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+            --jq '[.check_runs[] | select(.name == "ci" and .conclusion == "success")] | length')"
+          if [ "$ci_passed" -lt 1 ]; then
+            echo "The tagged commit must have a successful ci check."
+            exit 1
+          fi
           if git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"; then
             exit 0
           fi
@@ -47,10 +53,8 @@ jobs:
           esac
           open_prs="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
             --jq "[.[] | select(.state == \"open\" and .head.sha == \"$GITHUB_SHA\")] | length")"
-          ci_passed="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
-            --jq '[.check_runs[] | select(.name == "ci" and .conclusion == "success")] | length')"
-          if [ "$open_prs" -lt 1 ] || [ "$ci_passed" -lt 1 ]; then
-            echo "A release candidate off $DEFAULT_BRANCH must tag the head of an open pull request whose ci check succeeded."
+          if [ "$open_prs" -lt 1 ]; then
+            echo "A release candidate off $DEFAULT_BRANCH must tag the head of an open pull request."
             exit 1
           fi
 
@@ -67,7 +71,7 @@ jobs:
         with:
           python-version-file: .python-version
       - run: make install
-      - run: make verify
+      - run: make verify-release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist

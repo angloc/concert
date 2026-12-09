@@ -1,4 +1,4 @@
-"""Profiles cover the common English input inventory independently of a song."""
+"""Exercise accent loading, lexical mapping and speech gestures."""
 
 import json
 from pathlib import Path
@@ -10,50 +10,55 @@ from concert.diction import lexicon
 from concert.voice import gest
 
 
-@pytest.mark.parametrize("name", ["irish", "scouse"])
-def test_complete_profile_has_one_nucleus_per_lexical_set(name, prior_shapes):
-    """Every stressed or weak vowel category can be syllabified and sung."""
-    accent = lexicon.load_accent(str(Path(ROOT, f"accents/{name}.json")))
+def test_complete_inventory_maps_stressed_and_weak_syllables(prior_shapes):
+    accent = lexicon.load_accent(str(Path(ROOT, "accents/irish.json")))
     assert accent["inventory"] == "english"
-    assert frozenset(accent["vowels"]) >= lexicon.ENGLISH_VOWEL_SETS
-    assert frozenset(accent["consonants"]) >= lexicon.ENGLISH_CONSONANTS
     shapes = prior_shapes("baritone")
-    for vowel in accent["vowels"]:
-        for stress in ("0", "1", "2"):
-            syllables = lexicon.syllabify(lexicon.phones([vowel + stress], accent))
-            assert len(syllables) == 1, (name, vowel)
-            nucleus = next(
-                phone for phone in syllables[0] if phone in lexicon.VOWEL_PHONES
-            )
-            posture, _ = gest.vowel_targets(shapes, {"ph": nucleus}, None, None)
-            assert posture.keys() == set(gest.BODY)
+    transcription = {"example": ["KIT2", "T", "KIT0"]}
+    stressed, weak = lexicon.sung_stress("example", transcription, accent)
+    assert (stressed[1], weak[1]) == (2, 0)
+    for phones, _ in (stressed, weak):
+        nucleus = next(phone for phone in phones if phone in lexicon.VOWEL_PHONES)
+        posture, _ = gest.vowel_targets(shapes, {"ph": nucleus}, None, None)
+        assert posture.keys() == set(gest.BODY)
 
 
-def test_profiles_distinguish_rhoticity_and_mergers():
-    """Reference words exercise differences beyond the lexicon of any song."""
-    irish = lexicon.load_accent(str(Path(ROOT, "accents/irish.json")))
-    scouse = lexicon.load_accent(str(Path(ROOT, "accents/scouse.json")))
-    assert lexicon.phones(["L", "STRUT1", "V"], scouse) == ["L", "UH", "V"]
-    assert lexicon.phones(["L", "STRUT1", "V"], irish) == ["L", "AH", "V"]
-    assert lexicon.phones(["NURSE1"], scouse) == lexicon.phones(["SQUARE1"], scouse)
-    assert lexicon.phones(["NORTH1"], irish) != lexicon.phones(["FORCE1"], irish)
-    assert lexicon.phones(["BOOK1"], scouse) != lexicon.phones(["FOOT1"], scouse)
-    assert lexicon.phones(["BOOK1"], irish) == lexicon.phones(["FOOT1"], irish)
-    assert lexicon.phones(["F", "START1"], scouse) == ["F", "A"]
-    assert lexicon.phones(["F", "START1"], irish) == ["F", "A", "R"]
-    assert lexicon.phones(["TH", "KIT1", "N"], irish) == ["T_DENTAL", "IH", "N"]
-    assert lexicon.phones(["B", "TRAP1", "K"], scouse) == ["B", "AE", "X"]
-    assert lexicon.phones(["B", "TRAP1", "NG", "K"], scouse) == ["B", "AE", "NG", "K"]
-
-
-def test_invalid_profile_inventory_is_reported_at_load(tmp_path):
-    """Missing sets and unknown engine phones are configuration errors."""
+def test_phones_apply_vowel_consonant_and_rhoticity_rules(tmp_path):
     path = tmp_path / "accent.json"
-    path.write_text(json.dumps({"inventory": "english", "vowels": {"KIT": ["IH"]}}))
-    with pytest.raises(ValueError, match="missing.*NURSE"):
-        lexicon.load_accent(str(path))
-    path.write_text(json.dumps({"vowels": {"KIT": ["IH", "BAD"]}}))
-    with pytest.raises(ValueError, match="BAD"):
+    mapping = {
+        "vowels": {"TRAP": ["AE"]},
+        "consonants": {"TH": ["T_DENTAL"]},
+        "word_final_after_vowel": {"K": "X"},
+    }
+    path.write_text(json.dumps(mapping))
+    accent = lexicon.load_accent(str(path))
+    assert lexicon.phones(["TH", "TRAP1", "(r)"], accent) == ["T_DENTAL", "AE"]
+    assert lexicon.phones(["B", "TRAP1", "K"], accent) == ["B", "AE", "X"]
+    assert lexicon.phones(["B", "TRAP1", "NG", "K"], accent) == ["B", "AE", "NG", "K"]
+    path.write_text(json.dumps(mapping | {"rhotic": True}))
+    assert lexicon.phones(["TH", "TRAP1", "(r)"], lexicon.load_accent(str(path))) == [
+        "T_DENTAL",
+        "AE",
+        "R",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("fields", "diagnostic"),
+    [
+        ({"inventory": "english"}, "missing.*NURSE"),
+        ({"vowels": []}, "expected vowel and consonant maps"),
+        ({"vowels": {"KIT": ["IH", "BAD"]}}, "unsupported phones"),
+        ({"vowels": {"KIT": ["IH", "IY"]}}, "one sung nucleus"),
+        ({"consonants": {"TH": ["IH"]}}, "invalid consonant mapping"),
+        ({"r_optional": "IH"}, "invalid r_optional phone"),
+        ({"word_final_after_vowel": {"K": "IH"}}, "invalid word-final consonant rules"),
+    ],
+)
+def test_invalid_accent_mappings_are_reported_at_load(tmp_path, fields, diagnostic):
+    path = tmp_path / "accent.json"
+    path.write_text(json.dumps({"vowels": {"KIT": ["IH"]}} | fields))
+    with pytest.raises(ValueError, match=diagnostic):
         lexicon.load_accent(str(path))
 
 
