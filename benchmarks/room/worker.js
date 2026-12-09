@@ -10,7 +10,7 @@ async function load(path) {
 
 async function prepare() {
   count = (await (await load("requests.json")).json()).count;
-  const code = await (await load("concert_room.wasm")).arrayBuffer();
+  const code = await (await load("engine.wasm")).arrayBuffer();
   wasm = (await WebAssembly.instantiate(code)).instance.exports;
   for (let i = 0; i < count; i += 1) {
     const bytes = new Uint8Array(

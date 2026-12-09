@@ -62,6 +62,9 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make fmt` | formats the Python code |
 | `make check-deliverables` | checks the built package's checksums, Baseline compliance and documented file list |
 | `make docs-check` | checks the knowledge base, decision records, plan and links |
+| `make voice-build` | checks and builds the experimental native and WebAssembly dry vocal renderers |
+| `make voice-verify` | replays the captured [Danny Boy phrase](docs/knowledge/vocal-parity.md), checks Python, native and browser audio parity, and records timings |
+| `make voice-audition` | builds a single offline HTML audition of the captured Danny Boy phrase |
 
 ### Producing a song
 

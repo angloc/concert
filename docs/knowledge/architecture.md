@@ -10,6 +10,8 @@ bide renders a song from nothing: a score, a physical model of a singing voice, 
 
 The Python code is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
+The [Rust application runtime](../decisions/0034-rust-application-runtime.md) is the target design. The native command and the browser worker will share the Rust production planner and audio engine. Python will remain available for build preparation, packaging, CI and parity checks. The [project plan](../../PROJECT_PLAN.md) tracks the remaining runtime stages.
+
 ## Structure
 
 The build is a pipeline of files. The selected production identifies the score, diction and performance data.
@@ -105,6 +107,8 @@ The film and editor have separate source templates, with a shared Jinja2 page sh
 ### Voice
 
 Hides the physics of the singing voice. See [voice model](voice-model.md). Entry point `concert-sing` renders lines or the whole song to a WAV file, with `--persona` for the cast singer and declared persona overlays and `--singer` for a plain profile. Interface: `build/perf.json` and `build/<singer>/shapes.json` in, `build/voice.wav` out; a render without `--persona` or `--singer` uses the `baritone` shapes. `concert-fit --singer <name>` fits the singer's vowel and approximant shapes from `singers/<name>/targets.json` into `build/<name>/shapes.json`, before the voice is rendered ([decision 0023](../decisions/0023-shapes-fitted-per-singer.md)). Code: [src/concert/voice/](../../src/concert/voice/).
+
+The [Rust vocal renderer experiment](../../benchmarks/voice/) takes the resolved control frames and random state prepared by the Python voice engine. The same audio-rate source, waveguide, resampler and loudness response run in a native process and a WebAssembly worker. Each host returns the first sample index and a raw mono waveform. The [vocal benchmark](vocal-parity.md) records the input, parity and performance evidence. Connecting the renderer to the operator commands and editor is not yet built.
 
 ### Band
 

@@ -17,6 +17,7 @@ MIN_OPEN_MS = 50
 CONSONANT_FLOOR = 0.70
 MAX_TARGET_ERROR = 0.35
 CONSTRICTIONS = ("cTT", "cTD", "cLI", "cLD")
+VowelCache = dict[tuple, tuple[int, dict]]
 
 
 def _target_error(samples: dict, indices: list[int], target: dict) -> float | None:
@@ -33,27 +34,48 @@ def _target_error(samples: dict, indices: list[int], target: dict) -> float | No
     return None if error is None else round(error, 4)
 
 
-def _vowel(trajectory: gest.Score, segments: list[dict], i: int) -> tuple[int, dict]:
+def _vowel(
+    trajectory: gest.Score, segments: list[dict], i: int, cache: VowelCache | None
+) -> tuple[int, dict]:
     nucleus = segments[i]
     start, end = nucleus["t0"], nucleus["t1"]
     following = segments[i + 1] if i + 1 < len(segments) else None
     target, glide = gest.vowel_targets(trajectory.sh, nucleus, following, None)
-    times = [start + (j + 0.5) / 1000 for j in range(round((end - start) * 1000))]
-    samples = {k: trajectory.T[k].sample(times) for k in (*gest.BODY, *CONSTRICTIONS)}
+    count = round((end - start) * 1000)
+    tracks = (*gest.BODY, *CONSTRICTIONS)
+    key = None
+    if cache is not None and count > 0:
+        first, last = start + 0.5 / 1000, start + (count - 0.5) / 1000
+        key = (
+            start,
+            end,
+            tuple(target[k] for k in gest.BODY),
+            None if glide is None else tuple(glide[k] for k in gest.BODY),
+            tuple(trajectory.T[k].window_key(first, last) for k in tracks),
+        )
+        if key in cache:
+            opened, errors = cache[key]
+            return opened, errors.copy()
+    times = [start + (j + 0.5) / 1000 for j in range(count)]
+    samples = {k: trajectory.T[k].sample(times) for k in tracks}
     open_at = [
         j
         for j in range(len(times))
         if min(samples[k][j] for k in CONSTRICTIONS) >= OPEN_DIAMETER_CM
     ]
     if glide is None:
-        return len(open_at), {"nucleus": _target_error(samples, open_at, target)}
-    middle = (start + end) / 2
-    first = [j for j in open_at if times[j] < middle]
-    second = [j for j in open_at if times[j] >= middle]
-    return len(open_at), {
-        "nucleus": _target_error(samples, first, target),
-        "glide": _target_error(samples, second, glide),
-    }
+        errors = {"nucleus": _target_error(samples, open_at, target)}
+    else:
+        middle = (start + end) / 2
+        first = [j for j in open_at if times[j] < middle]
+        second = [j for j in open_at if times[j] >= middle]
+        errors = {
+            "nucleus": _target_error(samples, first, target),
+            "glide": _target_error(samples, second, glide),
+        }
+    if key is not None and cache is not None:
+        cache[key] = len(open_at), errors.copy()
+    return len(open_at), errors
 
 
 def _consonants(segments: list[dict]) -> list[dict]:
@@ -99,7 +121,9 @@ def shortfalls(row: dict) -> dict[str, float]:
     return {flag: measured[flag] for flag in row["flags"]}
 
 
-def measure(perf: dict, score: dict, shapes: dict) -> list[dict]:
+def measure(
+    perf: dict, score: dict, shapes: dict, *, vowel_cache: VowelCache | None = None
+) -> list[dict]:
     """Return measurements and provisional timing flags in score syllable order."""
     by_line = defaultdict(list)
     by_syllable = defaultdict(list)
@@ -122,7 +146,7 @@ def measure(perf: dict, score: dict, shapes: dict) -> list[dict]:
                 carrier_ms = max(0, round(1000 * (carrier["t1"] - carrier["t0"])))
                 open_ms, error = None, {}
             else:
-                open_ms, error = _vowel(trajectory, segments, i)
+                open_ms, error = _vowel(trajectory, segments, i, vowel_cache)
             consonants = _consonants(syllable)
             flags = []
             if carrier_ms is not None and carrier_ms < MIN_OPEN_MS:

@@ -12,22 +12,22 @@ document.querySelector("#probe").addEventListener("click", (event) => {
 });
 requestAnimationFrame(frame);
 
-window.roomReady = new Promise((resolve, reject) => {
+window.benchmarkReady = new Promise((resolve, reject) => {
   worker.onerror = (event) => reject(Error(event.message));
   worker.onmessage = ({ data }) =>
     data.error ? reject(Error(data.error)) : resolve();
   worker.postMessage({ prepare: true });
 });
 
-window.runRoom = async (runs) => {
-  await window.roomReady;
+window.runBenchmark = async (runs) => {
+  await window.benchmarkReady;
   clicks.length = 0;
   frames.length = 0;
   const result = await new Promise((resolve, reject) => {
     worker.onerror = (event) => reject(Error(event.message));
     worker.onmessage = ({ data }) => {
       if (data.started) {
-        progress.textContent = "Rendering room";
+        progress.textContent = "Rendering audio";
       } else if (data.error) {
         reject(Error(data.error));
       } else {
@@ -36,7 +36,7 @@ window.runRoom = async (runs) => {
     };
     worker.postMessage({ runs });
   });
-  progress.textContent = "Room rendered";
+  progress.textContent = "Render complete";
   const whileRendering = (time) =>
     result.started_at <= time && time <= result.last_render_at;
   await Promise.all(
@@ -45,7 +45,7 @@ window.runRoom = async (runs) => {
         method: "POST",
         body: pcm,
       });
-      if (!response.ok) throw Error(`Could not save room output ${index}`);
+      if (!response.ok) throw Error(`Could not save benchmark output ${index}`);
     }),
   );
   return {

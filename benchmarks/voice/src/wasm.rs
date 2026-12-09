@@ -1,0 +1,68 @@
+//! Worker-owned buffers for transporting one resolved phrase.
+
+use std::cell::RefCell;
+
+use crate::{Phrase, Request, SAMPLE_RATE};
+
+#[derive(Default)]
+struct Worker {
+    packet: Vec<u8>,
+    request: Option<Request>,
+    output: Option<Phrase>,
+}
+
+thread_local! {
+    static WORKER: RefCell<Worker> = RefCell::new(Worker::default());
+}
+
+/// JavaScript fills this buffer before calling prepare.
+#[unsafe(no_mangle)]
+pub extern "C" fn reserve(bytes: usize) -> *mut u8 {
+    WORKER.with_borrow_mut(|worker| {
+        worker.packet.resize(bytes, 0);
+        worker.packet.as_mut_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn prepare() -> bool {
+    WORKER.with_borrow_mut(|worker| {
+        worker.request = Request::decode(&std::mem::take(&mut worker.packet)).ok();
+        worker.request.is_some()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn render() -> usize {
+    WORKER.with_borrow_mut(|worker| {
+        worker.output = None;
+        let Some(request) = &worker.request else {
+            return 0;
+        };
+        let output = request.render();
+        let frames = output.samples.len();
+        worker.output = Some(output);
+        frames
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sample_rate() -> u32 {
+    SAMPLE_RATE
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn first_sample() -> i32 {
+    WORKER.with_borrow(|worker| worker.output.as_ref().map_or(0, |output| output.first))
+}
+
+/// The pointer stays valid until the next render.
+#[unsafe(no_mangle)]
+pub extern "C" fn samples_ptr() -> *const f64 {
+    WORKER.with_borrow(|worker| {
+        worker
+            .output
+            .as_ref()
+            .map_or(std::ptr::null(), |output| output.samples.as_ptr())
+    })
+}

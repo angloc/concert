@@ -47,6 +47,15 @@ Inspect `rehearsal/resolved-plan.json` for the resolved timeline, instrumental c
 
 With one edited line, the audition selects it automatically. For another line or multiple edits, pass `--line N` using the one-based number shown in the editor. Without `--from-render`, auditions are dry vocal takes. Use `--performer ID` to hear another cast singer's line without a lead edit. With `--from-render`, the lead audition uses the matching take's unaffected backing and instrument stems, cut to the same time span with the room disabled. If the take's render inputs or stem files have changed, the audition fails so you can refresh the take or listen to the voice on its own.
 
+For repeated dry auditions of a single edited line, save an unedited plan once and write the audition to a separate directory.
+
+```bash
+concert plan production.json --build rehearsal
+concert audition production.json --from-plan rehearsal --build preview --prosody edit.json --out line.wav
+```
+
+`--from-plan` reuses the fitted voice and previous phrase plans. The planner searches again for the edited phrase and any phrase whose feasibility search used pitch samples changed by the edit. The audition report lists those lead phrases in `replanned_lines`. Refresh the unedited plan after changing the production inputs or compromise rules. Keep the saved plan directory separate from the audition output.
+
 The rehearsal outputs include `audition.json` with the excerpt bounds and reused stem hashes. `stage-timings.json` records planning, fitted-shape reuse and time to WAV. A full render records its synthesis and mix timings in the same filename.
 
 ## Author and audition a bowed-string instrument

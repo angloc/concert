@@ -3,6 +3,7 @@
 import math
 import random
 from array import array
+from dataclasses import dataclass
 from operator import mul
 
 from concert.voice import gest as GE
@@ -81,15 +82,46 @@ def lerp(tab, x):
     return tab[i] + (tab[i + 1] - tab[i]) * u
 
 
-def render_line(
+@dataclass(slots=True)
+class PhraseControls:
+    """Control-rate input to the dry voice renderer."""
+
+    settings: dict
+    voice: dict
+    random: random.Random
+    onset: float
+    offset: float
+    stop: float
+    times: list[float]
+    periods: list[float]
+    coefficients: list[array]
+    constants: list[array]
+    pitch: list[float]
+    level: list[float]
+    tension: list[float]
+    breath: list[float]
+    lung_pressure: list[float]
+    mouth_pressure: list[float]
+    glottis: array
+    voicing: array
+    inhale: list[float]
+    phonation: list[float]
+    frication_modulation: list[float]
+    frication_cutoff: list[float]
+    frication_highpass: list[float]
+    arc: list[float]
+    nuclei: list[dict]
+
+
+def prepare_line(
     perf: dict,
     li: int,
     cfg: dict | None = None,
     debug: dict | None = None,
     *,
     shapes: dict,
-) -> tuple[int, array]:
-    """Render line `li` of performance `perf` with settings `cfg` and shape table `shapes`: (first sample index, samples at 44.1 kHz)."""
+) -> PhraseControls:
+    """Resolve the articulator, pressure and waveguide controls for one line."""
     cfg = dict(CFG, **(cfg or {}))
     contour = cfg.get("tract_contour", ())
     neutral = neutral_diameters(contour)
@@ -97,11 +129,9 @@ def render_line(
     segs = [dict(g) for g in perf["segs"] if g["line"] == li]
     br = [b for b in perf["breaths"] if b["line"] == li]
     rnd = random.Random(7000 + li * 13 + cfg.get("variation_seed", 0))
-    register = cfg.get("register_rd")
     t_on = segs[0]["t0"]
     initial_f = segs[0]["ph"] == "F"
     t_off = segs[-1]["t1"]
-    t_fade = t_off - 0.20  # phrase-end fade when release is enabled
     T0 = (br[0]["t0"] if br else t_on) - 0.10
     T1 = t_off + 0.42
     sc = GE.Score(segs, perf, shapes)
@@ -243,7 +273,6 @@ def render_line(
     info = {"Ac": [], "Pio": [], "GA": [], "fr": []}
     fcs = []
     fhs = []
-    Agv = []  # glottal dc opening used by the source
     for i in range(nf + 1):
         T = Ts[i]
         dxp = T * C0
@@ -434,7 +463,6 @@ def render_line(
         info["Pio"].append(Pio)
         info["GA"].append(ga)
         info["fr"].append(fr)
-        Agv.append(Ag)
         # ---- per-frame constants
         q15 = 1.5 / T
         hw = q15 / (1500 + q15)
@@ -459,23 +487,6 @@ def render_line(
         CF.append(array("d", cst))
         if debug is not None and "A" in debug:
             debugA.append((times[i], A))
-    # ------------------------------------------------ source arrays
-    N = nf * TB.FRAME
-    us = array("d", bytes(8 * N))
-    ag = array("f", bytes(4 * N))
-    na = array("f", bytes(4 * N))
-    nfz = array("f", bytes(4 * N))
-    fl = TB.FRAME
-    AV = S["AV"]
-
-    # cumulative time of frame starts = times[]
-    def tidx(t):  # time -> frame index
-        lo = int((t - T0) / (Ts[0] * fl * 1.08))
-        lo = max(0, min(nf - 1, lo))
-        while lo < nf - 1 and times[lo + 1] <= t:
-            lo += 1
-        return lo
-
     # note-level loudness arcs: soft attack, small swell, relax toward the end of the syllable
     arc = [0.0] * (nf + 1)
     nucs = [g for g in segs if g["role"] == "nuc"]
@@ -509,6 +520,84 @@ def render_line(
                     bre[i] = min(0.95, bre[i] + breath * w)
                     ten[i] = max(0.05, ten[i] - 0.18 * w)
             arc[i] = v
+    if debug is not None:
+        debug.update(times=times, S=S, info=info, areas=debugA, f0=f0, db=db)
+    return PhraseControls(
+        settings=cfg,
+        voice=voice,
+        random=rnd,
+        onset=t_on,
+        offset=t_off,
+        stop=T1,
+        times=times,
+        periods=Ts,
+        coefficients=KF,
+        constants=CF,
+        pitch=f0,
+        level=db,
+        tension=ten,
+        breath=bre,
+        lung_pressure=Ps,
+        mouth_pressure=info["Pio"],
+        glottis=S["GA"],
+        voicing=S["AV"],
+        inhale=inh,
+        phonation=phonation,
+        frication_modulation=fr_mod,
+        frication_cutoff=fcs,
+        frication_highpass=fhs,
+        arc=arc,
+        nuclei=nucs,
+    )
+
+
+def render_line(
+    perf: dict,
+    li: int,
+    cfg: dict | None = None,
+    debug: dict | None = None,
+    *,
+    shapes: dict,
+) -> tuple[int, array]:
+    """Render line `li` of performance `perf` with settings `cfg` and shape table `shapes`: (first sample index, samples at 44.1 kHz)."""
+    controls = prepare_line(perf, li, cfg, debug, shapes=shapes)
+    cfg = controls.settings
+    voice = controls.voice
+    rnd = controls.random
+    t_on = controls.onset
+    t_off = controls.offset
+    T1 = controls.stop
+    times = controls.times
+    Ts = controls.periods
+    KF = controls.coefficients
+    CF = controls.constants
+    f0 = controls.pitch
+    db = controls.level
+    ten = controls.tension
+    bre = controls.breath
+    Ps = controls.lung_pressure
+    inh = controls.inhale
+    phonation = controls.phonation
+    fr_mod = controls.frication_modulation
+    fcs = controls.frication_cutoff
+    fhs = controls.frication_highpass
+    arc = controls.arc
+    nucs = controls.nuclei
+    ga_track = controls.glottis
+    pio_track = controls.mouth_pressure
+    AV = controls.voicing
+    del controls
+    T0 = times[0]
+    nf = len(times) - 1
+    register = cfg.get("register_rd")
+    t_fade = t_off - 0.20
+    # ------------------------------------------------ source arrays
+    N = nf * TB.FRAME
+    us = array("d", bytes(8 * N))
+    ag = array("f", bytes(4 * N))
+    na = array("f", bytes(4 * N))
+    nfz = array("f", bytes(4 * N))
+    fl = TB.FRAME
     frybias = voice.get("fry_bias", 0.12)
     t = T0 + 0.01
     pn = 0
@@ -536,8 +625,8 @@ def render_line(
         alt = 1 if pn % 2 else -1
         T_0 = 1.0 / base * (1 + j + fry * (0.05 * alt + 0.10))
         # voicing strength
-        ga = S["GA"][fi]
-        pio = info["Pio"][fi]
+        ga = ga_track[fi]
+        pio = pio_track[fi]
         PS = Ps[fi]
         trans = max(0.0, (PS - pio) / PS)
         gate = 1.0
@@ -637,10 +726,10 @@ def render_line(
     for k in range(nf):
         T = Ts[k]
         n0 = k * fl
-        ga = S["GA"][k]
+        ga = ga_track[k]
         ga = ga if ga > 0 else 0.0
         i0 = inh[k]
-        dP = max(0.0, Ps[k] - info["Pio"][k]) / 8000.0
+        dP = max(0.0, Ps[k] - pio_track[k]) / 8000.0
         lev = 10 ** (db[k] / 20.0)
         vo = 1.0 if (t_on - 0.05 < times[k] < t_off + 0.12) else 0.0
         if REL:
@@ -700,8 +789,6 @@ def render_line(
     del KF, CF, us, ag, na, nfz
     # ------------------------------------------------ resample to 44.1 kHz on the true clock
     y = resample(out, times, Ts, nf, fl)
-    if debug is not None:
-        debug.update(times=times, S=S, info=info, areas=debugA, f0=f0, db=db)
     n0 = math.ceil(times[0] * SR)
     if cfg["lev"] > 0:
         y = effort(

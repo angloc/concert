@@ -1,0 +1,31 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+body {
+  margin: 0;
+  padding: clamp(2rem, 10vw, 7rem) 1.5rem;
+}
+main {
+  margin-inline: auto;
+  max-width: 34rem;
+}
+h1 {
+  font:
+    400 clamp(3rem, 10vw, 6rem) / 1.05 Georgia,
+    serif;
+  margin: 0;
+}
+.line {
+  font:
+    italic 1.55rem / 1.4 Georgia,
+    serif;
+}
+button {
+  font: inherit;
+  padding: 0.55rem 1.4rem;
+}
+output {
+  display: block;
+  margin-top: 0.8rem;
+}

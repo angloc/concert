@@ -22,11 +22,7 @@ def row_home(tmp_path, plan_shapes):
     ], area
 
 
-def test_editor_edit_plans_and_renders_a_short_line(row_home, tmp_path):
-    """Resolve an actual editor document and synthesise just its edited phrase."""
-    args, area = row_home
-    main(["plan", *args])
-    original = json.loads((area / "perf.json").read_text())
+def _edit_first_line(area, edit):
     document = json.loads((area / "prosody-score.json").read_text())
     first = document["score"]["lines"][0]
     document["lines"][first["anchor"]] = {
@@ -35,8 +31,16 @@ def test_editor_edit_plans_and_renders_a_short_line(row_home, tmp_path):
             for i, beat in enumerate(first["notation"]["starts"])
         ]
     }
-    edit = tmp_path / "edit.json"
     edit.write_text(json.dumps(document))
+
+
+def test_editor_edit_plans_and_renders_a_short_line(row_home, tmp_path):
+    """Resolve an actual editor document and synthesise just its edited phrase."""
+    args, area = row_home
+    main(["plan", *args])
+    original = json.loads((area / "perf.json").read_text())
+    edit = tmp_path / "edit.json"
+    _edit_first_line(area, edit)
     main(["plan", *args, "--prosody", str(edit)])
     plan = json.loads((area / "resolved-plan.json").read_text())
     assert plan["duration"] == original["total"]
@@ -82,4 +86,85 @@ def test_rejects_invalid_audition(row_home, tmp_path, capsys, flag, value, messa
     with pytest.raises(SystemExit, match="1"):
         main(["audition", *args, "--out", str(out), flag, value])
     assert message in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_audition_reuses_plan_for_one_edited_line(row_home, tmp_path):
+    """Reuse the unedited plan and match a full replan at the public output."""
+    args, original = row_home
+    main(["plan", *args])
+    edit = tmp_path / "single-line.json"
+    _edit_first_line(original, edit)
+    source_plan = (original / "perf.json").read_bytes()
+    incremental = tmp_path / "incremental"
+    main(
+        [
+            "audition",
+            args[0],
+            "--build",
+            str(incremental),
+            "--from-plan",
+            str(original),
+            "--prosody",
+            str(edit),
+            "--out",
+            str(tmp_path / "fast.wav"),
+        ]
+    )
+    report = json.loads((incremental / "audition.json").read_text())
+    assert report["replanned_lines"] == [1]
+    assert (original / "perf.json").read_bytes() == source_plan
+    full = tmp_path / "full"
+    fitted = full / "baritone"
+    fitted.mkdir(parents=True)
+    (fitted / "shapes.json").write_bytes(
+        (original / "baritone" / "shapes.json").read_bytes()
+    )
+    main(
+        [
+            "audition",
+            args[0],
+            "--build",
+            str(full),
+            "--prosody",
+            str(edit),
+            "--out",
+            str(tmp_path / "full.wav"),
+        ]
+    )
+    for name in (
+        "perf.json",
+        "plan-check.json",
+        "reductions.json",
+        "production-timeline.json",
+    ):
+        assert (incremental / name).read_bytes() == (full / name).read_bytes()
+    assert (tmp_path / "fast.wav").read_bytes() == (tmp_path / "full.wav").read_bytes()
+
+
+def test_rejects_saved_plan_from_different_inputs(
+    row_home, tmp_path, monkeypatch, capsys
+):
+    args, original = row_home
+    main(["plan", *args])
+    edit = tmp_path / "edit.json"
+    _edit_first_line(original, edit)
+    out = tmp_path / "line.wav"
+    monkeypatch.setenv("BIDE_SHIFT", "1")
+    with pytest.raises(SystemExit, match="1"):
+        main(
+            [
+                "audition",
+                args[0],
+                "--build",
+                str(tmp_path / "preview"),
+                "--from-plan",
+                str(original),
+                "--prosody",
+                str(edit),
+                "--out",
+                str(out),
+            ]
+        )
+    assert "different production inputs or rules" in capsys.readouterr().err
     assert not out.exists()

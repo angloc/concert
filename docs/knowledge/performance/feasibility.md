@@ -54,6 +54,10 @@ Stacking cost is superadditive and counted per word: two compromises on one shor
 
 Selection is per line. The solver tries applicable candidates in order of total cost, syllable index and rule id. It accepts the first candidate that reduces measured shortfall without increasing it on any syllable, then recalculates candidates and stacking costs. Each deficit is measured as a fraction of its threshold. The pass stops when the line is feasible or no remaining candidate improves it.
 
+Candidates with identical performed segments share an assessment for that phrase, which keeps the pitch track and fitted shapes fixed. Distinct candidates also reuse vowel measurements when their targets, sample times, settled articulator values and gestures within the window agree. The window includes overlapping gestures from other syllables.
+
+An unedited production plan records the pitch interval read during each lead phrase's compromise search. A single-line audition can reuse the saved segments, decisions and diagnostics of an unedited phrase when its recorded interval has the same pitch samples. The planner rebuilds the shared control tracks, breaths and timeline so the audition uses the same clock and context as a full plan.
+
 `reductions.json` records each choice with its cost, the stacking premium, the measured shortfall it addressed and the before-and-after measurements of every syllable affected by that choice. Indices start at zero.
 
 ## Permission layers

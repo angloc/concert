@@ -40,11 +40,21 @@ def run(
     from_render: Path | None,
     strict: bool,
     fit: bool,
+    from_plan: Path | None = None,
 ) -> dict:
     """Write one line's audio and an account of the reused inputs."""
     started = perf_counter()
     if out.suffix.lower() != ".wav":
         raise ValueError("Audition output must be a .wav file")
+    if from_plan is not None:
+        if fit or from_render is not None:
+            raise ValueError(
+                "--from-plan uses its saved fit and produces a dry audition"
+            )
+        if any(
+            path.resolve().is_relative_to(from_plan.resolve()) for path in (build, out)
+        ):
+            raise ValueError("Write the audition outside the saved plan directory")
     if from_render is not None and out.resolve().is_relative_to(from_render.resolve()):
         raise ValueError("Write the audition outside the completed render directory")
     original = remix.load(from_render) if from_render is not None else None
@@ -65,6 +75,7 @@ def run(
         fit=fit,
         prosody=prosody,
         fitted_from=from_render,
+        from_plan=from_plan,
     )
     if selected not in plan.voices:
         raise ValueError(f"Unknown vocal performer {selected!r}")
@@ -74,6 +85,8 @@ def run(
                 "Select --line N when the document does not edit exactly one line"
             )
         line = plan.edited_lines[0]
+    if from_plan is not None and [line] != plan.edited_lines:
+        raise ValueError("--from-plan auditions the edited line")
     voice = plan.voices[selected]
     if not 1 <= line <= len(voice.score["lines"]):
         raise ValueError(f"Line must be between 1 and {len(voice.score['lines'])}")
@@ -139,6 +152,8 @@ def run(
         "synthesis_seconds": synthesis,
         "time_to_wav_seconds": perf_counter() - started,
     }
+    if from_plan is not None:
+        report["replanned_lines"] = voice.phrase_context["replanned_lines"]
     (build / "audition.json").write_text(json.dumps(report, indent=2) + "\n")
     (build / "stage-timings.json").write_text(
         json.dumps(plan.timings | report, indent=2) + "\n"
