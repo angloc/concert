@@ -5,14 +5,14 @@ use std::f64::consts::TAU;
 use crate::{FRAME, Request};
 
 #[derive(Clone)]
-pub(crate) struct Random {
+pub struct Random {
     state: [u32; 624],
     index: usize,
     gaussian: Option<f64>,
 }
 
 impl Random {
-    pub(crate) fn new(state: [u32; 624], index: usize, gaussian: Option<f64>) -> Self {
+    pub fn new(state: [u32; 624], index: usize, gaussian: Option<f64>) -> Self {
         Self {
             state,
             index,
@@ -41,7 +41,7 @@ impl Random {
         word ^ (word >> 18)
     }
 
-    fn uniform(&mut self) -> f64 {
+    pub fn uniform(&mut self) -> f64 {
         let high = f64::from(self.next_word() >> 5);
         let low = f64::from(self.next_word() >> 6);
         (high * 67_108_864.0 + low) / 9_007_199_254_740_992.0

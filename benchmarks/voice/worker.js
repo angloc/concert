@@ -34,15 +34,19 @@ function render(runs, edit, step) {
   }
   const lastRenderAt = now();
   const length = frames * Float64Array.BYTES_PER_ELEMENT;
-  const pcm = new ArrayBuffer(16 + length);
+  const channels = wasm.channel_count?.() ?? 1;
+  const pcm = new ArrayBuffer(16 + channels * length);
   const header = new DataView(pcm, 0, 16);
   header.setUint32(0, wasm.sample_rate(), true);
-  header.setUint32(4, 1, true);
+  header.setUint32(4, channels, true);
   header.setInt32(8, wasm.first_sample(), true);
   header.setUint32(12, frames, true);
-  new Uint8Array(pcm, 16).set(
-    new Uint8Array(wasm.memory.buffer, wasm.samples_ptr(), length),
-  );
+  for (let channel = 0; channel < channels; channel += 1) {
+    const pointer = wasm.channel_ptr?.(channel) ?? wasm.samples_ptr();
+    new Uint8Array(pcm, 16 + channel * length, length).set(
+      new Uint8Array(wasm.memory.buffer, pointer, length),
+    );
+  }
   postMessage(
     {
       outputs: [pcm],

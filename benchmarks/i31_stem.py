@@ -16,7 +16,7 @@ from concert.performance.production import Production
 from concert.voice import engine, sing
 
 
-def prepare(build: Path, packet: Path, reference: Path) -> None:
+def prepare(build: Path, packet: Path, reference: Path | None = None) -> None:
     """Bundle the lead phrases and save the floating-point Python reference."""
     plan = read_json(build / "resolved-plan.json")
     lead = plan["lead"]
@@ -72,6 +72,8 @@ def prepare(build: Path, packet: Path, reference: Path) -> None:
                 struct.pack("<II", len(data), bool(settings[line].get("mic", 0)))
             )
             output.write(data)
+    if reference is None:
+        return
     perf["_shapes"] = shapes
     perf["_line_cfg"] = settings
     samples = sing.timeline(perf, lines, offset_ms=offset)

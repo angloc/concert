@@ -35,6 +35,9 @@ function auditionEdit(line, edit) {
 class ProsodyAudition extends HTMLElement {
   #button;
   #status;
+  #productionButton;
+  #activeButton;
+  #productionEdits;
   #score;
   #packets;
   #models;
@@ -49,6 +52,7 @@ class ProsodyAudition extends HTMLElement {
     if (this.#button) return;
     this.#button = this.querySelector("[data-play-line]");
     this.#status = this.querySelector("output");
+    this.#productionButton = this.querySelector("[data-play-production]");
     this.#score = JSON.parse(this.querySelector("[data-audition-score]").textContent);
     this.#packets = new Map(
       Array.from(this.querySelectorAll("[data-audition-line]"), (script) => [
@@ -65,10 +69,13 @@ class ProsodyAudition extends HTMLElement {
     this.querySelector("[data-dynamics-comparison]")?.addEventListener("change", () => {
       this.#stop();
     });
-    this.#button.addEventListener("click", () => {
-      if (this.#operation) this.#stop();
-      else this.#play();
-    });
+    for (const button of [this.#button, this.#productionButton].filter(Boolean)) {
+      button.addEventListener("click", () => {
+        const same = this.#activeButton === button;
+        if (this.#operation) this.#stop();
+        if (!same) this.#play(button);
+      });
+    }
   }
 
   disconnectedCallback() {
@@ -77,7 +84,7 @@ class ProsodyAudition extends HTMLElement {
     this.#audio = undefined;
   }
 
-  load(score, line, edit) {
+  load(score, line, edit, edits) {
     const packet = sameScore(this.#score, score)
       ? this.#packets.get(line.anchor)
       : undefined;
@@ -88,6 +95,8 @@ class ProsodyAudition extends HTMLElement {
     this.#line = line;
     this.#edit = edit;
     this.#button.disabled = !packet;
+    this.#productionEdits = edits;
+    if (this.#productionButton) this.#productionButton.disabled = !packet;
     if (!packet) this.#status.textContent = "Playback is available for the bundled score.";
   }
 
@@ -97,41 +106,73 @@ class ProsodyAudition extends HTMLElement {
     this.#source?.stop();
     this.#source?.disconnect();
     this.#source = undefined;
-    this.#button.textContent = "Play line";
+    if (this.#activeButton)
+      this.#activeButton.textContent = this.#activeButton === this.#button ? "Play line" : "Play production";
+    this.#activeButton = undefined;
     this.#status.textContent = "";
   }
 
-  async #play() {
+  async #packetForLine(node, signal) {
+    const model = this.#models.get(node.dataset.modelIndex);
+    const parts = await Promise.all([decodePayload(node, signal), decodePayload(model, signal)]);
+    return new Blob(parts).arrayBuffer();
+  }
+
+  async #packetForProduction(step, signal) {
+    const source = await decodePayload(this.querySelector("[data-production-packet]"), signal);
+    const selected = this.#score.lines.flatMap((line, index) => {
+      const edit = this.#productionEdits[line.anchor];
+      return edit ? [{ line, index, edit }] : [];
+    });
+    const edits = await Promise.all(selected.map(async ({ line, index, edit }) => {
+      const saved = await this.#packetForLine(this.#packets.get(line.anchor), signal);
+      const controls = auditionEdit(line, edit);
+      const entry = new DataView(new ArrayBuffer(12));
+      entry.setUint32(0, index, true);
+      entry.setUint32(4, saved.byteLength, true);
+      entry.setUint32(8, controls.byteLength, true);
+      return [entry.buffer, saved, controls];
+    }));
+    const header = new DataView(new ArrayBuffer(12));
+    header.setUint32(0, 0x54494445, true); // "EDIT"
+    header.setUint32(4, step, true);
+    header.setUint32(8, edits.length, true);
+    return new Blob([source, header.buffer, ...edits.flat()]).arrayBuffer();
+  }
+
+  async #play(button) {
     if (!this.#packet) return;
+    const production = button === this.#productionButton;
+    const label = production ? "production" : "line";
     const step = Number(this.querySelector("[data-dynamics-comparison] :checked")?.value ?? 2);
     const operation = new AbortController();
     this.#operation = operation;
-    this.#button.textContent = "Cancel";
-    this.#status.textContent = "Rendering line…";
+    this.#activeButton = button;
+    button.textContent = "Cancel";
+    this.#status.textContent = `Rendering ${label}…`;
     try {
       this.#audio ??= new AudioContext();
       await this.#audio.resume();
       operation.signal.throwIfAborted();
-      const model = this.#models.get(this.#packet.dataset.modelIndex);
-      const parts = await Promise.all([
-        decodePayload(this.#packet, operation.signal),
-        decodePayload(model, operation.signal),
-      ]);
-      const packet = await new Blob(parts).arrayBuffer();
+      const packet = production
+        ? await this.#packetForProduction(step, operation.signal)
+        : await this.#packetForLine(this.#packet, operation.signal);
       operation.signal.throwIfAborted();
-      const edit = auditionEdit(this.#line, this.#edit);
+      const edit = production ? undefined : auditionEdit(this.#line, this.#edit);
       const pcm = await this.#render(packet, edit, step, operation.signal);
-      if (!operation.signal.aborted) this.#playSamples(pcm, operation);
+      if (!operation.signal.aborted) this.#playSamples(pcm, operation, label);
     } catch (error) {
       if (this.#operation === operation) {
         this.#stop();
-        this.#status.textContent = `Could not play the line. ${error.message}`;
+        this.#status.textContent = `Could not play the ${label}. ${error.message}`;
       }
     }
   }
 
   async #render(packet, edit, step, signal) {
-    const code = bytesFromScript(this.querySelector("[data-audition-engine]")).buffer;
+    const code = bytesFromScript(
+      this.querySelector(edit ? "[data-audition-engine]" : "[data-production-engine]"),
+    ).buffer;
     const script = JSON.parse(this.querySelector("[data-audition-worker]").textContent);
     const url = URL.createObjectURL(new Blob([script], { type: "text/javascript" }));
     let worker;
@@ -142,10 +183,10 @@ class ProsodyAudition extends HTMLElement {
         worker.addEventListener("error", (event) => reject(new Error(event.message)));
         worker.addEventListener("message", ({ data }) => {
           if (data.error) reject(new Error(data.error));
-          if (data.ready) worker.postMessage({ runs: 1, edit, step }, [edit]);
+          if (data.ready) worker.postMessage({ runs: 1, edit, step }, edit ? [edit] : []);
           if (data.outputs) resolve(data.outputs[0]);
         });
-        worker.postMessage({ prepare: true, code, packet, editable: true }, [code, packet]);
+        worker.postMessage({ prepare: true, code, packet, editable: Boolean(edit) }, [code, packet]);
       });
     } finally {
       worker?.terminate();
@@ -153,16 +194,19 @@ class ProsodyAudition extends HTMLElement {
     }
   }
 
-  #playSamples(pcm, operation) {
+  #playSamples(pcm, operation, label) {
     const header = new DataView(pcm);
     const rate = header.getUint32(0, true);
     const frames = header.getUint32(12, true);
-    const wave = new Float64Array(pcm, 16, frames);
-    const buffer = this.#audio.createBuffer(1, frames, rate);
-    const samples = buffer.getChannelData(0);
-    // Keep the gain fixed across edits and leave room for louder markings.
-    const gain = 10 ** (-12 / 20) / Number(this.#packet.dataset.referencePeak);
-    for (let i = 0; i < frames; i += 1) samples[i] = wave[i] * gain;
+    const channels = header.getUint32(4, true);
+    const wave = new Float64Array(pcm, 16, frames * channels);
+    const buffer = this.#audio.createBuffer(channels, frames, rate);
+    // Keep mono line audition gain fixed across edits. The stereo production is mastered.
+    const gain = channels === 1 ? 10 ** (-12 / 20) / Number(this.#packet.dataset.referencePeak) : 1;
+    for (let channel = 0; channel < channels; channel += 1) {
+      const samples = buffer.getChannelData(channel);
+      for (let i = 0; i < frames; i += 1) samples[i] = wave[channel * frames + i] * gain;
+    }
     const source = this.#audio.createBufferSource();
     source.buffer = buffer;
     source.connect(this.#audio.destination);
@@ -175,8 +219,8 @@ class ProsodyAudition extends HTMLElement {
     }, { once: true });
     source.start();
     this.#source = source;
-    this.#button.textContent = "Stop";
-    this.#status.textContent = "Playing line";
+    this.#activeButton.textContent = "Stop";
+    this.#status.textContent = `Playing ${label}`;
   }
 }
 

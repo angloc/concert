@@ -107,6 +107,9 @@ def build_page(
     native: Path,
     output: Path,
     markings: list[str] | None = None,
+    *,
+    production: tuple[Path, Path] | None = None,
+    version: str | None = None,
 ) -> None:
     """Package saved phonemes for every line and measure its playback gain."""
     catalogue = read_json(build / "prosody-score.json")["score"]
@@ -157,11 +160,20 @@ def build_page(
         output,
         page_title=f"{catalogue['title']} · Prosody editor",
         catalogues=[catalogue],
+        version=version,
         audition={
             "engine": b64encode(wasm.read_bytes()).decode("ascii"),
             "worker": WORKER.read_text(encoding="utf-8"),
             "packets": packets,
             "comparison": comparison,
+            "production": {
+                "engine": b64encode(production[0].read_bytes()).decode("ascii"),
+                "packet": b64encode(
+                    gzip.compress(production[1].read_bytes(), mtime=0)
+                ).decode("ascii"),
+            }
+            if production
+            else None,
             "models": [
                 b64encode(gzip.compress(data, compresslevel=4, mtime=0)).decode("ascii")
                 for data in models

@@ -9,7 +9,7 @@ Deliver:
 - Port the remaining stages needed for one reference production in measured slices, in the order justified by the timings. Keep the resolved-plan interface shared across targets.
 - Connect the native and browser hosts to the shared engine and bundle the data needed to edit and audition the reference production offline.
 
-Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/platforms.md
+Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/platforms.md, add docs/knowledge/production-parity.md
 
 Publishes: change the offline prosody editor
 

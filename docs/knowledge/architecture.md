@@ -10,7 +10,7 @@ bide renders a song from nothing: a score, a physical model of a singing voice, 
 
 The Python code is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
-The [Rust application runtime](../decisions/0034-rust-application-runtime.md) is the target design. The native command and the browser worker will share the Rust production planner and audio engine. Python will remain available for build preparation, packaging, CI and parity checks. The [project plan](../../PROJECT_PLAN.md) tracks the remaining runtime stages.
+The [Rust application runtime](../decisions/0034-rust-application-runtime.md) is the target design. The Row Home native command and browser worker share the Rust phrase planner, voice and harp synthesis, room processing and stereo master. The build prepares the score, fitted voice controls and arrangement as a packet before either host runs. Python serves build preparation, packaging, CI and parity checks. The main `concert` command retains its Python implementation. The [project plan](../../PROJECT_PLAN.md) tracks the remaining runtime stages.
 
 ## Structure
 

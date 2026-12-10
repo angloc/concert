@@ -180,7 +180,7 @@ class SongProsody extends HTMLElement {
       action("reset").disabled = !data.lines[select.value];
       if (audition) {
         const line = catalogue.lines[select.selectedIndex];
-        audition.load(catalogue, line, data.lines[line.anchor]);
+        audition.load(catalogue, line, data.lines[line.anchor], data.lines);
       }
     };
     const loadLine = () => {

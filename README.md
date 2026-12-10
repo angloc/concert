@@ -4,7 +4,7 @@
 
 Download `bide_<version>.html` from the [releases page](https://github.com/angloc/concert/releases), open it in a current browser, press the ball of red wool, sound on.
 
-The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html` for editing syllable timing and dynamics offline.
+The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html` for editing syllable timing and dynamics offline, and `row-home-editor_<version>.html` for rendering the edited *Row Home* voice-and-harp production in the browser.
 
 ![Her hand and his, parting](docs/s2.jpg)
 
@@ -55,7 +55,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check, separate Python and Rust coverage gates, and the documentation check |
 | `make prosody` | builds `build/prosody-editor.html`, an offline editor for syllable timing and dynamics |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
-| `make package` | builds `dist/bide_<version>.html` `dist/wild-rover_<version>.flac` and `dist/prosody-editor_<version>.html` with `SHA256SUMS` |
+| `make package` | builds the film, lossless audio, prosody editor and Row Home production editor in `dist/` with `SHA256SUMS` |
 | `make rust-verify` | verifies native and Wasm voice, harp and room parity with the short reference render from `make test`, exercises a compact vocal-edit fixture and enforces 95% native Rust line coverage |
 | `make harp-build` | checks and builds the native and Wasm harp renderer |
 | `make voice-edit-sweep` | checks every edited line against the Python phoneme planner using the saved plan prepared for `make prosody-audition` |

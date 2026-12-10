@@ -5,6 +5,7 @@ import json
 import os
 import struct
 import subprocess
+import wave
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,6 +17,8 @@ from i30_targets import prepare as room_packets
 from i31_harp import verify as verify_harp
 from i31_plan_verify import phrase_packets, render
 from i31_plan_verify import verify as verify_edits
+from i31_production import prepare as production_packet
+from i31_production_browser import verify as verify_production_browser
 from i31_song_audition import build_page, prepared_phrases
 from i31_song_verify import verify as verify_browser
 from i31_stem import verify as verify_stem
@@ -25,7 +28,7 @@ from i31_targets import run as verify_voice
 from i31_voice import capture as capture_voice
 from i31_voice import freeze, read_json
 
-CRATES = ("room", "voice", "harp")
+CRATES = ("room", "voice", "harp", "production")
 MIN_LINE_COVERAGE = 95
 
 
@@ -117,6 +120,47 @@ def expressive_phrase(fixture: Path, work: Path, voice: Path) -> None:
         raise ValueError("Expressive phrase parity failed")
 
 
+def pcm(path: Path) -> np.ndarray:
+    """Read a stereo, 44.1 kHz reference WAV in planar order."""
+    with wave.open(str(path)) as audio:
+        assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (
+            2,
+            2,
+            44100,
+        )
+        return (
+            np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")
+            .reshape(-1, 2)
+            .T
+        )
+
+
+def production_parity(
+    work: Path,
+    reference: Path,
+    plan: Path,
+    production_wasm: Path,
+    voice_wasm: Path,
+    voice: Path,
+    production: Path,
+) -> None:
+    """Compare the same production through both application entry points."""
+    packet = production_packet(plan, work / "production")
+    output = work / "native.wav"
+    env = {"LLVM_PROFILE_FILE": os.environ["LLVM_PROFILE_FILE"], "PATH": ""}
+    subprocess.run([production, "--wav", packet, output], check=True, env=env)
+    python = pcm(reference / "mix.wav").astype(np.int32)
+    assert np.max(np.abs(pcm(output).astype(np.int32) - python)) <= 1
+    html = work / "production.html"
+    build_page(plan, voice_wasm, voice, html, production=(production_wasm, packet))
+    edited_packet = work / "edited.bin"
+    browser_mix = verify_production_browser(
+        html, python / 32768.0, tolerance=2 / 32768.0, edited_packet=edited_packet
+    )
+    subprocess.run([production, "--wav", edited_packet, output], check=True, env=env)
+    assert np.max(np.abs(pcm(output) / 32768.0 - browser_mix)) <= 2 / 32768.0
+
+
 def exercise(
     work: Path,
     reference: Path,
@@ -125,6 +169,7 @@ def exercise(
     voice_wasm: Path,
     room_wasm: Path,
     harp_wasm: Path,
+    production_wasm: Path,
     reference_native: Path,
     binaries: dict,
 ) -> None:
@@ -191,6 +236,15 @@ def exercise(
         harp_wasm,
         reference / "stem_harp.wav",
     )
+    production_parity(
+        work,
+        reference,
+        plan,
+        production_wasm,
+        voice_wasm,
+        binaries["voice"],
+        binaries["production"],
+    )
     catalogue = read_json(edit_plan / "prosody-score.json")["score"]
     packets = [
         payload + model
@@ -252,6 +306,7 @@ def main() -> None:
         "voice_wasm",
         "room_wasm",
         "harp_wasm",
+        "production_wasm",
         "reference_native",
     ):
         parser.add_argument(name, type=Path)
@@ -272,6 +327,7 @@ def main() -> None:
             args.voice_wasm,
             args.room_wasm,
             args.harp_wasm,
+            args.production_wasm,
             args.reference_native,
             binaries,
         )

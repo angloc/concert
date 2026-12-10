@@ -81,6 +81,7 @@ check-deliverables:
 	cd $(DIST) && sha256sum --check --strict SHA256SUMS
 	$(UV) baselinecheck $(DIST)/bide_$(VERSION).html
 	$(UV) baselinecheck $(DIST)/prosody-editor_$(VERSION).html
+	$(UV) baselinecheck $(DIST)/row-home-editor_$(VERSION).html
 	$(MAKE) docs-check
 
 # Build the selected audio production and its shared timing without film tooling.
@@ -104,6 +105,7 @@ endif
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
 	$(MAKE) prosody PROSODY_PAGE="$(DIST)/prosody-editor_$(VERSION).html"
+	$(MAKE) production-editor PRODUCTION_EDITOR="$(DIST)/row-home-editor_$(VERSION).html" PRODUCTION_EDITOR_REFERENCE="$(BUILD)"
 	@if [ -n "$$(ls -A $(DIST))" ]; then (cd $(DIST) && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS); fi
 
 # test packages, then runs every test under coverage with the timeout of the
@@ -200,7 +202,22 @@ harp-build:
 voice-edit-sweep: prosody-audition
 	$(UV) python benchmarks/i31_plan_verify.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_AUDITION_PAGE)" "$(VOICE_RUST_BUILD)/release/concert-voice" --all-lines
 
-rust-verify: voice-build room-build harp-build
+PRODUCTION_RUST_BUILD := $(abspath $(BUILD)/i31-production)
+PRODUCTION_WASM := $(PRODUCTION_RUST_BUILD)/wasm32-unknown-unknown/release/concert_production.wasm
+PRODUCTION_EDITOR ?= $(BUILD)/row-home-editor.html
+.PHONY: production-build production-editor
+production-build:
+	cd benchmarks/production && cargo fmt --check
+	cd benchmarks/production && cargo clippy --locked --all-targets --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
+	cd benchmarks/production && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
+	cd benchmarks/production && cargo build --locked --release --target-dir "$(PRODUCTION_RUST_BUILD)"
+	cd benchmarks/production && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)"
+
+production-editor: voice-build production-build
+	$(UV) concert plan songs/row-home/production.json $(if $(PRODUCTION_EDITOR_REFERENCE),--from-render "$(PRODUCTION_EDITOR_REFERENCE)") --build "$(RUST_REFERENCE_PLAN)"
+	$(UV) python benchmarks/i31_production_browser.py "$(RUST_REFERENCE_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(PRODUCTION_WASM)" "$(BUILD)/production-editor" "$(PRODUCTION_EDITOR)" --version "$(VERSION)"
+
+rust-verify: voice-build room-build harp-build production-build
 	$(UV) concert plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
 	$(UV) concert plan benchmarks/fixtures/vocal-edits/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_EDIT_PLAN)"
-	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice"
+	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"

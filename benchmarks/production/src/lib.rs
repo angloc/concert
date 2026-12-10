@@ -1,0 +1,332 @@
+//! Full stereo rendering of the prepared voice-and-harp reference production.
+
+mod dynamics;
+#[cfg(target_arch = "wasm32")]
+mod wasm;
+
+use concert_room::{Early, Late, early, late};
+use concert_voice::{Random, StemEdit, render_stem_edited};
+use dynamics::{Filter, apply, f32_round, filter, gains, master};
+
+const B: usize = 64;
+const RATE: usize = 44_100;
+const SEGMENT: usize = 256 * 2756;
+pub type Stereo = [Vec<f64>; 2];
+
+// The reference mixer rounds the centre pan coefficient to four decimals.
+#[allow(clippy::approx_constant)]
+const CENTRE_GAIN: f64 = 0.7071;
+
+struct Reader<'a>(&'a [u8]);
+
+impl<'a> Reader<'a> {
+    fn read(&mut self, n: usize) -> Result<&'a [u8], &'static str> {
+        let (head, tail) = self
+            .0
+            .split_at_checked(n)
+            .ok_or("truncated production packet")?;
+        self.0 = tail;
+        Ok(head)
+    }
+    fn word(&mut self) -> Result<u32, &'static str> {
+        Ok(u32::from_le_bytes(self.read(4)?.try_into().unwrap()))
+    }
+    fn values<const N: usize>(&mut self) -> Result<[f64; N], &'static str> {
+        let mut values = [0.0; N];
+        for x in &mut values {
+            *x = f64::from_le_bytes(self.read(8)?.try_into().unwrap());
+            if !x.is_finite() {
+                return Err("non-finite production setting");
+            }
+        }
+        Ok(values)
+    }
+    fn filters<const N: usize>(&mut self) -> Result<[Filter; N], &'static str> {
+        let mut bank = [[0.0; 5]; N];
+        for row in &mut bank {
+            *row = self.values()?;
+        }
+        Ok(bank)
+    }
+}
+
+pub struct Request {
+    frames: usize,
+    voice: Vec<u8>,
+    harp: concert_harp::Request,
+    random: Random,
+    voice_filters: [Filter; 5],
+    ess_filter: [Filter; 1],
+    presence: [Filter; 2],
+    band_filter: [Filter; 1],
+    weighting: [Filter; 2],
+    master_tone: [Filter; 2],
+    oversample: [[f64; 24]; 3],
+    voice_position: [f64; 3],
+    harp_position: [f64; 3],
+    voice_send: [f64; 2],
+    harp_send: [f64; 2],
+    harp_gain: f64,
+    recording_gain: f64,
+    target: f64,
+    edits: Vec<(usize, Vec<u8>, Vec<u8>)>,
+    edit_step: u32,
+}
+
+impl Request {
+    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        let mut input = Reader(
+            bytes
+                .strip_prefix(b"CP01")
+                .ok_or("invalid production packet")?,
+        );
+        let frames = input.word()? as usize;
+        if !(B..=SEGMENT).contains(&frames) {
+            return Err("production requires one complete mix segment");
+        }
+        let voice_length = input.word()? as usize;
+        let harp_length = input.word()? as usize;
+        let mut state = [0; 624];
+        for word in &mut state {
+            *word = input.word()?;
+        }
+        let voice_filters = input.filters()?;
+        let ess_filter = input.filters()?;
+        let presence = input.filters()?;
+        let band_filter = input.filters()?;
+        let weighting = input.filters()?;
+        let master_tone = input.filters()?;
+        let oversample = [input.values()?, input.values()?, input.values()?];
+        let voice_position = input.values()?;
+        let harp_position = input.values()?;
+        let voice_send = input.values()?;
+        let harp_send = input.values()?;
+        let [harp_gain, recording_gain, target] = input.values()?;
+        let voice = input.read(voice_length)?.to_vec();
+        let harp = concert_harp::Request::decode(input.read(harp_length)?)?;
+        let mut edits = Vec::new();
+        let mut edit_step = 2;
+        if !input.0.is_empty() {
+            if input.read(4)? != b"EDIT" {
+                return Err("unexpected data after production");
+            }
+            edit_step = input.word()?;
+            let count = input.word()?;
+            for _ in 0..count {
+                let line = input.word()? as usize;
+                let saved = input.word()? as usize;
+                let controls = input.word()? as usize;
+                edits.push((
+                    line,
+                    input.read(saved)?.to_vec(),
+                    input.read(controls)?.to_vec(),
+                ));
+            }
+            if !input.0.is_empty() {
+                return Err("unexpected data after production edits");
+            }
+        }
+        Ok(Self {
+            frames,
+            voice,
+            harp,
+            random: Random::new(state, 624, None),
+            voice_filters,
+            ess_filter,
+            presence,
+            band_filter,
+            weighting,
+            master_tone,
+            oversample,
+            voice_position,
+            harp_position,
+            voice_send,
+            harp_send,
+            harp_gain,
+            recording_gain,
+            target,
+            edits,
+            edit_step,
+        })
+    }
+
+    pub fn render(&self) -> Stereo {
+        self.try_render()
+            .expect("invalid voice in production packet")
+    }
+
+    pub fn write_wav(
+        &self,
+        mut output: impl std::io::Write,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut channels = self.try_render()?;
+        dither(&mut channels, 1.0, &mut self.random.clone());
+        let bytes = (self.frames * 4) as u32;
+        output.write_all(b"RIFF")?;
+        output.write_all(&(bytes + 36).to_le_bytes())?;
+        output.write_all(b"WAVEfmt ")?;
+        output.write_all(&16_u32.to_le_bytes())?;
+        output.write_all(&[1, 0, 2, 0])?;
+        output.write_all(&(RATE as u32).to_le_bytes())?;
+        output.write_all(&(RATE as u32 * 4).to_le_bytes())?;
+        output.write_all(&[4, 0, 16, 0])?;
+        output.write_all(b"data")?;
+        output.write_all(&bytes.to_le_bytes())?;
+        let [left, right] = channels;
+        for (l, r) in left.into_iter().zip(right) {
+            output.write_all(&(l as i16).to_le_bytes())?;
+            output.write_all(&(r as i16).to_le_bytes())?;
+        }
+        output.flush()?;
+        Ok(())
+    }
+
+    pub fn try_render(&self) -> Result<Stereo, &'static str> {
+        let edits: Vec<_> = self
+            .edits
+            .iter()
+            .map(|(line, saved, controls)| StemEdit {
+                line: *line,
+                saved,
+                controls,
+            })
+            .collect();
+        let voice = render_stem_edited(&self.voice, &edits, self.edit_step)?;
+        let harp = self.harp.render();
+        if voice.first != 0 || voice.samples.len() < self.frames || harp[0].len() != self.frames {
+            return Err("stem does not match the production clock");
+        }
+        let peak = voice.samples.iter().map(|x| x.abs()).fold(0.0, f64::max);
+        let gain = 10.0_f64.powf(-3.0 / 20.0) / if peak == 0.0 { 1.0 } else { peak };
+        let mut lead: Vec<_> = voice.samples[..self.frames]
+            .iter()
+            .map(|&x| ((x * gain).clamp(-1.0, 1.0) * 32767.0).trunc() / 32768.0)
+            .collect();
+        let mut harp = harp;
+        dither(&mut harp, self.recording_gain, &mut self.random.clone());
+        let listening_gain = self.harp_gain * CENTRE_GAIN / 32768.0;
+        let mut band_presence: Vec<_> = harp[0]
+            .iter()
+            .zip(&harp[1])
+            .map(|(l, r)| listening_gain * (l + r))
+            .collect();
+        filter(&mut band_presence, &self.presence);
+
+        filter(
+            &mut lead,
+            <&[Filter; 2]>::try_from(&self.voice_filters[..2]).unwrap(),
+        );
+        let mut weighted = lead.clone();
+        filter(&mut weighted, &self.weighting);
+        filter(
+            &mut lead,
+            <&[Filter; 3]>::try_from(&self.voice_filters[2..]).unwrap(),
+        );
+        let mut sibilant = lead.clone();
+        filter(&mut sibilant, &self.ess_filter);
+        let mut voice_presence = lead.clone();
+        filter(&mut voice_presence, &self.presence);
+        let [voice, deess, band] =
+            gains(&lead, &sibilant, &weighted, &voice_presence, &band_presence);
+
+        let removed: Vec<_> = deess.iter().map(|v| 1.0 - v).collect();
+        apply(&mut sibilant, &removed, removed[0]);
+        for (v, s) in lead.iter_mut().zip(sibilant) {
+            *v -= s;
+        }
+        apply(&mut lead, &voice, voice[0]);
+        let gain = self.harp_gain / 32768.0;
+        let [left, right] = &mut harp;
+        for (l, r) in left.iter_mut().zip(right) {
+            let (p, q) = (*l * gain, *r * gain);
+            *l = 0.5 * ((p + q) + 1.15 * (p - q));
+            *r = 0.5 * ((p + q) - 1.15 * (p - q));
+        }
+        for channel in &mut harp {
+            filter(channel, &self.band_filter);
+            apply(channel, &band, band[0]);
+        }
+
+        let mut mix = [vec![0.0; self.frames], vec![0.0; self.frames]];
+        let mut sends = mix.clone();
+        let mut lead_early = lead.clone();
+        lead_early.resize(self.frames + 4800, 0.0);
+        let reflections = early(&lead_early, &reflection(self.voice_position, 0.014));
+        for (i, channel) in mix.iter_mut().enumerate() {
+            add(channel, &lead, CENTRE_GAIN);
+            add(channel, &reflections[i], self.voice_send[0] * CENTRE_GAIN);
+            add(&mut sends[i], &lead, self.voice_send[1] * CENTRE_GAIN);
+        }
+        let mut mono: Vec<_> = harp[0]
+            .iter()
+            .zip(&harp[1])
+            .map(|(p, q)| 0.5 * (p + q))
+            .collect();
+        mono.resize(self.frames + 4800, 0.0);
+        let reflections = early(&mono, &reflection(self.harp_position, 0.0));
+        for (i, channel) in mix.iter_mut().enumerate() {
+            add(channel, &harp[i], 1.0);
+            add(channel, &reflections[i], self.harp_send[0]);
+            add(&mut sends[i], &harp[i], self.harp_send[1]);
+        }
+        let tail = late(
+            &sends[0],
+            &sends[1],
+            &Late {
+                t60: 1.95,
+                t60_high: 0.80,
+                cutoff: 2600.0,
+                pre_delay: 0.025,
+                tail: 5.0,
+                low_cut: 170.0,
+                size: 1.0,
+            },
+        );
+        for (channel, tail) in mix.iter_mut().zip(tail) {
+            add(channel, &tail, 1.0);
+            f32_round(channel);
+        }
+        master(
+            &mut mix,
+            &self.master_tone,
+            &self.weighting,
+            &self.oversample,
+            self.target,
+        );
+        Ok(mix)
+    }
+}
+
+fn reflection(source: [f64; 3], pre_delay: f64) -> Early {
+    Early {
+        source,
+        listener: [4.0, 4.4, 1.5],
+        absorb: 0.22,
+        order: 2,
+        max_delay: 0.085,
+        pre_delay,
+    }
+}
+
+fn add(target: &mut [f64], samples: &[f64], gain: f64) {
+    for (out, x) in target.iter_mut().zip(samples) {
+        *out += x * gain;
+    }
+}
+
+/// Round and dither in the same block and channel order as Concert's PCM writer.
+pub fn dither(channels: &mut Stereo, gain: f64, random: &mut Random) {
+    let scale = gain * 32767.0;
+    for start in (0..channels[0].len()).step_by(1 << 18) {
+        for channel in channels.iter_mut() {
+            let end = (start + (1 << 18)).min(channel.len());
+            for x in &mut channel[start..end] {
+                if *x != 0.0 {
+                    *x = (*x * scale + (random.uniform() - random.uniform()) * 0.5 + 0.5)
+                        .floor()
+                        .clamp(-32768.0, 32767.0);
+                }
+            }
+        }
+    }
+}

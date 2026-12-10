@@ -1,0 +1,13 @@
+[package]
+name = "concert-production"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+concert-voice = { path = "../voice", default-features = false }
+concert-room = { path = "../room", default-features = false }
+concert-harp = { path = "../harp", default-features = false }
+
+[lib]
+crate-type = ["rlib", "cdylib"]

@@ -13,7 +13,7 @@
       <header>
         <h1>Prosody editor</h1>
       </header>
-      {% if audition is not defined %}<p>Version {{ version }}</p>{% endif %}
+      {% if version %}<p>Version {{ version }}</p>{% endif %}
       <song-prosody>
         <label>Score <select data-production></select></label>
         <h2></h2>
@@ -63,6 +63,11 @@
             <script data-prosody-example type="application/json">{{ audition.comparison | tojson }}</script>
             {% endif %}
             <button type="button" data-play-line>Play line</button>
+            {% if audition.production %}
+            <button type="button" data-play-production>Play production</button>
+            <script data-production-engine type="application/octet-stream">{{ audition.production.engine }}</script>
+            <script data-production-packet type="application/octet-stream">{{ audition.production.packet }}</script>
+            {% endif %}
             <output role="status"></output>
             <script data-audition-score type="application/json">{{ catalogues[0] | tojson }}</script>
             <script data-audition-engine type="application/octet-stream">{{ audition.engine }}</script>

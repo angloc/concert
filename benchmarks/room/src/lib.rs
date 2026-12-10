@@ -1,5 +1,5 @@
 mod request;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "worker"))]
 #[path = "../../stereo/wasm.rs"]
 mod wasm;
 
