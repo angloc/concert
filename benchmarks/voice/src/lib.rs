@@ -5,6 +5,7 @@ mod curves;
 mod edit;
 mod gestures;
 mod output;
+pub mod score;
 mod source;
 mod stem;
 #[cfg(all(target_arch = "wasm32", feature = "worker"))]
