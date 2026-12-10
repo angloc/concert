@@ -56,7 +56,9 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make prosody` | builds `build/prosody-editor.html`, an offline editor for syllable timing and dynamics |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
 | `make package` | builds `dist/bide_<version>.html` `dist/wild-rover_<version>.flac` and `dist/prosody-editor_<version>.html` with `SHA256SUMS` |
-| `make rust-verify` | checks native and Wasm voice and room parity using the short reference render, which `make test` prepares, and enforces 95% native Rust line coverage |
+| `make rust-verify` | verifies native and Wasm voice, harp and room parity with the short reference render from `make test`, exercises a compact vocal-edit fixture and enforces 95% native Rust line coverage |
+| `make harp-build` | checks and builds the native and Wasm harp renderer |
+| `make voice-edit-sweep` | checks every edited line against the Python phoneme planner using the saved plan prepared for `make prosody-audition` |
 | `make test` | packages a ten-second production into `build/verification/`, then runs the full application test suite |
 | `make verify-release` | builds the complete release into `dist/` once, then checks its checksums, structure and browser playback |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |

@@ -9,7 +9,7 @@ description: The language, runtime and tools chosen for each component of bide, 
 | Component | Choice | Why |
 | --- | --- | --- |
 | Performance, voice, band, mix | Python 3.13, standard library only, one package (`concert`) with console scripts | The models are written from first principles; nothing sampled, no text-to-speech, no machine-learning model, so every sound can be traced to code |
-| Room and vocal renderers | Rust and Cargo, built natively and as WebAssembly in a browser worker | One DSP implementation runs on both hosts. The short reference checks measure parity for the room, edited phrases and the complete vocal stem. |
+| Room, vocal and harp renderers | Rust and Cargo, built natively and as WebAssembly in a browser worker | One DSP implementation runs on both hosts. The short reference checks measure parity for the room, edited phrases and the complete vocal stem. |
 | Score interchange | ABC 2.1, MusicXML, standalone abc2xml and music21 | Breadth and familiarity to AI models; ABC is about 44 times smaller than MusicXML ([decision 0016](../decisions/0016-score-format.md)) |
 | Review tooling (`concert-preflight`) | Python with numpy and scipy | Spectral measures over whole renders; review only, never part of the build |
 | Film and player | Plain JavaScript, WebGL2 and Canvas2D, in one HTML file | Runs offline in any current browser with nothing fetched |

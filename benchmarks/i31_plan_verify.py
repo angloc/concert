@@ -94,7 +94,14 @@ def render(native: Path, packet: bytes, edit: bytes | None = None):
     return output[:16], np.frombuffer(output, dtype=PCM, offset=16)
 
 
-def verify(build: Path, html: Path, native: Path, lines: list[int]) -> None:
+def verify(
+    build: Path,
+    packets: list[bytes],
+    native: Path,
+    lines: list[int],
+    *,
+    reference_native: Path | None = None,
+) -> None:
     """Check edited phrases against Python's timing and selection rules."""
     plan = read_json(build / "resolved-plan.json")
     files = plan["performers"][plan["lead"]]
@@ -106,7 +113,6 @@ def verify(build: Path, html: Path, native: Path, lines: list[int]) -> None:
     perf = sing.prepare(read_json(build / files["controls"]), score)
     reference = read_json(build / "audition-reuse.json")["context"]["pitch"]
     rate = perf["cr"]
-    packets = phrase_packets(html)
     unedited = perform.linger(score)
     if variation := production.audio.get("variation"):
         perform.vary_singer(unedited, variation)
@@ -204,7 +210,9 @@ def verify(build: Path, html: Path, native: Path, lines: list[int]) -> None:
                 reference_packet,
                 phonemes=True,
             )
-            expected_clock, expected = render(native, reference_packet.read_bytes())
+            expected_clock, expected = render(
+                reference_native or native, reference_packet.read_bytes()
+            )
 
         edit_packet = struct.pack(
             f"<{len(revised) * 3}d", *(x for beat in revised for x in (beat, 4.0, 4.0))
@@ -224,8 +232,11 @@ def main() -> None:
     parser.add_argument("html", type=Path)
     parser.add_argument("native", type=Path)
     parser.add_argument("--lines", nargs="+", type=int, default=[1, 12, 32])
+    parser.add_argument("--all-lines", action="store_true")
     args = parser.parse_args()
-    verify(args.build, args.html, args.native, args.lines)
+    packets = phrase_packets(args.html)
+    lines = list(range(1, len(packets) + 1)) if args.all_lines else args.lines
+    verify(args.build, packets, args.native, lines)
 
 
 if __name__ == "__main__":

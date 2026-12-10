@@ -1,0 +1,323 @@
+//! Render the lever harp's prepared plucks, soundboard and sympathetic strings.
+
+#[cfg(target_arch = "wasm32")]
+#[path = "../../stereo/wasm.rs"]
+mod wasm;
+
+const RATE: usize = 44_100;
+const SEGMENT: usize = 15 * RATE;
+const TAIL: usize = 5 * RATE;
+
+pub type Stereo = [Vec<f64>; 2];
+
+struct Packet<'a>(&'a [u8]);
+
+impl Packet<'_> {
+    fn take<const N: usize>(&mut self) -> Result<[u8; N], &'static str> {
+        let (head, tail) = self.0.split_at_checked(N).ok_or("truncated harp request")?;
+        self.0 = tail;
+        Ok(head.try_into().unwrap())
+    }
+
+    fn count(&mut self) -> Result<usize, &'static str> {
+        Ok(u32::from_le_bytes(self.take()?) as usize)
+    }
+
+    fn number(&mut self) -> Result<f64, &'static str> {
+        let value = f64::from_le_bytes(self.take()?);
+        if !value.is_finite() {
+            return Err("non-finite harp parameter");
+        }
+        Ok(value)
+    }
+
+    fn numbers<const N: usize>(&mut self) -> Result<[f64; N], &'static str> {
+        let mut values = [0.0; N];
+        for value in &mut values {
+            *value = self.number()?;
+        }
+        Ok(values)
+    }
+
+    fn samples(&mut self, count: usize) -> Result<Vec<f64>, &'static str> {
+        if count > self.0.len() / 8 {
+            return Err("truncated harp samples");
+        }
+        (0..count).map(|_| self.number()).collect()
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Loop([f64; 4]);
+
+impl Loop {
+    fn render(
+        self,
+        mut buffer: Vec<f64>,
+        out: &mut [f64],
+        mut drive: impl FnMut(usize) -> f64,
+        damping: Option<(usize, f64)>,
+    ) {
+        let [mut b, mut p, stiffness, tune] = self.0;
+        let (mut low, mut first, mut second, mut last) = (0.0, [0.0; 2], [0.0; 2], [0.0; 2]);
+        let mut cursor = 0;
+        for (i, sample) in out.iter_mut().enumerate() {
+            if let Some((at, gain)) = damping
+                && i == at
+            {
+                let q = p + 0.25 * (1.0 - p);
+                b *= gain * (1.0 - q) / (1.0 - p);
+                p = q;
+            }
+            let x = buffer[cursor];
+            *sample = x;
+            low = b * x + p * low;
+            let y = allpass(&mut first, low, stiffness);
+            let z = allpass(&mut second, y, stiffness);
+            buffer[cursor] = allpass(&mut last, z, tune) + drive(i);
+            cursor += 1;
+            if cursor == buffer.len() {
+                cursor = 0;
+            }
+        }
+    }
+}
+
+fn allpass(state: &mut [f64; 2], value: f64, coefficient: f64) -> f64 {
+    let next = coefficient * value + state[0] - coefficient * state[1];
+    *state = [value, next];
+    next
+}
+
+struct Pluck {
+    start: i32,
+    pan: [f64; 2],
+    count: usize,
+    damping: (usize, f64),
+    pre: usize,
+    noise: Vec<f64>,
+    polarisations: [(Loop, Vec<f64>); 2],
+}
+
+impl Pluck {
+    fn decode(input: &mut Packet<'_>) -> Result<Self, &'static str> {
+        let start = i32::from_le_bytes(input.take()?);
+        let pan = input.numbers()?;
+        let count = input.count()?;
+        let dead = input.count()?;
+        let pre = input.count()?;
+        let gain = input.number()?;
+        if count == 0 {
+            return Err("empty harp pluck");
+        }
+        let noise_count = input.count()?;
+        let noise = input.samples(noise_count)?;
+        let mut polarisation = || {
+            let count = input.count()?;
+            if count == 0 {
+                return Err("empty harp string delay");
+            }
+            let filter = Loop(input.numbers()?);
+            Ok((filter, input.samples(count)?))
+        };
+        let polarisations = [polarisation()?, polarisation()?];
+        Ok(Self {
+            start,
+            pan,
+            count,
+            damping: (dead, gain),
+            pre,
+            noise,
+            polarisations,
+        })
+    }
+
+    fn force(&self) -> Vec<f64> {
+        let [a, b] = &self.polarisations;
+        let mut bridge = vec![0.0; self.pre + self.count];
+        let mut secondary = vec![0.0; self.count];
+        a.0.render(
+            a.1.clone(),
+            &mut bridge[self.pre..],
+            |_| 0.0,
+            Some(self.damping),
+        );
+        b.0.render(b.1.clone(), &mut secondary, |_| 0.0, Some(self.damping));
+        for (sample, other) in bridge[self.pre..].iter_mut().zip(secondary) {
+            *sample += other;
+        }
+        let first = bridge[self.pre];
+        for (i, sample) in bridge[..self.pre].iter_mut().enumerate() {
+            let x = i as f64 / self.pre as f64;
+            let smooth = x * x * (3.0 - 2.0 * x);
+            *sample = first * smooth.powi(2);
+        }
+        for (sample, noise) in bridge.iter_mut().zip(&self.noise) {
+            *sample += noise;
+        }
+        bridge
+    }
+}
+
+struct Sympathetic {
+    delay: usize,
+    filter: Loop,
+    drive: f64,
+    pan: [f64; 2],
+}
+
+/// A prepared harp arrangement on the 44.1 kHz sample clock.
+pub struct Request {
+    frames: usize,
+    notes: Vec<Pluck>,
+    modes: Vec<[f64; 5]>,
+    strings: Vec<Sympathetic>,
+    filters: [[f64; 5]; 3],
+}
+
+impl Request {
+    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        let mut input = Packet(bytes.strip_prefix(b"HARP").ok_or("invalid harp request")?);
+        let frames = input.count()?;
+        let notes = input.count()?;
+        let modes = input.count()?;
+        let strings = input.count()?;
+        let filters = [input.numbers()?, input.numbers()?, input.numbers()?];
+        let modes = (0..modes)
+            .map(|_| input.numbers())
+            .collect::<Result<_, _>>()?;
+        let strings = (0..strings)
+            .map(|_| {
+                let delay = input.count()?;
+                if delay == 0 {
+                    return Err("empty sympathetic string delay");
+                }
+                Ok(Sympathetic {
+                    delay,
+                    filter: Loop(input.numbers()?),
+                    drive: input.number()?,
+                    pan: input.numbers()?,
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        let notes = (0..notes)
+            .map(|_| Pluck::decode(&mut input))
+            .collect::<Result<_, _>>()?;
+        if !input.0.is_empty() {
+            return Err("unexpected data after harp request");
+        }
+        Ok(Self {
+            frames,
+            notes,
+            modes,
+            strings,
+            filters,
+        })
+    }
+
+    pub fn render(&self) -> Stereo {
+        let mut output = std::array::from_fn(|_| vec![0.0; self.frames]);
+        if self.notes.is_empty() {
+            return output;
+        }
+        let mut hands = std::array::from_fn(|_| vec![0.0; self.frames]);
+        for note in &self.notes {
+            let force = note.force();
+            add(&mut hands, &force, note.start, note.pan);
+        }
+        for (hand, pan) in hands.into_iter().zip([-0.30, 0.12]) {
+            let angle = (pan + 1.0) * std::f64::consts::PI / 4.0;
+            for (block, force) in hand.chunks(SEGMENT).enumerate() {
+                let mut input = force
+                    .iter()
+                    .map(|&value| f64::from(value as f32))
+                    .collect::<Vec<_>>();
+                input.resize(input.len() + TAIL, 0.0);
+                let stereo = self.body(&input);
+                for ((out, samples), gain) in output
+                    .iter_mut()
+                    .zip(stereo)
+                    .zip([angle.cos() * 1.35, angle.sin() * 1.35])
+                {
+                    for (sample, v) in out[block * SEGMENT..].iter_mut().zip(samples) {
+                        *sample += gain * f64::from(v as f32);
+                    }
+                }
+            }
+        }
+        output
+    }
+
+    fn body(&self, force: &[f64]) -> Stereo {
+        let mut direct = force.to_vec();
+        biquad(&mut direct, self.filters[0]);
+        let mut stereo = self.board(&direct);
+        biquad(&mut direct, self.filters[1]);
+        biquad(&mut direct, self.filters[2]);
+        let mut ringing: Stereo = std::array::from_fn(|_| vec![0.0; force.len()]);
+        let mut samples = vec![0.0; force.len()];
+        for string in &self.strings {
+            string.filter.render(
+                vec![0.0; string.delay],
+                &mut samples,
+                |i| string.drive * force[i],
+                None,
+            );
+            for (channel, gain) in ringing.iter_mut().zip(string.pan) {
+                for (sample, ring) in channel.iter_mut().zip(&samples) {
+                    *sample += gain * ring;
+                }
+            }
+        }
+        for (channel, ringing) in stereo.iter_mut().zip(ringing) {
+            for ((sample, dry), ring) in channel.iter_mut().zip(&direct).zip(ringing) {
+                *sample = (*sample * 0.78 + 0.20 * dry) + 0.9 * ring;
+            }
+        }
+        stereo
+    }
+
+    fn board(&self, input: &[f64]) -> Stereo {
+        let mut previous = [0.0; 2];
+        let mut state = vec![[0.0; 2]; self.modes.len()];
+        let mut output = std::array::from_fn(|_| Vec::with_capacity(input.len()));
+        for &sample in input {
+            let delta = sample - previous[1];
+            previous = [sample, previous[0]];
+            let mut channels = [0.0; 2];
+            for ([feed, a1, a2, left, right], history) in self.modes.iter().zip(&mut state) {
+                let value = feed * delta + a1 * history[0] - a2 * history[1];
+                *history = [value, history[0]];
+                channels[0] += left * value;
+                channels[1] += right * value;
+            }
+            for (channel, value) in output.iter_mut().zip(channels) {
+                channel.push(value);
+            }
+        }
+        output
+    }
+}
+
+fn add(output: &mut Stereo, force: &[f64], start: i32, pan: [f64; 2]) {
+    let offset = i64::from(start);
+    for (channel, gain) in output.iter_mut().zip(pan) {
+        let start = offset.max(0) as usize;
+        let skip = (-offset).max(0) as usize;
+        if let Some(destination) = channel.get_mut(start..) {
+            for (sample, &value) in destination.iter_mut().zip(force.iter().skip(skip)) {
+                *sample += gain * f64::from(value as f32);
+            }
+        }
+    }
+}
+
+fn biquad(samples: &mut [f64], [b0, b1, b2, a1, a2]: [f64; 5]) {
+    let (mut z1, mut z2) = (0.0, 0.0);
+    for sample in samples {
+        let next = b0 * *sample + z1;
+        z1 = b1 * *sample - a1 * next + z2;
+        z2 = b2 * *sample - a2 * next;
+        *sample = next;
+    }
+}

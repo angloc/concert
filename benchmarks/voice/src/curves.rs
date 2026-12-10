@@ -330,7 +330,7 @@ impl PhraseMotion {
         }
         if ramp > 0.0 {
             let pitch = noise(random, count, 5.5, cents);
-            let level = noise(random, count, 5.5, amplitude);
+            let level = noise(random, count, 5.0, amplitude);
             for (i, p) in performance.iter_mut().enumerate() {
                 let u = ((times[i] - unstable_at) / ramp).clamp(0.0, 1.0);
                 p[0] *= 2.0_f64.powf(pitch[i] * u / 1200.0);

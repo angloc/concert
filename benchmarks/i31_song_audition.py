@@ -43,16 +43,9 @@ def saved_packet(score: dict, line: dict, index: int) -> bytes:
     return pack(f"<II{len(values)}d", len(boundaries), len(tempo), *values)
 
 
-def build_page(
-    build: Path,
-    wasm: Path,
-    native: Path,
-    output: Path,
-    markings: list[str] | None = None,
-) -> None:
-    """Package saved phonemes for every line in the lead score."""
+def prepared_phrases(build: Path, catalogue: dict):
+    """Yield each phrase's edit packet components and plain voice packet."""
     plan = read_json(build / "resolved-plan.json")
-    catalogue = read_json(build / "prosody-score.json")["score"]
     if plan["edited_lines"] or not plan["ready"]:
         raise ValueError("Prepare an unedited concert plan before building the editor")
     production = Production.load(Path(plan["production"]))
@@ -73,13 +66,9 @@ def build_page(
             timing, nominal, profile=singer.describe(score["singer"])
         )["f0"]
     planner = PlannerInputs(production, timing, pitch)
-    packets = []
-    models = {}
     with TemporaryDirectory() as temporary:
         directory = Path(temporary)
         packet = directory / PACKET
-        rendered = directory / "rendered"
-        rendered.mkdir()
         for index, line in enumerate(catalogue["lines"]):
             controls = {k: perf[k] for k in ("cr", "f0", "db", "tension", "breath")}
             controls.update(
@@ -102,7 +91,6 @@ def build_page(
             assert offset is not None
             phrase = packet.read_bytes()
             model = phrase[offset:]
-            model_index = models.setdefault(model, len(models))
             planning = planner.phrase(index, controls, shapes, settings[str(index)])
             payload = (
                 saved_packet(timing, line, index)
@@ -110,6 +98,28 @@ def build_page(
                 + planning
                 + phrase[:offset]
             )
+            yield line["anchor"], payload, model, phrase
+
+
+def build_page(
+    build: Path,
+    wasm: Path,
+    native: Path,
+    output: Path,
+    markings: list[str] | None = None,
+) -> None:
+    """Package saved phonemes for every line and measure its playback gain."""
+    catalogue = read_json(build / "prosody-score.json")["score"]
+    packets = []
+    models = {}
+    with TemporaryDirectory() as temporary:
+        directory = Path(temporary)
+        packet = directory / PACKET
+        rendered = directory / "rendered"
+        rendered.mkdir()
+        for anchor, payload, model, phrase in prepared_phrases(build, catalogue):
+            model_index = models.setdefault(model, len(models))
+            packet.write_bytes(phrase)
             encoded = b64encode(gzip.compress(payload, compresslevel=4, mtime=0))
             subprocess.run(
                 [native.resolve(), "1", directory, rendered],
@@ -119,8 +129,8 @@ def build_page(
             samples = np.fromfile(rendered / PACKET, dtype=PCM, offset=16)
             peak = float(np.max(np.abs(samples)))
             if not np.isfinite(peak) or peak == 0:
-                raise ValueError(f"Invalid reference peak for line {index + 1}")
-            packets.append((line["anchor"], peak, model_index, encoded.decode("ascii")))
+                raise ValueError(f"Invalid reference peak for line {anchor}")
+            packets.append((anchor, peak, model_index, encoded.decode("ascii")))
     comparison = None
     if markings is not None:
         line = catalogue["lines"][0]

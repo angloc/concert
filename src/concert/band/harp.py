@@ -103,7 +103,7 @@ def run_string(n, b, p, st, a, init, N, dead_at, dead_g):
     return out
 
 
-def pluck(
+def prepare_pluck(
     midi: float,
     vel: float,
     dur: float,
@@ -113,8 +113,8 @@ def pluck(
     tune: float = 0.0,
     *,
     decay: float = 1.0,
-) -> tuple[int, list[float]]:
-    """-> (pre, samples): bridge force, starting `pre` samples before the release. vel 0..1"""
+):
+    """Prepare the string loops, initial displacements and slide noise for a pluck."""
     r = random.Random(seed)
     f0 = mtof(midi) * 2 ** ((tune + r.gauss(0, 0.6)) / 1200)
     harm = kind == "harm"
@@ -146,7 +146,7 @@ def pluck(
         * 2 ** ((39 - min(midi, 63)) / 90.0)
     )
 
-    def wave(T, ph0=0.0):
+    def wave(n, T, ph0=0.0):
         hi, lo = 1.0, -beta / (1 - beta)
         # analytic smoothed rectangular pulse: raised-cosine edges of width wid
         W = max(1.2, wid * SR)
@@ -169,27 +169,18 @@ def pluck(
     rel = 0.10 + 0.10 * max(0, (63 - midi) / 24.0)
     dg = 10 ** (-3 / (f0 * rel)) / 10 ** (-3 / (f0 * t0))
     dg = max(0.45, min(1.0, dg))
-    A = run_string(n, b, p, s, a, [amp * v for v in wave(T)], N, dead, dg)
+    primary = (n, b, p, s, a, [amp * v for v in wave(n, T)])
     f1 = f0 * 2 ** (det / 1200)
     n1, b1, p1, s1, a1 = design(f1, t0 * 1.35, thi * 1.1, st)
-    n_save = n
-    n = n1
-    B = run_string(
+    secondary = (
         n1,
         b1,
         p1,
         s1,
         a1,
-        [amp * 0.42 * v for v in wave(SR / f1, 0.18 * T)],
-        N,
-        dead,
-        dg,
+        [amp * 0.42 * v for v in wave(n1, SR / f1, 0.18 * T)],
     )
-    n = n_save
-    force = [x + y for x, y in zip(A, B)]
     pre = int(0.016 * SR)
-    s0 = force[0]
-    ramp = [s0 * smooth(k / pre) ** 2 for k in range(pre)]
     # skin noise while the fingertip slides off
     nz = []
     c = biquad_coefs("bp", r.uniform(1700, 2600), 0.8)
@@ -203,9 +194,31 @@ def pluck(
         z1 = c[1] * v - c[3] * o + z2
         z2 = c[2] * v - c[4] * o
         nz.append(o * e * ng * 3)
+    return primary, secondary, N, dead, dg, pre, nz
+
+
+def pluck(
+    midi: float,
+    vel: float,
+    dur: float,
+    seed: int,
+    kind: str = "pluck",
+    beta: float | None = None,
+    tune: float = 0.0,
+    *,
+    decay: float = 1.0,
+) -> tuple[int, list[float]]:
+    """Render bridge force beginning `pre` samples before the string release."""
+    primary, secondary, frames, dead, gain, pre, noise = prepare_pluck(
+        midi, vel, dur, seed, kind, beta, tune, decay=decay
+    )
+    a = run_string(*primary, frames, dead, gain)
+    b = run_string(*secondary, frames, dead, gain)
+    force = [x + y for x, y in zip(a, b)]
+    ramp = [force[0] * smooth(k / pre) ** 2 for k in range(pre)]
     sig = ramp + force
-    for k in range(min(L, len(sig))):
-        sig[k] += nz[k]
+    for k, sample in enumerate(noise[: len(sig)]):
+        sig[k] += sample
     return pre, sig
 
 
@@ -256,6 +269,22 @@ def radiate(
 
 
 # ---- sympathetic strings -------------------------------------------------------------------------
+def prepare_sympathetic(strings: Sequence[int], g=0.0055, *, shift=0, tuning=0):
+    """Resolve the feedback filters and stereo pan of each sympathetic string."""
+    r = random.Random(3)
+    for k, note in enumerate(strings):
+        m = note + shift
+        f = mtof(m) * 2 ** ((tuning + r.gauss(0, 1.2)) / 1200)
+        loop = design(f, interp(T60, m) * 0.6, interp(T60HI, m) * 0.7, interp(STIFF, m))
+        pan = -0.7 + 1.4 * k / max(1, len(strings) - 1)
+        yield (
+            *loop,
+            g * (f / 220.0) ** 0.3,
+            math.sqrt(0.5 * (1 - pan)),
+            math.sqrt(0.5 * (1 + pan)),
+        )
+
+
 def sympathetic(
     x: Sequence[float],
     strings: Sequence[int],
@@ -264,22 +293,17 @@ def sympathetic(
     shift: int = 0,
     tuning: float = 0,
 ) -> tuple[list[float], list[float]]:
-    """each undamped string is a long comb loop fed by the board; stereo by string position"""
+    """Each undamped string rings in sympathy with the soundboard."""
     L = [0.0] * len(x)
     R = [0.0] * len(x)
-    r = random.Random(3)
-    for k, note in enumerate(strings):
-        m = note + shift
-        f = mtof(m) * 2 ** ((tuning + r.gauss(0, 1.2)) / 1200)
-        n, b, p, s, a = design(
-            f, interp(T60, m) * 0.6, interp(T60HI, m) * 0.7, interp(STIFF, m)
-        )
+    for n, b, p, s, a, gg, gl, gr in prepare_sympathetic(
+        strings, g, shift=shift, tuning=tuning
+    ):
         buf = [0.0] * n
         i = 0
         lp = d1x = d1y = d2x = d2y = tx = ty = 0.0
         out = []
         ap = out.append
-        gg = g * (f / 220.0) ** 0.3
         for v in x:
             q = buf[i]
             ap(q)
@@ -297,9 +321,6 @@ def sympathetic(
             i += 1
             if i == n:
                 i = 0
-        pan = -0.7 + 1.4 * k / max(1, len(strings) - 1)
-        gl = math.sqrt(0.5 * (1 - pan))
-        gr = math.sqrt(0.5 * (1 + pan))
         L = [c + gl * d for c, d in zip(L, out)]
         R = [c + gr * d for c, d in zip(R, out)]
     return L, R

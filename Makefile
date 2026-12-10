@@ -187,9 +187,20 @@ prosody-audition: voice-build
 # Reuse the short Python render and its fitted voice to check the Rust engines.
 RUST_REFERENCE_BUILD ?= $(BUILD)
 RUST_REFERENCE_PLAN := $(BUILD)/rust-reference-plan
-RUST_EDIT_PLAN ?= $(VOICE_AUDITION_PLAN)
-.PHONY: rust-verify
-rust-verify: voice-build room-build
+RUST_EDIT_PLAN := $(BUILD)/vocal-edits-plan
+HARP_RUST_BUILD := $(abspath $(BUILD)/i31-harp)
+.PHONY: harp-build rust-verify voice-edit-sweep
+harp-build:
+	cd benchmarks/harp && cargo fmt --check
+	cd benchmarks/harp && cargo clippy --locked --all-targets --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
+	cd benchmarks/harp && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
+	cd benchmarks/harp && cargo build --locked --release --target-dir "$(HARP_RUST_BUILD)"
+	cd benchmarks/harp && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)"
+
+voice-edit-sweep: prosody-audition
+	$(UV) python benchmarks/i31_plan_verify.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_AUDITION_PAGE)" "$(VOICE_RUST_BUILD)/release/concert-voice" --all-lines
+
+rust-verify: voice-build room-build harp-build
 	$(UV) concert plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
-	$(UV) concert plan songs/leaving-of-liverpool/production.json --build "$(RUST_EDIT_PLAN)"
-	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm"
+	$(UV) concert plan benchmarks/fixtures/vocal-edits/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_EDIT_PLAN)"
+	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice"

@@ -88,6 +88,11 @@ def capture(build: Path, fixture: Path, line: int | None = None) -> None:
         "shapes": read_json(build / files["shapes"]),
         "legato": LEGATO,
     }
+    freeze(inputs, fixture)
+
+
+def freeze(inputs: dict, fixture: Path) -> None:
+    """Write explicit synthesis inputs and their Python waveform reference."""
     clock, samples, _ = synthesise(inputs)
     if not np.isfinite(samples).all() or not np.any(samples):
         raise ValueError("Capture requires a finite, non-silent reference")

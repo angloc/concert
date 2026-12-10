@@ -13,17 +13,19 @@ from i30_room import capture as capture_room
 from i30_room import check as check_room
 from i30_targets import browser, native
 from i30_targets import prepare as room_packets
+from i31_harp import verify as verify_harp
 from i31_plan_verify import phrase_packets, render
 from i31_plan_verify import verify as verify_edits
-from i31_song_audition import build_page
+from i31_song_audition import build_page, prepared_phrases
 from i31_song_verify import verify as verify_browser
 from i31_stem import verify as verify_stem
 from i31_targets import PACKET
 from i31_targets import prepare as voice_packet
 from i31_targets import run as verify_voice
 from i31_voice import capture as capture_voice
+from i31_voice import freeze, read_json
 
-CRATES = ("room", "voice")
+CRATES = ("room", "voice", "harp")
 MIN_LINE_COVERAGE = 95
 
 
@@ -81,6 +83,40 @@ def legacy_edits(fixture: Path, html: Path, voice: Path, output: Path) -> None:
         assert changed_clock != clock or not np.array_equal(changed, samples)
 
 
+def expressive_phrase(fixture: Path, work: Path, voice: Path) -> None:
+    """Check internal inhalation and seeded vocal modulation against Python."""
+    inputs = read_json(fixture / "inputs.json")
+    controls = inputs["controls"]
+    onset = controls["segs"][0]["t0"]
+    controls["breaths"].append(
+        {
+            "line": inputs["line_index"],
+            "t0": onset + 0.12,
+            "t1": onset + 0.25,
+            "depth": 0.4,
+        }
+    )
+    inputs["voice"]["instability"] = [onset, 0.18, 6.0, 1.5, 0.1]
+    inputs["settings"].update(
+        xpose=2, xvib=0.05, flut=1.5, aflut=0.1, xam=0.1, ftune=1.5
+    )
+    freeze(inputs, work)
+    result = verify_voice(
+        argparse.Namespace(
+            host="native",
+            fixture=work,
+            output=work / "native",
+            binary=voice,
+            runs=1,
+            compact=False,
+            curves=False,
+            phonemes=True,
+        )
+    )
+    if result:
+        raise ValueError("Expressive phrase parity failed")
+
+
 def exercise(
     work: Path,
     reference: Path,
@@ -88,9 +124,23 @@ def exercise(
     edit_plan: Path,
     voice_wasm: Path,
     room_wasm: Path,
+    harp_wasm: Path,
+    reference_native: Path,
     binaries: dict,
 ) -> None:
     """Drive the native binaries and the browser with shared reference inputs."""
+    for executable in binaries.values():
+        result = subprocess.run(
+            [executable], check=False, capture_output=True, text=True
+        )
+        if result.returncode == 0 or "usage:" not in result.stderr:
+            raise ValueError(f"{executable.name} accepted missing command-line inputs")
+        result = subprocess.run(
+            [executable, "0", work, work], check=False, capture_output=True, text=True
+        )
+        if result.returncode == 0 or "run count must be positive" not in result.stderr:
+            raise ValueError(f"{executable.name} accepted zero render runs")
+
     room_fixture = work / "room-fixture"
     capture_room(reference, room_fixture, None)
     requests, room_output, room_browser = (
@@ -121,16 +171,38 @@ def exercise(
         )
         if result:
             raise SystemExit(f"Voice parity failed for the {mode} packet")
+    expressive_phrase(fixture, work / "expressive", binaries["voice"])
     html = work / "editor.html"
     build_page(plan, voice_wasm, binaries["voice"], html)
-    verify_edits(plan, html, binaries["voice"], [1, 2])
+    verify_edits(
+        plan,
+        phrase_packets(html),
+        binaries["voice"],
+        [1, 2],
+        reference_native=reference_native,
+    )
     legacy_edits(fixture, html, binaries["voice"], work / "voice-control")
     verify_browser(html, None)
     verify_stem(plan, work / "stem", binaries["voice"], voice_wasm)
-    editor = work / "liverpool.html"
-    build_page(edit_plan, voice_wasm, binaries["voice"], editor)
-    count = len(phrase_packets(editor))
-    verify_edits(edit_plan, editor, binaries["voice"], list(range(1, count + 1)))
+    verify_harp(
+        Path("songs/row-home/production.json"),
+        work / "harp",
+        binaries["harp"],
+        harp_wasm,
+        reference / "stem_harp.wav",
+    )
+    catalogue = read_json(edit_plan / "prosody-score.json")["score"]
+    packets = [
+        payload + model
+        for _, payload, model, _ in prepared_phrases(edit_plan, catalogue)
+    ]
+    verify_edits(
+        edit_plan,
+        packets,
+        binaries["voice"],
+        list(range(1, len(packets) + 1)),
+        reference_native=reference_native,
+    )
 
 
 def coverage(work: Path, objects: list[Path]) -> None:
@@ -173,7 +245,15 @@ def coverage(work: Path, objects: list[Path]) -> None:
 def main() -> None:
     """Run the Rust quality gate against a previously rendered reference."""
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("reference", "plan", "edit_plan", "voice_wasm", "room_wasm"):
+    for name in (
+        "reference",
+        "plan",
+        "edit_plan",
+        "voice_wasm",
+        "room_wasm",
+        "harp_wasm",
+        "reference_native",
+    ):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     with TemporaryDirectory(prefix="rust-verify-", dir="build") as directory:
@@ -191,6 +271,8 @@ def main() -> None:
             args.edit_plan,
             args.voice_wasm,
             args.room_wasm,
+            args.harp_wasm,
+            args.reference_native,
             binaries,
         )
         coverage(work, list(binaries.values()) + objects)

@@ -1,5 +1,6 @@
 mod request;
 #[cfg(target_arch = "wasm32")]
+#[path = "../../stereo/wasm.rs"]
 mod wasm;
 
 pub use request::Request;

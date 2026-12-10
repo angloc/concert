@@ -140,7 +140,7 @@ Pass `--comparison-markings` followed by one marking per syllable on the opening
 
 ### Offline phoneme replanning
 
-Use `benchmarks/i31_plan_verify.py` with the saved production plan, offline HTML and native renderer to compare a timing edit with the Python phoneme planner given the same retimed pitch input. One timing edit per Liverpool line matched the reference sample for sample across all 32 lines. In three paired offline Chromium runs on line 12, median click-to-play was 622 ms with replanning and 522 ms with the earlier retiming path. Editing dynamics alone uses the saved phonemes and applies the selected gain after synthesis.
+Use `benchmarks/i31_plan_verify.py` with the saved production plan, offline HTML and native renderer to compare a timing edit with the Python phoneme planner given the same retimed pitch input. One timing edit per Liverpool line matched the reference sample for sample across all 32 lines. Use `make voice-edit-sweep` after preparing the saved Liverpool plan to repeat the song-wide check. In three paired offline Chromium runs on line 12, median click-to-play was 622 ms with replanning and 522 ms with the earlier retiming path. Editing dynamics alone uses the saved phonemes and applies the selected gain after synthesis.
 
 The Liverpool HTML with the selected-line planner is 1.71 MB. The file contains the approved rule catalogue, lexicon-derived syllable inputs, permissions, fitted voice and saved performance context. Playback and replanning run without a network connection.
 
@@ -148,4 +148,4 @@ The Liverpool HTML with the selected-line planner is 1.71 MB. The file contains 
 
 The native executable and Wasm worker accept the same lead-stem packet. It carries the production clock, the performer offset and the resolved phoneme packet for each lead phrase, in score order. Rust renders each phrase, applies the microphone filter and adds the result to the requested sample span. Python prepares the packets and renders the comparison waveform. The comparison uses the same sample-clock, peak and local RMS limits as the dry phrase check.
 
-`make test` prepares the short Row Home render. `make rust-verify` reuses the fitted voice and tests the whole Row Home vocal stem on both hosts. The stem comparison excludes accompaniment, room processing and mastering. The independent room checks compare the early reflections and the late tail.
+`make test` prepares the short Row Home render. `make rust-verify` reuses the fitted voice and tests the whole Row Home vocal stem on both hosts. The stem comparison excludes accompaniment, room processing and mastering. The independent room checks compare the early reflections and the late tail. Ordinary CI exercises edits on a compact pronunciation fixture using the fitted Row Home voice.
