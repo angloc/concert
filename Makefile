@@ -71,6 +71,14 @@ verify: check
 	$(UV) coverage report
 	$(MAKE) check-deliverables FIXTURE_PACKAGE=1
 	$(MAKE) rust-verify
+	$(MAKE) javascript-verify
+
+.PHONY: javascript-verify
+javascript-verify:
+	CONCERT_CHROMIUM="$${CONCERT_CHROMIUM:-$$($(UV) python -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')}" \
+		npm exec --prefix baseline -- vitest run --coverage --config baseline/vitest.config.mjs \
+		--reporter=default --reporter=json --outputFile.json=$(BUILD)/javascript-test-results.json
+	node -e 'const report = require("./$(BUILD)/javascript-test-results.json"); if (report.numPendingTests || report.numTodoTests) throw new Error("JavaScript tests were skipped");'
 
 # Tags build the release media once and exercise the files that will ship.
 verify-release: package
