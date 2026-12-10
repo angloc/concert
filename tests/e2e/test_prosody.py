@@ -79,3 +79,68 @@ def test_one_editor_opens_portable_score_documents(playwright, prosody_page):
         page.get_by_label("Prosody JSON").fill(json.dumps(portable))
         page.get_by_role("button", name="Open pasted JSON").click()
         expect(page.get_by_role("heading", name="Portable first line")).to_be_visible()
+
+
+def test_legacy_prosody_opens_and_invalid_edits_preserve_it(playwright, prosody_page):
+    """Convert an aligned guide, then keep the document if a later import fails."""
+    with playwright.chromium.launch() as browser:
+        page = browser.new_page(offline=True, accept_downloads=True)
+        page.goto(prosody_page.as_uri())
+
+        def download():
+            with page.expect_download() as pending:
+                page.get_by_role("button", name="Download JSON").click()
+            return json.loads(pending.value.path().read_text())
+
+        original = download()
+        line = original["score"]["lines"][0]
+        anchor = line["anchor"]
+        count = len(line["syllables"])
+        guide = {
+            "soft": "p",
+            "loud": "ff",
+            "peakSyllable": 2,
+            "boundaries": [i / (count + 2) for i in range(count)] + [1],
+            "contour": [0.8] * count + [0.0],
+        }
+        legacy = {
+            "version": 1,
+            "production": original["production"],
+            "lines": {anchor: guide},
+        }
+        page.get_by_text("Paste JSON", exact=True).click()
+        paste = page.get_by_label("Prosody JSON")
+        open_paste = page.get_by_role("button", name="Open pasted JSON")
+        status = page.locator("song-prosody > output")
+        paste.fill(json.dumps(legacy))
+        open_paste.click()
+        expect(status).to_have_text("Opened JSON.")
+        converted = download()
+        assert converted["version"] == 2
+        syllables = converted["lines"][anchor]["syllables"]
+        assert len(syllables) == count
+        assert syllables[0]["level"] == "p"
+        assert syllables[2]["level"] == "ff"
+
+        for bad, message in (
+            (legacy | {"version": 3}, "Expected a version 1 or 2 prosody document."),
+            (
+                legacy | {"production": "missing"},
+                "The document must include a valid score",
+            ),
+            (
+                legacy | {"lines": {anchor: guide | {"loud": "quiet"}}},
+                "Invalid syllable timing or loudness",
+            ),
+        ):
+            paste.fill(json.dumps(bad))
+            open_paste.click()
+            expect(status).to_contain_text(message)
+        assert download() == converted
+
+        page.get_by_role("button", name="Reset line").click()
+        assert download()["lines"] == {}
+        page.get_by_role("button", name="Undo").click()
+        assert download() == converted
+        page.get_by_role("button", name="Redo").click()
+        assert download()["lines"] == {}
