@@ -136,7 +136,11 @@ def run(args: argparse.Namespace) -> int:
     with TemporaryDirectory() as temporary:
         source = Path(temporary)
         seconds = prepare(
-            args.fixture, source, compact=args.compact, curves=args.curves
+            args.fixture,
+            source,
+            compact=args.compact,
+            curves=args.curves,
+            phonemes=args.phonemes,
         )
         if args.host == "native":
             result = native(args.binary, source, args.output, args.runs)

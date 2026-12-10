@@ -223,22 +223,5 @@ fn retime(request: &mut Request, original: &[f64], target: &[f64]) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_a_truncated_packet() {
-        assert!(render(&[], &[], 0).is_err());
-    }
-
-    #[test]
-    fn edit_moves_one_syllable_and_preserves_the_other_boundaries() {
-        assert_eq!(
-            targets(&[1.0, 2.0], &[5.0123, 6.01, 8.0], &[1.0, 2.25], |beat| 4.0
-                + beat),
-            [5.0123, 6.25, 8.0],
-        );
-        assert_eq!(map_time(&[1.0, 2.0, 3.0], &[1.0, 2.5, 3.0], 2.5), 2.75);
-        assert_eq!(level_at(2.5, &[1.0, 2.5, 3.0], &[0.0, 5.0]), 2.5);
-    }
-}
+#[path = "../tests/unit/edit.rs"]
+mod tests;

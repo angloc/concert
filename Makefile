@@ -48,6 +48,7 @@ endif
 		tar -xJf node-v$(NODE_VERSION)-linux-x64.tar.xz && rm node-v$(NODE_VERSION)-linux-x64.tar.xz; \
 	fi
 	npm ci --prefix baseline
+	cd benchmarks && rustup show active-toolchain
 
 # Static checks used by both verification tiers.
 check:
@@ -69,6 +70,7 @@ verify: check
 	$(UV) coverage combine --quiet
 	$(UV) coverage report
 	$(MAKE) check-deliverables FIXTURE_PACKAGE=1
+	$(MAKE) rust-verify
 
 # Tags build the release media once and exercise the files that will ship.
 verify-release: package
@@ -181,3 +183,13 @@ VOICE_AUDITION_PAGE ?= $(BUILD)/leaving-of-liverpool-editor.html
 .PHONY: prosody-audition
 prosody-audition: voice-build
 	$(UV) python benchmarks/i31_song_audition.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(VOICE_AUDITION_PAGE)"
+
+# Reuse the short Python render and its fitted voice to check the Rust engines.
+RUST_REFERENCE_BUILD ?= $(BUILD)
+RUST_REFERENCE_PLAN := $(BUILD)/rust-reference-plan
+RUST_EDIT_PLAN ?= $(VOICE_AUDITION_PLAN)
+.PHONY: rust-verify
+rust-verify: voice-build room-build
+	$(UV) concert plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
+	$(UV) concert plan songs/leaving-of-liverpool/production.json --build "$(RUST_EDIT_PLAN)"
+	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm"

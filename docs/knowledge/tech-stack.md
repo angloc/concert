@@ -9,7 +9,7 @@ description: The language, runtime and tools chosen for each component of bide, 
 | Component | Choice | Why |
 | --- | --- | --- |
 | Performance, voice, band, mix | Python 3.13, standard library only, one package (`concert`) with console scripts | The models are written from first principles; nothing sampled, no text-to-speech, no machine-learning model, so every sound can be traced to code |
-| Room and vocal renderer experiments | Rust and Cargo, built natively and as WebAssembly in a browser worker | One DSP implementation can run on both hosts at reference audio parity |
+| Room and vocal renderers | Rust and Cargo, built natively and as WebAssembly in a browser worker | One DSP implementation runs on both hosts. The short reference checks measure parity for the room, edited phrases and the complete vocal stem. |
 | Score interchange | ABC 2.1, MusicXML, standalone abc2xml and music21 | Breadth and familiarity to AI models; ABC is about 44 times smaller than MusicXML ([decision 0016](../decisions/0016-score-format.md)) |
 | Review tooling (`concert-preflight`) | Python with numpy and scipy | Spectral measures over whole renders; review only, never part of the build |
 | Film and player | Plain JavaScript, WebGL2 and Canvas2D, in one HTML file | Runs offline in any current browser with nothing fetched |
@@ -21,4 +21,5 @@ description: The language, runtime and tools chosen for each component of bide, 
 | Browser end-to-end tests | pytest and Playwright in Chromium, Firefox and WebKit, with a private PulseAudio null sink so that headless Firefox can play | One test suite drives the three engines that stand for the evergreen browsers ([decision 0013](../decisions/0013-browser-target.md)) |
 | Baseline check of the page | ESLint with eslint-plugin-baseline-js, @eslint/css and @html-eslint, on Node pinned by `.node-version` and `baseline/package-lock.json` | Each plugin's `use-baseline` rule reads web-features, the data behind Baseline, for its language |
 | Repository checks | Python: PyYAML, markdown-it-py, packaging | Established parsers for frontmatter, Markdown and version strings |
+| Rust coverage | Rust compiler and its pinned LLVM tools | Native unit tests and reference runs enforce a line coverage floor independently of Python. Chromium exercises the WebAssembly builds. |
 | Build interface | Make | Policy |

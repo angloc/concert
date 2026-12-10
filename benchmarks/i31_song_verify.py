@@ -42,13 +42,14 @@ AudioBufferSourceNode.prototype.start = function (...args) {
 """
 
 
-def syllable_window(page, index: int) -> tuple[float, float, float]:
+def syllable_window(page) -> tuple[int, tuple[float, float, float]]:
     """Read the authored bounds from the first line's embedded clock."""
     node = page.locator("[data-audition-line]").first
     packet = gzip.decompress(base64.b64decode(node.text_content()))
     count, _ = struct.unpack_from("<II", packet)
     pairs = list(struct.iter_unpack("<dd", packet[104 : 104 + 16 * count]))
-    return pairs[index - 1][1], pairs[index][1], pairs[index + 1][1]
+    index = min(4, count - 2)
+    return index, (pairs[index - 1][1], pairs[index][1], pairs[index + 1][1])
 
 
 def rms_windows(page, bounds: tuple[float, float, float]) -> list[float]:
@@ -116,8 +117,8 @@ def verify(html: Path, executable: Path | None) -> None:
             assert 0.25 < original[anchor]["peak"] < 0.252
 
         select.select_option(anchors[0])
-        handle = page.locator("[data-level]").nth(4)
-        bounds = syllable_window(page, 4)
+        index, bounds = syllable_window(page)
+        handle = page.locator("[data-level]").nth(index)
         handle.press("Home")
         soft = hear_line()
         soft_windows = rms_windows(page, bounds)

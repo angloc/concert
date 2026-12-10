@@ -70,7 +70,7 @@ All three passes were byte-identical to the capture. Applying the normal microph
 
 Run `make voice-verify` on Linux after capturing the fixture. The [pinned toolchain](../../benchmarks/rust-toolchain.toml) selects Rust and the WebAssembly target. The benchmark uses the locked Python environment and Playwright Chromium. Set `VOICE_FIXTURE` if the capture is in another directory.
 
-Both hosts execute the same [Rust implementation](../../benchmarks/voice/src/). Python resolves gestures, tract geometry and aerodynamics, and supplies the time-varying control frames, tables and random state at the start of audio-rate synthesis. Rust generates the glottal pulses, aspiration and frication, propagates the pressure waves through the oral and nasal tracts, resamples to 44.1 kHz and applies note-level loudness correction. The packet carries control-rate data. The browser worker runs without a Python runtime after loading the packet. Browser-side preparation from fitted shapes and score controls is not yet built.
+Both hosts execute the same [Rust implementation](../../benchmarks/voice/src/). Python resolves gestures, tract geometry and aerodynamics, and supplies the time-varying control frames, tables and random state at the start of audio-rate synthesis. Rust generates the glottal pulses, aspiration and frication, propagates the pressure waves through the oral and nasal tracts, resamples to 44.1 kHz and applies note-level loudness correction. The packet carries control-rate data. The browser worker runs without a Python runtime after loading the packet. The [song-wide edit preview](#song-wide-edit-preview) also prepares controls from fitted shapes and resolved phonemes in Rust.
 
 The renderer retains the same MT19937 and Gaussian state as Python at the handoff. The glottal area, aspiration and frication buffers retain the original binary32 rounding. Both hosts return their own frame count and first sample. The checker compares their returned waveforms with the frozen Python reference.
 
@@ -143,3 +143,9 @@ Pass `--comparison-markings` followed by one marking per syllable on the opening
 Use `benchmarks/i31_plan_verify.py` with the saved production plan, offline HTML and native renderer to compare a timing edit with the Python phoneme planner given the same retimed pitch input. One timing edit per Liverpool line matched the reference sample for sample across all 32 lines. In three paired offline Chromium runs on line 12, median click-to-play was 622 ms with replanning and 522 ms with the earlier retiming path. Editing dynamics alone uses the saved phonemes and applies the selected gain after synthesis.
 
 The Liverpool HTML with the selected-line planner is 1.71 MB. The file contains the approved rule catalogue, lexicon-derived syllable inputs, permissions, fitted voice and saved performance context. Playback and replanning run without a network connection.
+
+## Production vocal stem
+
+The native executable and Wasm worker accept the same lead-stem packet. It carries the production clock, the performer offset and the resolved phoneme packet for each lead phrase, in score order. Rust renders each phrase, applies the microphone filter and adds the result to the requested sample span. Python prepares the packets and renders the comparison waveform. The comparison uses the same sample-clock, peak and local RMS limits as the dry phrase check.
+
+`make test` prepares the short Row Home render. `make rust-verify` reuses the fitted voice and tests the whole Row Home vocal stem on both hosts. The stem comparison excludes accompaniment, room processing and mastering. The independent room checks compare the early reflections and the late tail.

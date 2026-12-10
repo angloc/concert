@@ -52,10 +52,11 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make install` | installs uv and the locked Python environment, Playwright's Chromium, Firefox and WebKit, PulseAudio, and the pinned Node toolchain of the Baseline check; refuses to run outside CI, a container or a dedicated machine |
 | `make check` | checks formatting, lint and dependency advisories |
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
-| `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check of the page, coverage and the documentation check |
+| `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check, separate Python and Rust coverage gates, and the documentation check |
 | `make prosody` | builds `build/prosody-editor.html`, an offline editor for syllable timing and dynamics |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
 | `make package` | builds `dist/bide_<version>.html` `dist/wild-rover_<version>.flac` and `dist/prosody-editor_<version>.html` with `SHA256SUMS` |
+| `make rust-verify` | checks native and Wasm voice and room parity using the short reference render, which `make test` prepares, and enforces 95% native Rust line coverage |
 | `make test` | packages a ten-second production into `build/verification/`, then runs the full application test suite |
 | `make verify-release` | builds the complete release into `dist/` once, then checks its checksums, structure and browser playback |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |

@@ -17,6 +17,7 @@ Acceptance:
 - Both hosts render the same reference production and a revised excerpt within the agreed audio-parity criteria.
 - The offline editor replans and plays a syllable edit with networking disabled. The native reference workflow runs without a Python installation.
 - Compare time to first listen, full-render time and peak memory with the Python baseline for both deployments.
+- Verify 95% coverage separately for Python, Rust and JavaScript under their language profiles.
 
 Read first: [Rust application runtime](docs/decisions/0034-rust-application-runtime.md), [dry vocal synthesis parity](docs/knowledge/vocal-parity.md), [room renderer results](docs/knowledge/room-parity.md), [description model](docs/knowledge/description/model.md), [architecture](docs/knowledge/architecture.md), [platforms](docs/knowledge/platforms.md)
 

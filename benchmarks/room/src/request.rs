@@ -99,3 +99,7 @@ impl Request {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/request.rs"]
+mod tests;

@@ -6,6 +6,7 @@ mod edit;
 mod gestures;
 mod output;
 mod source;
+mod stem;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 mod waveguide;
@@ -13,6 +14,7 @@ mod waveguide;
 pub use edit::render as render_edit;
 use source::Random;
 use std::mem::size_of;
+pub use stem::{is_stem, render_stem};
 
 pub const SAMPLE_RATE: u32 = 44_100;
 const FRAME: usize = 96;
