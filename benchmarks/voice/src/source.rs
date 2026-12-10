@@ -47,7 +47,7 @@ impl Random {
         (high * 67_108_864.0 + low) / 9_007_199_254_740_992.0
     }
 
-    fn normal(&mut self) -> f64 {
+    pub(crate) fn normal(&mut self) -> f64 {
         if let Some(cached) = self.gaussian.take() {
             return cached;
         }

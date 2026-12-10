@@ -99,3 +99,47 @@ The [saved-plan audition](../user/README.md#plan-and-audition-a-line) can reuse 
 With fitted shapes already available, the median of three full replans was 4.408 s for planning and 9.931 s to the completed WAV. With the saved plan, the medians were 1.116 s and 6.743 s. Both auditions used the normal Python synthesiser. The measurement starts with the edited document and excludes preparing the original saved plan.
 
 A larger timing edit moved the second syllable earlier by three eighths of a beat. It changed the pitch context for later phrases. The saved-plan audition searched lines 12 to 16 again and matched the full replan byte for byte.
+
+## Song-wide edit preview
+
+Build the editable audition from an unedited production plan.
+
+```sh
+uv run --locked concert plan songs/leaving-of-liverpool/production.json --fit \
+  --build build/i31-song/plan
+make prosody-audition
+uv run --locked python benchmarks/i31_song_verify.py build/leaving-of-liverpool-editor.html
+```
+
+Open the resulting HTML locally. Choose a line with **Song line**, move a syllable or change its loudness, and use **Play line**. Line selection preserves edits in the current document. **Download JSON** saves one version 2 prosody document for the whole song. **Open JSON file** restores it. The same document works with `concert plan --prosody`.
+
+The preview packages resolved phoneme segments and the saved 200 Hz performance plan for each line. Lines with the same fitted voice and acoustic model share one copy of that model. The worker uses Rust to turn phonemes into vowel postures, consonant gestures and timed articulator moves, then samples those gestures on the variable-rate tract clock. Rust also generates seeded drift and flutter, applies formant correction and prepares the nasal, resampling and acoustic frames. The build retains the original pronunciation plan and fitted voice. For a timing edit, Rust schedules the phonemes again and runs the connected-speech and feasibility search for the selected line, applying the saved accent and permission rules. The worker uses the retimed reference pitch and performance tracks. The Python production planner still regenerates the production-wide tracks and checks whether later phrases need replanning.
+
+The audition uses a fixed listening gain referenced to the unedited line at −12 dBFS. An editor loudness change applies a smoothed gain to the selected syllable after synthesis, outside the engine’s note-level vocal-effort correction. The default scale uses 2 dB per marking step, spanning 14 dB from ppp to fff. The timing and sample count are independent of the gain edit.
+
+### Liverpool measurements
+
+On an offline file-to-file comparison in Chromium 159, the opening line reached Web Audio playback in 463 ms on the first click and a median of 435 ms over three repeats. The sampled-input version took 538 ms on the first click and a 482 ms median in the same measurement. Timings start from a trusted click after the HTML has loaded.
+
+| Offline editor | Bytes |
+| --- | ---: |
+| Prepared acoustic frames | 177,187,447 |
+| Sampled articulator inputs | 28,948,882 |
+| Gesture curves and performance plan | 2,691,719 |
+| Phoneme plan and shared fitted voice | 1,131,658 |
+
+Use `benchmarks/i31_targets.py --curves` to check the curve packet against a Python reference. The opening line passed the existing waveform gate in native Rust and Chromium Wasm. The song browser check also drags one loudness handle from ppp to fff and verifies its 14 dB change at the default scale in the centre of that syllable and unchanged level in the preceding syllable.
+
+### Phoneme-plan playback
+
+Use `benchmarks/i31_targets.py --phonemes` to exercise the full Rust gesture pipeline against a Python capture. The offline Liverpool artifact builds the gestures for the line selected by the user. In five paired offline Chromium runs of opening-line playback, the median first click was 434 ms with the phoneme plan and 444 ms with the earlier gesture-curve artifact. The corresponding medians across fifteen repeats were 440 ms and 434 ms. Timing starts from a trusted click after the page loads.
+
+### Dynamics comparison
+
+Pass `--comparison-markings` followed by one marking per syllable on the opening line to `benchmarks/i31_song_audition.py` to build the listening trial. For Liverpool use `p pp mf ppp f mp fff mp mf`. The three scale choices share the same prosody document, timing, synthesis and playback gain. The original scale has an 8.91 dB span from ppp to fff. The default 2 dB scale spans 14 dB and the 3 dB option spans 21 dB. The chosen scale applies during playback. The JSON records the shared syllable edits.
+
+### Offline phoneme replanning
+
+Use `benchmarks/i31_plan_verify.py` with the saved production plan, offline HTML and native renderer to compare a timing edit with the Python phoneme planner given the same retimed pitch input. One timing edit per Liverpool line matched the reference sample for sample across all 32 lines. In three paired offline Chromium runs on line 12, median click-to-play was 622 ms with replanning and 522 ms with the earlier retiming path. Editing dynamics alone uses the saved phonemes and applies the selected gain after synthesis.
+
+The Liverpool HTML with the selected-line planner is 1.71 MB. The file contains the approved rule catalogue, lexicon-derived syllable inputs, permissions, fitted voice and saved performance context. Playback and replanning run without a network connection.

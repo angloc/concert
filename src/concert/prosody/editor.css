@@ -226,3 +226,8 @@ button[data-level]:focus-visible {
     background: #6ebdcb;
   }
 }
+
+prosody-audition {
+  display: block;
+  margin-block: 1rem;
+}

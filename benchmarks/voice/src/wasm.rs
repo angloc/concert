@@ -7,6 +7,7 @@ use crate::{Phrase, Request, SAMPLE_RATE};
 #[derive(Default)]
 struct Worker {
     packet: Vec<u8>,
+    edits: Vec<u8>,
     request: Option<Request>,
     output: Option<Phrase>,
 }
@@ -28,6 +29,9 @@ pub extern "C" fn reserve(bytes: usize) -> *mut u8 {
 pub extern "C" fn prepare() -> bool {
     WORKER.with_borrow_mut(|worker| {
         worker.request = Request::decode(&std::mem::take(&mut worker.packet)).ok();
+        if let Some(request) = &mut worker.request {
+            request.prepare();
+        }
         worker.request.is_some()
     })
 }
@@ -64,5 +68,24 @@ pub extern "C" fn samples_ptr() -> *const f64 {
             .output
             .as_ref()
             .map_or(std::ptr::null(), |output| output.samples.as_ptr())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn reserve_edits(bytes: usize) -> *mut u8 {
+    WORKER.with_borrow_mut(|worker| {
+        worker.edits.resize(bytes, 0);
+        worker.edits.as_mut_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn render_edit(step: u32) -> usize {
+    WORKER.with_borrow_mut(|worker| {
+        worker.output = crate::edit::render(&worker.packet, &worker.edits, step).ok();
+        worker
+            .output
+            .as_ref()
+            .map_or(0, |output| output.samples.len())
     })
 }

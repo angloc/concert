@@ -65,6 +65,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make voice-build` | checks and builds the experimental native and WebAssembly dry vocal renderers |
 | `make voice-verify` | replays the captured [Danny Boy phrase](docs/knowledge/vocal-parity.md), checks Python, native and browser audio parity, and records timings |
 | `make voice-audition` | builds a single offline HTML audition of the captured Danny Boy phrase |
+| `make prosody-audition` | builds an [offline editor with line playback](docs/knowledge/vocal-parity.md#song-wide-edit-preview) from a saved production plan |
 
 ### Producing a song
 

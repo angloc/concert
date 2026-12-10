@@ -1,7 +1,11 @@
 {% extends "src/concert/page/base.html" %}
 {% set language = "en-GB" %}
-{% set title = "Concert prosody editor" %}
+{% set title = page_title | default("Concert prosody editor") %}
 {% block head %}
+{% if audition is defined %}
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'">
+{% endif %}
 {{ stylesheet("src/concert/prosody/editor.css") }}
 {% endblock %}
 {% block body %}
@@ -9,7 +13,7 @@
       <header>
         <h1>Prosody editor</h1>
       </header>
-      <p>Version {{ version }}</p>
+      {% if audition is not defined %}<p>Version {{ version }}</p>{% endif %}
       <song-prosody>
         <label>Score <select data-production></select></label>
         <h2></h2>
@@ -47,6 +51,30 @@
             </button>
           </div>
           <prosody-editor name="line"></prosody-editor>
+          {% if audition is defined %}
+          <prosody-audition>
+            {% if audition.comparison %}
+            <fieldset data-dynamics-comparison>
+              <legend>Dynamics scale</legend>
+              <label><input type="radio" name="dynamics-scale" value="0"> Original</label>
+              <label><input type="radio" name="dynamics-scale" value="2" checked> 2 dB per step</label>
+              <label><input type="radio" name="dynamics-scale" value="3"> 3 dB per step</label>
+            </fieldset>
+            <script data-prosody-example type="application/json">{{ audition.comparison | tojson }}</script>
+            {% endif %}
+            <button type="button" data-play-line>Play line</button>
+            <output role="status"></output>
+            <script data-audition-score type="application/json">{{ catalogues[0] | tojson }}</script>
+            <script data-audition-engine type="application/octet-stream">{{ audition.engine }}</script>
+            <script data-audition-worker type="application/json">{{ audition.worker | tojson }}</script>
+            {% for model in audition.models %}
+            <script data-audition-model="{{ loop.index0 }}" type="application/octet-stream">{{ model }}</script>
+            {% endfor %}
+            {% for anchor, peak, model_index, packet in audition.packets %}
+            <script data-audition-line="{{ anchor }}" data-reference-peak="{{ peak }}" data-model-index="{{ model_index }}" type="application/octet-stream">{{ packet }}</script>
+            {% endfor %}
+          </prosody-audition>
+          {% endif %}
         </form>
       </song-prosody>
       <template id="line-editor">
@@ -75,6 +103,10 @@
         </section>
       </template>
       <script id="catalogues" type="application/json">{{ catalogues | tojson }}</script>
+      {% if audition is defined %}
+      {{ script("src/concert/prosody/editor.js", "src/concert/prosody/audition.js", "src/concert/prosody/song.js", module=true) }}
+      {% else %}
       {{ script("src/concert/prosody/editor.js", "src/concert/prosody/song.js", module=true) }}
+      {% endif %}
     </main>
 {% endblock %}

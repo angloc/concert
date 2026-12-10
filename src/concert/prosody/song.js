@@ -165,6 +165,7 @@ class SongProsody extends HTMLElement {
     const form = this.querySelector("form");
     const select = form.elements.anchor;
     const editor = this.querySelector("prosody-editor");
+    const audition = this.querySelector("prosody-audition");
     const file = this.querySelector('input[type="file"]');
     const paste = this.querySelector("textarea");
     const action = (name) => this.querySelector(`[data-action="${name}"]`);
@@ -177,6 +178,10 @@ class SongProsody extends HTMLElement {
       action("undo").disabled = undo.length === 0;
       action("redo").disabled = redo.length === 0;
       action("reset").disabled = !data.lines[select.value];
+      if (audition) {
+        const line = catalogue.lines[select.selectedIndex];
+        audition.load(catalogue, line, data.lines[line.anchor]);
+      }
     };
     const loadLine = () => {
       const line = catalogue.lines[select.selectedIndex];
@@ -331,7 +336,9 @@ class SongProsody extends HTMLElement {
         status.textContent = "JSON selected. Use your browser’s copy command.";
       }
     });
-    show(catalogues.get(production.value));
+    const example = this.querySelector("[data-prosody-example]");
+    const initial = example ? readDocument(example.textContent, catalogues) : undefined;
+    show(catalogues.get(production.value), initial);
   }
 }
 

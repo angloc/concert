@@ -175,3 +175,9 @@ VOICE_AUDITION ?= $(BUILD)/danny-boy-line-12-offline.html
 .PHONY: voice-audition
 voice-audition: voice-build
 	$(UV) python benchmarks/i31_audition.py "$(VOICE_FIXTURE)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_AUDITION)"
+
+VOICE_AUDITION_PLAN ?= $(BUILD)/i31-song/plan
+VOICE_AUDITION_PAGE ?= $(BUILD)/leaving-of-liverpool-editor.html
+.PHONY: prosody-audition
+prosody-audition: voice-build
+	$(UV) python benchmarks/i31_song_audition.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(VOICE_AUDITION_PAGE)"

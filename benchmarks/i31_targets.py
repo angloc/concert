@@ -9,6 +9,7 @@ from time import perf_counter
 
 import numpy as np
 from i30_targets import browser, native
+from i31_curve_packet import SOURCE_CONTROLS, pack_curves
 from i31_voice import PCM, check, digest, read_json, write_json
 
 from concert.diction.opts import LEGATO
@@ -16,27 +17,32 @@ from concert.voice import engine, glottis, tube
 
 WORKER = Path(__file__).resolve().parent / "voice/worker.js"
 PACKET = "voice.bin"
-CONFIG = (
-    "jit",
-    "jhi",
-    "shim",
-    "rd",
-    "Ks",
-    "Ka",
-    "nv",
-    "nu",
-    "nm",
-    "gload",
-    "lev",
-)
 
 
-def prepare(fixture: Path, output: Path) -> float:
+def prepare(
+    fixture: Path,
+    output: Path,
+    *,
+    compact: bool = False,
+    curves: bool = False,
+    phonemes: bool = False,
+) -> float:
     """Resolve control frames and pack them without rendering audio."""
     path = fixture / "inputs.json"
     if digest(path) != read_json(fixture / "voice.json")["inputs_sha256"]:
         raise ValueError("Fixture input checksum mismatch")
     inputs = read_json(path)
+    if curves or phonemes:
+        if inputs["legato"] != LEGATO:
+            raise ValueError("The fixture requires matching BIDE_LEGATO settings")
+        started = perf_counter()
+        pack_curves(inputs, output / PACKET, phonemes=phonemes)
+        return perf_counter() - started
+    return pack_controls(inputs, output / PACKET, compact=compact)
+
+
+def pack_controls(inputs: dict, path: Path, *, compact: bool = False) -> float:
+    """Pack the prepared dry voice controls for Rust."""
     if inputs["legato"] != LEGATO:
         raise ValueError("The fixture requires matching BIDE_LEGATO settings")
     line = inputs["line_index"]
@@ -46,13 +52,14 @@ def prepare(fixture: Path, output: Path) -> float:
         line,
         inputs["settings"],
         shapes=inputs["shapes"],
+        gesture_only=compact,
     )
     seconds = perf_counter() - started
     _, (*state, index), gaussian = c.random.getstate()
     nasal = tube.nose_static(c.periods[0])
     register = c.settings.get("register_rd")
     settings = [
-        *(c.settings[key] for key in CONFIG),
+        *(c.settings[key] for key in SOURCE_CONTROLS),
         c.settings.get("effhp", 260.0),
         c.settings.get("lref", engine.LREF),
         c.voice.get("fry_bias", 0.12),
@@ -69,23 +76,23 @@ def prepare(fixture: Path, output: Path) -> float:
         c.level,
         c.tension,
         c.breath,
-        c.lung_pressure,
-        c.mouth_pressure,
+        () if compact else c.lung_pressure,
+        () if compact else c.mouth_pressure,
         c.glottis,
         c.voicing,
         c.inhale,
         c.phonation,
-        c.frication_modulation,
-        c.frication_cutoff,
-        c.frication_highpass,
+        () if compact else c.frication_modulation,
+        () if compact else c.frication_cutoff,
+        () if compact else c.frication_highpass,
         c.arc,
     )
     nuclei = [(g["t0"], g["t1"], engine.OPENV.get(g["ph"], 0)) for g in c.nuclei]
-    with (output / PACKET).open("wb") as stream:
+    with path.open("wb") as stream:
         stream.write(
             struct.pack(
                 "<7I",
-                1,
+                2 if compact else 1,
                 len(c.times),
                 len(nuclei),
                 index,
@@ -97,9 +104,11 @@ def prepare(fixture: Path, output: Path) -> float:
         np.asarray(state, dtype="<u4").tofile(stream)
         for values in (
             settings,
-            list(zip(*tracks, strict=True)),
-            c.coefficients,
-            c.constants,
+            *(
+                ()
+                if compact
+                else (list(zip(*tracks, strict=True)), c.coefficients, c.constants)
+            ),
             [
                 *nasal["mk"],
                 *nasal["rad"],
@@ -112,6 +121,12 @@ def prepare(fixture: Path, output: Path) -> float:
             nuclei,
         ):
             np.asarray(values, dtype=PCM).tofile(stream)
+        if compact:
+            for values in (c.acoustic_settings, tube.NAREA[:7], c.tract_tables):
+                np.asarray(values, dtype=PCM).tofile(stream)
+            # Adjacent values in each track compress better than interleaved rows.
+            for values in (*(track for track in tracks if len(track)), *c.articulation):
+                np.asarray(values, dtype=PCM).tofile(stream)
     return seconds
 
 
@@ -120,14 +135,25 @@ def run(args: argparse.Namespace) -> int:
     args.output.mkdir(parents=True)
     with TemporaryDirectory() as temporary:
         source = Path(temporary)
-        seconds = prepare(args.fixture, source)
+        seconds = prepare(
+            args.fixture, source, compact=args.compact, curves=args.curves
+        )
         if args.host == "native":
             result = native(args.binary, source, args.output, args.runs)
         else:
             result = browser(
                 args.binary, source, args.output, [PACKET], args.runs, worker=WORKER
             )
-    result["python_control_preparation_seconds"] = seconds
+    preparation = (
+        "packet"
+        if args.phonemes
+        else "curve"
+        if args.curves
+        else "gesture"
+        if args.compact
+        else "control"
+    )
+    result[f"python_{preparation}_preparation_seconds"] = seconds
     write_json(args.output / "timings.json", result)
     packed = args.output / PACKET
     with packed.open("rb") as stream:
@@ -155,6 +181,16 @@ def main() -> int:
     parser.add_argument("output", type=Path)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--runs", type=int, default=3)
+    packet = parser.add_mutually_exclusive_group()
+    packet.add_argument(
+        "--compact", action="store_true", help="prepare acoustic frames in Rust"
+    )
+    packet.add_argument(
+        "--curves", action="store_true", help="sample gesture curves in Rust"
+    )
+    packet.add_argument(
+        "--phonemes", action="store_true", help="generate gesture curves in Rust"
+    )
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
