@@ -27,8 +27,10 @@ from i31_targets import prepare as voice_packet
 from i31_targets import run as verify_voice
 from i31_voice import capture as capture_voice
 from i31_voice import freeze, read_json
+from verify_singers import verify as verify_singers
 
-CRATES = ("room", "voice", "harp", "production")
+RENDERERS = ("room", "voice", "harp", "production")
+CRATES = (*RENDERERS, "fit")
 MIN_LINE_COVERAGE = 95
 
 
@@ -174,7 +176,8 @@ def exercise(
     binaries: dict,
 ) -> None:
     """Drive the native binaries and the browser with shared reference inputs."""
-    for executable in binaries.values():
+    for name in RENDERERS:
+        executable = binaries[name]
         result = subprocess.run(
             [executable], check=False, capture_output=True, text=True
         )
@@ -279,7 +282,7 @@ def coverage(work: Path, objects: list[Path]) -> None:
     )
     options = [
         f"-instr-profile={profile}",
-        r"-ignore-filename-regex=/(rustc|\.cargo|tests)/",
+        r"-ignore-filename-regex=/(rustc|\.cargo|registry/src|tests)/",
         *(f"-object={path}" for path in objects),
     ]
     subprocess.run([tools / "llvm-cov", "report", *options], check=True)
@@ -331,6 +334,7 @@ def main() -> None:
             args.reference_native,
             binaries,
         )
+        verify_singers(binaries["fit"], ("baritone", "soprano-2"))
         coverage(work, list(binaries.values()) + objects)
 
 

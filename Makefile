@@ -229,3 +229,21 @@ rust-verify: voice-build room-build harp-build production-build
 	$(UV) concert plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
 	$(UV) concert plan benchmarks/fixtures/vocal-edits/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_EDIT_PLAN)"
 	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
+
+SINGER_BUILD := $(abspath $(BUILD)/singer-compiler)
+SINGER_COMPILER := $(SINGER_BUILD)/release/concert-fit
+SINGER_INPUTS := $(wildcard singers/*/profile.json)
+SINGER_VOICES := $(patsubst singers/%/profile.json,$(BUILD)/voices/%.voice,$(SINGER_INPUTS))
+
+$(SINGER_COMPILER): $(wildcard benchmarks/fit/src/*.rs benchmarks/voice/src/*.rs) benchmarks/fit/Cargo.lock benchmarks/fit/Cargo.toml benchmarks/voice/Cargo.toml benchmarks/rust-toolchain.toml
+	cd benchmarks/fit && cargo build --locked --release --target-dir "$(SINGER_BUILD)"
+
+.PHONY: compiled-singers verify-singers
+compiled-singers: $(SINGER_VOICES)
+
+verify-singers: compiled-singers
+	@set -e; for file in $(SINGER_VOICES); do singer=$$(basename "$$file" .voice); cmp "$$file" "singers/$$singer/compiled.voice"; done
+
+$(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.json) $(SINGER_COMPILER)
+	@mkdir -p "$(@D)"
+	@set -e; out=$$(mktemp "$@.XXXXXX"); trap 'rm -f "$$out"' EXIT; "$(SINGER_COMPILER)" "$<" "$$out"; mv "$$out" "$@"

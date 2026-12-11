@@ -20,6 +20,44 @@ impl Random {
         }
     }
 
+    /// CPython's MT19937 initialisation for a single unsigned seed word.
+    pub fn seed_state(seed: u32) -> [u32; 624] {
+        let mut state = [0u32; 624];
+        state[0] = 19650218;
+        for i in 1..624 {
+            let prev = state[i - 1];
+            state[i] = 1812433253u32
+                .wrapping_mul(prev ^ (prev >> 30))
+                .wrapping_add(i as u32);
+        }
+        let mut i = 1;
+        for _ in 0..624 {
+            let prev = state[i - 1];
+            state[i] = (state[i] ^ (prev ^ (prev >> 30)).wrapping_mul(1664525)).wrapping_add(seed);
+            i += 1;
+            if i == 624 {
+                state[0] = state[623];
+                i = 1;
+            }
+        }
+        for _ in 0..623 {
+            let prev = state[i - 1];
+            state[i] =
+                (state[i] ^ (prev ^ (prev >> 30)).wrapping_mul(1566083941)).wrapping_sub(i as u32);
+            i += 1;
+            if i == 624 {
+                state[0] = state[623];
+                i = 1;
+            }
+        }
+        state[0] = 0x80000000;
+        state
+    }
+
+    pub fn seeded(seed: u32) -> Self {
+        Self::new(Self::seed_state(seed), 624, None)
+    }
+
     fn next_word(&mut self) -> u32 {
         // CPython's MT19937 state transition and tempering. The second span
         // reads the values already written at the beginning of the state.
@@ -47,7 +85,7 @@ impl Random {
         (high * 67_108_864.0 + low) / 9_007_199_254_740_992.0
     }
 
-    pub(crate) fn normal(&mut self) -> f64 {
+    pub fn normal(&mut self) -> f64 {
         if let Some(cached) = self.gaussian.take() {
             return cached;
         }
