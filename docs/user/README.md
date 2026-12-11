@@ -12,11 +12,11 @@ Use a configured Concert checkout. The [developer setup](../../README.md#develop
 
 The [format reference](formats-v1.md) gives the input fields. [Row Home](../../songs/row-home/song.json) shows a short written score, lexicon, performance and cues together. Its [production](../../songs/row-home/production.json) adds a harp.
 
-## Edit and play Row Home offline
+## Edit and play productions offline
 
-Open `row-home-editor_<version>.html` in a browser. Choose a line and move a syllable or change its dynamics. **Play line** auditions the selected phrase. **Play production** renders the full ten-second stereo mix, including the harp and room, with edits from both lines. Save the edits as prosody JSON to reopen them later.
+Open `prosody-editor_<version>.html` in a browser. Choose a bundled score and singer, select a line and move a syllable or change its dynamics. **Preview singer line** auditions the selected phrase. For Row Home, select **Render full production mix**, then **Render production** to hear the full ten-second stereo mix, including the harp and room, with edits from both lines. Save the edits as prosody JSON to reopen them later.
 
-From a configured checkout, `make production-editor` builds the page at `build/row-home-editor.html` and a prepared production packet at `build/production-editor/production.bin`. The same packet can be rendered to a stereo WAV by the native binary from the build. You can copy the binary and packet to a machine without Python.
+From a configured checkout, `make prosody` builds the unified page at `build/production-prosody.html`. For the native reference workflow, `make production-editor` builds an internal parity fixture at `build/row-home-editor.html` and a prepared production packet at `build/production-editor/production.bin`. The same packet can be rendered to a stereo WAV by the native binary from the build. You can copy the binary and packet to a machine without Python.
 
 ```bash
 build/i31-production/release/concert-production --wav \

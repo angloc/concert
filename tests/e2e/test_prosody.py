@@ -19,6 +19,7 @@ def test_short_beat_ticks_snap_and_shift_bypasses_them(playwright, prosody_page)
     with playwright.chromium.launch() as browser:
         page = browser.new_page(viewport={"width": 1280, "height": 850})
         page.goto(prosody_page.as_uri())
+        page.get_by_label("Score").select_option("songs/wild-rover/production.json")
         ruler = page.get_by_role("group", name="Syllable timing and loudness")
         ticks = ruler.locator("[data-beat-tick]")
         expect(ticks).to_have_count(9)
@@ -144,3 +145,34 @@ def test_legacy_prosody_opens_and_invalid_edits_preserve_it(playwright, prosody_
         assert download() == converted
         page.get_by_role("button", name="Redo").click()
         assert download()["lines"] == {}
+
+
+def test_packaged_editor_renders_an_edited_mix_offline(playwright, prosody_page):
+    """Play a bundled singer and an edited production from the shipped page."""
+    with playwright.chromium.launch() as browser:
+        page = browser.new_page(offline=True)
+        requests = []
+        page.on("request", lambda request: requests.append(request.url))
+        page.goto(prosody_page.as_uri())
+        score = page.get_by_label("Score")
+        expect(score).to_have_value("songs/danny-boy/production.json")
+        play = page.locator("[data-play-production]")
+        status = page.locator("prosody-audition output")
+        expect(play).to_be_enabled(timeout=15000)
+        play.click()
+        expect(status).to_have_text("Playing singer line", timeout=20000)
+        play.click()
+        expect(status).to_have_text("")
+        score.select_option("songs/row-home/production.json")
+        mix = page.get_by_label("Render full production mix")
+        expect(mix).to_be_visible(timeout=15000)
+        expect(play).to_be_enabled()
+        timing = page.get_by_role("slider", name="Timing:", exact=False).nth(1)
+        before = timing.get_attribute("aria-valuenow")
+        timing.press("ArrowRight")
+        assert timing.get_attribute("aria-valuenow") != before
+        mix.check()
+        play.click()
+        expect(status).to_have_text("Playing production", timeout=20000)
+        assert not any(url.startswith(("http:", "https:")) for url in requests)
+        assert not list(prosody_page.parent.glob("row-home-editor_*.html"))

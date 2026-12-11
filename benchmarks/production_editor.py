@@ -14,7 +14,8 @@ from concert.performance.render import section_windows
 from concert.prosody import catalogue
 
 
-def build(engine: Path, output: Path, voice_dir: Path) -> None:
+def build(engine: Path, output: Path, voice_dir: Path, version: str) -> None:
+    """Package the authored scores, voices and renderer with the release version."""
     root = Path(ROOT)
     files = {}
     catalogues = []
@@ -69,6 +70,7 @@ def build(engine: Path, output: Path, voice_dir: Path) -> None:
     OfflinePage().write(
         "src/concert/prosody/productions.html",
         output,
+        version=version,
         catalogues=catalogues,
         sources=files,
         singers=singers,
@@ -84,4 +86,4 @@ def build(engine: Path, output: Path, voice_dir: Path) -> None:
 
 
 if __name__ == "__main__":
-    build(*(Path(arg) for arg in sys.argv[1:]))
+    build(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4])

@@ -4,7 +4,7 @@
 
 Download `bide_<version>.html` from the [releases page](https://github.com/angloc/concert/releases), open it in a current browser, press the ball of red wool, sound on.
 
-The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html` for editing syllable timing and dynamics offline, and `row-home-editor_<version>.html` for rendering the edited *Row Home* voice-and-harp production in the browser.
+The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html`, the offline production editor for syllable timing, dynamics, singer previews and the complete *Row Home* voice-and-harp mix.
 
 ![Her hand and his, parting](docs/s2.jpg)
 
@@ -53,13 +53,15 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make check` | checks formatting, lint and dependency advisories |
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check, separate Python, Rust and JavaScript coverage gates, and the documentation check |
-| `make prosody` | builds `build/prosody-editor.html`, an offline editor for syllable timing and dynamics |
+| `make prosody` | builds `build/production-prosody.html`, the unified offline production editor |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
-| `make package` | builds the film, lossless audio, prosody editor and Row Home production editor in `dist/` with `SHA256SUMS` |
+| `make package` | builds the film, lossless audio and unified prosody editor in `dist/` with `SHA256SUMS` |
 | `make rust-verify` | checks the complete Row Home mix and its voice, harp and room stages against the Python reference from `make test`, tests edited phrases and enforces 95% native Rust line coverage |
-| `make production-editor` | builds the shared production engine and packages the offline Row Home editor |
+| `make production-editor` | builds the shared production engine and an internal prepared-packet Row Home parity fixture |
+| `make bundled-editor` | alias for `make prosody` |
+| `make verify-editor` | builds and verifies the offline editor against the reference PCM and compiled singers |
 | `make production-build` | checks and builds the native and WebAssembly production engine |
-| `make javascript-verify` | tests the editor and JavaScript benchmark hosts using the package from `make test` and enforces 95% JavaScript statement coverage |
+| `make javascript-verify` | tests the packaged editor and JavaScript benchmark hosts using the package from `make test` and enforces 95% JavaScript statement coverage |
 | `make harp-build` | checks and builds the native and Wasm harp renderer |
 | `make voice-edit-sweep` | checks every edited line against the Python phoneme planner using the saved plan prepared for `make prosody-audition` |
 | `make test` | packages a ten-second production into `build/verification/`, then runs the full application test suite |
@@ -94,7 +96,7 @@ The bundled [Leaving of Liverpool production](songs/leaving-of-liverpool/product
 
 Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems. Use `make audio PRODUCTION=songs/wild-rover/ensemble.json` for the spatial tenor and choir arrangement.
 
-Download `prosody-editor_<version>.html` from the release or run `make prosody` to build `build/prosody-editor.html`. The same offline editor opens Wild Rover, Danny Boy, and JSON documents that include their score. The ruler fits its container and shows bar lines, time signatures and short beat ticks. Drag a syllable along the ruler to set its start. Hold Shift to bypass snapping to bar lines and beats. Drag the top of a rod to set the syllable’s dynamics. The arrow keys adjust the focused control. Ctrl+Z and Ctrl+Y undo and redo edits. Reset line restores the selected line’s initial timing and dynamics. Open, paste, download or copy the prosody as JSON. Downloads include the score, and earlier documents for bundled songs still open. Use [plan and audition](docs/user/README.md#plan-and-audition-a-line) to check the cast and hear an edited line.
+Download `prosody-editor_<version>.html` from the release or run `make prosody` to build `build/production-prosody.html`. The editor opens five bundled productions, offers eight vocal selections, and accepts portable JSON documents that include their score. Preview a bundled singer's edited line or select the full production mix for Row Home. The ruler fits its container and shows bar lines, time signatures and short beat ticks. Drag a syllable along the ruler to set its start. Hold Shift to bypass snapping to bar lines and beats. Drag the top of a rod to set the syllable’s dynamics. The arrow keys adjust the focused control. Ctrl+Z and Ctrl+Y undo and redo edits. Reset line restores the selected line’s initial timing and dynamics. Open, paste, download or copy the prosody as JSON. Downloads include the score, and earlier documents for bundled songs still open. Use [plan and audition](docs/user/README.md#plan-and-audition-a-line) to check the cast and hear an edited line.
 
 The Wild Rover mix places the performers on a semicircle with the singer straight ahead. The chapel room is enabled and the band gain is raised by 3 dB. See [mix settings](docs/knowledge/description/model.md#mix-settings).
 
