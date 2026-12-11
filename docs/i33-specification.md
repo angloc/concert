@@ -71,3 +71,16 @@ This gives **five production entries, eight vocal selections and 162 line previe
 6. **Quality and speed.** Enforce the 95% gate independently for each language and aim for headroom. Measure cold open, first render, warm replay and edited render separately on the same browser and machine. Earlier trials reported that compiling singers reduced first-mix time from 27.4 s to 4.75 s. A later same-host comparison measured a 0.72 s median warm mix on the saved engine and 1.35 s on the mechanical reconstruction. These are comparison points, not portable pass times.
 
 **Reference material.** The recovery branch is `i33-source-rebuild` at `eeff4e5`. The saved-engine checkpoint is `169065f`. Its original bundled HTML digest was `c130a5d57f826940bce12ecbf755fee6d349df878c1674ba132708bc7e877d0a`. The subsequently rebuilt HTML attached to this conversation has digest `d12fb8c4cf8b52440feef5e642740e20d82848b53ed1464b5dc20b17796c209a`. Use `benchmarks/fixtures/editor-pcm.json` and `baseline/tests/verify_editor_engine.mjs` for the audio comparisons. The recorded coverage at recovery was 95.97% Python, 97.18% native Rust and 96.71% JavaScript. Six playback checks still required an environment permitting the private PulseAudio socket.
+
+## Rebuilding and checking the editor
+
+Run `make bundled-editor` to generate `build/production-prosody.html` from the authored productions and handwritten Rust. The native compiler calibrates each singer at build time. The browser worker resolves the line, applies edits and generates PCM locally. Open the HTML directly from disk.
+
+Run `make verify-editor` for the eight calibrated voices, a changed singer design, representative lines from every vocal selection and both Row Home mixes. To repeat the full comparison with the original handwritten editor, run:
+
+```sh
+node baseline/tests/verify_editor_engine.mjs build/production-prosody.html --all-lines > build/editor-pcm-all.json
+diff -u benchmarks/fixtures/editor-pcm-all.json build/editor-pcm-all.json
+```
+
+All 164 complete stereo PCM signatures matched the supplied original. The offline Chromium interaction check exercised Danny Boy, ensemble singer selection, editing and resetting Row Home, and replay of its stereo mix with zero HTTP requests.
