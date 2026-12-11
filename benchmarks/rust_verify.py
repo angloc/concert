@@ -30,7 +30,7 @@ from i31_voice import freeze, read_json
 from verify_singers import verify as verify_singers
 
 RENDERERS = ("room", "voice", "harp", "production")
-CRATES = (*RENDERERS, "fit")
+CRATES = (*RENDERERS, "fit", "editor-engine")
 MIN_LINE_COVERAGE = 95
 
 
@@ -59,6 +59,8 @@ def instrument(root: Path, env: dict[str, str]) -> tuple[dict, list]:
             item = json.loads(line)
             if item.get("executable") and item["profile"]["test"]:
                 objects.append(Path(item["executable"]))
+        if crate == "editor-engine":
+            continue  # Library exercised by native tests and the separate Wasm parity check.
         subprocess.run(
             ["cargo", "build", "--release", *cargo],
             cwd="benchmarks",

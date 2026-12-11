@@ -247,3 +247,13 @@ verify-singers: compiled-singers
 $(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.json) $(SINGER_COMPILER)
 	@mkdir -p "$(@D)"
 	@set -e; out=$$(mktemp "$@.XXXXXX"); trap 'rm -f "$$out"' EXIT; "$(SINGER_COMPILER)" "$<" "$$out"; mv "$$out" "$@"
+
+EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
+.PHONY: editor-diction-verify
+editor-diction-verify:
+	cd benchmarks/editor-engine && cargo fmt --check
+	cd benchmarks/editor-engine && cargo clippy --locked --all-targets --target-dir "$(EDITOR_RUST_BUILD)" -- -D warnings
+	cd benchmarks/editor-engine && cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	$(UV) python benchmarks/verify_diction.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm"
+
+rust-verify: editor-diction-verify
