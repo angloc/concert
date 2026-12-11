@@ -1,27 +1,5 @@
 import { expect, test } from "vitest";
-import { commands } from "vitest/browser";
-
-async function script(win, path) {
-  const tag = win.document.createElement("script");
-  const source = await commands.source(path);
-  tag.textContent =
-    source.text +
-    `
-//# sourceURL=${location.origin}${source.path}
-`;
-  win.document.body.append(tag);
-}
-
-async function frame(markup = "") {
-  const element = document.createElement("iframe");
-  element.srcdoc = markup;
-  const ready = new Promise((resolve) =>
-    element.addEventListener("load", resolve, { once: true }),
-  );
-  document.body.append(element);
-  await ready;
-  return element.contentWindow;
-}
+import { frame, script } from "./frame.js";
 
 test("workers transfer complete responses and report bad inputs", async () => {
   const room = await frame();

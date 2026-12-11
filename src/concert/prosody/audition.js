@@ -1,13 +1,3 @@
-function sameScore(a, b) {
-  if (a === b) return true;
-  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => Object.hasOwn(b, key) && sameScore(a[key], b[key]))
-  );
-}
-
 function bytesFromScript(script) {
   return Uint8Array.from(atob(script.textContent.trim()), (c) => c.charCodeAt(0));
 }

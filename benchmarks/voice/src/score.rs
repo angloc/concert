@@ -93,18 +93,25 @@ impl Position {
             }
             if let Some(rest) = s.strip_prefix('[') {
                 let (body, tail) = rest.split_once(']').ok_or("unterminated chord")?;
-                if body.is_empty() || body.contains(['[', '|']) {return Err("invalid chord");}
+                if body.is_empty() || body.contains(['[', '|']) {
+                    return Err("invalid chord");
+                }
                 let (start, beat, index) = (self.start, self.beat, notes.len());
                 self.music(body, key, unit, notes)?;
-                let chord=notes.get_mut(index..).filter(|ns|!ns.is_empty()).ok_or("empty chord")?;
-                s=tail;
-                let factor=length(&mut s)?;
+                let chord = notes
+                    .get_mut(index..)
+                    .filter(|ns| !ns.is_empty())
+                    .ok_or("empty chord")?;
+                s = tail;
+                let factor = length(&mut s)?;
                 for n in chord.iter_mut() {
-                    n.start=start; n.beat=beat; n.duration*=factor;
+                    n.start = start;
+                    n.beat = beat;
+                    n.duration *= factor;
                     n.decorations.extend_from_slice(&decorations);
                 }
-                self.start=start+chord[0].duration;
-                self.beat=beat+chord[0].duration;
+                self.start = start + chord[0].duration;
+                self.beat = beat + chord[0].duration;
                 decorations.clear();
                 continue;
             }

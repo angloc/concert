@@ -74,7 +74,7 @@ verify: check
 	$(MAKE) javascript-verify
 
 .PHONY: javascript-verify
-javascript-verify:
+javascript-verify: bundled-editor
 	CONCERT_CHROMIUM="$${CONCERT_CHROMIUM:-$$($(UV) python -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')}" \
 		npm exec --prefix baseline -- vitest run --coverage --config baseline/vitest.config.mjs \
 		--reporter=default --reporter=json --outputFile.json=$(BUILD)/javascript-test-results.json

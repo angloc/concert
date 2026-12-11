@@ -120,7 +120,7 @@ def main():
                 phrases = cases(production.for_voice(name))
                 examples.extend(phrases if args.all else [next(phrases)])
     subprocess.run(
-        ["node", "benchmarks/editor-engine/tests/verify.mjs", args.wasm],
+        ["node", "baseline/tests/verify_editor_diction.mjs", args.wasm],
         input=json.dumps(examples),
         text=True,
         check=True,
