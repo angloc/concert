@@ -8,6 +8,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from concert.diction.lexicon import VOWEL_PHONES, stresses
+from concert.performance.perform import segments
 from concert.performance.production import Production
 from concert.performance.score import _set_phones, _vocal_syllables
 
@@ -31,6 +32,15 @@ def cases(production):
     voice = re.search(
         r'^V:(\S+)\s+name="' + re.escape(part.name) + '"', abc, re.MULTILINE
     )
+    bpm = float(
+        next(
+            mark.value
+            for part_with_tempo in (part, production.score.parts[0])
+            for mark in part_with_tempo.marks
+            if mark.kind == "tempo"
+        )
+    )
+    quarter = 60.0 / bpm
     written = _vocal_syllables(part)
     starts = {note.position.anchor: i for i, (note, _) in enumerate(written)}
     phrases = [phrase["start"] for phrase in production.performance()["phrases"]]
@@ -69,6 +79,16 @@ def cases(production):
                     "notes": notes,
                 }
             )
+        timed = [
+            piece
+            | {
+                "t": item["notes"][0]["start"] * quarter,
+                "d": sum(note["duration"] for note in item["notes"]) * quarter,
+                "interpretation": {},
+            }
+            for piece, item in zip(pieces, expected, strict=True)
+        ]
+        planned = segments({"lines": [{"i": 0, "syl": timed}]})
         yield {
             "label": f"{part.name} {anchor}",
             "sources": {
@@ -80,6 +100,10 @@ def cases(production):
                 "end": coordinate(end) if end else None,
             },
             "expected": expected,
+            "timing": [
+                {k: segment[k] for k in ("ph", "syl", "role", "t0", "t1")}
+                for segment in planned
+            ],
         }
 
 

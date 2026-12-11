@@ -82,3 +82,26 @@ fn pronunciation_checks_lexical_symbols_and_finds_the_longest_legal_onset() {
     assert_eq!(out[1].coda, ["R"]);
     assert!(lex.pronounce("missing", &accent).is_err());
 }
+
+#[test]
+fn editor_moves_vowel_onsets_and_preserves_the_phrase_end() {
+    use concert_editor_engine::timing::plan;
+    let mut source = row();
+    let original = plan(&source).unwrap();
+    let edit = |beats: &[f64]| {
+        serde_json::from_value(json!({"syllables":beats.iter().map(|b|json!({"beat":b,"level":"mp"})).collect::<Vec<_>>()})).unwrap()
+    };
+    source.edit = Some(edit(&[0., 1.125, 2.]));
+    let changed = plan(&source).unwrap();
+    let onsets: Vec<_> = changed
+        .iter()
+        .filter(|g| g.role == "nuc")
+        .map(|g| g.t0)
+        .collect();
+    assert_eq!(onsets, [2.0, 2.75, 3.3333]);
+    assert_eq!(changed.last().unwrap().t1, original.last().unwrap().t1);
+    for beats in [&[0., 2., 1.][..], &[0., 1.], &[0., 1., 3.], &[-1., 1., 2.]] {
+        source.edit = Some(edit(beats));
+        assert!(plan(&source).is_err());
+    }
+}

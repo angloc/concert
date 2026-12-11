@@ -1,8 +1,9 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
 pub mod diction;
+pub mod timing;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
-use concert_voice::score::{Note, read_vocal_part};
+use concert_voice::score::{Note, VocalScore, read_vocal_part};
 use diction::{Accent, Lexicon, Syllable};
 use serde::{Deserialize, Serialize};
 
@@ -12,6 +13,7 @@ pub struct PhraseSources {
     pub voice: String,
     pub lexicon: String,
     pub accent: Accent,
+    pub edit: Option<timing::LineEdit>,
     /// Start and exclusive end as written (bar, quarter notes within the bar).
     pub start: (usize, f64),
     pub end: Option<(usize, f64)>,
@@ -32,6 +34,13 @@ pub struct SungSyllable<'a> {
 
 pub fn resolve(sources: &PhraseSources) -> Result<Vec<SungSyllable<'_>>, String> {
     let score = read_vocal_part(&sources.abc, &sources.voice)?;
+    resolve_score(sources, &score)
+}
+
+fn resolve_score<'a>(
+    sources: &PhraseSources,
+    score: &VocalScore<'a>,
+) -> Result<Vec<SungSyllable<'a>>, String> {
     let lexicon = Lexicon::parse(&sources.lexicon)?;
     let at = |position| {
         score
