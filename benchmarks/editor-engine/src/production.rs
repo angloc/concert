@@ -1,0 +1,306 @@
+//! Render a short vocal and lever-harp production on the shared sample clock.
+mod harp;
+use crate::{
+    preview::{
+        Note, Preview,
+        packet::{self, Packet},
+        tracks::Clock,
+    },
+    resolve_score,
+    timing::{line_segments, rounded},
+};
+use concert_voice::{Random, score::read_vocal_part};
+use serde::Deserialize;
+use serde_json::Value;
+
+#[derive(Deserialize)]
+pub struct Production {
+    phrases: Vec<Preview>,
+    arrangement: String,
+    harp_part: String,
+    instrument: Instrument,
+    performance: Value,
+}
+#[derive(Deserialize)]
+struct Instrument {
+    sympathetic_strings: Vec<i16>,
+    tuning_cents: f64,
+}
+
+fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
+    abc.lines()
+        .filter_map(|line| line.strip_prefix("V:"))
+        .find_map(|line| {
+            let (id, attrs) = line.split_once(char::is_whitespace)?;
+            (attrs.split_once("name=\"")?.1.split('"').next()? == name).then_some(id)
+        })
+        .ok_or_else(|| format!("unknown part: {name}"))
+}
+fn dynamic(mark: &str) -> Option<f64> {
+    Some(match mark {
+        "ppp" => 0.18,
+        "pp" => 0.24,
+        "p" => 0.30,
+        "mp" => 0.42,
+        "mf" => 0.55,
+        "f" => 0.72,
+        "ff" => 0.88,
+        "fff" => 1.,
+        _ => return None,
+    })
+}
+fn harp_events(request: &Production, quarter: f64) -> Result<Vec<harp::Event>, String> {
+    let score = read_vocal_part(
+        &request.arrangement,
+        voice_id(&request.arrangement, &request.harp_part)?,
+    )?;
+    let player = &request.performance["players"][&request.harp_part];
+    let mut random = Random::seeded(player["seed"].as_u64().unwrap_or(0) as u32);
+    let mut events = Vec::new();
+    let mut level = 0.42;
+    let mut previous = None;
+    let mut rank = 0;
+    for note in &score.notes {
+        let Some(midi) = note.midi else { continue };
+        if previous == Some(note.start) {
+            rank += 1;
+        } else {
+            rank = 0;
+            previous = Some(note.start);
+        }
+        for mark in &note.decorations {
+            if let Some(value) = dynamic(mark) {
+                level = value;
+            }
+        }
+        let roll = if note.decorations.contains(&"arpeggio") {
+            player["roll_spread_seconds"].as_f64().unwrap_or(0.055)
+        } else {
+            0.
+        };
+        let time = (note.start * quarter * 1e12).round() / 1e12
+            + player["lay_back_seconds"].as_f64().unwrap_or(0.)
+            + f64::from(rank) * roll
+            + random.normal() * player["timing_spread_seconds"].as_f64().unwrap_or(0.);
+        let velocity = (level + random.normal() * player["velocity_spread"].as_f64().unwrap_or(0.))
+            .clamp(0.08, 0.95);
+        events.push(harp::Event {
+            time,
+            midi,
+            velocity,
+            harmonic: note.decorations.contains(&"harmonic"),
+            duration: 0.,
+        });
+    }
+    events.sort_by(|a, b| a.time.total_cmp(&b.time));
+    for i in 0..events.len() {
+        let note = &events[i];
+        let m = note.midi;
+        let mut d = if note.harmonic {
+            6.
+        } else if m < 63 {
+            5.5
+        } else {
+            5.
+        };
+        for other in &events[i + 1..] {
+            let x = other.time - note.time;
+            if x > d {
+                break;
+            }
+            if x < 0.10 {
+                continue;
+            }
+            if m == other.midi {
+                d = x - 0.012;
+                break;
+            }
+            if m <= 50 && other.midi <= 50 {
+                d = x + 0.05;
+                break;
+            }
+            if x > 0.28 && (m - other.midi).abs() == 1 {
+                d = x + 0.03;
+                break;
+            }
+            if x > 2.2 && (m - other.midi).abs() <= 2 && m < 72 {
+                d = x + 0.10;
+                break;
+            }
+        }
+        if m >= 51 && !note.harmonic {
+            for bass in events.iter().filter(|n| n.midi <= 50) {
+                if bass.time > note.time + 0.12
+                    && bass.time < note.time + d
+                    && matches!((m - bass.midi).rem_euclid(12), 1 | 11)
+                {
+                    d = bass.time - note.time + 0.06;
+                    break;
+                }
+            }
+        }
+        events[i].duration = d.max(0.10);
+    }
+    Ok(events)
+}
+
+pub fn render(mut request: Production) -> Result<[Vec<f64>; 2], String> {
+    let first = request.phrases.first().ok_or("no vocal phrases")?;
+    let written = read_vocal_part(
+        &first.sources.abc,
+        voice_id(&first.sources.abc, &first.sources.voice)?,
+    )?;
+    let quarter = 60. / written.quarter_bpm;
+    let last = written.notes.last().ok_or("empty score")?;
+    let duration = (last.start + last.duration) * quarter;
+    if !(0.1..=16.).contains(&duration) {
+        return Err("production exceeds the single-segment mixer".into());
+    }
+    let frames = (duration * 44100.) as u32;
+    let harp = harp::packet(
+        &harp_events(&request, quarter)?,
+        &request.instrument.sympathetic_strings,
+        frames,
+        first.transpose,
+        request.instrument.tuning_cents,
+    );
+    let mut stem = Packet(b"STEM".to_vec());
+    stem.words(&[0, frames, request.phrases.len() as u32, 0]);
+    let mut timings = Random::seeded(11);
+    let mut delays = Random::seeded(23);
+    let mut clock = Clock::new(duration);
+    for (i, phrase) in request.phrases.iter_mut().enumerate() {
+        let score = read_vocal_part(
+            &phrase.sources.abc,
+            voice_id(&phrase.sources.abc, &phrase.sources.voice)?,
+        )?;
+        let dyn_level = score
+            .notes
+            .iter()
+            .take_while(|n| (n.bar, n.beat) <= phrase.sources.start)
+            .flat_map(|n| &n.decorations)
+            .filter_map(|m| match *m {
+                "ppp" => Some(0.20),
+                "pp" => Some(0.29),
+                "p" => Some(0.41),
+                "mp" => Some(0.48),
+                "mf" => Some(0.56),
+                "f" => Some(0.66),
+                "ff" => Some(0.77),
+                "fff" => Some(0.86),
+                _ => None,
+            })
+            .last()
+            .unwrap_or(0.45);
+        phrase.arc = [dyn_level, dyn_level + 0.13, dyn_level - 0.035, 0.39];
+        let mut syllables = resolve_score(&phrase.sources, &score)?;
+        let start = syllables[0].notes[0].start;
+        let origin = start - phrase.sources.start.1;
+        let written_beats: Vec<_> = syllables
+            .iter()
+            .map(|s| s.notes[0].start - origin)
+            .collect();
+        for s in &mut syllables {
+            for n in &mut s.notes {
+                n.start = rounded(n.start * quarter);
+                n.duration = rounded(n.duration * quarter);
+            }
+        }
+        for j in 1..syllables.len() {
+            let d = (0.004 + delays.normal() * 0.016)
+                .clamp(-0.03, 0.035)
+                .min(syllables[j].notes[0].duration * 0.45);
+            syllables[j].notes[0].start += d;
+            syllables[j].notes[0].duration -= d;
+            syllables[j - 1].notes.last_mut().unwrap().duration += d;
+        }
+        if let Some(edit) = &phrase.sources.edit {
+            if edit.syllables.len() != syllables.len() {
+                return Err("wrong syllable count in production edit".into());
+            }
+            let mut performed: Vec<_> = syllables.iter().map(|s| s.notes[0].start).collect();
+            let mut target = Vec::with_capacity(performed.len() + 1);
+            for (index, onset) in edit.syllables.iter().enumerate() {
+                if !onset.beat.is_finite() || onset.beat < 0. {
+                    return Err("invalid production onset".into());
+                }
+                target.push(if onset.beat == written_beats[index] {
+                    performed[index]
+                } else {
+                    rounded((origin + onset.beat) * quarter)
+                });
+            }
+            let last = syllables.last().unwrap().notes.last().unwrap();
+            let end = last.start + last.duration;
+            performed.push(end);
+            target.push(end);
+            crate::timing::warp_spans(&mut syllables, &performed, &target, 0.)?;
+        }
+        let mut notes = Vec::new();
+        for (index, s) in syllables.iter().enumerate() {
+            let n = &s.notes[0];
+            let last = s.notes.last().unwrap();
+            let fifths = (n.midi * 7).rem_euclid(12);
+            let level = phrase
+                .sources
+                .edit
+                .as_ref()
+                .and_then(|e| e.syllables[index].level.as_deref())
+                .and_then(|name| match name {
+                    "ppp" => Some(0.20),
+                    "pp" => Some(0.29),
+                    "p" => Some(0.41),
+                    "mp" => Some(0.48),
+                    "mf" => Some(0.56),
+                    "f" => Some(0.66),
+                    "ff" => Some(0.77),
+                    "fff" => Some(0.86),
+                    _ => None,
+                });
+            notes.push(Note {
+                midi: f64::from(n.midi),
+                time: n.start,
+                duration: last.start + last.duration - n.start,
+                weak: false,
+                level_db: 0.12 * f64::from(fifths.min(12 - fifths)),
+                level,
+                continuations: s
+                    .notes
+                    .iter()
+                    .skip(1)
+                    .map(|n| (n.start, f64::from(n.midi)))
+                    .collect(),
+            });
+        }
+        let segments = line_segments(&syllables, 1., &mut timings, false)?;
+        let mood = request.performance["phrases"][i]["mood"]
+            .as_str()
+            .unwrap_or("plain");
+        let colour = request.performance["mood_presets"][mood]["colour"]
+            .as_str()
+            .unwrap_or(mood);
+        let colours = &request.performance["colour"][colour];
+        let tracks = clock.controls(
+            phrase,
+            &notes,
+            &segments,
+            [
+                colours[0].as_f64().unwrap_or(0.5),
+                colours[1].as_f64().unwrap_or(0.5),
+            ],
+        );
+        let packet = packet::phrase(phrase, &segments, &notes, &tracks, i)?;
+        stem.words(&[
+            packet.0.len() as u32,
+            phrase.profile["mic"].as_u64().unwrap_or(0) as u32,
+        ]);
+        stem.0.extend(packet.0);
+    }
+    let mut mix = Packet(b"CP01".to_vec());
+    mix.words(&[frames, stem.0.len() as u32, harp.0.len() as u32]);
+    mix.words(&Random::seed_state(1));
+    mix.0.extend(include_bytes!("../model/master.bin"));
+    mix.0.extend(stem.0);
+    mix.0.extend(harp.0);
+    Ok(concert_production::Request::decode(&mix.0)?.try_render()?)
+}

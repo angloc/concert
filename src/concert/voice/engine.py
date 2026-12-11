@@ -83,8 +83,8 @@ def lerp(tab, x):
 
 
 @dataclass(slots=True)
-class PhraseControls:
-    """Control-rate input to the dry voice renderer."""
+class GestureControls:
+    """Sampled articulation and performance inputs to acoustic preparation."""
 
     settings: dict
     voice: dict
@@ -94,23 +94,33 @@ class PhraseControls:
     stop: float
     times: list[float]
     periods: list[float]
-    coefficients: list[array]
-    constants: list[array]
     pitch: list[float]
     level: list[float]
     tension: list[float]
     breath: list[float]
-    lung_pressure: list[float]
-    mouth_pressure: list[float]
     glottis: array
     voicing: array
     inhale: list[float]
     phonation: list[float]
+    arc: list[float]
+    nuclei: list[dict]
+
+    articulation: tuple
+    tract_tables: tuple
+    acoustic_settings: tuple
+
+
+@dataclass(slots=True)
+class PhraseControls(GestureControls):
+    """Prepared acoustic frames for the dry voice renderer."""
+
+    coefficients: list[array]
+    constants: list[array]
+    lung_pressure: list[float]
+    mouth_pressure: list[float]
     frication_modulation: list[float]
     frication_cutoff: list[float]
     frication_highpass: list[float]
-    arc: list[float]
-    nuclei: list[dict]
 
 
 def prepare_line(
@@ -120,10 +130,11 @@ def prepare_line(
     debug: dict | None = None,
     *,
     shapes: dict,
-) -> PhraseControls:
+    gesture_only: bool = False,
+) -> GestureControls:
     """Resolve the articulator, pressure and waveguide controls for one line."""
     cfg = dict(CFG, **(cfg or {}))
-    contour = cfg.get("tract_contour", ())
+    contour = tuple(tuple(point) for point in cfg.get("tract_contour", ()))
     neutral = neutral_diameters(contour)
     cr = perf["cr"]
     segs = [dict(g) for g in perf["segs"] if g["line"] == li]
@@ -265,6 +276,105 @@ def prepare_line(
             if b0 > t_on and b0 - 0.05 < t < b1 + 0.05:
                 u = min(1.0, max(0.0, (b0 - 0.03 - t) / 0.02, (t - b1 - 0.03) / 0.02))
                 phonation[i] = u * u * (3 - 2 * u)
+    aero_breath = bre.copy()
+    # note-level loudness arcs: soft attack, small swell, relax toward the end of the syllable
+    arc = [0.0] * (nf + 1)
+    nucs = [g for g in segs if g["role"] == "nuc"]
+    nk = 0
+    for i, tt in enumerate(times):
+        while nk + 1 < len(nucs) and tt >= nucs[nk + 1]["t0"] - 0.02:
+            nk += 1
+        g = nucs[nk]
+        d_ = max(0.12, g["t1"] - g["t0"])
+        u = (tt - g["t0"]) / d_
+        if tt >= g["t0"] - 0.02:
+            at = min(0.13, 0.35 * d_)
+            z = max(0.0, min(1.0, (tt - g["t0"] + 0.02) / at))
+            z = z * z * (3 - 2 * z)
+            v = -3.2 * (1 - z)
+            if u > 0.6:
+                w = min(1.0, (u - 0.6) / 0.4)
+                v -= 2.2 * w * w
+            if d_ > 0.5:
+                v += 1.3 * math.sin(math.pi * min(1.0, max(0.0, u)) ** 0.8)
+            if g.get("weak"):
+                v -= 0.8
+            else:
+                v += 0.5
+            if nk == len(nucs) - 1 and d_ > 2.3:  # long last notes thin out into breath
+                deep, breath = voice.get("long_note_decay", (8.0, 0.28))
+                w = max(0.0, min(1.0, (u - 0.30) / 0.70))
+                w = w * w * (3 - 2 * w) * 0.7 + w * 0.3
+                v -= deep * w
+                if u <= 1.02:
+                    bre[i] = min(0.95, bre[i] + breath * w)
+                    ten[i] = max(0.05, ten[i] - 0.18 * w)
+            arc[i] = v
+    base = {
+        "settings": cfg,
+        "voice": voice,
+        "random": rnd,
+        "onset": t_on,
+        "offset": t_off,
+        "stop": T1,
+        "times": times,
+        "periods": Ts,
+        "pitch": f0,
+        "level": db,
+        "tension": ten,
+        "breath": bre,
+        "glottis": S["GA"],
+        "voicing": S["AV"],
+        "inhale": inh,
+        "phonation": phonation,
+        "arc": arc,
+        "nuclei": nucs,
+        "articulation": (
+            aero_breath,
+            *(
+                S[key]
+                for key in (
+                    "J",
+                    "X",
+                    "Y",
+                    "TR",
+                    "TT",
+                    "BP",
+                    "LA",
+                    "EP",
+                    "cTT",
+                    "sTT",
+                    "hTT",
+                    "cTD",
+                    "sTD",
+                    "hTD",
+                    "cLI",
+                    "cLD",
+                    "VEL",
+                    "LAT",
+                    "VST",
+                )
+            ),
+            [
+                lh + lerp(lhp, (t - T0) * 1000)
+                for lh, t in zip(S["LH"], times, strict=True)
+            ],
+        ),
+        "tract_tables": (neutral, T_JW, T_FX, T_FY, T_TR, T_EP),
+        "acoustic_settings": (
+            cfg["K"],
+            cfg["ep"],
+            cfg["Kf"],
+            cfg["wr"],
+            cfg["hf"],
+            BURSTGAIN,
+            float(LIPCON),
+            float(BURST),
+            float(initial_f),
+        ),
+    }
+    if gesture_only:
+        return GestureControls(**base)
     Pio = 0.0
     tr_env = 0.0
     prevAc = 9.0
@@ -377,7 +487,7 @@ def prepare_line(
         inv = sum(1 / (a * a + 1e-7) for a in ac) + 1 / (min(lips, 3.0) ** 2 + 1e-7)
         Ac = 1 / math.sqrt(inv)
         Act = Ac + vel * 0.9
-        Ag = 0.030 + 0.03 * bre[i] + ga
+        Ag = 0.030 + 0.03 * aero_breath[i] + ga
         PS = Ps[i]
         Pq = PS * Ag * Ag / (Ag * Ag + Act * Act)
         dUg = Ag * 1324.5 / (2 * math.sqrt(max(60.0, PS - Pio)))
@@ -487,67 +597,17 @@ def prepare_line(
         CF.append(array("d", cst))
         if debug is not None and "A" in debug:
             debugA.append((times[i], A))
-    # note-level loudness arcs: soft attack, small swell, relax toward the end of the syllable
-    arc = [0.0] * (nf + 1)
-    nucs = [g for g in segs if g["role"] == "nuc"]
-    nk = 0
-    for i, tt in enumerate(times):
-        while nk + 1 < len(nucs) and tt >= nucs[nk + 1]["t0"] - 0.02:
-            nk += 1
-        g = nucs[nk]
-        d_ = max(0.12, g["t1"] - g["t0"])
-        u = (tt - g["t0"]) / d_
-        if tt >= g["t0"] - 0.02:
-            at = min(0.13, 0.35 * d_)
-            z = max(0.0, min(1.0, (tt - g["t0"] + 0.02) / at))
-            z = z * z * (3 - 2 * z)
-            v = -3.2 * (1 - z)
-            if u > 0.6:
-                w = min(1.0, (u - 0.6) / 0.4)
-                v -= 2.2 * w * w
-            if d_ > 0.5:
-                v += 1.3 * math.sin(math.pi * min(1.0, max(0.0, u)) ** 0.8)
-            if g.get("weak"):
-                v -= 0.8
-            else:
-                v += 0.5
-            if nk == len(nucs) - 1 and d_ > 2.3:  # long last notes thin out into breath
-                deep, breath = voice.get("long_note_decay", (8.0, 0.28))
-                w = max(0.0, min(1.0, (u - 0.30) / 0.70))
-                w = w * w * (3 - 2 * w) * 0.7 + w * 0.3
-                v -= deep * w
-                if u <= 1.02:
-                    bre[i] = min(0.95, bre[i] + breath * w)
-                    ten[i] = max(0.05, ten[i] - 0.18 * w)
-            arc[i] = v
     if debug is not None:
         debug.update(times=times, S=S, info=info, areas=debugA, f0=f0, db=db)
     return PhraseControls(
-        settings=cfg,
-        voice=voice,
-        random=rnd,
-        onset=t_on,
-        offset=t_off,
-        stop=T1,
-        times=times,
-        periods=Ts,
+        **base,
         coefficients=KF,
         constants=CF,
-        pitch=f0,
-        level=db,
-        tension=ten,
-        breath=bre,
         lung_pressure=Ps,
         mouth_pressure=info["Pio"],
-        glottis=S["GA"],
-        voicing=S["AV"],
-        inhale=inh,
-        phonation=phonation,
         frication_modulation=fr_mod,
         frication_cutoff=fcs,
         frication_highpass=fhs,
-        arc=arc,
-        nuclei=nucs,
     )
 
 

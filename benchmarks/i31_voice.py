@@ -54,17 +54,21 @@ def synthesise(inputs: dict) -> tuple[dict, np.ndarray, float]:
     return clock, np.asarray(samples, dtype=PCM), elapsed
 
 
-def capture(build: Path, fixture: Path) -> None:
+def capture(build: Path, fixture: Path, line: int | None = None) -> None:
     """Freeze the resolved inputs and the reference output of a dry audition."""
     if LEGATO != FIXES:
         raise ValueError("Capture the reference with default BIDE_LEGATO settings")
-    audition = read_json(build / "audition.json")
     plan = read_json(build / "resolved-plan.json")
-    if audition["reused_stems"] or audition["performer"] != plan["lead"]:
-        raise ValueError("Capture a dry audition of the lead performer")
+    if line is None:
+        audition = read_json(build / "audition.json")
+        if audition["reused_stems"] or audition["performer"] != plan["lead"]:
+            raise ValueError("Capture a dry audition of the lead performer")
+        line = audition["line"]
     files = plan["performers"][plan["lead"]]
     score = read_json(build / files["score"])
-    line = audition["line"] - 1
+    if not 1 <= line <= len(score["lines"]):
+        raise ValueError("Reference line is outside the lead score")
+    line -= 1
     prepared = sing.prepare(read_json(build / files["controls"]), score)
     inputs = {
         "line_index": line,
@@ -84,6 +88,11 @@ def capture(build: Path, fixture: Path) -> None:
         "shapes": read_json(build / files["shapes"]),
         "legato": LEGATO,
     }
+    freeze(inputs, fixture)
+
+
+def freeze(inputs: dict, fixture: Path) -> None:
+    """Write explicit synthesis inputs and their Python waveform reference."""
     clock, samples, _ = synthesise(inputs)
     if not np.isfinite(samples).all() or not np.any(samples):
         raise ValueError("Capture requires a finite, non-silent reference")

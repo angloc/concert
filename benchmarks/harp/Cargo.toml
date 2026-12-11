@@ -1,0 +1,12 @@
+[package]
+name = "concert-harp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["worker"]
+worker = []
+
+[lib]
+crate-type = ["rlib", "cdylib"]

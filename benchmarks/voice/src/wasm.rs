@@ -2,11 +2,12 @@
 
 use std::cell::RefCell;
 
-use crate::{Phrase, Request, SAMPLE_RATE};
+use crate::{Phrase, Request, SAMPLE_RATE, is_stem, render_stem};
 
 #[derive(Default)]
 struct Worker {
     packet: Vec<u8>,
+    edits: Vec<u8>,
     request: Option<Request>,
     output: Option<Phrase>,
 }
@@ -27,7 +28,14 @@ pub extern "C" fn reserve(bytes: usize) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn prepare() -> bool {
     WORKER.with_borrow_mut(|worker| {
+        worker.request = None;
+        if is_stem(&worker.packet) {
+            return true;
+        }
         worker.request = Request::decode(&std::mem::take(&mut worker.packet)).ok();
+        if let Some(request) = &mut worker.request {
+            request.prepare();
+        }
         worker.request.is_some()
     })
 }
@@ -36,10 +44,14 @@ pub extern "C" fn prepare() -> bool {
 pub extern "C" fn render() -> usize {
     WORKER.with_borrow_mut(|worker| {
         worker.output = None;
-        let Some(request) = &worker.request else {
+        let output = if is_stem(&worker.packet) {
+            render_stem(&worker.packet).ok()
+        } else {
+            worker.request.as_ref().map(Request::render)
+        };
+        let Some(output) = output else {
             return 0;
         };
-        let output = request.render();
         let frames = output.samples.len();
         worker.output = Some(output);
         frames
@@ -64,5 +76,24 @@ pub extern "C" fn samples_ptr() -> *const f64 {
             .output
             .as_ref()
             .map_or(std::ptr::null(), |output| output.samples.as_ptr())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn reserve_edits(bytes: usize) -> *mut u8 {
+    WORKER.with_borrow_mut(|worker| {
+        worker.edits.resize(bytes, 0);
+        worker.edits.as_mut_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn render_edit(step: u32) -> usize {
+    WORKER.with_borrow_mut(|worker| {
+        worker.output = crate::edit::render(&worker.packet, &worker.edits, step).ok();
+        worker
+            .output
+            .as_ref()
+            .map_or(0, |output| output.samples.len())
     })
 }

@@ -1,7 +1,11 @@
 {% extends "src/concert/page/base.html" %}
 {% set language = "en-GB" %}
-{% set title = "Concert prosody editor" %}
+{% set title = page_title | default("Concert prosody editor") %}
 {% block head %}
+{% if audition is defined %}
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'">
+{% endif %}
 {{ stylesheet("src/concert/prosody/editor.css") }}
 {% endblock %}
 {% block body %}
@@ -9,72 +13,14 @@
       <header>
         <h1>Prosody editor</h1>
       </header>
-      <p>Version {{ version }}</p>
-      <song-prosody>
-        <label>Score <select data-production></select></label>
-        <h2></h2>
-        <fieldset>
-          <legend>Prosody document</legend>
-          <label
-            >Open JSON file <input type="file" accept=".json,application/json"
-          /></label>
-          <button type="button" data-action="download">Download JSON</button>
-          <button type="button" data-action="copy">Copy JSON</button>
-          <details>
-            <summary>Audition the edited line</summary>
-            <p>Download the JSON as edit.json and run this command beside your production file.</p>
-            <p><code data-audition-command></code></p>
-          </details>
-          <details>
-            <summary>Paste JSON</summary>
-            <label
-              >Prosody JSON <textarea rows="5" spellcheck="false"></textarea>
-            </label>
-            <button type="button" data-action="paste">Open pasted JSON</button>
-          </details>
-        </fieldset>
-        <output role="status"></output>
-        <form>
-          <label
-            >Song line
-            <select name="anchor"></select
-          ></label>
-          <div data-history>
-            <button type="button" data-action="undo" disabled>Undo</button>
-            <button type="button" data-action="redo" disabled>Redo</button>
-            <button type="button" data-action="reset" disabled>
-              Reset line
-            </button>
-          </div>
-          <prosody-editor name="line"></prosody-editor>
-        </form>
-      </song-prosody>
-      <template id="line-editor">
-        <section>
-          <h3></h3>
-          <figure>
-            <figcaption>
-              <span data-tempo></span>
-              <p>
-                Drag a syllable to move its start. Hold Shift to bypass snapping
-                to bar lines and beat ticks. Drag the top of its rod to set
-                loudness. The arrow keys also work on either control.
-              </p>
-            </figcaption>
-            <div data-lanes>
-              <div data-dynamics aria-hidden="true"></div>
-              <div data-paper>
-                <div
-                  data-track
-                  role="group"
-                  aria-label="Syllable timing and loudness"
-                ></div>
-              </div>
-            </div>
-          </figure>
-        </section>
-      </template>
+      {% if version %}<p>Version {{ version }}</p>{% endif %}
+{% include "src/concert/prosody/song.html" %}
+{% include "src/concert/prosody/line.html" %}
       <script id="catalogues" type="application/json">{{ catalogues | tojson }}</script>
+      {% if audition is defined %}
+      {{ script("src/concert/prosody/editor.js", "src/concert/prosody/audition.js", "src/concert/prosody/song.js", module=true) }}
+      {% else %}
       {{ script("src/concert/prosody/editor.js", "src/concert/prosody/song.js", module=true) }}
+      {% endif %}
     </main>
 {% endblock %}

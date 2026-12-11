@@ -48,6 +48,7 @@ endif
 		tar -xJf node-v$(NODE_VERSION)-linux-x64.tar.xz && rm node-v$(NODE_VERSION)-linux-x64.tar.xz; \
 	fi
 	npm ci --prefix baseline
+	cd benchmarks && rustup show active-toolchain
 
 # Static checks used by both verification tiers.
 check:
@@ -69,6 +70,15 @@ verify: check
 	$(UV) coverage combine --quiet
 	$(UV) coverage report
 	$(MAKE) check-deliverables FIXTURE_PACKAGE=1
+	$(MAKE) rust-verify
+	$(MAKE) javascript-verify
+
+.PHONY: javascript-verify
+javascript-verify: bundled-editor
+	CONCERT_CHROMIUM="$${CONCERT_CHROMIUM:-$$($(UV) python -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')}" \
+		npm exec --prefix baseline -- vitest run --coverage --config baseline/vitest.config.mjs \
+		--reporter=default --reporter=json --outputFile.json=$(BUILD)/javascript-test-results.json
+	node -e 'const report = require("./$(BUILD)/javascript-test-results.json"); if (report.numPendingTests || report.numTodoTests) throw new Error("JavaScript tests were skipped");'
 
 # Tags build the release media once and exercise the files that will ship.
 verify-release: package
@@ -79,6 +89,7 @@ check-deliverables:
 	cd $(DIST) && sha256sum --check --strict SHA256SUMS
 	$(UV) baselinecheck $(DIST)/bide_$(VERSION).html
 	$(UV) baselinecheck $(DIST)/prosody-editor_$(VERSION).html
+	$(UV) baselinecheck $(DIST)/row-home-editor_$(VERSION).html
 	$(MAKE) docs-check
 
 # Build the selected audio production and its shared timing without film tooling.
@@ -102,6 +113,7 @@ endif
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
 	$(MAKE) prosody PROSODY_PAGE="$(DIST)/prosody-editor_$(VERSION).html"
+	$(MAKE) production-editor PRODUCTION_EDITOR="$(DIST)/row-home-editor_$(VERSION).html" PRODUCTION_EDITOR_REFERENCE="$(BUILD)"
 	@if [ -n "$$(ls -A $(DIST))" ]; then (cd $(DIST) && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS); fi
 
 # test packages, then runs every test under coverage with the timeout of the
@@ -175,3 +187,87 @@ VOICE_AUDITION ?= $(BUILD)/danny-boy-line-12-offline.html
 .PHONY: voice-audition
 voice-audition: voice-build
 	$(UV) python benchmarks/i31_audition.py "$(VOICE_FIXTURE)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_AUDITION)"
+
+VOICE_AUDITION_PLAN ?= $(BUILD)/i31-song/plan
+VOICE_AUDITION_PAGE ?= $(BUILD)/leaving-of-liverpool-editor.html
+.PHONY: prosody-audition
+prosody-audition: voice-build
+	$(UV) python benchmarks/i31_song_audition.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(VOICE_AUDITION_PAGE)"
+
+# Reuse the short Python render and its fitted voice to check the Rust engines.
+RUST_REFERENCE_BUILD ?= $(BUILD)
+RUST_REFERENCE_PLAN := $(BUILD)/rust-reference-plan
+RUST_EDIT_PLAN := $(BUILD)/vocal-edits-plan
+HARP_RUST_BUILD := $(abspath $(BUILD)/i31-harp)
+.PHONY: harp-build rust-verify voice-edit-sweep
+harp-build:
+	cd benchmarks/harp && cargo fmt --check
+	cd benchmarks/harp && cargo clippy --locked --all-targets --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
+	cd benchmarks/harp && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
+	cd benchmarks/harp && cargo build --locked --release --target-dir "$(HARP_RUST_BUILD)"
+	cd benchmarks/harp && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)"
+
+voice-edit-sweep: prosody-audition
+	$(UV) python benchmarks/i31_plan_verify.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_AUDITION_PAGE)" "$(VOICE_RUST_BUILD)/release/concert-voice" --all-lines
+
+PRODUCTION_RUST_BUILD := $(abspath $(BUILD)/i31-production)
+PRODUCTION_WASM := $(PRODUCTION_RUST_BUILD)/wasm32-unknown-unknown/release/concert_production.wasm
+PRODUCTION_EDITOR ?= $(BUILD)/row-home-editor.html
+.PHONY: production-build production-editor
+production-build:
+	cd benchmarks/production && cargo fmt --check
+	cd benchmarks/production && cargo clippy --locked --all-targets --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
+	cd benchmarks/production && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
+	cd benchmarks/production && cargo build --locked --release --target-dir "$(PRODUCTION_RUST_BUILD)"
+	cd benchmarks/production && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)"
+
+production-editor: voice-build production-build
+	$(UV) concert plan songs/row-home/production.json $(if $(PRODUCTION_EDITOR_REFERENCE),--from-render "$(PRODUCTION_EDITOR_REFERENCE)") --build "$(RUST_REFERENCE_PLAN)"
+	$(UV) python benchmarks/i31_production_browser.py "$(RUST_REFERENCE_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(PRODUCTION_WASM)" "$(BUILD)/production-editor" "$(PRODUCTION_EDITOR)" --version "$(VERSION)"
+
+rust-verify: voice-build room-build harp-build production-build
+	$(UV) concert plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
+	$(UV) concert plan benchmarks/fixtures/vocal-edits/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_EDIT_PLAN)"
+	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
+
+# Keep absolute checkout and dependency-cache paths out of the shipped binaries.
+EDITOR_FLAGS = RUSTC_WRAPPER="$(CURDIR)/benchmarks/editor-engine/rustc.sh"
+SINGER_BUILD := $(abspath $(BUILD)/singer-compiler)
+SINGER_COMPILER := $(SINGER_BUILD)/release/concert-fit
+SINGER_INPUTS := $(wildcard singers/*/profile.json)
+SINGER_VOICES := $(patsubst singers/%/profile.json,$(BUILD)/voices/%.voice,$(SINGER_INPUTS))
+
+$(SINGER_COMPILER): Makefile $(wildcard benchmarks/fit/src/*.rs benchmarks/voice/src/*.rs) benchmarks/Cargo.lock benchmarks/Cargo.toml benchmarks/editor-engine/rustc.sh benchmarks/fit/Cargo.toml benchmarks/voice/Cargo.toml benchmarks/rust-toolchain.toml
+	cd benchmarks/fit && $(EDITOR_FLAGS) cargo build --locked --release --target-dir "$(SINGER_BUILD)"
+
+.PHONY: compiled-singers verify-singers
+compiled-singers: $(SINGER_VOICES)
+
+verify-singers: compiled-singers
+	@set -e; for file in $(SINGER_VOICES); do singer=$$(basename "$$file" .voice); cmp "$$file" "singers/$$singer/compiled.voice"; done
+
+$(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.json) $(SINGER_COMPILER)
+	@mkdir -p "$(@D)"
+	@set -e; out=$$(mktemp "$@.XXXXXX"); trap 'rm -f "$$out"' EXIT; "$(SINGER_COMPILER)" "$<" "$$out"; mv "$$out" "$@"
+
+EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
+.PHONY: editor-diction-verify
+editor-diction-verify:
+	cd benchmarks/editor-engine && cargo fmt --check
+	cd benchmarks/editor-engine && cargo clippy --locked --all-targets --target-dir "$(EDITOR_RUST_BUILD)" -- -D warnings
+	cd benchmarks/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	$(UV) python benchmarks/verify_diction.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm"
+
+rust-verify: editor-diction-verify
+
+.PHONY: bundled-editor
+bundled-editor: compiled-singers
+	cd benchmarks/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm" "$(BUILD)/production-prosody.html" "$(BUILD)/voices"
+
+.PHONY: verify-editor
+verify-editor: verify-singers bundled-editor
+	node baseline/tests/verify_editor_engine.mjs "$(BUILD)/production-prosody.html" --compiler "$(SINGER_COMPILER)" > "$(BUILD)/editor-pcm.json"
+	diff -u benchmarks/fixtures/editor-pcm.json "$(BUILD)/editor-pcm.json"
+
+rust-verify: verify-editor

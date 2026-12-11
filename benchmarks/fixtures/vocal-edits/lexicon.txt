@@ -1,0 +1,76 @@
+a commA0
+air SQUARE1
+all THOUGHT1 L
+and commA0 N D
+anson TRAP1 N S commA0 N
+bad B TRAP1 D
+birds B NURSE1 D Z
+black B L TRAP1 K
+blue B L GOOSE1
+boy B CHOICE1
+brave B R FACE1 V
+bread B R DRESS1 D
+burgess B NURSE1 JH horsES0 S
+captain K TRAP1 P T horsES0 N
+cat K TRAP1 T
+chose CH GOAT1 Z
+did D KIT1 D
+dog D LOT1 G
+ends DRESS1 N D Z
+fare F SQUARE1
+farewell F SQUARE2 W DRESS1 L
+frederick F R DRESS1 D lettER0 KIT0 K
+fresh F R DRESS1 SH
+friend F R DRESS1 N D
+good G FOOT1 D
+grass G R BATH1 S
+green G R FLEECE1 N
+guide G PRICE1 D
+have HH TRAP0 V
+his HH KIT0 Z
+hold HH GOAT1 L D
+i PRICE1
+i'll PRICE1 L
+is KIT0 Z
+it KIT0 T
+judge JH STRUT1 JH
+know N GOAT1
+landing L TRAP1 N D KIT0 NG
+lane L FACE1 N
+love L STRUT1 V
+lower L GOAT1 lettER0
+meal M FLEECE1 L
+my M PRICE1
+note N GOAT1 T
+of commA0 V
+old GOAT1 L D
+on LOT0 N
+our MOUTH1
+owe GOAT1
+park P START1 K
+princes P R KIT1 N S horsES0 Z
+red R DRESS1 D
+saw S THOUGHT1
+she SH FLEECE1
+ship SH KIT1 P
+shipped SH KIT1 P T
+soon S GOOSE1 N
+sweet S W FLEECE1 T
+terrace T DRESS1 R horsES0 S
+the DH commA0
+thee DH FLEECE1
+think TH KIT1 NG K
+those DH GOAT1 Z
+three TH R FLEECE1
+to T commA0
+too T GOOSE1
+ways W FACE1 Z
+we W FLEECE0
+well W DRESS1 L
+wet W DRESS1 T
+when W DRESS0 N
+where W SQUARE1
+why W PRICE1
+write R PRICE1 T
+yankee Y TRAP1 NG K happY0
+you Y GOOSE1

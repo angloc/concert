@@ -1,13 +1,21 @@
 //! Audio-rate rendering from resolved, control-rate vocal frames.
 
+mod acoustics;
+mod curves;
+mod edit;
+mod gestures;
 mod output;
+pub mod score;
 mod source;
-#[cfg(target_arch = "wasm32")]
+mod stem;
+#[cfg(all(target_arch = "wasm32", feature = "worker"))]
 mod wasm;
 mod waveguide;
 
-use source::Random;
+pub use edit::render as render_edit;
+pub use source::Random;
 use std::mem::size_of;
+pub use stem::{StemEdit, is_stem, render_stem, render_stem_edited};
 
 pub const SAMPLE_RATE: u32 = 44_100;
 const FRAME: usize = 96;
@@ -22,6 +30,7 @@ pub struct Phrase {
     pub samples: Vec<f64>,
 }
 
+#[derive(Clone, Copy)]
 struct Frame {
     time: f64,
     period: f64,
@@ -106,6 +115,7 @@ struct Settings {
 
 pub struct Request {
     frames: Vec<Frame>,
+    articulation: Option<acoustics::Articulation>,
     settings: Settings,
     random: Random,
     coefficients: Vec<[f64; COEFFICIENTS]>,
@@ -118,6 +128,13 @@ pub struct Request {
 
 impl Request {
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        Self::decode_with_plan(bytes, None)
+    }
+
+    pub(crate) fn decode_with_plan(
+        bytes: &[u8],
+        replan: Option<(&[u8], &edit::EditClock)>,
+    ) -> Result<Self, &'static str> {
         let mut input = Packet(bytes);
         let [
             version,
@@ -128,8 +145,8 @@ impl Request {
             has_register,
             release,
         ] = input.u32s()?;
-        if version != 1
-            || count < 2
+        if ![1, 2, 3, 4].contains(&version)
+            || (version <= 2 && count < 2)
             || nuclei_count == 0
             || index > 624
             || [has_gaussian, has_register, release]
@@ -162,7 +179,7 @@ impl Request {
             delta,
             gaussian,
         ] = input.f64s()?;
-        let settings = Settings {
+        let mut settings = Settings {
             jitter,
             high_jitter,
             shimmer,
@@ -184,13 +201,64 @@ impl Request {
             release: release != 0,
         };
         let count = count as usize;
-        let frames: Vec<_> = input.rows(count)?.into_iter().map(Frame::from).collect();
-        let coefficients = input.rows(count)?;
-        let constants = input.rows(count)?;
-        let nose = input.f64s()?;
-        let glottis = input.rows(GLOTTIS_ROWS)?;
-        let kernel = input.rows(KERNEL_PHASES)?;
-        let nuclei = input.rows(nuclei_count as usize)?;
+        let (mut frames, coefficients, constants) = if version == 1 {
+            (
+                input.rows(count)?.into_iter().map(Frame::from).collect(),
+                input.rows(count)?,
+                input.rows(count)?,
+            )
+        } else {
+            (
+                Vec::new(),
+                Vec::with_capacity(count.min(bytes.len() / 8)),
+                Vec::with_capacity(count.min(bytes.len() / 8)),
+            )
+        };
+        let mut random = Random::new(
+            state,
+            index as usize,
+            (has_gaussian != 0).then_some(gaussian),
+        );
+        let (nose, glottis, kernel, nuclei, articulation) = if version >= 3 {
+            let saved_glottis = if version == 3 {
+                Some(input.rows(GLOTTIS_ROWS)?)
+            } else {
+                None
+            };
+            let prepared = curves::Prepared::decode(
+                &mut input,
+                &mut settings,
+                nuclei_count as usize,
+                &mut random,
+                version == 4,
+                replan,
+            )?;
+            let glottis = match saved_glottis {
+                Some(table) => table,
+                None => input.rows(GLOTTIS_ROWS)?,
+            };
+            frames = prepared.frames;
+            (
+                prepared.nose,
+                glottis,
+                prepared.kernel,
+                prepared.nuclei,
+                Some(prepared.articulation),
+            )
+        } else {
+            let nose = input.f64s()?;
+            let glottis = input.rows(GLOTTIS_ROWS)?;
+            let kernel = input.rows(KERNEL_PHASES)?;
+            let nuclei = input.rows(nuclei_count as usize)?;
+            let articulation = if version == 2 {
+                let (decoded, articulation) = acoustics::Articulation::decode(&mut input, count)?;
+                frames = decoded;
+                Some(articulation)
+            } else {
+                None
+            };
+            (nose, glottis, kernel, nuclei, articulation)
+        };
         if !input.0.is_empty()
             || frames
                 .iter()
@@ -199,13 +267,9 @@ impl Request {
         {
             return Err("invalid voice packet controls");
         }
-        let random = Random::new(
-            state,
-            index as usize,
-            (has_gaussian != 0).then_some(gaussian),
-        );
         Ok(Self {
             frames,
+            articulation,
             settings,
             random,
             coefficients,
@@ -215,6 +279,10 @@ impl Request {
             kernel,
             nuclei,
         })
+    }
+
+    pub fn prepare(&mut self) {
+        acoustics::prepare(self);
     }
 
     pub fn render(&self) -> Phrase {
@@ -237,6 +305,19 @@ impl Packet<'_> {
             return Err("non-finite voice packet value");
         }
         Ok(row)
+    }
+
+    fn tracks<const N: usize>(&mut self, count: usize) -> Result<Vec<[f64; N]>, &'static str> {
+        if count > self.0.len() / (N * size_of::<f64>()) {
+            return Err("truncated voice tracks");
+        }
+        let mut rows = vec![[0.0; N]; count];
+        for i in 0..N {
+            for row in &mut rows {
+                [row[i]] = self.f64s()?;
+            }
+        }
+        Ok(rows)
     }
 
     fn rows<const N: usize>(&mut self, count: usize) -> Result<Vec<[f64; N]>, &'static str> {

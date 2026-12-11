@@ -10,7 +10,7 @@ bide renders a song from nothing: a score, a physical model of a singing voice, 
 
 The Python code is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
-The [Rust application runtime](../decisions/0034-rust-application-runtime.md) is the target design. The native command and the browser worker will share the Rust production planner and audio engine. Python will remain available for build preparation, packaging, CI and parity checks. The [project plan](../../PROJECT_PLAN.md) tracks the remaining runtime stages.
+The [Rust application runtime](../decisions/0034-rust-application-runtime.md) is the target design. The Row Home native command and browser worker share the Rust phrase planner, voice and harp synthesis, room processing and stereo master. The build prepares the score, fitted voice controls and arrangement as a packet before either host runs. Python serves build preparation, packaging, CI and parity checks. The main `concert` command retains its Python implementation. The [project plan](../../PROJECT_PLAN.md) tracks the remaining runtime stages.
 
 ## Structure
 
@@ -108,11 +108,13 @@ The film and editor have separate source templates, with a shared Jinja2 page sh
 
 Hides the physics of the singing voice. See [voice model](voice-model.md). Entry point `concert-sing` renders lines or the whole song to a WAV file, with `--persona` for the cast singer and declared persona overlays and `--singer` for a plain profile. Interface: `build/perf.json` and `build/<singer>/shapes.json` in, `build/voice.wav` out; a render without `--persona` or `--singer` uses the `baritone` shapes. `concert-fit --singer <name>` fits the singer's vowel and approximant shapes from `singers/<name>/targets.json` into `build/<name>/shapes.json`, before the voice is rendered ([decision 0023](../decisions/0023-shapes-fitted-per-singer.md)). Code: [src/concert/voice/](../../src/concert/voice/).
 
-The [Rust vocal renderer experiment](../../benchmarks/voice/) takes the resolved control frames and random state prepared by the Python voice engine. The same audio-rate source, waveguide, resampler and loudness response run in a native process and a WebAssembly worker. Each host returns the first sample index and a raw mono waveform. The [vocal benchmark](vocal-parity.md) records the input, parity and performance evidence. Connecting the renderer to the operator commands and editor is not yet built.
+The [Rust vocal renderer](../../benchmarks/voice/) runs the audio-rate source, waveguide, resampler and loudness response in a native process and a WebAssembly worker. It prepares acoustic controls from resolved phonemes and replans selected-line timing edits against saved performance tracks in the offline audition editor. Both hosts can assemble the lead stem from prepared phrase packets on the production clock, including the same per-phrase microphone filter as the Python voice stage. See [vocal parity](vocal-parity.md) for the inputs and checks. The standard production command still uses the Python engine.
 
 ### Band
 
 Hides how instruments play and sound. The band reads the declared parts through the score module. The player models resolve dynamics, attacks, rolls and performance overrides against the shared tempo map. Reusable instrument instances supply tuning, body or resonator parameters to the physical models. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` reads the production definition and the timing in `build/score.json` and writes stems and cue events into `build/`. The [description model](description/model.md) explains the inputs. Code: [src/concert/band/](../../src/concert/band/). Decision: [0019](../decisions/0019-performance-rules.md).
+
+The [Rust harp renderer](../../benchmarks/harp/) takes prepared note timings, string displacements, release-noise excitation and resonator coefficients. It synthesises both string polarisations, models soundboard radiation and sympathetic strings, and places the stereo output on the production clock. The native and browser hosts reproduce the Row Home harp stem. The standard production command still uses the Python band renderer.
 
 ### Mix
 

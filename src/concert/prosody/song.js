@@ -1,3 +1,13 @@
+function sameScore(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameScore(a[key], b[key]))
+  );
+}
+
 function validCatalogue(score) {
   if (
     !isObject(score) ||
@@ -158,13 +168,28 @@ class SongProsody extends HTMLElement {
     );
     const documents = new Map();
     const production = this.querySelector("[data-production]");
-    for (const score of catalogues.values()) {
-      production.add(new Option(score.title, score.production));
+    const singer = this.querySelector("[data-singer]");
+    const groups = JSON.parse(
+      document.querySelector("#singers")?.textContent ?? "{}",
+    );
+    const scores = [...catalogues.values()].filter(
+      (score) => !singer || groups[score.production],
+    );
+    for (const score of scores) {
+      const variants = scores.filter((item) => item.title === score.title);
+      const variant = score.production
+        .split("/")
+        .at(-1)
+        .replace(/\.json$/, "");
+      const label =
+        variants.length > 1 ? score.title + " (" + variant + ")" : score.title;
+      production.add(new Option(label, score.production));
     }
     const status = this.querySelector(":scope > output");
     const form = this.querySelector("form");
     const select = form.elements.anchor;
     const editor = this.querySelector("prosody-editor");
+    const audition = this.querySelector("prosody-audition");
     const file = this.querySelector('input[type="file"]');
     const paste = this.querySelector("textarea");
     const action = (name) => this.querySelector(`[data-action="${name}"]`);
@@ -177,6 +202,10 @@ class SongProsody extends HTMLElement {
       action("undo").disabled = undo.length === 0;
       action("redo").disabled = redo.length === 0;
       action("reset").disabled = !data.lines[select.value];
+      if (audition) {
+        const line = catalogue.lines[select.selectedIndex];
+        audition.load(catalogue, line, data.lines[line.anchor], data.lines);
+      }
     };
     const loadLine = () => {
       const line = catalogue.lines[select.selectedIndex];
@@ -197,7 +226,18 @@ class SongProsody extends HTMLElement {
       };
       documents.set(score.production, data);
       catalogue = data.score;
-      production.value = catalogue.production;
+      const group = Object.keys(groups).find((key) =>
+        Object.hasOwn(groups[key], catalogue.production),
+      );
+      production.value = group ?? catalogue.production;
+      if (singer) {
+        const roles = Object.entries(groups[group] ?? {});
+        singer.replaceChildren(
+          ...roles.map(([ref, label]) => new Option(label, ref)),
+        );
+        singer.value = catalogue.production;
+        singer.parentElement.hidden = roles.length < 2;
+      }
       undo.length = 0;
       redo.length = 0;
       this.querySelector("h2").textContent = catalogue.title;
@@ -217,6 +257,11 @@ class SongProsody extends HTMLElement {
       });
       loadLine();
     };
+    singer?.addEventListener("change", () => {
+      importId += 1;
+      show(catalogues.get(singer.value), documents.get(singer.value));
+      status.textContent = "";
+    });
     const set = (anchor, edit) => {
       if (edit) data.lines[anchor] = edit;
       else delete data.lines[anchor];
@@ -257,8 +302,13 @@ class SongProsody extends HTMLElement {
         const option = [...production.options].find(
           (item) => item.value === score.production,
         );
-        if (option) option.text = score.title;
-        else production.add(new Option(score.title, score.production));
+        if (
+          !option &&
+          !Object.values(groups).some((roles) =>
+            Object.hasOwn(roles, score.production),
+          )
+        )
+          production.add(new Option(score.title, score.production));
         catalogues.set(score.production, score);
         show(score, candidate);
         status.textContent = "Opened JSON.";
@@ -279,6 +329,7 @@ class SongProsody extends HTMLElement {
     });
     document.addEventListener("keydown", (event) => {
       if (
+        !this.isConnected ||
         !(event.ctrlKey || event.metaKey) ||
         event.altKey ||
         event.target.matches("input, textarea, [contenteditable]")
@@ -331,7 +382,11 @@ class SongProsody extends HTMLElement {
         status.textContent = "JSON selected. Use your browser’s copy command.";
       }
     });
-    show(catalogues.get(production.value));
+    const example = this.querySelector("[data-prosody-example]");
+    const initial = example
+      ? readDocument(example.textContent, catalogues)
+      : undefined;
+    show(catalogues.get(production.value), initial);
   }
 }
 

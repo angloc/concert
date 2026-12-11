@@ -186,7 +186,8 @@ def _harp(entries: list[_Entry], clock: TempoMap, settings: dict) -> list[tuple]
         spec = note.override
         velocity = spec.get("velocity", note.dynamic)
         onset += rng.gauss(0, settings.get("timing_spread", 0))
-        velocity += rng.gauss(0, settings.get("velocity_spread", 0))
+        variation = rng.gauss(0, settings.get("velocity_spread", 0))
+        velocity = spec.get("final_velocity", velocity + variation)
         result.append(
             (
                 onset,

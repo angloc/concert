@@ -1,0 +1,16 @@
+[package]
+name = "concert-editor-engine"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+concert-voice = { path = "../voice", default-features = false }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.145"
+concert-fit = { path = "../fit" }
+concert-production = { path = "../production", default-features = false }
+num-complex = "=0.4.6"

@@ -1,0 +1,3 @@
+[workspace]
+resolver = "3"
+members = ["editor-engine", "fit", "harp", "production", "room", "voice"]

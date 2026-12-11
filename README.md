@@ -4,7 +4,7 @@
 
 Download `bide_<version>.html` from the [releases page](https://github.com/angloc/concert/releases), open it in a current browser, press the ball of red wool, sound on.
 
-The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html` for editing syllable timing and dynamics offline.
+The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html` for editing syllable timing and dynamics offline, and `row-home-editor_<version>.html` for rendering the edited *Row Home* voice-and-harp production in the browser.
 
 ![Her hand and his, parting](docs/s2.jpg)
 
@@ -52,10 +52,16 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make install` | installs uv and the locked Python environment, Playwright's Chromium, Firefox and WebKit, PulseAudio, and the pinned Node toolchain of the Baseline check; refuses to run outside CI, a container or a dedicated machine |
 | `make check` | checks formatting, lint and dependency advisories |
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
-| `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check of the page, coverage and the documentation check |
+| `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check, separate Python, Rust and JavaScript coverage gates, and the documentation check |
 | `make prosody` | builds `build/prosody-editor.html`, an offline editor for syllable timing and dynamics |
 | `make audio` | builds the selected audio production into `build/mix.wav` and `build/production-timeline.json` |
-| `make package` | builds `dist/bide_<version>.html` `dist/wild-rover_<version>.flac` and `dist/prosody-editor_<version>.html` with `SHA256SUMS` |
+| `make package` | builds the film, lossless audio, prosody editor and Row Home production editor in `dist/` with `SHA256SUMS` |
+| `make rust-verify` | checks the complete Row Home mix and its voice, harp and room stages against the Python reference from `make test`, tests edited phrases and enforces 95% native Rust line coverage |
+| `make production-editor` | builds the shared production engine and packages the offline Row Home editor |
+| `make production-build` | checks and builds the native and WebAssembly production engine |
+| `make javascript-verify` | tests the editor and JavaScript benchmark hosts using the package from `make test` and enforces 95% JavaScript statement coverage |
+| `make harp-build` | checks and builds the native and Wasm harp renderer |
+| `make voice-edit-sweep` | checks every edited line against the Python phoneme planner using the saved plan prepared for `make prosody-audition` |
 | `make test` | packages a ten-second production into `build/verification/`, then runs the full application test suite |
 | `make verify-release` | builds the complete release into `dist/` once, then checks its checksums, structure and browser playback |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
@@ -65,6 +71,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make voice-build` | checks and builds the experimental native and WebAssembly dry vocal renderers |
 | `make voice-verify` | replays the captured [Danny Boy phrase](docs/knowledge/vocal-parity.md), checks Python, native and browser audio parity, and records timings |
 | `make voice-audition` | builds a single offline HTML audition of the captured Danny Boy phrase |
+| `make prosody-audition` | builds an [offline editor with line playback](docs/knowledge/vocal-parity.md#song-wide-edit-preview) from a saved production plan |
 
 ### Producing a song
 

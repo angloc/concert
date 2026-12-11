@@ -2,9 +2,15 @@
 
 import json
 import wave
+from pathlib import Path
 
+import pytest
+
+from concert import ROOT
 from concert.band import arrange, render
 from concert.band.dsp import SR
+from concert.performance.production import Production
+from concert.performance.score import build
 
 
 def test_render_short_arrangement(tmp_path):
@@ -95,3 +101,31 @@ def test_bow_register_voicing_changes_only_the_upper_note(tmp_path):
         assert plain.readframes(plain.getnframes()) != voiced.readframes(
             voiced.getnframes()
         )
+
+
+def test_band_command_reads_the_saved_score_and_selects_one_stem(
+    tmp_path, monkeypatch, capsys
+):
+    """Check the stage command without repeating instrument synthesis."""
+    source = Path(ROOT, "songs/row-home/production.json")
+    production = Production.load(source)
+    score = build(production=production)
+    score["production"] = str(source)
+    output = tmp_path / "build"
+    output.mkdir()
+    (output / "score.json").write_text(json.dumps(score))
+    monkeypatch.setattr(render, "ROOT", tmp_path)
+    reproduced = []
+
+    def emit(arrangement, directory, *, shift, stems):
+        assert directory == output
+        assert shift == production.audio["transpose"]
+        assert stems == ("harp",)
+        reproduced.extend(arrangement.harp)
+
+    monkeypatch.setattr(render, "render", emit)
+    render.main(["harp"])
+    assert reproduced
+    with pytest.raises(SystemExit, match="2"):
+        render.main(["missing"])
+    assert "Unknown stems: missing" in capsys.readouterr().err
