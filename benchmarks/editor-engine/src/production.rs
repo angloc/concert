@@ -195,15 +195,11 @@ pub fn render(mut request: Production) -> Result<[Vec<f64>; 2], String> {
         phrase.arc = [dyn_level, dyn_level + 0.13, dyn_level - 0.035, 0.39];
         let mut syllables = resolve_score(&phrase.sources, &score)?;
         let start = syllables[0].notes[0].start;
-        if let Some(edit) = &phrase.sources.edit {
-            crate::timing::warp(
-                &mut syllables,
-                edit,
-                start - phrase.sources.start.1,
-                0.,
-                quarter,
-            )?;
-        }
+        let origin = start - phrase.sources.start.1;
+        let written_beats: Vec<_> = syllables
+            .iter()
+            .map(|s| s.notes[0].start - origin)
+            .collect();
         for s in &mut syllables {
             for n in &mut s.notes {
                 n.start = rounded(n.start * quarter);
@@ -217,6 +213,28 @@ pub fn render(mut request: Production) -> Result<[Vec<f64>; 2], String> {
             syllables[j].notes[0].start += d;
             syllables[j].notes[0].duration -= d;
             syllables[j - 1].notes.last_mut().unwrap().duration += d;
+        }
+        if let Some(edit) = &phrase.sources.edit {
+            if edit.syllables.len() != syllables.len() {
+                return Err("wrong syllable count in production edit".into());
+            }
+            let mut performed: Vec<_> = syllables.iter().map(|s| s.notes[0].start).collect();
+            let mut target = Vec::with_capacity(performed.len() + 1);
+            for (index, onset) in edit.syllables.iter().enumerate() {
+                if !onset.beat.is_finite() || onset.beat < 0. {
+                    return Err("invalid production onset".into());
+                }
+                target.push(if onset.beat == written_beats[index] {
+                    performed[index]
+                } else {
+                    rounded((origin + onset.beat) * quarter)
+                });
+            }
+            let last = syllables.last().unwrap().notes.last().unwrap();
+            let end = last.start + last.duration;
+            performed.push(end);
+            target.push(end);
+            crate::timing::warp_spans(&mut syllables, &performed, &target, 0.)?;
         }
         let mut notes = Vec::new();
         for (index, s) in syllables.iter().enumerate() {

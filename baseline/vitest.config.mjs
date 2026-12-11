@@ -9,6 +9,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
 const samples = new Set([
   "src/concert/prosody/editor.js",
+  "src/concert/prosody/source.js",
+  "src/concert/prosody/source-worker.js",
   "src/concert/prosody/audition.js",
   "src/concert/prosody/song.js",
   "benchmarks/room/page.js",
@@ -81,6 +83,8 @@ export default defineConfig({
                   path: "/@fs" + file,
                 };
               },
+              bundledEditor: async () =>
+                readFile(join(root, "build/production-prosody.html"), "utf8"),
               productionEditor: async () => {
                 const directory = resolve(
                   process.env.CONCERT_TEST_DIST || "build/verification",

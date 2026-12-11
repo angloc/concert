@@ -22,8 +22,8 @@ fn walk(random: &mut Random, n: usize, fast: f64, slow: f64, scale: f64) -> Vec<
         })
         .collect()
 }
-fn rounded(x: f64, d: f64) -> f64 {
-    (x * d).round_ties_even() / d
+pub(super) fn rounded(x: f64, places: usize) -> f64 {
+    format!("{x:.places$}").parse().expect("formatted float")
 }
 
 pub(crate) struct Clock {
@@ -43,6 +43,7 @@ impl Clock {
             wobble,
         }
     }
+    #[allow(clippy::approx_constant)] // The performance model specifies its phase coefficients to these precisions.
     pub(crate) fn controls(
         &mut self,
         req: &Preview,
@@ -174,7 +175,7 @@ impl Clock {
             }
         }
         for row in &mut rows {
-            for (v, d) in row.iter_mut().zip([1000., 100., 1000., 1000.]) {
+            for (v, d) in row.iter_mut().zip([3, 2, 3, 3]) {
                 *v = rounded(*v, d);
             }
         }

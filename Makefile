@@ -262,3 +262,10 @@ rust-verify: editor-diction-verify
 bundled-editor: compiled-singers
 	cd benchmarks/editor-engine && cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
 	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm" "$(BUILD)/production-prosody.html" "$(BUILD)/voices"
+
+.PHONY: verify-editor
+verify-editor: verify-singers bundled-editor
+	node baseline/tests/verify_editor_engine.mjs "$(BUILD)/production-prosody.html" --compiler "$(SINGER_COMPILER)" > "$(BUILD)/editor-pcm.json"
+	diff -u benchmarks/fixtures/editor-pcm.json "$(BUILD)/editor-pcm.json"
+
+rust-verify: verify-editor

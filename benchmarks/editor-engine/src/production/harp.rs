@@ -155,8 +155,8 @@ impl Event {
                 if x > period / 2. {
                     x -= period;
                 }
-                packet.numbers(&[amplitude
-                    * (low + (1. - low) * smooth((half - x.abs()) / (width * SR).max(1.2) + 0.5))]);
+                let edge = smooth((half - x.abs()) / (width * SR).max(1.2) + 0.5);
+                packet.numbers(&[amplitude * (low + (1. - low) * edge)]);
             }
         }
     }

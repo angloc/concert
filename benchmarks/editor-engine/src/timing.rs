@@ -224,6 +224,15 @@ pub(crate) fn warp(
     }
     original.push(end);
     target.push(end);
+    warp_spans(syllables, &original, &target, earliest)
+}
+
+pub(crate) fn warp_spans(
+    syllables: &mut [SungSyllable],
+    original: &[f64],
+    target: &[f64],
+    earliest: f64,
+) -> Result<(), String> {
     if target[0] < earliest || target.windows(2).any(|pair| pair[0] >= pair[1]) {
         return Err("edited syllables overlap".into());
     }

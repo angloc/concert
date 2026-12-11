@@ -1,0 +1,142 @@
+import { expect, test } from "vitest";
+import { commands } from "vitest/browser";
+import { frame, script } from "./frame.js";
+
+test("edits a bundled production and plays the selected singer and mix", async () => {
+  const win = await frame();
+  const html = await commands.bundledEditor();
+  const doc = win.document;
+  const main = new DOMParser()
+    .parseFromString(html, "text/html")
+    .querySelector("main");
+  doc.body.append(main);
+  for (const name of ["editor", "source", "song"]) {
+    await script(win, "src/concert/prosody/" + name + ".js");
+  }
+  const play = doc.querySelector("prosody-audition button");
+  const status = doc.querySelector("prosody-audition output");
+  const mix = doc.querySelector("[data-full-mix]");
+  const score = doc.querySelector("[data-production]");
+  const select = (value) => {
+    score.value = value;
+    score.dispatchEvent(new win.Event("change"));
+  };
+  expect(score.value).toContain("danny-boy");
+  await expect.poll(() => play.disabled).toBe(false);
+  play.click();
+  await expect
+    .poll(() => status.textContent, { timeout: 15000 })
+    .toBe("Playing singer line");
+  play.click();
+  await expect.poll(() => status.textContent, { timeout: 15000 }).toBe("");
+  select("songs/row-home/production.json");
+  await expect.poll(() => mix.disabled).toBe(false);
+  await expect
+    .poll(() => play.disabled || mix.parentElement.hidden)
+    .toBe(false);
+  mix.click();
+  play.click();
+  await expect
+    .poll(() => status.textContent, { timeout: 15000 })
+    .toBe("Playing production");
+  play.click();
+  await expect.poll(() => status.textContent, { timeout: 15000 }).toBe("");
+  play.click();
+  await expect
+    .poll(() => status.textContent, { timeout: 15000 })
+    .toBe("Playing production");
+  select("songs/wild-rover/ensemble.json");
+  const singer = doc.querySelector("[data-singer]");
+  await expect.poll(() => singer.options.length).toBeGreaterThan(1);
+  singer.selectedIndex = 1;
+  singer.dispatchEvent(new win.Event("change"));
+  await expect.poll(() => play.disabled).toBe(false);
+  expect(mix.parentElement.hidden).toBe(true);
+  const audition = doc.querySelector("prosody-audition");
+  audition.remove();
+  win.frameElement.remove();
+});
+
+test("opens source files and retries a failed engine download", async () => {
+  const win = await frame(
+    '<form id="open-sources"><input name="sources" type="file"><input name="engine" type="file"><input name="entry" value="production.json"><button>Open</button><output></output></form><main id="production"></main><template id="production-template"><p>Loaded</p></template><script id="source-worker" type="application/json">""</script><script id="source-engine" type="application/json">"engine.wasm"</script><script id="catalogues" type="application/json">[]</script>',
+  );
+  const doc = win.document;
+  const form = doc.querySelector("form");
+  const output = doc.querySelector("output");
+  const sources = new win.DataTransfer();
+  const score = new win.File(["score"], "score.abc");
+  Object.defineProperty(score, "webkitRelativePath", {
+    value: "src/songs/p/score.abc",
+  });
+  sources.items.add(score);
+  form.elements.sources.files = sources.files;
+  let ok = false;
+  win.fetch = async () =>
+    new Response(new Uint8Array(16), { status: ok ? 200 : 404 });
+  let reply = { score: { production: "test" } };
+  let opening;
+  win.Worker = class {
+    postMessage(data) {
+      opening = data.open;
+      queueMicrotask(() => this.onmessage({ data: reply }));
+    }
+    terminate() {}
+  };
+  await script(win, "src/concert/prosody/source.js");
+  const submit = () =>
+    form.dispatchEvent(new win.Event("submit", { cancelable: true }));
+  submit();
+  await expect.poll(() => output.textContent).toContain("Could not download");
+  ok = true;
+  submit();
+  await expect.poll(() => output.textContent).toBe("Ready to edit offline.");
+  expect(opening.files).toEqual({ "songs/p/score.abc": "score" });
+  expect(doc.querySelector("main p").textContent).toBe("Loaded");
+  const local = new win.DataTransfer();
+  local.items.add(new win.File([new Uint8Array(16)], "engine.wasm"));
+  form.elements.engine.files = local.files;
+  reply = { error: "Invalid score" };
+  submit();
+  await expect.poll(() => output.textContent).toBe("Invalid score");
+  win.frameElement.remove();
+});
+
+test("the source worker returns the score, stereo PCM and render diagnostics", async () => {
+  const win = await frame();
+  const html = new DOMParser().parseFromString(
+    await commands.bundledEditor(),
+    "text/html",
+  );
+  const json = (id) => JSON.parse(html.getElementById(id).textContent);
+  const score = json("catalogues").find((item) =>
+    item.production.includes("row-home"),
+  );
+  const entry = score.production;
+  const voice = json("voices")[entry];
+  const bytes = (text) =>
+    win.Uint8Array.from(win.atob(text), (c) => c.charCodeAt(0));
+  const code = bytes(html.getElementById("engine").textContent);
+  const open = {
+    entry,
+    voice,
+    files: json("sources"),
+    compiled: [...bytes(json("compiled-singers")[voice.voice])],
+  };
+  let reply;
+  win.postMessage = (data) => {
+    reply = data;
+  };
+  await script(win, "src/concert/prosody/source-worker.js");
+  const send = async (data) => {
+    await win.onmessage({ data });
+    return reply;
+  };
+  expect((await send({ code, open })).score.mix).toBe(true);
+  const result = await send({ edits: { line: score.lines[0] } });
+  expect(result.rate).toBe(44100);
+  expect(result.channels[0].length).toBeGreaterThan(1000);
+  expect((await send({ edits: { line: {} } })).error).toBeTruthy();
+  expect((await send({ code, open: {} })).error).toBeTruthy();
+  win.frameElement.remove();
+});

@@ -162,7 +162,7 @@ pub(crate) fn phrase(
     p.numbers(&[
         breath_start,
         breath_end,
-        ((0.42 + 0.45 * req.arc[1]) * 1000.).round() / 1000.,
+        super::tracks::rounded(0.42 + 0.45 * req.arc[1], 3),
     ]);
     p.words(&[160, segments.len() as u32]);
     for g in segments {
@@ -203,7 +203,7 @@ pub(super) fn synthesise(
     stem.0.extend(p.0);
     let mut samples = render_stem(&stem.0)?.samples;
     for sample in &mut samples {
-        *sample *= 0.0000005;
+        *sample = (*sample * 0.0000005).clamp(-1., 1.);
     }
     Ok(samples)
 }

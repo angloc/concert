@@ -37,7 +37,7 @@ pub struct Accent {
     #[serde(default)]
     rhotic: bool,
     #[serde(default)]
-    linking_r: bool,
+    pub(crate) linking_r: bool,
     r_optional: Option<String>,
     #[serde(default)]
     word_final_after_vowel: BTreeMap<String, String>,

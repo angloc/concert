@@ -58,6 +58,8 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
     if !quarter.is_finite() || quarter <= 0. {
         return Err("missing written tempo".into());
     }
+    // Written-line auditions pronounce each word in isolation.
+    source.accent.linking_r = false;
     let mut syllables = resolve_score(source, &score)?;
     let first = syllables[0].notes[0].start;
     let mut gains = vec![0.; syllables.len()];
