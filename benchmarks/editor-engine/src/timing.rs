@@ -6,12 +6,13 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 pub struct LineEdit {
-    syllables: Vec<OnsetEdit>,
+    pub(crate) syllables: Vec<OnsetEdit>,
 }
 
 #[derive(Deserialize)]
-struct OnsetEdit {
-    beat: f64,
+pub(crate) struct OnsetEdit {
+    pub(crate) beat: f64,
+    pub(crate) level: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -63,7 +64,7 @@ fn draw(random: &mut Random) -> f64 {
 }
 
 // Formatting uses the exact binary input and round-to-nearest-even, as in Python round(x, 4).
-fn rounded(time: f64) -> f64 {
+pub(crate) fn rounded(time: f64) -> f64 {
     format!("{time:.4}").parse().expect("formatted seconds")
 }
 
@@ -92,7 +93,7 @@ pub fn plan(sources: &PhraseSources) -> Result<Vec<Segment>, String> {
             quarter,
         )?;
     }
-    line_segments(&syllables, quarter, &mut Random::seeded(11))
+    line_segments(&syllables, quarter, &mut Random::seeded(11), false)
 }
 
 /// A single-line preview starts at seed 11. A full plan can pass the same
@@ -101,6 +102,7 @@ pub fn line_segments(
     syllables: &[SungSyllable],
     seconds_per_quarter: f64,
     random: &mut Random,
+    honour_rests: bool,
 ) -> Result<Vec<Segment>, String> {
     if !(seconds_per_quarter > 0.0 && seconds_per_quarter.is_finite()) {
         return Err("invalid quarter-note duration".into());
@@ -127,6 +129,11 @@ pub fn line_segments(
                 - attacks[i + 1].iter().sum::<f64>()
         } else {
             (last.start + last.duration) * seconds_per_quarter
+        };
+        let end = if honour_rests {
+            end.min((last.start + last.duration) * seconds_per_quarter)
+        } else {
+            end
         };
         let mut t = beat - onset_length;
         for (ph, &d) in syllable.phones.onset.iter().zip(&attacks[i]) {
@@ -190,7 +197,7 @@ pub fn line_segments(
 
 /// The editor measures onsets from the first bar of the phrase. Moving a
 /// syllable scales all of its notes proportionally, keeping the phrase end fixed.
-fn warp(
+pub(crate) fn warp(
     syllables: &mut [SungSyllable],
     edit: &LineEdit,
     bar_start: f64,

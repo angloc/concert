@@ -42,3 +42,54 @@ pub extern "C" fn phrase_ptr() -> *const u8 {
 pub extern "C" fn phrase_len() -> usize {
     TRANSFER.with_borrow(Vec::len)
 }
+
+thread_local! {static AUDIO:RefCell<Vec<f64>>=const {RefCell::new(Vec::new())};}
+#[unsafe(no_mangle)]
+pub extern "C" fn render_preview() -> usize {
+    TRANSFER.with_borrow_mut(|buffer| {
+        let result = serde_json::from_slice(buffer)
+            .map_err(|e| e.to_string())
+            .and_then(crate::preview::render);
+        match result {
+            Ok(samples) => {
+                let len = samples.len();
+                AUDIO.replace(samples);
+                len
+            }
+            Err(e) => {
+                *buffer = e.into_bytes();
+                0
+            }
+        }
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn audio_ptr() -> *const f64 {
+    AUDIO.with_borrow(|samples| samples.as_ptr())
+}
+
+thread_local! {static RIGHT:RefCell<Vec<f64>>=const {RefCell::new(Vec::new())};}
+#[unsafe(no_mangle)]
+pub extern "C" fn right_ptr() -> *const f64 {
+    RIGHT.with_borrow(|samples| samples.as_ptr())
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn render_mix() -> usize {
+    TRANSFER.with_borrow_mut(|buffer| {
+        let result = serde_json::from_slice(buffer)
+            .map_err(|e| e.to_string())
+            .and_then(crate::production::render);
+        match result {
+            Ok([left, right]) => {
+                let n = left.len();
+                AUDIO.replace(left);
+                RIGHT.replace(right);
+                n
+            }
+            Err(e) => {
+                *buffer = e.into_bytes();
+                0
+            }
+        }
+    })
+}

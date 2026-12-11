@@ -1,7 +1,7 @@
 //! Full stereo rendering of the prepared voice-and-harp reference production.
 
 mod dynamics;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "worker"))]
 mod wasm;
 
 use concert_room::{Early, Late, early, late};

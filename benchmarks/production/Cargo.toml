@@ -11,3 +11,7 @@ concert-harp = { path = "../harp", default-features = false }
 
 [lib]
 crate-type = ["rlib", "cdylib"]
+
+[features]
+default = ["worker"]
+worker = []

@@ -257,3 +257,8 @@ editor-diction-verify:
 	$(UV) python benchmarks/verify_diction.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm"
 
 rust-verify: editor-diction-verify
+
+.PHONY: bundled-editor
+bundled-editor: compiled-singers
+	cd benchmarks/editor-engine && cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm" "$(BUILD)/production-prosody.html" "$(BUILD)/voices"

@@ -1,0 +1,25 @@
+      <template id="line-editor">
+        <section>
+          <h3></h3>
+          <figure>
+            <figcaption>
+              <span data-tempo></span>
+              <p>
+                Drag a syllable to move its start. Hold Shift to bypass snapping
+                to bar lines and beat ticks. Drag the top of its rod to set
+                loudness. The arrow keys also work on either control.
+              </p>
+            </figcaption>
+            <div data-lanes>
+              <div data-dynamics aria-hidden="true"></div>
+              <div data-paper>
+                <div
+                  data-track
+                  role="group"
+                  aria-label="Syllable timing and loudness"
+                ></div>
+              </div>
+            </div>
+          </figure>
+        </section>
+      </template>

@@ -1,5 +1,7 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
 pub mod diction;
+pub mod preview;
+pub mod production;
 pub mod timing;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
