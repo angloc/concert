@@ -1,0 +1,658 @@
+{
+  "songs/danny-boy/production.json line 3:5/2 0": {
+    "frames": 333913,
+    "hash": "37084ccfb0ee857f692d82efe3f5ea1d523ee3873ab84e7c1d17879a392f951a"
+  },
+  "songs/danny-boy/production.json line 5:5/2 1": {
+    "frames": 333913,
+    "hash": "29cf20d62f755eb8cce7310bdac2683a32b11553f8b2265b1ba256338e23f698"
+  },
+  "songs/danny-boy/production.json line 7:5/2 2": {
+    "frames": 333913,
+    "hash": "88a46e074c747e3880ad5c0ae782f212a594eb7c3536cfebe40e8c4346c7aa20"
+  },
+  "songs/danny-boy/production.json line 9:5/2 3": {
+    "frames": 333913,
+    "hash": "18882bc97bb6a1b9a5b715d32f8a79ac58293dd193ac7ca1dbb45974312ff274"
+  },
+  "songs/danny-boy/production.json line 11:5/2 4": {
+    "frames": 333913,
+    "hash": "5ea0992435add32cbfc9183efcef275770d71e84d0edafe5dcf1707dae3888cf"
+  },
+  "songs/danny-boy/production.json line 13:5/2 5": {
+    "frames": 333913,
+    "hash": "a11c9ee1f3f451f5e75167e3944e0da032cd78670512cfb8f0a542bffc14ef60"
+  },
+  "songs/danny-boy/production.json line 15:5/2 6": {
+    "frames": 333913,
+    "hash": "5ef5812e493a9fdb16b22f3d3f1c5294f55a289f64d959def384e0318beeebe2"
+  },
+  "songs/danny-boy/production.json line 17:5/2 7": {
+    "frames": 377055,
+    "hash": "f15a573dbade19aec0883ac47d369d1173f2cff2f152f531a596937a455b93eb"
+  },
+  "songs/danny-boy/production.json line 21:5/2 8": {
+    "frames": 333913,
+    "hash": "b52f71ee22f0b24a65c8bc44a9fc381f0a801e5633b49e13377fcae6cfcc43a7"
+  },
+  "songs/danny-boy/production.json line 23:5/2 9": {
+    "frames": 333913,
+    "hash": "4997706462a445a787d13d8bb8db6881c4c67d9c7f8c34afd6de829262140bbc"
+  },
+  "songs/danny-boy/production.json line 25:5/2 10": {
+    "frames": 333913,
+    "hash": "d0b7e3e922e2e7f4f77a2f9f8d925a5ba0e23fecffb45a38f4d45906dd186075"
+  },
+  "songs/danny-boy/production.json line 27:5/2 11": {
+    "frames": 333913,
+    "hash": "5a4302ca49373d3db651968fa042f7a960e1fe31cd5579007e1842804e87cb60"
+  },
+  "songs/danny-boy/production.json line 29:5/2 12": {
+    "frames": 333913,
+    "hash": "87ec3ae277456711d1909326060a14be6f8a741e33cc54dfae7b83bd57e22331"
+  },
+  "songs/danny-boy/production.json line 31:5/2 13": {
+    "frames": 333913,
+    "hash": "abb6248553ccbef12b8219b98ccf58b53a8e613aa0a658b7ca734c333c207ff3"
+  },
+  "songs/danny-boy/production.json line 33:5/2 14": {
+    "frames": 333913,
+    "hash": "27829380540ddd2f8b95311c2b247c77b84a6472533238047209cec84101d5bc"
+  },
+  "songs/danny-boy/production.json line 35:5/2 15": {
+    "frames": 434576,
+    "hash": "36c0a3b71988798ad45f4e0dbd00daff0516cdd34476b92e9df6a03df9f4e164"
+  },
+  "songs/leaving-of-liverpool/production.json line 3:0 0": {
+    "frames": 249843,
+    "hash": "27ca202d328572c6bf759e3ae407bc3a9770781c8fbc9f7eee1ce29107d02c43"
+  },
+  "songs/leaving-of-liverpool/production.json line 5:0 1": {
+    "frames": 249843,
+    "hash": "35f0c5fc94c3a977c8490e59e7a85d6c9cb1cdc22cd6a8e61c63b02ff1926959"
+  },
+  "songs/leaving-of-liverpool/production.json line 7:0 2": {
+    "frames": 249843,
+    "hash": "b4ae901de5def7a91e97ed8a476b2afbf495b6393dd128ff8815946b14aef57d"
+  },
+  "songs/leaving-of-liverpool/production.json line 9:0 3": {
+    "frames": 249843,
+    "hash": "33764ad27654fa1d04c2bd7b2fcead76c24e3ad239284f96a1b7c7eb8449a950"
+  },
+  "songs/leaving-of-liverpool/production.json line 11:0 4": {
+    "frames": 249843,
+    "hash": "1dab817dcd644e82fc157b341adcfde516622c42b54b3b3444b90717e4fcdadd"
+  },
+  "songs/leaving-of-liverpool/production.json line 13:0 5": {
+    "frames": 249843,
+    "hash": "855ba7876270224fbcd07bae8a13acbde247af5ffe0babbab29517d51e31e67f"
+  },
+  "songs/leaving-of-liverpool/production.json line 15:0 6": {
+    "frames": 249843,
+    "hash": "bb06a9fa186170d704fba1b6af69f0ce901043112c6e6564a9bdb88248d9f25f"
+  },
+  "songs/leaving-of-liverpool/production.json line 17:0 7": {
+    "frames": 249843,
+    "hash": "ba42444e9359e48f629284bc74e5c202cb75c78f5f525e0f681fb8e2a2efa894"
+  },
+  "songs/leaving-of-liverpool/production.json line 19:0 8": {
+    "frames": 249843,
+    "hash": "a5a7e913c67f1a696bf0b7044790a5c9a0486d66b657cf1089cfd0af4bf38cf9"
+  },
+  "songs/leaving-of-liverpool/production.json line 21:0 9": {
+    "frames": 249843,
+    "hash": "53011e09edf53577c22e5b1eb574a41ec33d4aca458b5cbc992267a66442a03b"
+  },
+  "songs/leaving-of-liverpool/production.json line 23:0 10": {
+    "frames": 249843,
+    "hash": "3dcdf3a3fa2b620325e74ad30ed993f84ffca9b8e45d524bf9a74d2b49550531"
+  },
+  "songs/leaving-of-liverpool/production.json line 25:0 11": {
+    "frames": 249843,
+    "hash": "05538897a1194123d1bf71a781b523c70e6dc430fadd029185de22248345c4c5"
+  },
+  "songs/leaving-of-liverpool/production.json line 27:0 12": {
+    "frames": 249843,
+    "hash": "1dab817dcd644e82fc157b341adcfde516622c42b54b3b3444b90717e4fcdadd"
+  },
+  "songs/leaving-of-liverpool/production.json line 29:0 13": {
+    "frames": 249843,
+    "hash": "855ba7876270224fbcd07bae8a13acbde247af5ffe0babbab29517d51e31e67f"
+  },
+  "songs/leaving-of-liverpool/production.json line 31:0 14": {
+    "frames": 249843,
+    "hash": "bb06a9fa186170d704fba1b6af69f0ce901043112c6e6564a9bdb88248d9f25f"
+  },
+  "songs/leaving-of-liverpool/production.json line 33:0 15": {
+    "frames": 249843,
+    "hash": "ba42444e9359e48f629284bc74e5c202cb75c78f5f525e0f681fb8e2a2efa894"
+  },
+  "songs/leaving-of-liverpool/production.json line 35:0 16": {
+    "frames": 249843,
+    "hash": "522642033f31c9402a0d10b0d3b0c64801ef4a472884376e8e3ae543ffeed090"
+  },
+  "songs/leaving-of-liverpool/production.json line 37:0 17": {
+    "frames": 249843,
+    "hash": "78b9c24df1355b64e8b2ae5fe07181f2c3012725aacd617b1bfb67e3a9d14669"
+  },
+  "songs/leaving-of-liverpool/production.json line 39:0 18": {
+    "frames": 249843,
+    "hash": "3f117141117521bac7dbe8c5c1aa44786eef9e186a552d3e3ae96ac285b61e01"
+  },
+  "songs/leaving-of-liverpool/production.json line 41:0 19": {
+    "frames": 249843,
+    "hash": "cb995d771cdc2e05d59c130ba91f755ad0484e7b8ab047a91a077d0627ba3cee"
+  },
+  "songs/leaving-of-liverpool/production.json line 43:0 20": {
+    "frames": 249843,
+    "hash": "1dab817dcd644e82fc157b341adcfde516622c42b54b3b3444b90717e4fcdadd"
+  },
+  "songs/leaving-of-liverpool/production.json line 45:0 21": {
+    "frames": 249843,
+    "hash": "855ba7876270224fbcd07bae8a13acbde247af5ffe0babbab29517d51e31e67f"
+  },
+  "songs/leaving-of-liverpool/production.json line 47:0 22": {
+    "frames": 249843,
+    "hash": "bb06a9fa186170d704fba1b6af69f0ce901043112c6e6564a9bdb88248d9f25f"
+  },
+  "songs/leaving-of-liverpool/production.json line 49:0 23": {
+    "frames": 249843,
+    "hash": "ba42444e9359e48f629284bc74e5c202cb75c78f5f525e0f681fb8e2a2efa894"
+  },
+  "songs/leaving-of-liverpool/production.json line 51:0 24": {
+    "frames": 249843,
+    "hash": "b1314040575ba259dcd8b7cd53e7deaac206b35d5d0ddf7a3090556cd432a8b2"
+  },
+  "songs/leaving-of-liverpool/production.json line 53:0 25": {
+    "frames": 249843,
+    "hash": "13e1ae8ec1e87dfa0076299433ca735ac0d495dcf9566708cd71ba1392e3f0be"
+  },
+  "songs/leaving-of-liverpool/production.json line 55:0 26": {
+    "frames": 249843,
+    "hash": "00c0eeea7b2c3c3640e1c449ee35c05a4e371452ead3616ec5c855ad34cf617a"
+  },
+  "songs/leaving-of-liverpool/production.json line 57:0 27": {
+    "frames": 249843,
+    "hash": "9d55e175d0ae67ee82f6f6d928db1cce8c00c85644231b27ece99c00dc3caab9"
+  },
+  "songs/leaving-of-liverpool/production.json line 59:0 28": {
+    "frames": 249843,
+    "hash": "1dab817dcd644e82fc157b341adcfde516622c42b54b3b3444b90717e4fcdadd"
+  },
+  "songs/leaving-of-liverpool/production.json line 61:0 29": {
+    "frames": 249843,
+    "hash": "855ba7876270224fbcd07bae8a13acbde247af5ffe0babbab29517d51e31e67f"
+  },
+  "songs/leaving-of-liverpool/production.json line 63:0 30": {
+    "frames": 249843,
+    "hash": "bb06a9fa186170d704fba1b6af69f0ce901043112c6e6564a9bdb88248d9f25f"
+  },
+  "songs/leaving-of-liverpool/production.json line 65:0 31": {
+    "frames": 249843,
+    "hash": "ba42444e9359e48f629284bc74e5c202cb75c78f5f525e0f681fb8e2a2efa894"
+  },
+  "songs/row-home/production.json line 2:0 0": {
+    "frames": 134505,
+    "hash": "114324ddf6a5342fbbc7d9d092268f91a1b07a95c515780c3dc20dc9884c8eb8"
+  },
+  "songs/row-home/production.json line 4:0 1": {
+    "frames": 134505,
+    "hash": "d43c7bccf551be1b31c88ba945049387882bb7378f7cde90a6f00992a6218f06"
+  },
+  "songs/row-home/production.json mix": {
+    "frames": 441000,
+    "hash": "76c2ed271119e930f7bae2d7681cffc02513a02d75de2439dcf93aa57a9523d7"
+  },
+  "songs/row-home/production.json edited mix": {
+    "frames": 441000,
+    "hash": "03edd7416960c946397f5c82c282a4221f4006a5d3cb0a83a88962ecd309086e"
+  },
+  "songs/wild-rover/ensemble.json line 1:5/2 0": {
+    "frames": 275285,
+    "hash": "da1501ea03b75c4be27b2fb43f7f20e2ef54e572d9806691ce780f8178df5029"
+  },
+  "songs/wild-rover/ensemble.json line 5:2 1": {
+    "frames": 290551,
+    "hash": "8a6d6ceff2764fd2922ede8f5dab4fc9170ac67ef27a16fc96a22a35c2a486ab"
+  },
+  "songs/wild-rover/ensemble.json line 9:5/2 2": {
+    "frames": 280374,
+    "hash": "fb9133f7186485eea1c990b4e5c7bd4708fef26d72053b2e5ff1915da98af554"
+  },
+  "songs/wild-rover/ensemble.json line 13:2 3": {
+    "frames": 280374,
+    "hash": "20599a7bd8c456e71b50ec19a7972520fdf6584fa9f79dfb6d4e83cf468d404b"
+  },
+  "songs/wild-rover/ensemble.json line 17:3/2 4": {
+    "frames": 229489,
+    "hash": "d55565361ecbe7976a62466adf100b4644bcedc9e0240df4468a6490dba8ab72"
+  },
+  "songs/wild-rover/ensemble.json line 22:2 5": {
+    "frames": 163339,
+    "hash": "02eca8850b7eac22d0367c8886273ab7e9f69ae28c5b82e87e1e1a93ebab5304"
+  },
+  "songs/wild-rover/ensemble.json line 24:7/4 6": {
+    "frames": 173516,
+    "hash": "7788f109e6a9b6c5d00beebd24ac3db315c16cd754b067042023cd10c703e5cc"
+  },
+  "songs/wild-rover/ensemble.json line 27:2 7": {
+    "frames": 249843,
+    "hash": "0bdef833fb5858ddd366de1600174d2b8cf2ea852947723eb4f100e6866ea668"
+  },
+  "songs/wild-rover/ensemble.json line 32:5/2 8": {
+    "frames": 275285,
+    "hash": "4d4e83c6b60d339b925a71891cda46331f854ad8b85751f12750a571d987699c"
+  },
+  "songs/wild-rover/ensemble.json line 36:2 9": {
+    "frames": 290551,
+    "hash": "15d828c0bd4908fb104ae2b84aa1eadf169dc39bf1da36764cddbccf22d79fad"
+  },
+  "songs/wild-rover/ensemble.json line 40:5/2 10": {
+    "frames": 280374,
+    "hash": "ef7441d3ec76a9747ea8a7e89fe8039108a17272a5e4add9627965fcf286e849"
+  },
+  "songs/wild-rover/ensemble.json line 44:5/2 11": {
+    "frames": 270197,
+    "hash": "97df7d6289f9530da34d73ff39249f899ef5d61d97f881cae5daf807979cc36f"
+  },
+  "songs/wild-rover/ensemble.json line 48:3/2 12": {
+    "frames": 229489,
+    "hash": "d55565361ecbe7976a62466adf100b4644bcedc9e0240df4468a6490dba8ab72"
+  },
+  "songs/wild-rover/ensemble.json line 53:2 13": {
+    "frames": 163339,
+    "hash": "02eca8850b7eac22d0367c8886273ab7e9f69ae28c5b82e87e1e1a93ebab5304"
+  },
+  "songs/wild-rover/ensemble.json line 55:7/4 14": {
+    "frames": 173516,
+    "hash": "7788f109e6a9b6c5d00beebd24ac3db315c16cd754b067042023cd10c703e5cc"
+  },
+  "songs/wild-rover/ensemble.json line 58:2 15": {
+    "frames": 249843,
+    "hash": "0bdef833fb5858ddd366de1600174d2b8cf2ea852947723eb4f100e6866ea668"
+  },
+  "songs/wild-rover/ensemble.json line 63:5/2 16": {
+    "frames": 275285,
+    "hash": "130a56b56a7134990621df80d27506dcbdbb7e5007d5fce44cab4d7423daa614"
+  },
+  "songs/wild-rover/ensemble.json line 67:2 17": {
+    "frames": 300728,
+    "hash": "dcfd20accd6f4b758b8b235279e2073ead79e995a3dbbad0f68e16c7d0018a2a"
+  },
+  "songs/wild-rover/ensemble.json line 71:5/2 18": {
+    "frames": 280374,
+    "hash": "5629b729b863f0969394a476ab5704d977e2ab51dcad660661100c9d612c9cf9"
+  },
+  "songs/wild-rover/ensemble.json line 75:2 19": {
+    "frames": 280374,
+    "hash": "ca8db3751032e82e7c456a45b3ee0c1a96f91fdb9ac8aaf4f5dde4213de7d23a"
+  },
+  "songs/wild-rover/ensemble.json line 79:3/2 20": {
+    "frames": 229489,
+    "hash": "d55565361ecbe7976a62466adf100b4644bcedc9e0240df4468a6490dba8ab72"
+  },
+  "songs/wild-rover/ensemble.json line 84:2 21": {
+    "frames": 163339,
+    "hash": "02eca8850b7eac22d0367c8886273ab7e9f69ae28c5b82e87e1e1a93ebab5304"
+  },
+  "songs/wild-rover/ensemble.json line 86:7/4 22": {
+    "frames": 173516,
+    "hash": "7788f109e6a9b6c5d00beebd24ac3db315c16cd754b067042023cd10c703e5cc"
+  },
+  "songs/wild-rover/ensemble.json line 89:2 23": {
+    "frames": 249843,
+    "hash": "0bdef833fb5858ddd366de1600174d2b8cf2ea852947723eb4f100e6866ea668"
+  },
+  "songs/wild-rover/ensemble.json line 94:5/2 24": {
+    "frames": 275285,
+    "hash": "72c808439999bb9262cd02cc0b226ca79b3f0996f98bf56dce9bc33cfbf17a2a"
+  },
+  "songs/wild-rover/ensemble.json line 98:2 25": {
+    "frames": 290551,
+    "hash": "03f0ee785b5ff1a90bc84599e37bdcfa7c1e2f3f0ef06d18d82932fa02672bfc"
+  },
+  "songs/wild-rover/ensemble.json line 102:5/2 26": {
+    "frames": 280374,
+    "hash": "8f1efcd8ca249c19aad150a7513765c9f2ea61aeaa9c031f941f32ad9592cade"
+  },
+  "songs/wild-rover/ensemble.json line 106:2 27": {
+    "frames": 280374,
+    "hash": "20599a7bd8c456e71b50ec19a7972520fdf6584fa9f79dfb6d4e83cf468d404b"
+  },
+  "songs/wild-rover/ensemble.json line 110:3/2 28": {
+    "frames": 229489,
+    "hash": "d55565361ecbe7976a62466adf100b4644bcedc9e0240df4468a6490dba8ab72"
+  },
+  "songs/wild-rover/ensemble.json line 115:2 29": {
+    "frames": 163339,
+    "hash": "02eca8850b7eac22d0367c8886273ab7e9f69ae28c5b82e87e1e1a93ebab5304"
+  },
+  "songs/wild-rover/ensemble.json line 117:7/4 30": {
+    "frames": 173516,
+    "hash": "7788f109e6a9b6c5d00beebd24ac3db315c16cd754b067042023cd10c703e5cc"
+  },
+  "songs/wild-rover/ensemble.json line 120:2 31": {
+    "frames": 249843,
+    "hash": "0bdef833fb5858ddd366de1600174d2b8cf2ea852947723eb4f100e6866ea668"
+  },
+  "songs/wild-rover/ensemble.json#second line 17:3/2 0": {
+    "frames": 229489,
+    "hash": "f227ca626fe8d7cea852d777c26724a3a220623553e7943080dfead930787a22"
+  },
+  "songs/wild-rover/ensemble.json#second line 22:2 1": {
+    "frames": 163339,
+    "hash": "7758f92aa302ecb77ecc8be52f3226a23de07baa260fc53d58ebcde782da3bd1"
+  },
+  "songs/wild-rover/ensemble.json#second line 24:7/4 2": {
+    "frames": 173516,
+    "hash": "1e34010dcc249a7d34d1f6505a3bb85e055fb198c8e9858c136713d1e1b14dde"
+  },
+  "songs/wild-rover/ensemble.json#second line 27:2 3": {
+    "frames": 249843,
+    "hash": "9f08d8d09c836d6d54a810d48a1cfffc07d2572c4f432339109994851edeacac"
+  },
+  "songs/wild-rover/ensemble.json#second line 48:3/2 4": {
+    "frames": 229489,
+    "hash": "f227ca626fe8d7cea852d777c26724a3a220623553e7943080dfead930787a22"
+  },
+  "songs/wild-rover/ensemble.json#second line 53:2 5": {
+    "frames": 163339,
+    "hash": "7758f92aa302ecb77ecc8be52f3226a23de07baa260fc53d58ebcde782da3bd1"
+  },
+  "songs/wild-rover/ensemble.json#second line 55:7/4 6": {
+    "frames": 173516,
+    "hash": "1e34010dcc249a7d34d1f6505a3bb85e055fb198c8e9858c136713d1e1b14dde"
+  },
+  "songs/wild-rover/ensemble.json#second line 58:2 7": {
+    "frames": 249843,
+    "hash": "9f08d8d09c836d6d54a810d48a1cfffc07d2572c4f432339109994851edeacac"
+  },
+  "songs/wild-rover/ensemble.json#second line 79:3/2 8": {
+    "frames": 229489,
+    "hash": "f227ca626fe8d7cea852d777c26724a3a220623553e7943080dfead930787a22"
+  },
+  "songs/wild-rover/ensemble.json#second line 84:2 9": {
+    "frames": 163339,
+    "hash": "7758f92aa302ecb77ecc8be52f3226a23de07baa260fc53d58ebcde782da3bd1"
+  },
+  "songs/wild-rover/ensemble.json#second line 86:7/4 10": {
+    "frames": 173516,
+    "hash": "1e34010dcc249a7d34d1f6505a3bb85e055fb198c8e9858c136713d1e1b14dde"
+  },
+  "songs/wild-rover/ensemble.json#second line 89:2 11": {
+    "frames": 249843,
+    "hash": "9f08d8d09c836d6d54a810d48a1cfffc07d2572c4f432339109994851edeacac"
+  },
+  "songs/wild-rover/ensemble.json#second line 110:3/2 12": {
+    "frames": 229489,
+    "hash": "f227ca626fe8d7cea852d777c26724a3a220623553e7943080dfead930787a22"
+  },
+  "songs/wild-rover/ensemble.json#second line 115:2 13": {
+    "frames": 163339,
+    "hash": "7758f92aa302ecb77ecc8be52f3226a23de07baa260fc53d58ebcde782da3bd1"
+  },
+  "songs/wild-rover/ensemble.json#second line 117:7/4 14": {
+    "frames": 173516,
+    "hash": "1e34010dcc249a7d34d1f6505a3bb85e055fb198c8e9858c136713d1e1b14dde"
+  },
+  "songs/wild-rover/ensemble.json#second line 120:2 15": {
+    "frames": 249843,
+    "hash": "9f08d8d09c836d6d54a810d48a1cfffc07d2572c4f432339109994851edeacac"
+  },
+  "songs/wild-rover/ensemble.json#middle line 17:3/2 0": {
+    "frames": 229489,
+    "hash": "5541c1b2ad7555e34079e88e881432f88a9fe102b60fb4fe014a0ed80c439a65"
+  },
+  "songs/wild-rover/ensemble.json#middle line 22:2 1": {
+    "frames": 163339,
+    "hash": "7c9175fe54cdaf66f57bccd4d2648924bf3fd2af19e46c81c28d937ec23de53b"
+  },
+  "songs/wild-rover/ensemble.json#middle line 24:7/4 2": {
+    "frames": 173516,
+    "hash": "ae905b0a93ca355597508d3febaf90096a62269d8cd38fee019d22f993c690b6"
+  },
+  "songs/wild-rover/ensemble.json#middle line 27:2 3": {
+    "frames": 249843,
+    "hash": "c22cc694292c37d2762a5dca2761425fc60fc13e56d7ca2e9208bd007d4189be"
+  },
+  "songs/wild-rover/ensemble.json#middle line 48:3/2 4": {
+    "frames": 229489,
+    "hash": "5541c1b2ad7555e34079e88e881432f88a9fe102b60fb4fe014a0ed80c439a65"
+  },
+  "songs/wild-rover/ensemble.json#middle line 53:2 5": {
+    "frames": 163339,
+    "hash": "7c9175fe54cdaf66f57bccd4d2648924bf3fd2af19e46c81c28d937ec23de53b"
+  },
+  "songs/wild-rover/ensemble.json#middle line 55:7/4 6": {
+    "frames": 173516,
+    "hash": "ae905b0a93ca355597508d3febaf90096a62269d8cd38fee019d22f993c690b6"
+  },
+  "songs/wild-rover/ensemble.json#middle line 58:2 7": {
+    "frames": 249843,
+    "hash": "c22cc694292c37d2762a5dca2761425fc60fc13e56d7ca2e9208bd007d4189be"
+  },
+  "songs/wild-rover/ensemble.json#middle line 79:3/2 8": {
+    "frames": 229489,
+    "hash": "5541c1b2ad7555e34079e88e881432f88a9fe102b60fb4fe014a0ed80c439a65"
+  },
+  "songs/wild-rover/ensemble.json#middle line 84:2 9": {
+    "frames": 163339,
+    "hash": "7c9175fe54cdaf66f57bccd4d2648924bf3fd2af19e46c81c28d937ec23de53b"
+  },
+  "songs/wild-rover/ensemble.json#middle line 86:7/4 10": {
+    "frames": 173516,
+    "hash": "ae905b0a93ca355597508d3febaf90096a62269d8cd38fee019d22f993c690b6"
+  },
+  "songs/wild-rover/ensemble.json#middle line 89:2 11": {
+    "frames": 249843,
+    "hash": "c22cc694292c37d2762a5dca2761425fc60fc13e56d7ca2e9208bd007d4189be"
+  },
+  "songs/wild-rover/ensemble.json#middle line 110:3/2 12": {
+    "frames": 229489,
+    "hash": "5541c1b2ad7555e34079e88e881432f88a9fe102b60fb4fe014a0ed80c439a65"
+  },
+  "songs/wild-rover/ensemble.json#middle line 115:2 13": {
+    "frames": 163339,
+    "hash": "7c9175fe54cdaf66f57bccd4d2648924bf3fd2af19e46c81c28d937ec23de53b"
+  },
+  "songs/wild-rover/ensemble.json#middle line 117:7/4 14": {
+    "frames": 173516,
+    "hash": "ae905b0a93ca355597508d3febaf90096a62269d8cd38fee019d22f993c690b6"
+  },
+  "songs/wild-rover/ensemble.json#middle line 120:2 15": {
+    "frames": 249843,
+    "hash": "c22cc694292c37d2762a5dca2761425fc60fc13e56d7ca2e9208bd007d4189be"
+  },
+  "songs/wild-rover/ensemble.json#low line 17:3/2 0": {
+    "frames": 229489,
+    "hash": "08c6e56721c61c40f91a62c499190388095f24bad8aee30a90f32c1e45493736"
+  },
+  "songs/wild-rover/ensemble.json#low line 22:2 1": {
+    "frames": 163339,
+    "hash": "6b2759f0ccd815f1803c2e523508f897d1532d9d03047776eaf629edd61790d1"
+  },
+  "songs/wild-rover/ensemble.json#low line 24:7/4 2": {
+    "frames": 173516,
+    "hash": "5c7a12e243b395d74cfce948990867e030b9445f24e20ef3ed71fc00062d94e0"
+  },
+  "songs/wild-rover/ensemble.json#low line 27:2 3": {
+    "frames": 249843,
+    "hash": "a34b5dd84da5aead7b565e2dae33f3a63cc270adfbb901f315086ba60fd243f2"
+  },
+  "songs/wild-rover/ensemble.json#low line 48:3/2 4": {
+    "frames": 229489,
+    "hash": "08c6e56721c61c40f91a62c499190388095f24bad8aee30a90f32c1e45493736"
+  },
+  "songs/wild-rover/ensemble.json#low line 53:2 5": {
+    "frames": 163339,
+    "hash": "6b2759f0ccd815f1803c2e523508f897d1532d9d03047776eaf629edd61790d1"
+  },
+  "songs/wild-rover/ensemble.json#low line 55:7/4 6": {
+    "frames": 173516,
+    "hash": "5c7a12e243b395d74cfce948990867e030b9445f24e20ef3ed71fc00062d94e0"
+  },
+  "songs/wild-rover/ensemble.json#low line 58:2 7": {
+    "frames": 249843,
+    "hash": "a34b5dd84da5aead7b565e2dae33f3a63cc270adfbb901f315086ba60fd243f2"
+  },
+  "songs/wild-rover/ensemble.json#low line 79:3/2 8": {
+    "frames": 229489,
+    "hash": "08c6e56721c61c40f91a62c499190388095f24bad8aee30a90f32c1e45493736"
+  },
+  "songs/wild-rover/ensemble.json#low line 84:2 9": {
+    "frames": 163339,
+    "hash": "6b2759f0ccd815f1803c2e523508f897d1532d9d03047776eaf629edd61790d1"
+  },
+  "songs/wild-rover/ensemble.json#low line 86:7/4 10": {
+    "frames": 173516,
+    "hash": "5c7a12e243b395d74cfce948990867e030b9445f24e20ef3ed71fc00062d94e0"
+  },
+  "songs/wild-rover/ensemble.json#low line 89:2 11": {
+    "frames": 249843,
+    "hash": "a34b5dd84da5aead7b565e2dae33f3a63cc270adfbb901f315086ba60fd243f2"
+  },
+  "songs/wild-rover/ensemble.json#low line 110:3/2 12": {
+    "frames": 229489,
+    "hash": "08c6e56721c61c40f91a62c499190388095f24bad8aee30a90f32c1e45493736"
+  },
+  "songs/wild-rover/ensemble.json#low line 115:2 13": {
+    "frames": 163339,
+    "hash": "6b2759f0ccd815f1803c2e523508f897d1532d9d03047776eaf629edd61790d1"
+  },
+  "songs/wild-rover/ensemble.json#low line 117:7/4 14": {
+    "frames": 173516,
+    "hash": "5c7a12e243b395d74cfce948990867e030b9445f24e20ef3ed71fc00062d94e0"
+  },
+  "songs/wild-rover/ensemble.json#low line 120:2 15": {
+    "frames": 249843,
+    "hash": "a34b5dd84da5aead7b565e2dae33f3a63cc270adfbb901f315086ba60fd243f2"
+  },
+  "songs/wild-rover/production.json line 1:5/2 0": {
+    "frames": 275285,
+    "hash": "db2e4438b3f2f5419de1f610db0d6172cddaa462f9bac813a3a949370029656d"
+  },
+  "songs/wild-rover/production.json line 5:2 1": {
+    "frames": 290551,
+    "hash": "46cba292fbfefc116a496d89dae02dd5ce1474ede23b61944b833e03436a472e"
+  },
+  "songs/wild-rover/production.json line 9:5/2 2": {
+    "frames": 280374,
+    "hash": "7c281062e0e94923d04deb19148d3362e0c39da4b4809726e28c152cb8ae2ce6"
+  },
+  "songs/wild-rover/production.json line 13:2 3": {
+    "frames": 280374,
+    "hash": "3084aaded5d969ca53c05fde1e7a601cadd40f177b941bddf4e3f875b41475f4"
+  },
+  "songs/wild-rover/production.json line 17:2 4": {
+    "frames": 219312,
+    "hash": "b5310a2d480fea2cf52e0b56c29433d9975f9228e5ae0fed53794737f9f5e7ff"
+  },
+  "songs/wild-rover/production.json line 22:2 5": {
+    "frames": 168428,
+    "hash": "24ec37a1af7e69a77c5c4ae59d1bc0f91d0072b7db1614b869093b684ffd8ca8"
+  },
+  "songs/wild-rover/production.json line 24:2 6": {
+    "frames": 168428,
+    "hash": "f2208ed35b8c19cb6b91afb317393d87fd08015a8709d07a94d8eb8250b404ad"
+  },
+  "songs/wild-rover/production.json line 27:2 7": {
+    "frames": 249843,
+    "hash": "1adaf8d88956b3976a0d67d510347369e66b8f89dcf6f15aa17e2454f6d2b8bd"
+  },
+  "songs/wild-rover/production.json line 32:5/2 8": {
+    "frames": 275285,
+    "hash": "08403cb63c518b8c71f5d0b6f15edea01db46c117b6601e225d8e5955c216817"
+  },
+  "songs/wild-rover/production.json line 36:2 9": {
+    "frames": 290551,
+    "hash": "70fbd640df80190a1be68a81e8ead1cbb8c75de014ea9cf1788d7a0cffd42186"
+  },
+  "songs/wild-rover/production.json line 40:5/2 10": {
+    "frames": 280374,
+    "hash": "6987d49108141c6c99595d731092de668810ed8b85a535c7614db9cb89a230db"
+  },
+  "songs/wild-rover/production.json line 44:5/2 11": {
+    "frames": 270197,
+    "hash": "1aa76bb8f84c41a04c1861df6be3837a9b21cc82ee9e6ef70051cc97f0f15d4c"
+  },
+  "songs/wild-rover/production.json line 48:2 12": {
+    "frames": 219312,
+    "hash": "b5310a2d480fea2cf52e0b56c29433d9975f9228e5ae0fed53794737f9f5e7ff"
+  },
+  "songs/wild-rover/production.json line 53:2 13": {
+    "frames": 168428,
+    "hash": "24ec37a1af7e69a77c5c4ae59d1bc0f91d0072b7db1614b869093b684ffd8ca8"
+  },
+  "songs/wild-rover/production.json line 55:2 14": {
+    "frames": 168428,
+    "hash": "f2208ed35b8c19cb6b91afb317393d87fd08015a8709d07a94d8eb8250b404ad"
+  },
+  "songs/wild-rover/production.json line 58:2 15": {
+    "frames": 249843,
+    "hash": "1adaf8d88956b3976a0d67d510347369e66b8f89dcf6f15aa17e2454f6d2b8bd"
+  },
+  "songs/wild-rover/production.json line 63:5/2 16": {
+    "frames": 275285,
+    "hash": "7f6829cd6d5a388cdcd3ed31ff015d605781099ee033eb148c0c3c9bfdfe20c0"
+  },
+  "songs/wild-rover/production.json line 67:2 17": {
+    "frames": 300728,
+    "hash": "87b31bf97ec612dda1c3291f30e3737e3031780f14c258168f1ba56dc6343c1f"
+  },
+  "songs/wild-rover/production.json line 71:5/2 18": {
+    "frames": 280374,
+    "hash": "eda91255890aabac0708036a65e2a0ce60240bdda58c4f890a42fe05c7107b7e"
+  },
+  "songs/wild-rover/production.json line 75:2 19": {
+    "frames": 280374,
+    "hash": "2357d0d484f4bbf1af256d0bbd575b7bc04fe83b08850aadfc048710119ce7b3"
+  },
+  "songs/wild-rover/production.json line 79:2 20": {
+    "frames": 219312,
+    "hash": "b5310a2d480fea2cf52e0b56c29433d9975f9228e5ae0fed53794737f9f5e7ff"
+  },
+  "songs/wild-rover/production.json line 84:2 21": {
+    "frames": 168428,
+    "hash": "24ec37a1af7e69a77c5c4ae59d1bc0f91d0072b7db1614b869093b684ffd8ca8"
+  },
+  "songs/wild-rover/production.json line 86:2 22": {
+    "frames": 168428,
+    "hash": "f2208ed35b8c19cb6b91afb317393d87fd08015a8709d07a94d8eb8250b404ad"
+  },
+  "songs/wild-rover/production.json line 89:2 23": {
+    "frames": 249843,
+    "hash": "1adaf8d88956b3976a0d67d510347369e66b8f89dcf6f15aa17e2454f6d2b8bd"
+  },
+  "songs/wild-rover/production.json line 94:5/2 24": {
+    "frames": 275285,
+    "hash": "f1323ccf3c52c58c7d01f1f737b06d83ca7202ebefb5b6126ae5cddc02096e3c"
+  },
+  "songs/wild-rover/production.json line 98:2 25": {
+    "frames": 290551,
+    "hash": "d7c39df51cbe88fa2de50c5ea79ffca7edc4d04718541549949893b946b16234"
+  },
+  "songs/wild-rover/production.json line 102:5/2 26": {
+    "frames": 280374,
+    "hash": "9e0cfc56c0a82f1a27d09e0c1471bd04b13e4ed76941d909a0e8eebe3d08a064"
+  },
+  "songs/wild-rover/production.json line 106:2 27": {
+    "frames": 280374,
+    "hash": "3084aaded5d969ca53c05fde1e7a601cadd40f177b941bddf4e3f875b41475f4"
+  },
+  "songs/wild-rover/production.json line 110:2 28": {
+    "frames": 219312,
+    "hash": "b5310a2d480fea2cf52e0b56c29433d9975f9228e5ae0fed53794737f9f5e7ff"
+  },
+  "songs/wild-rover/production.json line 115:2 29": {
+    "frames": 168428,
+    "hash": "24ec37a1af7e69a77c5c4ae59d1bc0f91d0072b7db1614b869093b684ffd8ca8"
+  },
+  "songs/wild-rover/production.json line 117:2 30": {
+    "frames": 168428,
+    "hash": "f2208ed35b8c19cb6b91afb317393d87fd08015a8709d07a94d8eb8250b404ad"
+  },
+  "songs/wild-rover/production.json line 120:2 31": {
+    "frames": 249843,
+    "hash": "1adaf8d88956b3976a0d67d510347369e66b8f89dcf6f15aa17e2454f6d2b8bd"
+  }
+}
