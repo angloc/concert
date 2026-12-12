@@ -1,12 +1,12 @@
 ---
 type: architecture
 title: Architecture
-description: The modules of bide, the design decision each one hides, its interface and code, and how a build flows from score to one HTML page.
+description: The modules of Concert, the design decision each one hides, its interface and code, and how a build flows from score to one HTML page.
 ---
 
 # Architecture
 
-bide renders a song from nothing: a score, a physical model of a singing voice, modelled instruments, a mix, and a hand-drawn film, all assembled into one HTML file that plays offline. Every random choice is seeded, so a build is reproducible byte for byte.
+Concert renders a score with a physical model of a singing voice and modelled instruments. For *Danny Boy*, it combines the mix and a hand-drawn film in one HTML file that plays offline. Every random choice is seeded, so a build is reproducible byte for byte.
 
 The Python code is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 

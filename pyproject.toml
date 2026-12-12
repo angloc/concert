@@ -1,6 +1,6 @@
 [project]
 name = "concert"
-description = "bide: a song rendered from a physical voice model, modelled instruments and a hand-drawn film; repository checks."
+description = "Concert renders written scores and lyrics with modelled voices and instruments."
 requires-python = ">=3.13"
 license = "MIT"
 dynamic = ["version"]

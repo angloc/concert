@@ -1,7 +1,7 @@
 ---
 type: reference
 title: Tech stack
-description: The language, runtime and tools chosen for each component of bide, with one line on why.
+description: The language, runtime and tools chosen for each component of Concert, with one line on why.
 ---
 
 # Tech stack
