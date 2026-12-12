@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # Knowledge base
 
-What is true of bide now, and the design that is approved but not yet built.
+How Concert works today and which parts of the approved design remain to be built.
 
 Provenance: refactored from the repository's own documents on the `legato-experiments` branch at commit `24020e2`: `README.md` (upstream, unchanged since `d581a30`), `film/CAST.md`, `film/WORLD.md` and `docs/register-and-compromise.md` (status "design agreed", dated 2026-11-26). Further decisions were taken from the commit history and from the owner.
 

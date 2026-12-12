@@ -4,7 +4,7 @@ title: Film cast
 description: "The API for drawing the people of the film: figures, poses, pairs, close-ups, expressions and light; read before staging a scene."
 ---
 
-# CAST — the people of BIDE
+# Cast of the Danny Boy film
 
 Everything hangs off `BIDE.cast` (call it `C`). All calls take the painter `p` first and draw into the CURRENT layer.
 The API below is stable; the drawing behind it keeps improving. All sizes are sheet pixels, all angles radians, y down.

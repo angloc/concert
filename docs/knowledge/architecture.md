@@ -1,16 +1,46 @@
 ---
 type: architecture
 title: Architecture
-description: The modules of bide, the design decision each one hides, its interface and code, and how a build flows from score to one HTML page.
+description: The modules of Concert, the design decision each one hides, its interface and code, and how a build flows from score to one HTML page.
 ---
 
 # Architecture
 
-bide renders a song from nothing: a score, a physical model of a singing voice, modelled instruments, a mix, and a hand-drawn film, all assembled into one HTML file that plays offline. Every random choice is seeded, so a build is reproducible byte for byte.
+Concert renders a score with a physical model of a singing voice and modelled instruments. For *Danny Boy*, it combines the mix and a hand-drawn film in one HTML file that plays offline. Every random choice is seeded, so a build is reproducible byte for byte.
 
 The Python code is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
 The [Rust application runtime](../decisions/0034-rust-application-runtime.md) is the target design. The Row Home native command and browser worker share the Rust phrase planner, voice and harp synthesis, room processing and stereo master. The build prepares the score, fitted voice controls and arrangement as a packet before either host runs. Python serves build preparation, packaging, CI and parity checks. The main `concert` command retains its Python implementation. The [project plan](../../PROJECT_PLAN.md) tracks the remaining runtime stages.
+
+## Shared application engine
+
+Target design, not yet built. The [Rust runtime decision](../decisions/0034-rust-application-runtime.md) assigns both hosts the same musical operations. The [performance defaults decision](../decisions/0035-performance-defaults.md) defines how the planner resolves a sparse interpretation.
+
+```mermaid
+flowchart TD
+  CLI[Native command] --> Engine[Concert engine]
+  Editor[Browser editor] --> Wasm[Wasm adapter]
+  Wasm --> Engine
+  Engine --> Score[Score and resources]
+  Engine --> Planner[Performance planner]
+  Engine --> Production[Production renderer]
+  Planner --> Voice[Voice]
+  Production --> Voice
+  Production --> Instruments[Instrument models]
+  Production --> Mix[Stage and room]
+```
+
+The two hosts share score interpretation and rendering through the engine.
+
+| Planned module | Responsibility and interface |
+| --- | --- |
+| `crates/cli` and `crates/wasm` | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
+| `crates/engine` | Resolve a production, select performers and sections, generate the catalogue and plan a performance. Apply edits against the original score clock and pass resolved events to the renderer. |
+| `crates/score` | Read the supported notation and preserve exact positions, lyrics, parts and marks. Start as a module until several packages need the interface. |
+| `crates/production` | Assemble voice and instrument stems, mix them on the stage and apply the room. Keep packet encodings at the host boundary. |
+| `crates/instruments` | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
+
+Keep the existing voice, fitting and room libraries. Introduce each new crate when its first caller needs the boundary. During migration the Python implementation supplies comparison results until its callers switch and fixtures preserve the evidence.
 
 ## Structure
 

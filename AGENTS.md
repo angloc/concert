@@ -3,7 +3,7 @@
 Read POLICY.md.
 
 ## Project
-bide renders a song from nothing: a physical model of a singing voice, modelled instruments, a mix and a hand-drawn film, assembled into one HTML page that plays offline. Bundled productions include Danny Boy, Wild Rover, Row Home and The Leaving of Liverpool.
+Concert renders scores and lyrics with modelled voices and instruments. The Danny Boy page combines the mix and a hand-drawn film for offline playback. Bundled productions include Danny Boy, Wild Rover, Row Home and The Leaving of Liverpool.
 
 ## Mandates
 - **Deterministic builds.** Seed every random choice. The same source and `VERSION_TAG` must build a byte-identical page. Rationale: [architecture](docs/knowledge/architecture.md).
