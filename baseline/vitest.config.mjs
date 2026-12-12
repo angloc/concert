@@ -83,19 +83,19 @@ export default defineConfig({
                   path: "/@fs" + file,
                 };
               },
-              bundledEditor: async () =>
-                readFile(join(root, "build/production-prosody.html"), "utf8"),
-              productionEditor: async () => {
+              bundledEditor: async () => {
                 const directory = resolve(
                   process.env.CONCERT_TEST_DIST || "build/verification",
                 );
                 const pages = (await readdir(directory)).filter((name) =>
-                  /^row-home-editor_.+\.html$/.test(name),
+                  /^prosody-editor_.+\.html$/.test(name),
                 );
                 if (pages.length !== 1)
-                  throw new Error("Expected one packaged Row Home editor");
+                  throw new Error("Expected one packaged prosody editor");
                 return readFile(join(directory, pages[0]), "utf8");
               },
+              productionEditor: async () =>
+                readFile(join(root, "build/row-home-editor.html"), "utf8"),
             },
           },
         },

@@ -7,6 +7,7 @@
 {% endblock %}
 {% block body %}
 <main><h1>Production prosody editor</h1>
+<p>Version {{ version }}</p>
 {% include "src/concert/prosody/song.html" %}
 {% include "src/concert/prosody/line.html" %}
 <script id="catalogues" type="application/json">{{ catalogues | tojson }}</script>

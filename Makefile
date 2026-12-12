@@ -11,7 +11,7 @@ VERSION_TAG ?= v0.0.0
 VERSION     := $(VERSION_TAG:v%=%)
 PRODUCTION  ?= songs/danny-boy/production.json
 STRICT_PREFLIGHT ?= 0
-PROSODY_PAGE ?= build/prosody-editor.html
+PROSODY_PAGE ?= build/production-prosody.html
 # Keep test media out of the release upload directory.
 BUILD       := build
 TEST_DIST   := $(BUILD)/verification
@@ -70,12 +70,13 @@ verify: check
 	$(UV) coverage combine --quiet
 	$(UV) coverage report
 	$(MAKE) check-deliverables FIXTURE_PACKAGE=1
-	$(MAKE) rust-verify
+	$(MAKE) rust-verify EDITOR_VERIFY_PAGE="$(abspath $(TEST_DIST)/prosody-editor_$(VERSION).html)"
 	$(MAKE) javascript-verify
 
 .PHONY: javascript-verify
-javascript-verify: bundled-editor
-	CONCERT_CHROMIUM="$${CONCERT_CHROMIUM:-$$($(UV) python -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')}" \
+javascript-verify:
+	$(MAKE) production-editor PRODUCTION_EDITOR_REFERENCE="$(BUILD)"
+	CONCERT_TEST_DIST="$(abspath $(TEST_DIST))" CONCERT_CHROMIUM="$${CONCERT_CHROMIUM:-$$($(UV) python -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')}" \
 		npm exec --prefix baseline -- vitest run --coverage --config baseline/vitest.config.mjs \
 		--reporter=default --reporter=json --outputFile.json=$(BUILD)/javascript-test-results.json
 	node -e 'const report = require("./$(BUILD)/javascript-test-results.json"); if (report.numPendingTests || report.numTodoTests) throw new Error("JavaScript tests were skipped");'
@@ -84,12 +85,12 @@ javascript-verify: bundled-editor
 verify-release: package
 	$(UV) pytest -q -p no:cacheprovider tests/e2e
 	$(MAKE) check-deliverables
+	$(MAKE) verify-editor EDITOR_VERIFY_PAGE="$(abspath $(DIST)/prosody-editor_$(VERSION).html)"
 
 check-deliverables:
 	cd $(DIST) && sha256sum --check --strict SHA256SUMS
 	$(UV) baselinecheck $(DIST)/bide_$(VERSION).html
 	$(UV) baselinecheck $(DIST)/prosody-editor_$(VERSION).html
-	$(UV) baselinecheck $(DIST)/row-home-editor_$(VERSION).html
 	$(MAKE) docs-check
 
 # Build the selected audio production and its shared timing without film tooling.
@@ -113,7 +114,6 @@ endif
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
 	$(MAKE) prosody PROSODY_PAGE="$(DIST)/prosody-editor_$(VERSION).html"
-	$(MAKE) production-editor PRODUCTION_EDITOR="$(DIST)/row-home-editor_$(VERSION).html" PRODUCTION_EDITOR_REFERENCE="$(BUILD)"
 	@if [ -n "$$(ls -A $(DIST))" ]; then (cd $(DIST) && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS); fi
 
 # test packages, then runs every test under coverage with the timeout of the
@@ -134,10 +134,6 @@ fmt:
 
 docs-check:
 	$(UV) doccheck . $(DIST) --version $(VERSION)
-
-# Build the standalone editor without rendering the songs.
-prosody:
-	$(UV) $(if $(COVER_PACKAGE),coverage run,) -m concert.prosody --version "$(VERSION)" --out "$(PROSODY_PAGE)"
 
 # The room experiment runs on Linux using Cargo, the pinned Rust targets and Chromium.
 ROOM_FIXTURES ?= $(BUILD)/i30-fixtures
@@ -260,14 +256,20 @@ editor-diction-verify:
 
 rust-verify: editor-diction-verify
 
+# Build the offline editor without rendering the songs.
 .PHONY: bundled-editor
-bundled-editor: compiled-singers
+bundled-editor: prosody
+
+prosody: compiled-singers
 	cd benchmarks/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
-	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm" "$(BUILD)/production-prosody.html" "$(BUILD)/voices"
+	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)"
 
 .PHONY: verify-editor
-verify-editor: verify-singers bundled-editor
-	node baseline/tests/verify_editor_engine.mjs "$(BUILD)/production-prosody.html" --compiler "$(SINGER_COMPILER)" > "$(BUILD)/editor-pcm.json"
+verify-editor: verify-singers
+ifeq ($(EDITOR_VERIFY_PAGE),)
+	$(MAKE) prosody
+endif
+	node baseline/tests/verify_editor_engine.mjs "$(or $(EDITOR_VERIFY_PAGE),$(PROSODY_PAGE))" --compiler "$(SINGER_COMPILER)" > "$(BUILD)/editor-pcm.json"
 	diff -u benchmarks/fixtures/editor-pcm.json "$(BUILD)/editor-pcm.json"
 
 rust-verify: verify-editor
