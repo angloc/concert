@@ -1,6 +1,6 @@
-# bide
+# Concert
 
-*Danny Boy*, sung by a voice written in Python and drawn by hand in code. One HTML file, 2 minutes 32 seconds.
+Concert turns written scores and lyrics into performances with modelled voices and instruments. Its production of *Danny Boy* pairs the music with a hand-drawn film in one offline HTML file lasting 2 minutes 32 seconds.
 
 Download `bide_<version>.html` from the [releases page](https://github.com/angloc/concert/releases), open it in a current browser, press the ball of red wool, sound on.
 
