@@ -61,8 +61,8 @@ test("workers transfer complete responses and report bad inputs", async () => {
     await send({ prepare: true });
     expect(messages.at(-1).error).toContain("Could not load");
   }
-  await worker(room, "benchmarks/room/worker.js", false);
-  await worker(voice, "benchmarks/voice/worker.js", true);
+  await worker(room, "crates/room/worker.js", false);
+  await worker(voice, "crates/voice/worker.js", true);
 });
 
 test("benchmark browser host publishes timing and fails on a rejected upload", async () => {
@@ -103,7 +103,7 @@ test("benchmark browser host publishes timing and fails on a rejected upload", a
       });
     }
   };
-  await script(win, "benchmarks/room/page.js");
+  await script(win, "crates/room/page.js");
   const answer = await win.runBenchmark(1);
   expect(answer.processor_wall_seconds).toEqual([0.01]);
   expect(received[0]).toBe("output/0");
@@ -147,7 +147,7 @@ test("phrase browser host plays and stops audio and handles worker failure", asy
   };
   const button = win.document.querySelector("#play");
   const status = win.document.querySelector("#status");
-  await script(win, "benchmarks/voice/audition.js");
+  await script(win, "crates/voice/audition.js");
   button.click();
   await expect.poll(() => status.value).toBe("Ready to play again.");
   fail = true;

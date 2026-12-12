@@ -13,10 +13,10 @@ const samples = new Set([
   "src/concert/prosody/source-worker.js",
   "src/concert/prosody/audition.js",
   "src/concert/prosody/song.js",
-  "benchmarks/room/page.js",
-  "benchmarks/room/worker.js",
-  "benchmarks/voice/audition.js",
-  "benchmarks/voice/worker.js",
+  "crates/room/page.js",
+  "crates/room/worker.js",
+  "crates/voice/audition.js",
+  "crates/voice/worker.js",
 ]);
 
 export default defineConfig({

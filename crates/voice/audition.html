@@ -8,7 +8,7 @@
       content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'"
     />
     <title>Danny Boy · Dry vocal audition</title>
-    {{ stylesheet("benchmarks/voice/audition.css") }}
+    {{ stylesheet("crates/voice/audition.css") }}
   </head>
   <body>
     <main>
@@ -21,6 +21,6 @@
     <script id="worker-code" type="application/json">{{ worker | tojson }}</script>
     <script id="engine" type="application/octet-stream">{{ engine }}</script>
     <script id="controls" type="application/octet-stream">{{ controls }}</script>
-    {{ script("benchmarks/voice/audition.js") }}
+    {{ script("crates/voice/audition.js") }}
   </body>
 </html>

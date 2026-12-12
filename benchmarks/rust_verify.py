@@ -30,7 +30,6 @@ from i31_voice import freeze, read_json
 from verify_singers import verify as verify_singers
 
 RENDERERS = ("room", "voice", "harp", "production")
-CRATES = (*RENDERERS, "fit", "editor-engine")
 MIN_LINE_COVERAGE = 95
 
 
@@ -38,17 +37,16 @@ def instrument(root: Path, env: dict[str, str]) -> tuple[dict, list]:
     """Build executables and run their unit tests with the same instrumentation."""
     binaries = {}
     objects = []
-    for crate in CRATES:
-        cargo = [
-            "--locked",
-            "--manifest-path",
-            f"{crate}/Cargo.toml",
-            "--target-dir",
-            str(root / crate),
-        ]
+    metadata = json.loads(
+        subprocess.check_output(
+            ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"]
+        )
+    )
+    target = root / "target"
+    for package in metadata["packages"]:
+        cargo = ["--locked", "-p", package["name"], "--target-dir", str(target)]
         result = subprocess.check_output(
             ["cargo", "test", *cargo, "--message-format=json"],
-            cwd="benchmarks",
             env=env,
             text=True,
         )
@@ -59,15 +57,16 @@ def instrument(root: Path, env: dict[str, str]) -> tuple[dict, list]:
             item = json.loads(line)
             if item.get("executable") and item["profile"]["test"]:
                 objects.append(Path(item["executable"]))
-        if crate == "editor-engine":
-            continue  # Library exercised by native tests and the separate Wasm parity check.
-        subprocess.run(
-            ["cargo", "build", "--release", *cargo],
-            cwd="benchmarks",
-            check=True,
-            env=env,
-        )
-        binaries[crate] = root / crate / "release" / f"concert-{crate}"
+        for item in package["targets"]:
+            if "bin" not in item["kind"]:
+                continue
+            name = item["name"]
+            subprocess.run(
+                ["cargo", "build", "--release", *cargo, "--bin", name],
+                check=True,
+                env=env,
+            )
+            binaries[name.removeprefix("concert-")] = target / "release" / name
     return binaries, objects
 
 
@@ -266,9 +265,7 @@ def exercise(
 
 def coverage(work: Path, objects: list[Path]) -> None:
     """Apply the line floor to all native Rust coverage maps together."""
-    libdir = subprocess.check_output(
-        ["rustc", "--print", "target-libdir"], cwd="benchmarks", text=True
-    )
+    libdir = subprocess.check_output(["rustc", "--print", "target-libdir"], text=True)
     tools = Path(libdir.strip()).parent / "bin"
     profile = work / "merged.profdata"
     subprocess.run(

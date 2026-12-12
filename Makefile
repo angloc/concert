@@ -48,10 +48,11 @@ endif
 		tar -xJf node-v$(NODE_VERSION)-linux-x64.tar.xz && rm node-v$(NODE_VERSION)-linux-x64.tar.xz; \
 	fi
 	npm ci --prefix baseline
-	cd benchmarks && rustup show active-toolchain
+	rustup show active-toolchain
 
 # Static checks used by both verification tiers.
 check:
+	cargo fmt --all --check
 	$(UV) ruff format --check
 	$(UV) ruff check
 	$(UV) pip-audit --skip-editable --progress-spinner off
@@ -140,12 +141,11 @@ ROOM_FIXTURES ?= $(BUILD)/i30-fixtures
 ROOM_RUST_BUILD := $(abspath $(BUILD)/i30-rust)
 .PHONY: room-build room-verify
 room-build:
-	cd benchmarks/room && cargo fmt --check
-	cd benchmarks/room && cargo test --locked --target-dir "$(ROOM_RUST_BUILD)"
-	cd benchmarks/room && cargo clippy --locked --all-targets --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
-	cd benchmarks/room && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
-	cd benchmarks/room && cargo build --locked --release --target-dir "$(ROOM_RUST_BUILD)"
-	cd benchmarks/room && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)"
+	cd crates/room && cargo test --locked --target-dir "$(ROOM_RUST_BUILD)"
+	cd crates/room && cargo clippy --locked --all-targets --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
+	cd crates/room && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
+	cd crates/room && cargo build --locked --release --target-dir "$(ROOM_RUST_BUILD)"
+	cd crates/room && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)"
 
 room-verify: room-build
 	mkdir -p "$(BUILD)"
@@ -164,11 +164,10 @@ VOICE_FIXTURE ?= $(BUILD)/i31/fixture
 VOICE_RUST_BUILD := $(abspath $(BUILD)/i31-rust)
 .PHONY: voice-build voice-verify
 voice-build:
-	cd benchmarks/voice && cargo fmt --check
-	cd benchmarks/voice && cargo clippy --locked --all-targets --target-dir "$(VOICE_RUST_BUILD)" -- -D warnings
-	cd benchmarks/voice && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(VOICE_RUST_BUILD)" -- -D warnings
-	cd benchmarks/voice && cargo build --locked --release --target-dir "$(VOICE_RUST_BUILD)"
-	cd benchmarks/voice && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(VOICE_RUST_BUILD)"
+	cd crates/voice && cargo clippy --locked --all-targets --target-dir "$(VOICE_RUST_BUILD)" -- -D warnings
+	cd crates/voice && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(VOICE_RUST_BUILD)" -- -D warnings
+	cd crates/voice && cargo build --locked --release --target-dir "$(VOICE_RUST_BUILD)"
+	cd crates/voice && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(VOICE_RUST_BUILD)"
 
 voice-verify: voice-build
 	mkdir -p "$(BUILD)"
@@ -197,11 +196,10 @@ RUST_EDIT_PLAN := $(BUILD)/vocal-edits-plan
 HARP_RUST_BUILD := $(abspath $(BUILD)/i31-harp)
 .PHONY: harp-build rust-verify voice-edit-sweep
 harp-build:
-	cd benchmarks/harp && cargo fmt --check
-	cd benchmarks/harp && cargo clippy --locked --all-targets --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
-	cd benchmarks/harp && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
-	cd benchmarks/harp && cargo build --locked --release --target-dir "$(HARP_RUST_BUILD)"
-	cd benchmarks/harp && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)"
+	cd crates/harp && cargo clippy --locked --all-targets --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
+	cd crates/harp && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
+	cd crates/harp && cargo build --locked --release --target-dir "$(HARP_RUST_BUILD)"
+	cd crates/harp && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)"
 
 voice-edit-sweep: prosody-audition
 	$(UV) python benchmarks/i31_plan_verify.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_AUDITION_PAGE)" "$(VOICE_RUST_BUILD)/release/concert-voice" --all-lines
@@ -211,11 +209,10 @@ PRODUCTION_WASM := $(PRODUCTION_RUST_BUILD)/wasm32-unknown-unknown/release/conce
 PRODUCTION_EDITOR ?= $(BUILD)/row-home-editor.html
 .PHONY: production-build production-editor
 production-build:
-	cd benchmarks/production && cargo fmt --check
-	cd benchmarks/production && cargo clippy --locked --all-targets --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
-	cd benchmarks/production && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
-	cd benchmarks/production && cargo build --locked --release --target-dir "$(PRODUCTION_RUST_BUILD)"
-	cd benchmarks/production && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)"
+	cd crates/production && cargo clippy --locked --all-targets --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
+	cd crates/production && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)" -- -D warnings
+	cd crates/production && cargo build --locked --release --target-dir "$(PRODUCTION_RUST_BUILD)"
+	cd crates/production && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)"
 
 production-editor: voice-build production-build
 	$(UV) concert plan songs/row-home/production.json $(if $(PRODUCTION_EDITOR_REFERENCE),--from-render "$(PRODUCTION_EDITOR_REFERENCE)") --build "$(RUST_REFERENCE_PLAN)"
@@ -227,14 +224,14 @@ rust-verify: voice-build room-build harp-build production-build
 	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
 
 # Keep absolute checkout and dependency-cache paths out of the shipped binaries.
-EDITOR_FLAGS = RUSTC_WRAPPER="$(CURDIR)/benchmarks/editor-engine/rustc.sh"
+EDITOR_FLAGS = RUSTC_WRAPPER="$(CURDIR)/crates/editor-engine/rustc.sh"
 SINGER_BUILD := $(abspath $(BUILD)/singer-compiler)
 SINGER_COMPILER := $(SINGER_BUILD)/release/concert-fit
 SINGER_INPUTS := $(wildcard singers/*/profile.json)
 SINGER_VOICES := $(patsubst singers/%/profile.json,$(BUILD)/voices/%.voice,$(SINGER_INPUTS))
 
-$(SINGER_COMPILER): Makefile $(wildcard benchmarks/fit/src/*.rs benchmarks/voice/src/*.rs) benchmarks/Cargo.lock benchmarks/Cargo.toml benchmarks/editor-engine/rustc.sh benchmarks/fit/Cargo.toml benchmarks/voice/Cargo.toml benchmarks/rust-toolchain.toml
-	cd benchmarks/fit && $(EDITOR_FLAGS) cargo build --locked --release --target-dir "$(SINGER_BUILD)"
+$(SINGER_COMPILER): Makefile $(shell find crates/fit/src crates/voice/src -name '*.rs') Cargo.lock Cargo.toml crates/editor-engine/rustc.sh crates/fit/Cargo.toml crates/voice/Cargo.toml rust-toolchain.toml
+	cd crates/fit && $(EDITOR_FLAGS) cargo build --locked --release --target-dir "$(SINGER_BUILD)"
 
 .PHONY: compiled-singers verify-singers
 compiled-singers: $(SINGER_VOICES)
@@ -249,9 +246,10 @@ $(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.jso
 EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
 .PHONY: editor-diction-verify
 editor-diction-verify:
-	cd benchmarks/editor-engine && cargo fmt --check
-	cd benchmarks/editor-engine && cargo clippy --locked --all-targets --target-dir "$(EDITOR_RUST_BUILD)" -- -D warnings
-	cd benchmarks/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	cargo clippy --locked -p concert-fit --all-targets -- -D warnings
+	cargo clippy --locked -p concert-editor-engine --lib --target wasm32-unknown-unknown -- -D warnings
+	cd crates/editor-engine && cargo clippy --locked --all-targets --target-dir "$(EDITOR_RUST_BUILD)" -- -D warnings
+	cd crates/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
 	$(UV) python benchmarks/verify_diction.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm"
 
 rust-verify: editor-diction-verify
@@ -261,7 +259,7 @@ rust-verify: editor-diction-verify
 bundled-editor: prosody
 
 prosody: compiled-singers
-	cd benchmarks/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	cd crates/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
 	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)"
 
 .PHONY: verify-editor

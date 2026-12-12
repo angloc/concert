@@ -14,7 +14,7 @@ from threading import Event, Thread
 from i30_room import INPUTS, PCM, check, digest, write_json
 from playwright.sync_api import sync_playwright
 
-ASSETS = Path(__file__).resolve().parent / "room"
+ASSETS = Path(__file__).resolve().parents[1] / "crates/room"
 SAMPLE_RATE = 44_100
 
 

@@ -68,9 +68,9 @@ All three passes were byte-identical to the capture. Applying the normal microph
 
 ## Native and browser renderers
 
-Run `make voice-verify` on Linux after capturing the fixture. The [pinned toolchain](../../benchmarks/rust-toolchain.toml) selects Rust and the WebAssembly target. The benchmark uses the locked Python environment and Playwright Chromium. Set `VOICE_FIXTURE` if the capture is in another directory.
+Run `make voice-verify` on Linux after capturing the fixture. The [pinned toolchain](../../rust-toolchain.toml) selects Rust and the WebAssembly target. The benchmark uses the locked Python environment and Playwright Chromium. Set `VOICE_FIXTURE` if the capture is in another directory.
 
-Both hosts execute the same [Rust implementation](../../benchmarks/voice/src/). Python resolves gestures, tract geometry and aerodynamics, and supplies the time-varying control frames, tables and random state at the start of audio-rate synthesis. Rust generates the glottal pulses, aspiration and frication, propagates the pressure waves through the oral and nasal tracts, resamples to 44.1 kHz and applies note-level loudness correction. The packet carries control-rate data. The browser worker runs without a Python runtime after loading the packet. The [song-wide edit preview](#song-wide-edit-preview) also prepares controls from fitted shapes and resolved phonemes in Rust.
+Both hosts execute the same [Rust implementation](../../crates/voice/src/). Python resolves gestures, tract geometry and aerodynamics, and supplies the time-varying control frames, tables and random state at the start of audio-rate synthesis. Rust generates the glottal pulses, aspiration and frication, propagates the pressure waves through the oral and nasal tracts, resamples to 44.1 kHz and applies note-level loudness correction. The packet carries control-rate data. The browser worker runs without a Python runtime after loading the packet. The [song-wide edit preview](#song-wide-edit-preview) also prepares controls from fitted shapes and resolved phonemes in Rust.
 
 The renderer retains the same MT19937 and Gaussian state as Python at the handoff. The glottal area, aspiration and frication buffers retain the original binary32 rounding. Both hosts return their own frame count and first sample. The checker compares their returned waveforms with the frozen Python reference.
 

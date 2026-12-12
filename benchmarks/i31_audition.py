@@ -22,7 +22,7 @@ def main() -> None:
         prepare(args.fixture, source)
         controls = b64encode((source / PACKET).read_bytes()).decode("ascii")
     OfflinePage().write(
-        "benchmarks/voice/audition.html",
+        "crates/voice/audition.html",
         args.output,
         controls=controls,
         engine=b64encode(args.wasm.read_bytes()).decode("ascii"),
