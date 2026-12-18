@@ -1,11 +1,8 @@
 [package]
-name = "concert-editor-engine"
+name = "concert-engine"
 version = "0.1.0"
 edition = "2024"
 publish = false
-
-[lib]
-crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 concert-voice = { path = "../voice", default-features = false }

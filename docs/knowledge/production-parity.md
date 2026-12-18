@@ -6,6 +6,8 @@ description: End-to-end parity and runtime measurements for the prepared Row Hom
 
 # Rust production parity
 
+## Prepared packets
+
 The ten-second Row Home production has a baritone, a harp and the default stereo room. The native binary and browser worker use the same prepared packet and Rust renderer. Score resolution and voice fitting occur at build time. The offline editor sends changed syllable starts and dynamics to the Rust phrase planner and remasters the complete mix.
 
 The Python baseline and the Rust outputs use the same audio clock. The comparison covers the original production and a revised timing plan. Both Rust hosts matched the Python floating-point stereo master with a peak sample residual of `5.96e-8`. The original native WAV matched the Python 16-bit master within one least-significant bit. The CI check also sends the exact packet from an offline browser edit to the native command and compares both hosts' revised audio.
@@ -19,3 +21,29 @@ The Python baseline and the Rust outputs use the same audio clock. The compariso
 These are single-run measurements. The Linux Python command includes score resolution and WAV writing. The Rust renderer timings begin after packet decode and stop before host output handling. The browser's playback timing includes worker startup and producing the audio buffer. Its process-tree RSS includes Chromium outside the audio worker. Python has no in-browser baseline. Voice fitting took 219 s in the cold reference build and is excluded from these runtime comparisons.
 
 `make rust-verify` checks the original and edited application paths against the short reference. The production renderer currently takes a prepared voice-and-harp packet with one mix segment and the default room. The general authoring and rendering commands remain available through `concert`.
+
+## Authored requests
+
+`concert-native OPERATION INPUT [OUTPUT]` reads one JSON request from a file or from standard input with `-`. Failures produce a diagnostic on standard error and a non-zero exit status. The [engine](../../crates/engine/) owns the request types. The [offline worker](../../src/concert/prosody/source-worker.js) shows how to assemble them from the bundled resources.
+
+| Operation | Request | Result |
+| --- | --- | --- |
+| `resolve`, `plan` | `PhraseSources` with ABC voice ID, lexicon, accent and score coordinates | Written syllables or timed phones on standard output as JSON |
+| `fit` | `SingerDesign` with profile and resolved targets | Compiled singer file |
+| `preview` | `Preview` with singer, arc and line | Mono audio file |
+| `mix` | `Production` with phrases, arrangement, harp and performance | Stereo audio file and performed phone events on standard output as JSON |
+
+Audio files contain little-endian 32-bit floating point samples at 44,100 Hz, left channel followed by right for stereo. The mixer supports a single segment up to 16 seconds. The editor loads precompiled singers.
+
+`make editor-diction-verify` compares both hosts with the Python score and phone planners. `make verify-editor` captures the packaged worker's actual input and compares a native preview and both Row Home mixes. Phone events and frame counts must match exactly. Each sample must agree within 0.000001 absolute amplitude. The worker must also reproduce the [saved PCM signatures](../../benchmarks/fixtures/editor-pcm.json) exactly. The edit moves the second syllable by an eighth of a quarter note and sets it to forte. Reset and replay must recover the original signature. The [session test](../../crates/engine/tests/audition.rs) checks that this edit reuses the second phrase and that a changed calibration invalidates it.
+
+## Handover to Rust
+
+For each row, capture a small input and its Python result, identify the reference command, source revision and settings with the fixture, then run both paths. Switch each caller once its results match. Retain the independent fixture and remove Python code and tests only when no caller or unique assertion depends on them.
+
+| Operation | Reference | Required agreement |
+| --- | --- | --- |
+| Load and check | `concert check` on equivalent ABC and MusicXML and invalid variants | Exact positions, parts, lyrics, marks, diagnostics and exit status |
+| Catalogue, defaults and audition | `concert plan` and `concert audition` with omitted and explicit performance | Exact resolved events and frames, [vocal tolerances](vocal-parity.md#acceptance) |
+| Singer and instrument models | Singer profiles and targets, harp and guitar reference renders | Exact compiled singer bytes and unchanged existing PCM signatures |
+| Render, remix and export | `concert render`, `concert remix` and `concert export` with fixed seeds | Exact channels and frames, floating samples within 0.000001 and 16-bit output within one quantisation step |

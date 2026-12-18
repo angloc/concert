@@ -1,0 +1,13 @@
+[package]
+name = "concert-cli"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+concert-engine = { path = "../engine" }
+serde_json = "=1.0.145"
+
+[[bin]]
+name = "concert-native"
+path = "src/main.rs"

@@ -1,5 +1,5 @@
 //! Exercise the same authored requests used by the offline worker on the native target.
-use concert_editor_engine::{preview, production};
+use concert_engine::{preview, production};
 use serde_json::{Value, json};
 
 fn parsed(text: &str) -> Value {
@@ -52,4 +52,39 @@ fn full_mix_uses_the_performed_clock_and_both_stereo_channels() {
     assert_eq!((left.len(), right.len()), (441000, 441000));
     assert!(left.iter().chain(&right).all(|s| s.is_finite()));
     assert_ne!(left, right);
+}
+
+#[test]
+fn editing_one_phrase_reuses_only_unaffected_plans() {
+    let mut input = json!({
+        "phrases":[phrase(2),phrase(4)],
+        "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
+        "harp_part":"Harp",
+        "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
+        "performance":parsed(include_str!("../../../songs/row-home/performance.json"))
+    });
+    let mut session = production::Session::default();
+    let plan = |session: &mut production::Session, value: &Value| {
+        session
+            .plan(serde_json::from_value(value.clone()).unwrap())
+            .unwrap()
+    };
+    let original = plan(&mut session, &input);
+    assert_eq!(original.reused, 0);
+    assert_eq!(plan(&mut session, &input).reused, 2);
+    input["phrases"][0]["edit"] = edit();
+    let edited = plan(&mut session, &input);
+    assert_eq!(edited.reused, 1);
+    assert_ne!(edited.events[0], original.events[0]);
+    assert_eq!(edited.events[1], original.events[1]);
+    assert_eq!(
+        edited.events,
+        plan(&mut production::Session::default(), &input).events
+    );
+    input["phrases"][1]["compiled"] = json!([]);
+    assert!(
+        session
+            .plan(serde_json::from_value(input).unwrap())
+            .is_err()
+    );
 }

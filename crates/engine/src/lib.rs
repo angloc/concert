@@ -3,13 +3,11 @@ pub mod diction;
 pub mod preview;
 pub mod production;
 pub mod timing;
-#[cfg(target_arch = "wasm32")]
-mod wasm;
 use concert_voice::score::{Note, VocalScore, read_vocal_part};
 use diction::{Accent, Lexicon, Syllable};
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct PhraseSources {
     pub abc: String,
     pub voice: String,
@@ -132,4 +130,17 @@ fn resolve_score<'a>(
         return Err("phrase ends inside a word".into());
     }
     Ok(result)
+}
+
+/// A singer design and its resolved sound targets, independent of file layout.
+#[derive(Deserialize)]
+pub struct SingerDesign {
+    pub profile: serde_json::Value,
+    pub targets: serde_json::Value,
+}
+
+impl SingerDesign {
+    pub fn fit(&self) -> Result<Vec<u8>, String> {
+        concert_fit::compile(&self.profile, &self.targets)
+    }
 }
