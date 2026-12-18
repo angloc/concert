@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use crate::{FRAME, Request};
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Random {
     state: [u32; 624],
     index: usize,

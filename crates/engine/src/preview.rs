@@ -11,7 +11,7 @@ mod glottis;
 pub(crate) mod packet;
 pub(crate) mod tracks;
 
-#[derive(Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct Preview {
     #[serde(flatten)]
     pub sources: PhraseSources,

@@ -47,6 +47,8 @@ The page shows its version in the bottom right-hand corner.
 
 The root Cargo workspace and Python project share the Make interface. Rust packages live in `crates/`, Python packages in `src/` and reference scripts and fixtures in `benchmarks/`. Run `cargo test --locked --workspace` from the root for native Rust tests. Make builds each Wasm worker separately to keep its exports independent.
 
+During migration, use `uv run concert` for complete productions. Run `make native-engine` to build `build/editor-engine/release/concert-native` for authored engine requests. This development command is separate from the packet comparison tools. See [inputs, outputs and verification](docs/knowledge/production-parity.md#authored-requests).
+
 Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine where `DEDICATED_ENVIRONMENT=1` is set. Then:
 
 | Target | What it does |

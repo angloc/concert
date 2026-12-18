@@ -224,13 +224,13 @@ rust-verify: voice-build room-build harp-build production-build
 	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
 
 # Keep absolute checkout and dependency-cache paths out of the shipped binaries.
-EDITOR_FLAGS = RUSTC_WRAPPER="$(CURDIR)/crates/editor-engine/rustc.sh"
+EDITOR_FLAGS = RUSTC_WRAPPER="$(CURDIR)/crates/engine/rustc.sh"
 SINGER_BUILD := $(abspath $(BUILD)/singer-compiler)
 SINGER_COMPILER := $(SINGER_BUILD)/release/concert-fit
 SINGER_INPUTS := $(wildcard singers/*/profile.json)
 SINGER_VOICES := $(patsubst singers/%/profile.json,$(BUILD)/voices/%.voice,$(SINGER_INPUTS))
 
-$(SINGER_COMPILER): Makefile $(shell find crates/fit/src crates/voice/src -name '*.rs') Cargo.lock Cargo.toml crates/editor-engine/rustc.sh crates/fit/Cargo.toml crates/voice/Cargo.toml rust-toolchain.toml
+$(SINGER_COMPILER): Makefile $(shell find crates/fit/src crates/voice/src -name '*.rs') Cargo.lock Cargo.toml crates/engine/rustc.sh crates/fit/Cargo.toml crates/voice/Cargo.toml rust-toolchain.toml
 	cd crates/fit && $(EDITOR_FLAGS) cargo build --locked --release --target-dir "$(SINGER_BUILD)"
 
 .PHONY: compiled-singers verify-singers
@@ -244,13 +244,17 @@ $(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.jso
 	@set -e; out=$$(mktemp "$@.XXXXXX"); trap 'rm -f "$$out"' EXIT; "$(SINGER_COMPILER)" "$<" "$$out"; mv "$$out" "$@"
 
 EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
-.PHONY: editor-diction-verify
-editor-diction-verify:
+NATIVE_ENGINE := $(EDITOR_RUST_BUILD)/release/concert-native
+.PHONY: editor-diction-verify native-engine
+native-engine:
+	cargo clippy --locked -p concert-cli -p concert-engine --all-targets -- -D warnings
+	cargo build --locked -p concert-cli --release --target-dir "$(EDITOR_RUST_BUILD)"
+
+editor-diction-verify: native-engine
 	cargo clippy --locked -p concert-fit --all-targets -- -D warnings
-	cargo clippy --locked -p concert-editor-engine --lib --target wasm32-unknown-unknown -- -D warnings
-	cd crates/editor-engine && cargo clippy --locked --all-targets --target-dir "$(EDITOR_RUST_BUILD)" -- -D warnings
-	cd crates/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
-	$(UV) python benchmarks/verify_diction.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm"
+	cargo clippy --locked -p concert-wasm --lib --target wasm32-unknown-unknown -- -D warnings
+	cd crates/wasm && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	CONCERT_NATIVE="$(NATIVE_ENGINE)" $(UV) python benchmarks/verify_diction.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_wasm.wasm"
 
 rust-verify: editor-diction-verify
 
@@ -259,15 +263,15 @@ rust-verify: editor-diction-verify
 bundled-editor: prosody
 
 prosody: compiled-singers
-	cd crates/editor-engine && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
-	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_editor_engine.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)"
+	cd crates/wasm && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
+	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_wasm.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)"
 
 .PHONY: verify-editor
-verify-editor: verify-singers
+verify-editor: verify-singers native-engine
 ifeq ($(EDITOR_VERIFY_PAGE),)
 	$(MAKE) prosody
 endif
-	node baseline/tests/verify_editor_engine.mjs "$(or $(EDITOR_VERIFY_PAGE),$(PROSODY_PAGE))" --compiler "$(SINGER_COMPILER)" > "$(BUILD)/editor-pcm.json"
+	node baseline/tests/verify_editor_engine.mjs "$(or $(EDITOR_VERIFY_PAGE),$(PROSODY_PAGE))" --compiler "$(SINGER_COMPILER)" --native "$(NATIVE_ENGINE)" > "$(BUILD)/editor-pcm.json"
 	diff -u benchmarks/fixtures/editor-pcm.json "$(BUILD)/editor-pcm.json"
 
 rust-verify: verify-editor

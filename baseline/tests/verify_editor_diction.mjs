@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -18,7 +19,15 @@ function run(operation, input, label) {
   );
   const result = new TextDecoder().decode(bytes);
   assert.ok(ok, label + ": " + result);
-  return JSON.parse(result);
+  const resolved = JSON.parse(result);
+  if (process.env.CONCERT_NATIVE) {
+    const command = operation === engine.resolve_phrase ? "resolve" : "plan";
+    const native = execFileSync(process.env.CONCERT_NATIVE, [command, "-"], {
+      input,
+    });
+    assert.deepEqual(JSON.parse(native), resolved, label);
+  }
+  return resolved;
 }
 
 let segments = 0;
