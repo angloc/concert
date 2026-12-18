@@ -1,25 +1,5 @@
 # Project plan
 
-## I32a: Give Rust and Python equal standing in the repository
-
-Benefit: Developers can build and check the Rust application from the repository root without changing the audio or the files users receive.
-
-Deliver:
-- Move the virtual Cargo workspace, single lockfile and pinned toolchain from `benchmarks/` to the root beside `pyproject.toml` and `uv.lock`. Keep the resolver, versions and Python imports unchanged.
-- Move voice, fit, harp, room, production and editor-engine intact to `crates/`, together with their tests, model data and the shared stereo helpers. Keep package names, worker interfaces and the path-remapping wrapper stable.
-- Update Make, devcontainer setup, linting, coverage, browser hosts and fixtures. Discover Rust packages and targets from locked Cargo metadata. Keep separate Wasm builds where enabling several worker features would combine their exports. Add Cargo to the weekly Dependabot group.
-- Preserve the distinction between intermediates in `build/`, short verification packages and release files in `dist/`. Leave the Python source tree in place while its application modules still have callers.
-
-Docs: change README.md, change docs/knowledge/architecture.md, change docs/knowledge/tech-stack.md, change docs/knowledge/room-parity.md, change docs/knowledge/vocal-parity.md, change docs/i33-specification.md
-
-Publishes: none
-
-Acceptance:
-- Compare package identities, dependency versions, native test discovery and Wasm exports before and after the move. Run `make verify` with the existing independent 95% coverage floors and no skipped tests.
-- Build twice from clean directories at the same tag. Compare the compiler, Wasm and unified editor byte for byte between the two builds. Check the packaged page offline against all 162 preview signatures and both Row Home mixes.
-
-Read first: [architecture](docs/knowledge/architecture.md), [Rust application runtime](docs/decisions/0034-rust-application-runtime.md), [editor evidence](docs/i33-specification.md)
-
 ## I32b: Share the application engine between native and browser hosts
 
 Benefit: The same edit produces the same musical decisions and audio on either host.

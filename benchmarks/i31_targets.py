@@ -15,7 +15,7 @@ from i31_voice import PCM, check, digest, read_json, write_json
 from concert.diction.opts import LEGATO
 from concert.voice import engine, glottis, tube
 
-WORKER = Path(__file__).resolve().parent / "voice/worker.js"
+WORKER = Path(__file__).resolve().parents[1] / "crates/voice/worker.js"
 PACKET = "voice.bin"
 
 

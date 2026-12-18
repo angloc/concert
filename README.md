@@ -45,6 +45,8 @@ The page shows its version in the bottom right-hand corner.
 
 ## Developing
 
+The root Cargo workspace and Python project share the Make interface. Rust packages live in `crates/`, Python packages in `src/` and reference scripts and fixtures in `benchmarks/`. Run `cargo test --locked --workspace` from the root for native Rust tests. Make builds each Wasm worker separately to keep its exports independent.
+
 Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine where `DEDICATED_ENVIRONMENT=1` is set. Then:
 
 | Target | What it does |

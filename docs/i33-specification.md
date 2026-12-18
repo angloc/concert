@@ -37,7 +37,7 @@ The bundled worker opens with `{entry, files, voice, compiled}`. For a preview i
 
 Compile a singer once from its profile, tract geometry, formant targets and inherited posture priors. Preserve the deterministic search and calibration defined in `src/concert/voice/fit.py` and `tract.py`. The same compiled singer serves multiple songs and accents. Prosody changes affect the performed line and can reuse the calibration. Changing the singer design must propagate through recompilation into the audio.
 
-The approved format has a four-byte ASCII `CSV1` header followed by 20 records. Each record contains ten little-endian unsigned 16-bit articulator coordinates in the order `J X Y TR TT BP LA LP LH EP`, then the first resonance in whole hertz as another unsigned 16-bit value. Coordinates are quantised in steps of 0.0001 and encoded relative to each coordinate’s lower bound. The sound order and bounds are fixed in `benchmarks/fit/src/lib.rs`. Each voice occupies **444 bytes**, or **3,552 bytes for all eight**. Preserve byte compatibility. The conversation did not establish an equivalent compiled-instrument format.
+The approved format has a four-byte ASCII `CSV1` header followed by 20 records. Each record contains ten little-endian unsigned 16-bit articulator coordinates in the order `J X Y TR TT BP LA LP LH EP`, then the first resonance in whole hertz as another unsigned 16-bit value. Coordinates are quantised in steps of 0.0001 and encoded relative to each coordinate’s lower bound. The sound order and bounds are fixed in `crates/fit/src/lib.rs`. Each voice occupies **444 bytes**, or **3,552 bytes for all eight**. Preserve byte compatibility. The conversation did not establish an equivalent compiled-instrument format.
 
 ## Concise authored performances
 

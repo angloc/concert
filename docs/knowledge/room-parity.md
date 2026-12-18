@@ -45,7 +45,7 @@ Repeat for `danny-boy`. To check another implementation, pass its output directo
 
 ## Native and browser verification
 
-After capturing both fixtures, install Rustup and set up the locked Python environment with Chromium. The benchmark runs on Linux. The pinned Rust toolchain file selects the native tools and WebAssembly target.
+After capturing both fixtures, install Rustup and set up the locked Python environment with Chromium. The benchmark runs on Linux. The [root toolchain file](../../rust-toolchain.toml) selects the native tools and WebAssembly target for the [room crate](../../crates/room/).
 
 ```sh
 make room-verify

@@ -12,5 +12,5 @@ RUN set -eu; \
 WORKDIR /workspace
 COPY Makefile pyproject.toml uv.lock .python-version .node-version ./
 COPY baseline/package.json baseline/package-lock.json baseline/
-COPY benchmarks/rust-toolchain.toml benchmarks/
+COPY rust-toolchain.toml ./
 RUN make install
