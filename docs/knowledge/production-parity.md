@@ -47,3 +47,18 @@ For each row, capture a small input and its Python result, identify the referenc
 | Catalogue, defaults and audition | `concert plan` and `concert audition` with omitted and explicit performance | Exact resolved events and frames, [vocal tolerances](vocal-parity.md#acceptance) |
 | Singer and instrument models | Singer profiles and targets, harp and guitar reference renders | Exact compiled singer bytes and unchanged existing PCM signatures |
 | Render, remix and export | `concert render`, `concert remix` and `concert export` with fixed seeds | Exact channels and frames, floating samples within 0.000001 and 16-bit output within one quantisation step |
+
+## Offline playback measurements
+
+Run `make prosody` and then `node baseline/tests/measure_editor.mjs build/production-prosody.html`. Set `CONCERT_CHROMIUM` to use a standalone browser. The script opens a fresh offline context, selects Row Home, plays the full mix twice, raises the second syllable by one dynamic step, plays it, resets the line and plays again. It then switches to another singer in the Wild Rover ensemble.
+
+| Boundary | Elapsed time |
+| --- | ---: |
+| Navigation to enabled audition control on the opening page | 232 ms |
+| Row Home selection to enabled mix | 33 ms |
+| First full mix | 1,717 ms |
+| Warm replay of the cached audio buffer | 16 ms |
+| First playback after the loudness edit | 634 ms |
+| First playback after reset | 616 ms |
+
+These results came from one run on the same Linux host with headless Chromium 158.0.8127.0. Playback timings run from the button click to the first animation frame showing playback after Web Audio starts. They exclude device latency. Warm replay bypasses the engine. Editing reuses eligible plans and renders a new mix. Compilation and browser warm-up can also affect the difference between the first and subsequent renders.
