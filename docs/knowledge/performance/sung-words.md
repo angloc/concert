@@ -8,9 +8,13 @@ description: How lyric alignment, pronunciation, stress, emphasis and musical ac
 
 The [songwriter controls](../../i33-specification.md#songwriter-controls-for-stress-and-pronunciation) are **not yet built**. [Decision 0037](../../decisions/0037-sung-word-stress.md) applies to both native and offline performances.
 
-## What the current path misses
+## Whole words in the shared engine
 
-The lexicon records primary (1), secondary (2) and unstressed (0) vowels. The [Rust engine](../../../crates/engine/) resolves these digits. Its line preview also tests individual lyric fragments against a weak-word list. Stripping the hyphen makes `for-` in *California* match the preposition. The [Python performance path](../../../src/concert/performance/) also checks stripped fragments. The short Rust production mixer sets its weak flag to false. None of these shortcuts expresses the intended contrast consistently.
+The [phrase resolver](../../../crates/engine/src/lib.rs) joins lyric fragments before looking up the word. The result retains the original fragment in `text`, the assembled spelling in `word`, the assigned notes and the vowel’s lexical stress in `phones.stress`. Stress values are primary (1), secondary (2) and unstressed (0). A phrase boundary cannot split a word, even across a tie or a held vowel.
+
+[Weak forms](../../../crates/engine/src/diction.rs) require a word on the function-word list with one unstressed vowel. The line preview and production mixer both use the resulting `weak` flag. In “bound for California”, only the preposition qualifies. Moving a hyphen without changing the word or its note assignments leaves the sound unchanged.
+
+The [Python reference](../../../src/concert/performance/perform.py) still checks individual fragments. Compare written notes, phones and lexical stress separately from the intentional change to weak forms. The timing of the final glide remains a separate listening question.
 
 ## Shared design
 
@@ -32,7 +36,7 @@ flowchart TD
 ```
 
 - **[Score model](../../../crates/engine/src/score/lyrics.rs)**. The engine groups written syllables by part, voice and verse. Each word retains the text and the note indices for each syllable, including ties and extensions. A separate guide pairs a reading with each assigned syllable. A missing stress inherits, while explicit unstressed overrides it. A different syllable count requires a new assignment. The [ABC](../description/score-format.md#direct-abc-input) and [MusicXML](../description/score-format.md#direct-musicxml-input) readers supply these assignments. The [native guide checker](../../../crates/cli/src/check/guide.rs) selects word, occurrence and accent variants. The [engine](../../../crates/engine/src/interpretation.rs) decodes guide choices separately from the written lyric. Export and audible controls remain planned.
-- **Diction**, planned in the [engine](../../../crates/engine/). Reassemble a word before lexical lookup or weak-form selection. Match variants to the selected accent, syllable count and guide. Use a weak form only for an eligible whole word in context. Select a single reading with an explanation or report ambiguity. A glide has no independent vowel centre. A diphthong has one centre with a changing shape. Separate vowels each have a centre. Retain the distinction through timing and synthesis.
+- **Diction**. The [engine](../../../crates/engine/) resolves the whole word first. Guide-based performance remains planned. Match variants to the selected accent, syllable count and guide. Use a weak form only for an eligible whole word in context. Select a single reading with an explanation or report ambiguity. A glide has no independent vowel centre. A diphthong has one centre with a changing shape. Separate vowels each have a centre. Retain the distinction through timing and synthesis.
 - **Performance**, planned in the same engine. Resolve each field separately under [decision 0035](../../decisions/0035-performance-defaults.md). The lexicon supplies defaults. A word guide can override them and a local occurrence can override the word guide. Moving the primary stress replaces the inherited primary in that word. Reject contradictory instructions at the same scope. Preserve the difference between automatic and explicit neutral values. Keep the stress pattern, expressive emphasis and musical accents separately inspectable.
 - **Hosts**. The [editor](../../../src/concert/prosody/) and [native command](../../../crates/cli/) pass the same authored choices to the engine. Scope local edits to production, vocal part, verse, written word occurrence and, where needed, syllable. Revalidate alignment on a variant change. Retain the previous valid edit if resolution fails. Save overrides and portable score information, then recompute inherited values on load. Invalidate affected phrase plans, including neighbouring transitions where necessary.
 

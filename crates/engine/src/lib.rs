@@ -30,6 +30,8 @@ pub struct SungNote {
 #[derive(Serialize)]
 pub struct SungSyllable<'a> {
     pub text: &'a str,
+    pub word: String,
+    pub weak: bool,
     pub phones: Syllable,
     pub notes: Vec<SungNote>,
 }
@@ -54,6 +56,16 @@ fn resolve_score<'a>(
             .ok_or_else(|| format!("no sung syllable at {position:?}"))
     };
     let first = at(sources.start)?;
+    if score.notes[..first]
+        .iter()
+        .rev()
+        .filter(|n| n.midi.is_some())
+        .filter_map(|n| n.lyric)
+        .find(|&text| text != "_" && text != "*")
+        .is_some_and(|text| text.ends_with('-'))
+    {
+        return Err("phrase begins inside a word".into());
+    }
     let end = sources
         .end
         .map(at)
@@ -111,17 +123,20 @@ fn resolve_score<'a>(
         if text.ends_with('-') {
             continue;
         }
-        let (mut sounds, links_next) = lexicon.pronounce(&word, &sources.accent)?;
+        let pronunciation = lexicon.resolve_word(&word, &sources.accent)?;
+        let mut sounds = pronunciation.syllables;
         if sounds.len() != pending.len() {
             return Err(format!("syllable count differs for {word}"));
         }
         if links && sounds[0].onset.is_empty() {
             sounds[0].onset.push(sources.accent.r_phone().into());
         }
-        links = links_next && !text.ends_with([',', '.', ';', ':', '!', '?']);
+        links = pronunciation.links_next && !text.ends_with([',', '.', ';', ':', '!', '?']);
         for ((text, notes), phones) in pending.drain(..).zip(sounds) {
             result.push(SungSyllable {
                 text,
+                word: word.clone(),
+                weak: pronunciation.weak,
                 phones,
                 notes,
             });

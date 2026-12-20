@@ -82,26 +82,6 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
     }
     let mut notes = Vec::new();
     for (i, syl) in syllables.iter_mut().enumerate() {
-        let weak = matches!(
-            syl.text
-                .trim_matches(|c: char| c.is_ascii_punctuation())
-                .to_ascii_lowercase()
-                .as_str(),
-            "the"
-                | "and"
-                | "are"
-                | "in"
-                | "or"
-                | "as"
-                | "to"
-                | "am"
-                | "an"
-                | "at"
-                | "for"
-                | "that"
-                | "it's"
-                | "with"
-        );
         let continuations = syl
             .notes
             .iter()
@@ -119,7 +99,7 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
             time: start.start,
             duration: last.start + last.duration - start.start,
             continuations,
-            weak,
+            weak: syl.weak,
             level_db: gains[i],
             level: None,
         });

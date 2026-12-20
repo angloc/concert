@@ -105,3 +105,58 @@ fn editor_moves_vowel_onsets_and_preserves_the_phrase_end() {
         assert!(plan(&source).is_err());
     }
 }
+
+#[test]
+fn both_liverpool_lines_keep_the_preposition_and_the_stressed_vowel_distinct() {
+    let mut src = row();
+    src.abc = include_str!("../../../songs/leaving-of-liverpool/score.abc").into();
+    src.lexicon = include_str!("../../../songs/leaving-of-liverpool/lexicon.txt").into();
+    for bar in [7, 19] {
+        src.start = (bar, 0.);
+        src.end = Some((bar + 2, 0.));
+        let line = serde_json::to_value(resolve(&src).unwrap()).unwrap();
+        let syllables = line.as_array().unwrap();
+        let phrase = &syllables[syllables.len() - 5..];
+        assert_eq!(phrase[0]["text"], "for");
+        assert_eq!(phrase[0]["weak"], true);
+        assert!(phrase[1..].iter().all(|s| s["word"] == "California"));
+        assert_eq!(phrase[3]["text"], "for-");
+        assert_eq!(phrase[3]["phones"]["stress"], 1);
+        assert!(phrase[1..].iter().all(|s| s["weak"] == false));
+        assert_eq!(
+            phrase[4]["phones"]["onset"].as_array().unwrap().last(),
+            Some(&json!("Y"))
+        );
+    }
+}
+
+#[test]
+fn weak_forms_require_a_complete_unstressed_function_word() {
+    let mut src = row();
+    src.abc = "L:1/4\nK:C\n[V:V] C D E F G A\nw: In, in- to at for home".into();
+    src.lexicon =
+        "in KIT0 N\ninto KIT1 N T GOOSE0\nat TRAP2 T\nfor F FORCE1\nhome HH GOAT0 M".into();
+    src.accent = serde_json::from_str(include_str!("../../../accents/scouse.json")).unwrap();
+    src.start = (1, 0.);
+    src.end = None;
+    let line = serde_json::to_value(resolve(&src).unwrap()).unwrap();
+    assert_eq!(line[0]["weak"], true);
+    assert!(
+        line.as_array().unwrap()[1..]
+            .iter()
+            .all(|s| s["weak"] == false)
+    );
+}
+
+#[test]
+fn a_phrase_cannot_start_with_a_word_ending_that_looks_like_a_preposition() {
+    let mut src = row();
+    src.abc = "L:1/4\nK:C\n[V:V] C- C D E\nw: in- _ _ to".into();
+    src.lexicon = "into KIT1 N T GOOSE0\nto T GOOSE0".into();
+    src.start = (1, 3.);
+    src.end = None;
+    assert_eq!(
+        resolve(&src).err().as_deref(),
+        Some("phrase begins inside a word")
+    );
+}

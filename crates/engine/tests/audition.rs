@@ -88,3 +88,23 @@ fn editing_one_phrase_reuses_only_unaffected_plans() {
             .is_err()
     );
 }
+
+#[test]
+fn lyric_division_does_not_turn_part_of_a_word_into_a_weak_form() {
+    let mut p = phrase(7);
+    p["lexicon"] = json!(include_str!(
+        "../../../songs/leaving-of-liverpool/lexicon.txt"
+    ));
+    p["syllable_count"] = json!(9);
+    let score = include_str!("../../../songs/leaving-of-liverpool/score.abc");
+    let mut sing = |abc: &str| {
+        p["abc"] = json!(abc);
+        preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap()
+    };
+    let original = sing(score);
+    let respaced = sing(&score.replace("Cal-i-for-nia", "Cal-i-fo-rnia"));
+    assert!(
+        original == respaced,
+        "same word and notes sounded different"
+    );
+}

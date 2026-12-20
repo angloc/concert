@@ -51,6 +51,13 @@ pub struct Syllable {
     pub stress: u8,
 }
 
+/// A lexical decision made before timing, emphasis or musical accent.
+pub struct Pronunciation {
+    pub syllables: Vec<Syllable>,
+    pub links_next: bool,
+    pub weak: bool,
+}
+
 pub struct Lexicon<'a>(BTreeMap<&'a str, Vec<&'a str>>);
 impl<'a> Lexicon<'a> {
     pub fn parse(source: &'a str) -> Result<Self, String> {
@@ -65,6 +72,21 @@ impl<'a> Lexicon<'a> {
         }
         Ok(Self(words))
     }
+    /// A weak form requires a complete, unstressed monosyllabic function word.
+    pub fn resolve_word(&self, word: &str, accent: &Accent) -> Result<Pronunciation, String> {
+        let (syllables, links_next) = self.pronounce(word, accent)?;
+        let weak = matches!(syllables.as_slice(), [Syllable { stress: 0, .. }])
+            && contains(
+                "the and are in or as to am an at for that it's with",
+                &word.to_lowercase(),
+            );
+        Ok(Pronunciation {
+            syllables,
+            links_next,
+            weak,
+        })
+    }
+
     pub fn pronounce(&self, word: &str, accent: &Accent) -> Result<(Vec<Syllable>, bool), String> {
         let tokens = self
             .0

@@ -359,7 +359,7 @@ impl State {
                 midi: f64::from(n.midi),
                 time: n.start,
                 duration: last.start + last.duration - n.start,
-                weak: false,
+                weak: s.weak,
                 level_db: 0.12 * f64::from(fifths.min(12 - fifths)),
                 level,
                 continuations: s
