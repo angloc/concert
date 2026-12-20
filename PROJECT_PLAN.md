@@ -5,7 +5,10 @@
 Benefit: Authors can validate an external song and its cast without installing Python or preparing a score in advance.
 
 Deliver:
-- Compare parser support for equivalent ABC, partwise MusicXML and compressed MXL inputs before choosing dependencies. Replace the runtime paths through abc2xml and music21. Retain exact written positions until a rendering clock is needed.
+- I32c.2 Define the shared Rust score model with exact fractional positions, written labels, occurrences, source spans and notation needed for export. Compare the independent duet and offsets fixtures before connecting the readers.
+- I32c.3 Read ABC directly, including multiple parts, lyrics and harmony. Recheck the Wild Rover lengths, thirds and all named parts.
+- I32c.4 Read partwise MusicXML and compressed MXL. Verify the written cursor, breath marks, archive limits and offline Wasm loading. Replace the runtime paths through abc2xml and music21 once the supported scores agree.
+- I32c.5 Implement native check and compare its output with the Python reference.
 - Resolve explicit paths at their declaring files and named resources in CLI, environment and bundled order. Validate documents, cast, parts, ranges, tempo, lexicon, cues and section references with source locations.
 - Define the compatible input contract for an optional performance file, including a version-only document (`{"format_version": 1}`), sparse overrides and existing explicit performances. Provide the same structural information to `check`, planning and the editor catalogue.
 
@@ -17,7 +20,7 @@ Acceptance:
 - Compare parts, pitches, exact onsets and durations, lyrics, harmony, dynamics and marks across equivalent scores. Include pickups, ties, rests, repeated bar labels and multiple parts. Diagnose unsupported or malformed notation without silent loss.
 - Run `concert check` outside the checkout without Python. Compare human and JSON reports, pointers, warnings and exit status for valid and invalid resources. Distinguish an omitted interpretation from a missing explicitly named file or an invalid override.
 
-Read first: [score format evidence](docs/knowledge/description/score-format.md), [coordinates](docs/knowledge/description/coordinates.md), [resource lookup](docs/decisions/0030-named-production-resources.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md)
+Read first: [reader comparison](docs/knowledge/description/score-format.md#native-reader-comparison), [proposed readers](docs/decisions/0036-native-score-readers.md), [coordinates](docs/knowledge/description/coordinates.md), [resource lookup](docs/decisions/0030-named-production-resources.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md)
 
 ## I32d: Plan and audition a score with optional interpretation
 
@@ -116,4 +119,4 @@ Publishes: none
 Acceptance:
 - For each case, a fixture reads into the score model and back to MusicXML, and the losses are listed.
 - Each loss is fixed or recorded in a decision.
-Read first: [score format evidence](docs/knowledge/description/score-format.md), [decision 0016](docs/decisions/0016-score-format.md)
+Read first: [reader comparison](docs/knowledge/description/score-format.md#native-reader-comparison), [proposed readers](docs/decisions/0036-native-score-readers.md), [decision 0016](docs/decisions/0016-score-format.md)

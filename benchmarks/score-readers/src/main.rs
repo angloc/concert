@@ -76,7 +76,7 @@ fn main() -> Result<()> {
             std::io::stdout()
                 .write_all(&musicxml::write_partwise_score_data(&score, false, false)?)?;
         }
-        "tree" | "stream" => {
+        "tree" | "tree-dtd" | "stream" => {
             let xml = if data.starts_with(b"PK") {
                 extract(&data)?
             } else {
@@ -104,7 +104,11 @@ fn main() -> Result<()> {
                     }
                 }
             }
-            let doc = roxmltree::Document::parse(text)?;
+            let options = roxmltree::ParsingOptions {
+                allow_dtd: op == "tree-dtd",
+                ..Default::default()
+            };
+            let doc = roxmltree::Document::parse_with_options(text, options)?;
             let root = doc.root_element();
             if !root.has_tag_name("score-partwise") {
                 return Err("expected score-partwise".into());

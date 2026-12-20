@@ -1,0 +1,41 @@
+Length collision: true
+ABC tunes rewrite voice XML(model tree stream) MXL(model tree stream)
+bowed-string-audition/cello-range.abc 1 same S-reject tempo-format same same tempo-format same same
+bowed-string-audition/common.abc 1 same S-reject tempo-format same same tempo-format same same
+bowed-string-audition/double-bass-range.abc 1 same S-reject tempo-format same same tempo-format same same
+bowed-string-audition/fiddle-range.abc 1 same S-reject tempo-format same same tempo-format same same
+bowed-string-audition/viola-range.abc 1 same S-reject tempo-format same same tempo-format same same
+danny-boy/arrangement.abc 1 same H-same,B-reject,T-reject,A-reject,S-reject,W-reject,P-reject same same same same same same
+danny-boy/score.abc 1 same V-same,H-reject breath-mark+marks same same breath-mark+marks same same
+leaving-of-liverpool/arrangement.abc 1 same G-same same same same same same same
+leaving-of-liverpool/score.abc 1 same V-same tempo-format same same tempo-format same same
+row-home/arrangement.abc 1 same H-same same same same same same same
+row-home/score.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/baritone-range.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/bass-range.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/common.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/contralto-range.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/female-range.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/soprano-2-range.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/soprano-range.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/tenor-2-range.abc 1 same V-same tempo-format same same tempo-format same same
+voice-audition/tenor-range.abc 1 same V-same tempo-format same same tempo-format same same
+wild-rover/arrangement.abc 1 same F-reject,G-reject,B-reject,W-reject tempo-format same same reject same same
+arrangements/choir.abc 1 bars+notes T-same,B-same,L-same tempo-format same same tempo-format same same
+wild-rover/score.abc 1 bars+notes V-same tempo-format same same tempo-format same same
+cases/duet.abc 1 same A-reject,B-same tempo-format same same reject same same
+cases/thirds.abc 1 same A-diff same same same same same same
+ryansMammoth/LimerickLassJig.abc 1 same no-named-voice same same same same same same
+Independent XML/MXL model tree stream
+duet.musicxml same same same
+offsets.musicxml same same same
+21e-Chords-PickupMeasures.xml same needs-dtd same
+23a-Tuplets.xml same needs-dtd same
+33b-Spanners-Tie.xml same needs-dtd same
+42a-MultiVoice-TwoVoicesOnStaff-Lyrics.xml same needs-dtd same
+43c-MultiStaff-DifferentKeysAfterBackup.xml same needs-dtd same
+46d-PickupMeasure-ImplicitMeasures.xml same needs-dtd same
+61b-MultipleLyrics.xml same needs-dtd same
+61d-Lyrics-Melisma.xml same needs-dtd same
+90a-Compressed-MusicXML.mxl same needs-dtd same
+bwv66.6.mxl same needs-dtd same

@@ -186,6 +186,8 @@ def compare_xml(path, tmp):
     else:
         xml = path.read_bytes()
     tree = elements("tree", path, xml)
+    if tree == "reject" and elements("tree-dtd", path, xml) == "same":
+        tree = "needs-dtd"
     stream = elements("stream", path, xml)
     try:
         score = read_score(path)
