@@ -12,9 +12,9 @@ Score interchange and the audio production path are implemented. The [project pl
 
 The [Rust score module](../../../crates/engine/src/score/) represents parts in document order. Each part owns a [clock](coordinates.md), notes, marks and chords. Pitched notes keep spelling and exact MIDI value. Rests, hidden notes and unpitched events remain distinguishable. Marks can carry an end position, staff, voice and pitch. Harmony keeps the symbol alongside root, bass and pitch classes.
 
-Readers retain the original document and attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
+Callers retain the original document. Readers attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
 
-The [comparison](../../../benchmarks/score-readers/README.md#shared-score-model) supplies events from the Python readers. The direct Rust readers are still planned. The production and preview paths continue to use their existing readers.
+The [comparison](../../../benchmarks/score-readers/README.md#shared-score-model) supplies events from the Python readers. The production and preview paths continue to use their existing readers. Direct MusicXML and MXL input in Rust is not yet built. The [direct ABC reader](score-format.md#direct-abc-input) builds the same model from authored notation.
 
 ## Aim
 

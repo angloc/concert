@@ -372,3 +372,218 @@ fn five_written_syllables_need_five_assignments() {
     p.notes[1].value.lyrics[0].value.syllabic = None;
     assert!(p.words().is_err());
 }
+
+#[test]
+fn direct_abc_matches_the_reference_duet() {
+    let source = include_str!("../../../benchmarks/score-readers/cases/duet.abc");
+    let score = read_abc("duet.abc", source).unwrap();
+    let mut expected = fixtures().remove(0);
+    // The converter prefixes ABC voice IDs with P.
+    for part in &mut expected.parts {
+        part.id.remove(0);
+    }
+    assert_eq!(score, expected);
+    assert_eq!(score.parts[0].notes[1].span.text(source), Some("D-"));
+    assert_eq!(
+        score.parts[0].words().unwrap()[1].syllables[0].notes,
+        [1, 2]
+    );
+}
+
+#[test]
+fn direct_abc_exact_lengths_and_words() {
+    let score = read_abc(
+        "thirds",
+        include_str!("../../../benchmarks/score-readers/cases/thirds.abc"),
+    )
+    .unwrap();
+    assert_eq!(score.parts[0].notes[2].value.position.beat, q("2/3"));
+    let source = "M:4/4\nL:1/4\nK:G\nF | =F F F F | F100000000/300000001\nw: Ca-li-for-nia _ _\nw: É-té * * | ô";
+    let score = read_abc("song", source).unwrap();
+    let part = &score.parts[0];
+    assert!(part.clock.bars()[0].value.implicit);
+    assert_eq!(part.notes[5].value.duration, q("100000000/300000001"));
+    let words = part.words().unwrap();
+    assert_eq!(words[0].text, "California");
+    assert_eq!(words[0].syllables[3].notes, [3, 4, 5]);
+    assert_eq!(words[1].text, "Été");
+    assert_eq!(words[2].syllables[0].notes, [5]);
+    assert_eq!(part.notes[1].value.pitch, part.notes[3].value.pitch);
+    assert_ne!(part.notes[1].value.pitch, part.notes[5].value.pitch);
+}
+
+#[test]
+fn direct_abc_bundled_parts() {
+    fn collect(dir: &std::path::Path, paths: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                collect(&path, paths);
+            } else if path.extension().is_some_and(|e| e == "abc") {
+                paths.push(path);
+            }
+        }
+    }
+    let songs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../songs");
+    let mut paths = vec![];
+    collect(&songs, &mut paths);
+    assert_eq!(paths.len(), 23);
+    let mut count = 0;
+    for file in paths {
+        let text = std::fs::read_to_string(&file).unwrap();
+        let path = file
+            .strip_prefix(&songs)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .replace('\\', "/");
+        let path = path.as_str();
+        let score = read_abc(path, &text).unwrap();
+        let names: Vec<_> = text
+            .lines()
+            .filter_map(|l| {
+                l.split_once("name=\"")
+                    .map(|(_, n)| n.split('"').next().unwrap())
+            })
+            .collect();
+        assert_eq!(
+            score
+                .parts
+                .iter()
+                .map(|p| p.name.as_str())
+                .collect::<Vec<_>>(),
+            names
+        );
+        for part in score.parts {
+            count += 1;
+            part.words().unwrap();
+            for note in &part.notes {
+                part.clock.time(note.value.position).unwrap();
+            }
+            if matches!(
+                path,
+                "wild-rover/score.abc" | "wild-rover/arrangements/choir.abc"
+            ) {
+                assert_eq!(part.notes[13].value.duration, q("3/8"));
+                assert_eq!(part.notes[14].value.duration, q("5/8"));
+            }
+            if path == "danny-boy/score.abc" && part.id == "V" {
+                assert_eq!(
+                    part.marks
+                        .iter()
+                        .filter(|m| m.value.kind == "breath")
+                        .count(),
+                    14
+                );
+            }
+        }
+    }
+    assert_eq!(count, 35);
+}
+
+#[test]
+fn direct_abc_diagnostics() {
+    for s in [
+        "C/0",
+        "C0",
+        "C-D",
+        "C-",
+        "[CE",
+        "[]",
+        "!unknown!C",
+        "!p",
+        "C>G",
+        "(C",
+        "C)",
+        "C\nw: a b",
+        "C\nw: _",
+        "C\nw: a-",
+        "C\nw: a\n%%abc-include foo",
+        "\"Cbad\"C",
+        "\"D",
+        "z-",
+        "!p!",
+        "[V:missing]C",
+    ] {
+        let err = read_abc("bad.abc", &format!("V:A name=\"One\"\nK:C\n{s}")).unwrap_err();
+        assert!(err.contains("bad.abc:"), "{s}: {err}");
+    }
+}
+
+#[test]
+fn direct_abc_chords_and_marks() {
+    for (symbol, expected) in [
+        ("F6/9", &[0, 2, 5, 7, 9][..]),
+        ("C7b9", &[0, 1, 4, 7, 10]),
+        ("Cmaj7#11", &[0, 4, 6, 7, 11]),
+        ("Csus2", &[0, 2, 7]),
+        ("C7sus4", &[0, 5, 7, 10]),
+        ("Cø7", &[0, 3, 6, 10]),
+        ("CmMaj7", &[0, 3, 7, 11]),
+        ("Caug", &[0, 4, 8]),
+        ("Cno3/B♭", &[0, 7, 10]),
+    ] {
+        let score = read_abc("harmony", &format!("K:Am\n\"{symbol}\"[CEG]2- | [CEG]2")).unwrap();
+        let p = &score.parts[0];
+        assert_eq!(
+            p.chords[0].value.pitch_classes,
+            expected.iter().copied().collect(),
+            "{symbol}"
+        );
+        assert_eq!(p.notes.len(), 6);
+        assert_eq!(p.notes[5].value.tie, Some(Link::Stop));
+        assert_eq!(p.notes[4].value.position, p.notes[3].value.position);
+        assert_eq!(p.clock.bars()[0].value.duration, q("1"));
+    }
+    let score = read_abc(
+        "drums",
+        "V:D clef=perc\nK:C\nV:D\nI:percmap D D 38 normal\n!accent!D",
+    )
+    .unwrap();
+    let p = &score.parts[0];
+    assert_eq!(p.notes[0].value.pitch, Pitch::Unpitched);
+    assert!(
+        p.marks
+            .iter()
+            .any(|m| m.value.value == "percmap D D 38 normal")
+    );
+}
+
+#[test]
+fn direct_abc_rejects_bad_fields_and_unmatched_marks() {
+    for s in [
+        "",
+        "M:3/4",
+        "K:H",
+        "Q:1/4=0\nK:G\nC",
+        "M:1/4\nM:2/4\nK:C\nC",
+        "V:A\nV:A\nK:C\nC",
+        "V:A transpose=1\nK:G\nC",
+        "X:1\nX:2\nK:C\nC",
+        "L:1/4\nL:1/8\nK:C\nC",
+        "K:D\nC\nw: -",
+        "K:C\n!<(!C!>)!D",
+        "K:C\n^C-|=C",
+        "K:C\nC,,,,,,",
+        "K:C\nb''''",
+        "K:C\n\"C/Gbad\"G",
+        "K:C\n\"C(9\"G",
+        "K:C\nC\nw: a\\q",
+        "K:C\nC-",
+    ] {
+        assert!(read_abc("bad", s).is_err(), "{s}");
+    }
+}
+
+#[test]
+fn direct_abc_printed_hyphen_is_distinct_from_syllable_break() {
+    let source = "K:C\nC D E F |\nw: well\\-known ca - fé fin";
+    let score = read_abc("print", source).unwrap();
+    let p = &score.parts[0];
+    let words = p.words().unwrap();
+    assert_eq!(
+        words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(),
+        ["well-known", "café", "fin"]
+    );
+    assert_eq!(p.notes[2].value.lyrics[0].span.text(source), Some("fé"));
+}

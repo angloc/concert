@@ -5,7 +5,6 @@
 Benefit: Authors can validate an external song and its cast without installing Python or preparing a score in advance.
 
 Deliver:
-- I32c.3 Read ABC directly, including multiple parts, lyrics and harmony. Retain word breaks, hyphenation and syllables held across notes. Keep ordinary accented text intact. Recheck the Wild Rover lengths, thirds and all named parts.
 - I32c.4 Read partwise MusicXML and compressed MXL. Verify the written cursor, breath marks, numbered verses, syllabic boundaries, extensions, archive limits and offline Wasm loading. Replace the runtime paths through abc2xml and music21 once the supported scores agree.
 - I32c.5 Implement native check and compare its output with the Python reference. Validate the optional pronunciation guide and accent-specific variants. Identify conflicting stresses, unavailable readings and unassigned syllables at their source.
 - Resolve explicit paths at their declaring files and named resources in CLI, environment and bundled order. Validate documents, cast, parts, ranges, tempo, lexicon, cues and section references with source locations.

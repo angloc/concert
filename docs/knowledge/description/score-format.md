@@ -61,3 +61,27 @@ The independently written duet uses different divisions for the two parts. Both 
 Both low-level readers used zip 8.6.0 with the Rust DEFLATE backend and roxmltree for the archive manifest. The release Wasm probe loaded without imports and counted all 165 note elements in the original compressed Bach file. With zip 9.10.0 selected, the release module requested four wasm-bindgen imports. The editor instantiates Wasm without that support. This test used Node to instantiate the module and did not measure browser playback.
 
 The [proposed reader decision](../../decisions/0036-native-score-readers.md) describes how to use these results. Score export remains an independent requirement.
+
+## Direct ABC input
+
+The engine's [`read_abc(source, text)`](../../../crates/engine/src/score/abc/) reads one UTF-8 tune from memory. The source name identifies diagnostics and byte ranges. It never opens includes. This is the subset used to compare readers under [decision 0036](../../decisions/0036-native-score-readers.md).
+
+- End the header with a major or minor key. Use numeric metre, a fractional unit length and an integer tempo. Declare named voices before the key and select each at the start of a line with `[V:id]` or a separate `V:id` field. Each voice becomes a part with its own clock. The original ID survives.
+- Notes allow octave shifts, accidentals, exact length factors and ties. Use `z` for a rest and `x` for a hidden rest. Square brackets group simultaneous pitches of equal duration. Write the length and tie after the closing bracket. Percussion voices retain unpitched events.
+- Quoted [harmony](../../../crates/engine/src/score/harmony.rs) keeps the symbol, bass and altered chord degrees as pitch classes. Dynamics, hairpins, slurs, bowing, articulations and breath marks keep their written positions.
+- Each `w:` line below the same music supplies a verse. A hyphen joins syllables, `\-` prints a hyphen, `~` joins text on one note, `_` extends a syllable, `*` skips a note and `|` advances to a bar boundary. Rests consume no syllables. Accented letters stay intact. Word boundaries and held syllables can cross music lines.
+
+The reader rejects unsupported musical tokens, including repeats, broken rhythms, tuplet prefixes and inline key changes. Write explicit fractional lengths for thirds. It reports the source and line for parsing errors. Final checks catch unfinished ties, hairpins, slurs and words.
+
+### Bundled ABC comparison
+
+For the 23 bundled files at `03f53c5`, a direct comparison with Python's `read_score` matched all 35 named parts in order. The comparison used the part name and written anchor, then checked the following fields in document order within each category.
+
+| Events | Count | Fields compared |
+| --- | ---: | --- |
+| Notes and rests | 6,479 | Exact duration, MIDI pitch or rest or unpitched status, outgoing tie |
+| Lyrics | 1,699 | Verse, text, syllable boundary and extension |
+| Dynamics | 488 | Dynamic value |
+| Harmony | 160 | Symbol, root, bass and set of pitch classes |
+
+The [score tests](../../../crates/engine/tests/score.rs) check the full duet against the captured Python model, every bundled part name, Wild Rover fractions, all 14 Danny Boy breath marks and the independent thirds control. The counts above describe the comparison run. They do not establish export parity or full ABC support.

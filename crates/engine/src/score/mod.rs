@@ -1,6 +1,9 @@
 //! Written notation shared by native and offline readers, before performance edits.
+mod abc;
+mod harmony;
 mod lyrics;
 mod time;
+pub use abc::read_abc;
 pub use lyrics::*;
 use std::{collections::BTreeSet, ops::Range};
 pub use time::*;
