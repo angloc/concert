@@ -531,6 +531,9 @@ fn written_structure() {
             );
             assert_eq!(s["cues"]["interlude"]["section"], "interlude");
             assert_eq!(s["sections"]["interlude"], "6");
+            let lines = &s["voices"]["lead"]["expression"];
+            assert_eq!(lines[1]["start"], "4:0");
+            assert_eq!(lines[1]["syllables"][2]["stretch"], 1.0);
         }
         if song.ends_with("ensemble") {
             assert_eq!(s["voices"].as_object().unwrap().len(), 4);

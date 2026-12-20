@@ -138,7 +138,12 @@ pub fn voice(clock: &Clock, part: &Part, performance: &Value) -> Result<Value, S
         .collect::<Result<BTreeSet<_>, _>>()?;
     let mut spans = BTreeMap::new();
     for word in part.words()? {
-        let pos = part.notes[word.syllables[0].notes[0]].value.position;
+        let first = &part.notes[word.syllables[0].notes[0]].value;
+        let pos = first.position;
+        let new_line = first
+            .lyrics
+            .iter()
+            .any(|l| l.value.verse == word.verse && l.span.starts_lyric_line);
         let start = clock.time(pos)?;
         let mut end = start;
         for &i in word.syllables.iter().flat_map(|s| &s.notes) {
@@ -147,21 +152,28 @@ pub fn voice(clock: &Clock, part: &Part, performance: &Value) -> Result<Value, S
         }
         let stop = word.text.ends_with(['.', '?', '!', ';', ':'])
             || breaks.range(start..end).next().is_some();
-        let span = spans.entry(start).or_insert((pos, end, stop));
+        let span = spans.entry(start).or_insert((pos, end, stop, new_line));
         span.1 = span.1.max(end);
         span.2 |= stop;
+        span.3 |= new_line;
     }
     let mut gaps = vec![];
     let mut cursor = Fraction::default();
     let mut split = true;
     let automatic = !complete_phrases(performance);
+    // ABC systems can be purely typographical. Use them only when the
+    // vocal line otherwise has no internal rests or marked boundaries.
+    let continuous = spans
+        .values()
+        .zip(spans.keys().skip(1))
+        .all(|((_, end, stop, _), next)| !stop && end >= next);
     let mut run = Vec::new();
-    for (at, (pos, end, stop)) in spans {
+    for (at, (pos, end, stop, new_line)) in spans {
         if at > cursor {
             gaps.push([cursor.to_string(), at.to_string()]);
         }
         if automatic {
-            if split || at > cursor || starts.contains_key(&at) {
+            if split || (continuous && new_line) || at > cursor || starts.contains_key(&at) {
                 divide_run(&part.clock, &mut starts, &run, cursor)?;
                 run.clear();
                 starts

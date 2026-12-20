@@ -18,6 +18,7 @@ pub struct Preview {
     pub profile: Value,
     pub compiled: Vec<u8>,
     pub transpose: f64,
+    #[serde(default = "crate::expression::preview_arc")]
     pub arc: [f64; 4],
     pub syllable_count: usize,
 }
@@ -156,6 +157,6 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
         segments,
         duration,
     } = prepare(&mut request)?;
-    let samples = tracks::Clock::new(duration).controls(&request, &notes, &segments, [0.5, 0.5]);
+    let samples = tracks::Clock::new(duration).controls(&request, &notes, &segments, None);
     packet::synthesise(&request, &segments, &notes, &samples, duration)
 }

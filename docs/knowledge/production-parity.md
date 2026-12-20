@@ -22,6 +22,14 @@ These are single-run measurements. The Linux Python command includes score resol
 
 `make rust-verify` checks the original and edited application paths against the short reference. The production renderer currently takes a prepared voice-and-harp packet with one mix segment and the default room. The general authoring and rendering commands remain available through `concert`.
 
+## Interpretation in a short mix
+
+The [expression resolver](../../crates/engine/src/expression.rs) computes phrase settings from the score and the supplied performance. The native [structure report](../user/formats-v1.md#inspect-the-interpretation) exposes the same decisions. Native and worker mixes use a single map for the vocal part, written rests, instrumental sections and harp attacks. Local vocal delays leave the harp on that map. An unchanged phrase can reuse its packet when the effective settings, map, inputs and incoming random state agree.
+
+Omitting `performance` and supplying only `format_version` both select automatic interpretation. The short mixer still needs calibrated phrase inputs and a single written tempo. It enables lexical articulation on sparse inputs and takes vibrato ranges from the singer. For a sparse performance the default harp player uses seed 0, timing spread 0.006 seconds and velocity spread 0.012. An existing fully labelled performance retains its player settings and opt-in articulation. The optional `mix.stage_degrees` keys `voice` and `harp` place the direct sounds between −90 and 90 degrees. Both default to the centre. The room returns keep their existing positions.
+
+The [worker comparison](../../baseline/tests/verify_editor_engine.mjs) checks the directed Row Home mix against its audio reference. It also feeds both hosts one continuous vocal. Each of the two inferred phrase endings lasts an extra 0.055 quarter notes by default. At 90 beats per minute this adds 3,234 frames at 44.1 kHz, giving 444,234 frames. Setting the final slowing weight to zero restores the written 441,000 frames. The directed performance still places the interlude at four seconds.
+
 ## Authored requests
 
 `concert-native OPERATION INPUT [OUTPUT]` reads one score or JSON request from a file or from standard input with `-`. Failures produce a diagnostic on standard error and a non-zero exit status. The [engine](../../crates/engine/) owns the request types. The [offline worker](../../src/concert/prosody/source-worker.js) shows how to assemble them from the bundled resources.
@@ -33,7 +41,7 @@ These are single-run measurements. The Linux Python command includes score resol
 | `resolve`, `plan` | `PhraseSources` with ABC voice ID, lexicon, accent and score coordinates | Written syllables or timed phones on standard output as JSON |
 | `fit` | `SingerDesign` with profile and resolved targets | Compiled singer file |
 | `preview` | `Preview` with singer, arc and line | Mono audio file |
-| `mix` | `Production` with phrases, arrangement, harp and performance | Stereo audio file and performed phone events on standard output as JSON |
+| `mix` | `Production` with phrases, arrangement, harp and optional performance | Stereo audio file and performed phone events on standard output as JSON |
 
 Audio files contain little-endian 32-bit floating point samples at 44,100 Hz, left channel followed by right for stereo. The mixer supports a single segment up to 16 seconds. The editor loads precompiled singers.
 

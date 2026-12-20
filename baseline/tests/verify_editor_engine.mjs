@@ -63,25 +63,58 @@ async function compare(operation, input, channels, engine) {
 }
 
 // Give both hosts the same continuous vocal part, without authored cuts.
-async function compareInferredMix(input, engine, frames) {
+async function compareInferredMix(input, engine, writtenFrames) {
   const request = JSON.parse(new TextDecoder().decode(input));
   const count = request.phrases.length;
-  request.performance = { format_version: 1 };
   request.phrases = [{ ...request.phrases[0], end: null }];
-  const raw = new TextEncoder().encode(JSON.stringify(request));
-  const ptr = engine.reserve(raw.length);
-  new Uint8Array(engine.memory.buffer, ptr, raw.length).set(raw);
-  assert.equal(engine.render_mix(), frames);
-  const events = Buffer.from(
-    engine.memory.buffer,
-    engine.phrase_ptr(),
-    engine.phrase_len(),
+  function render(performance, expected) {
+    const raw = new TextEncoder().encode(
+      JSON.stringify({ ...request, performance }),
+    );
+    const ptr = engine.reserve(raw.length);
+    new Uint8Array(engine.memory.buffer, ptr, raw.length).set(raw);
+    const frames = engine.render_mix();
+    const events = Buffer.from(
+      engine.memory.buffer,
+      engine.phrase_ptr(),
+      engine.phrase_len(),
+    );
+    assert.equal(frames, expected, frames ? undefined : events.toString());
+    assert.equal(JSON.parse(events.toString()).length, count);
+    const channels = [engine.audio_ptr(), engine.right_ptr()].map((address) =>
+      Float32Array.from(
+        new Float64Array(engine.memory.buffer, address, frames),
+      ),
+    );
+    const digest = createHash("sha256").update(events);
+    for (const channel of channels) digest.update(Buffer.from(channel.buffer));
+    return { raw, channels, hash: digest.digest("hex") };
+  }
+  // Row Home has one quarter-note ending per phrase at 90 bpm.
+  const defaults = {
+    format_version: 1,
+    rules: {
+      weights: {
+        final_ritard: 0.055,
+        phrase_arch: 1,
+        punctuation: 0.012,
+        duration_contrast: 0.008,
+        high_loud: 0.18,
+        melodic_charge: 0.12,
+      },
+    },
+  };
+  const expressiveFrames =
+    writtenFrames + Math.round((count * 0.055 * 44100 * 60) / 90);
+  const automatic = render(undefined, expressiveFrames);
+  assert.equal(render(defaults, expressiveFrames).hash, automatic.hash);
+  const versionOnly = render({ format_version: 1 }, expressiveFrames);
+  assert.equal(versionOnly.hash, automatic.hash);
+  await compare("mix", versionOnly.raw, versionOnly.channels, engine);
+  render(
+    { format_version: 1, rules: { weights: { final_ritard: 0 } } },
+    writtenFrames,
   );
-  assert.equal(JSON.parse(events.toString()).length, count);
-  const channels = [engine.audio_ptr(), engine.right_ptr()].map((address) =>
-    Float32Array.from(new Float64Array(engine.memory.buffer, address, frames)),
-  );
-  await compare("mix", raw, channels, engine);
 }
 
 // Use the installed reference corpus only to supply bytes to the offline hosts.

@@ -174,3 +174,73 @@ fn inspect_uses_the_edited_clock_without_a_compiled_singer() {
     input["syllable_count"] = json!(7);
     assert!(inspect(input).is_err());
 }
+
+#[test]
+fn automatic_performance_and_sparse_overrides() {
+    let mut input = json!({
+        "phrases":[phrase(2),phrase(4)],
+        "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
+        "harp_part":"Harp",
+        "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json"))
+    });
+    let plan = |input: &Value| {
+        production::Session::default()
+            .plan(serde_json::from_value(input.clone()).unwrap())
+            .unwrap()
+    };
+    for line in input["phrases"].as_array_mut().unwrap() {
+        line.as_object_mut().unwrap().remove("arc");
+    }
+    let automatic = plan(&input);
+    input["performance"] = json!({"format_version":1});
+    assert_eq!(automatic.events, plan(&input).events);
+    input["performance"] = json!({"format_version":1,"rules":{"weights":{"phrase_arch":1.0,"final_ritard":0.055,"punctuation":0.012,"duration_contrast":0.008,"high_loud":0.18,"melodic_charge":0.12}}});
+    assert_eq!(automatic.events, plan(&input).events);
+    input["performance"]["phrases"] =
+        json!([{"start":"4:0","tempo":{"final_stretch":1},"syllables":{"4:1":{"late_seconds":0}}}]);
+    let changed = plan(&input);
+    assert_eq!(automatic.events[0], changed.events[0]);
+    assert_ne!(automatic.events[1], changed.events[1]);
+    assert!(
+        changed.events[1]
+            .iter()
+            .any(|s| s.syl == 1 && s.role == "nuc" && (s.t0 - 6.7033).abs() < 0.0001)
+    );
+}
+
+#[test]
+fn invalid_seat_is_rejected_before_render() {
+    let input = json!({
+        "phrases":[phrase(2),phrase(4)],
+        "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
+        "harp_part":"Harp",
+        "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
+        "mix":{"stage_degrees":{"voice":100}}
+    });
+    assert!(
+        production::Session::default()
+            .plan(serde_json::from_value(input).unwrap())
+            .is_err()
+    );
+}
+
+#[test]
+fn shared_clock_accounts_for_a_stretched_interlude() {
+    let mut input = json!({
+        "phrases":[phrase(2),phrase(4)],
+        "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
+        "harp_part":"Harp",
+        "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
+        "performance":parsed(include_str!("../../../songs/row-home/performance.json"))
+    });
+    let plan = |v: Value| {
+        production::Session::default()
+            .plan(serde_json::from_value(v).unwrap())
+            .unwrap()
+    };
+    let normal = plan(input.clone());
+    input["performance"]["instrumental_sections"][1]["performed_quarters"] = json!("9/2");
+    let longer = plan(input);
+    assert_eq!(normal.events[0], longer.events[0]);
+    assert!((longer.events[1][0].t0 - normal.events[1][0].t0 - 1.).abs() < 1e-8);
+}

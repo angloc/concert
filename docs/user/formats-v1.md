@@ -46,9 +46,28 @@ Run `concert-native check --structure songs/row-home/production.json` to include
 
 Each voice lists phrase starts and gaps in singing. Gap pairs give the start and exclusive end in quarter notes from zero. Exact positions are strings such as `"5/2"`. The tempo map and total seconds describe the score before expressive timing. Named sections have written start positions. Cues and song selectors retain their definitions, including references that need a performance to determine their final time.
 
-Concert keeps a list with a mood and verse on every phrase intact. With sparse settings it retains supplied starts and adds starts at the first word, after gaps between words, after breath marks and fermatas, and after strong punctuation. A held syllable continues across its assigned notes. A gap alone never supplies a section name. An instrumental section or a named range can refer to an inferred phrase start. Selectors that depend on a named mood or verse still need matching directions.
+Concert keeps a list with a mood and verse on every phrase intact. With sparse settings it retains supplied starts and adds starts at the first word, after gaps between words, after breath marks and fermatas, and after strong punctuation. For continuous singing without any internal breaks, the start of an ABC lyric line can also start a phrase if it begins a new word. A held syllable continues across its assigned notes. A gap alone never supplies a section name. An instrumental section or a named range can refer to an inferred phrase start. Selectors that depend on a named mood or verse still need matching directions.
 
 For uninterrupted singing Concert looks for a whole word after at least eight quarter notes, preferring pairs of bars with the same opening beat. A pickup can shift by half a quarter note. After twelve quarter notes the next word can start a phrase on any beat. These extra divisions leave at least four quarter notes before the next break and add no rests. Supply a complete phrase list to keep a different grouping.
+
+### Inspect the interpretation
+
+In the native `--structure` report, look under `structure.voices` for the singer and open `expression`. Each line gives its mood, voice colour, pitch-dependent gain and dynamic arc. The six arc entries are the starting level, peak level, ending level, position of the peak, scoop and fall. Each syllable records its written position and duration in quarter notes, stretch factor, melodic emphasis in dB and any local choices. A null delay or vibrato setting leaves the decision to the singer.
+
+For example, this sparse performance lets the singer slow down at the end of the first line of *Row Home*. The second line keeps its written final duration and the middle word falls exactly on its beat.
+
+```json
+{
+  "format_version": 1,
+  "phrases": [{
+    "start": "4:0",
+    "tempo": {"final_stretch": 1},
+    "syllables": {"4:1": {"late_seconds": 0}}
+  }]
+}
+```
+
+Remove either field to inherit again. A performance-wide rule weight can be overridden by the mood preset. A phrase can supply individual arc fields and a colour, and a syllable can override the phrase’s quiet vibrato. A direct editor onset or dynamic edit takes priority. The written clock at the top of the report stays unchanged.
 
 For an optional pronunciation guide, add `"pronunciation_guide": "guide.json"` to the song. This [guide](../../crates/cli/src/check/guide.schema.json) checks one occurrence in *The Leaving of Liverpool*.
 

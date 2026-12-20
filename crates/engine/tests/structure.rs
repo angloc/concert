@@ -51,6 +51,89 @@ fn held_notes_are_not_gaps() {
 }
 
 #[test]
+fn expression_precedence_and_reset() {
+    use concert_engine::expression::resolve;
+    let score = read_abc("row.abc", include_str!("../../../songs/row-home/score.abc")).unwrap();
+    let part = &score.parts[0];
+    let apply = |perf: &Value| {
+        let structure = voice(&part.clock, part, perf).unwrap();
+        resolve(part, perf, structure["phrases"].as_array().unwrap())
+    };
+    let defaults = apply(&Value::Null).unwrap();
+    assert_eq!(defaults[0].arc[0], 0.48);
+    assert_eq!(defaults[1].arc[0], 0.41);
+    assert_eq!(defaults[0].syllables[2].stretch, 1.055);
+    let mut perf = json!({"format_version":1,"rules":{"weights":{"phrase_arch":0,"high_loud":0.4}},
+    "colour":{"soft":[0.1,0.8],"bright":[0.8,0.1]},
+    "mood_presets":{"quiet":{"colour":"soft","weights":{"high_loud":0}}},
+    "phrases":[{"start":"4:0","mood":"quiet","colour":"bright","arc":{"peak":0.78},"tempo":{"final_stretch":1},
+    "quiet_vibrato":{"extent_semitones":0.2,"onset_seconds":0.3},
+    "syllables":{"4:2":{"late_seconds":0,"vibrato":{"extent_semitones":0,"onset_seconds":0}}}}]});
+    let lines = apply(&perf).unwrap();
+    assert_eq!(lines[0].arc[1], 0.48);
+    assert_eq!(lines[0].high_loud, 0.4);
+    assert_eq!(lines[1].high_loud, 0.);
+    assert_eq!(lines[1].colour, [0.8, 0.1]);
+    assert_eq!(lines[1].arc[1], 0.78);
+    assert_eq!(lines[1].syllables[0].vibrato, Some([0.2, 0.3]));
+    let last = &lines[1].syllables[2];
+    assert_eq!(last.vibrato, Some([0., 0.]));
+    assert_eq!(last.late_seconds, Some(0.));
+    assert_eq!(last.stretch, 1.);
+    perf["phrases"][0].as_object_mut().unwrap().remove("colour");
+    assert_eq!(apply(&perf).unwrap()[1].colour, [0.1, 0.8]);
+    perf["phrases"][0]["colour"] = json!("unknown");
+    assert!(apply(&perf).is_err());
+    perf["phrases"][0]["colour"] = json!("soft");
+    perf["phrases"][0]["tempo"]["final_stretch"] = json!(0);
+    assert!(apply(&perf).is_err());
+    assert_eq!(apply(&json!({"format_version":1})).unwrap(), defaults);
+}
+
+#[test]
+fn charge_follows_the_key_and_written_chords() {
+    let score=read_abc("key.abc","X:1\nT:Test\nM:4/4\nL:1/4\nQ:1/4=120\nV:V name=\"Voice\"\nK:G\n[V:V]\nG \"D\"D E G |]\nw: Go on and sing\n").unwrap();
+    let part = &score.parts[0];
+    let structure = voice(&part.clock, part, &Value::Null).unwrap();
+    let lines = concert_engine::expression::resolve(
+        part,
+        &Value::Null,
+        structure["phrases"].as_array().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(lines[0].syllables[0].charge, 0.);
+    assert_eq!(lines[0].syllables[1].charge, 0.);
+    assert_eq!(lines[0].syllables[2].charge, 0.24);
+}
+
+#[test]
+fn sung_lines_supply_phrasing_in_continuous_music() {
+    let score = read_abc(
+        "continuous.abc",
+        include_str!("../../../songs/leaving-of-liverpool/score.abc"),
+    )
+    .unwrap();
+    let part = &score.parts[0];
+    let plan = voice(&part.clock, part, &Value::Null).unwrap();
+    let starts = plan["phrases"].as_array().unwrap();
+    assert_eq!(starts.len(), 32);
+    assert_eq!(starts[2]["start"], "7:0");
+    assert_eq!(starts[8]["start"], "19:0");
+}
+
+#[test]
+fn layout_does_not_override_written_breaths() {
+    let score = read_abc(
+        "breaths.abc",
+        include_str!("../../../songs/danny-boy/score.abc"),
+    )
+    .unwrap();
+    let part = &score.parts[0];
+    let plan = voice(&part.clock, part, &Value::Null).unwrap();
+    assert_eq!(plan["phrases"].as_array().unwrap().len(), 16);
+}
+
+#[test]
 fn continuous_singing_recovers_metric_phrases_without_cutting_words() {
     let short = read_abc("cross.abc","X:1\nT:Test\nM:4/4\nL:1/4\nQ:1/4=120\nV:V name=\"Voice\"\nK:C\n[V:V]\nC4 | D3 E | F G3 | A4 | B4 |]\nw: Sing a lit- tle more for me\n").unwrap();
     let p = &short.parts[0];

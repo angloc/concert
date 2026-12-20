@@ -50,8 +50,12 @@ impl Clock {
         req: &Preview,
         notes: &[Note],
         segments: &[Segment],
-        colour: [f64; 2],
+        line: Option<&crate::expression::Line>,
     ) -> Vec<[f64; 4]> {
+        let colour = line.map_or([0.5, 0.5], |l| l.colour);
+        let scoop = line.map_or(0.70, |l| l.arc[4]);
+        let fall = line.map_or(0.45, |l| l.arc[5]);
+        let high_loud = line.map_or(0.18, |l| l.high_loud);
         let Self {
             random,
             drift,
@@ -80,6 +84,9 @@ impl Clock {
                 range("vibrato_rate_hz", 0, 4.7),
                 range("vibrato_rate_hz", 1, 5.8),
             );
+            let [ext, onset] = line
+                .and_then(|l| l.syllables[k].vibrato)
+                .unwrap_or([ext, onset]);
             vibrato.push((d, phase, ext, onset, rate));
         }
         let start = segments[0].t0 - 0.02;
@@ -90,7 +97,7 @@ impl Clock {
             .fold(f64::NEG_INFINITY, f64::max);
         let mut rows = vec![[0., -60., 0.4, 0.4]; n];
         let mut k = 0;
-        for i in (start * 200.) as usize..=((end + 0.03) * 200.) as usize {
+        for i in (start * 200.) as usize..=(((end + 0.03) * 200.) as usize).min(n - 1) {
             let t = i as f64 / 200.;
             while k + 1 < notes.len() && t >= notes[k + 1].time - 0.10 {
                 k += 1;
@@ -106,7 +113,7 @@ impl Clock {
             };
             let interval = nt.midi - previous;
             let mut m = if k == 0 {
-                nt.midi - 0.70 * (1. - smooth((x + 0.10) / 0.22))
+                nt.midi - scoop * (1. - smooth((x + 0.10) / 0.22))
             } else {
                 let w = (0.080 + 0.011 * interval.abs()).min(0.16);
                 previous + interval * smooth((t - (nt.time - 0.62 * w)) / w)
@@ -124,7 +131,7 @@ impl Clock {
             }
             let e = ext * smooth((x - onset) / 0.5) * (1. - 0.75 * smooth((x - d + 0.30) / 0.28));
             let r = rate * (1. - 0.06 * smooth((x - d * 0.6) / (d * 0.4 + 0.01)));
-            m += e * (phase + 6.2832 * r * x).sin() - 0.45 * smooth((t - (end - 0.16)) / 0.18)
+            m += e * (phase + 6.2832 * r * x).sin() - fall * smooth((t - (end - 0.16)) / 0.18)
                 + drift[i];
             let dy = nt.level.unwrap_or_else(|| {
                 dynamic(
@@ -134,7 +141,7 @@ impl Clock {
                             - notes[0].time),
                 )
             });
-            let mut level = -13.5 * (1. - dy) + 0.18 * (nt.midi - 57.) + nt.level_db;
+            let mut level = -13.5 * (1. - dy) + high_loud * (nt.midi - 57.) + nt.level_db;
             if d > 0.8 {
                 let v = (x / d).clamp(0., 1.);
                 let sw = if v < 0.45 {

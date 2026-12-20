@@ -58,6 +58,8 @@ concert render production.json --build take --fit
 concert export --build take --out take.flac
 ```
 
+The native `--structure` option also shows the [interpretation of each phrase](formats-v1.md#inspect-the-interpretation), including inherited settings.
+
 The check prints resolved file paths and cast parts. Verify these paths if you supplied a resource with the same name as a bundled one. For a JSON report written to stdout, use `--json`. Check exits with status 1 on an error and 0 when the production has only advisories or no findings. See the [report fields](formats-v1.md#check-report).
 
 A written score finding names a part and position. For example, `out-of-key` may mark an intentional accidental. Check whether `out-of-range` suits the cast voice or instrument before continuing. A file finding uses a JSON Pointer. For example, a cue at `/cues/entrance/word` needs a word that the lead sings at the requested occurrence. Re-run the check after changing the word or occurrence.

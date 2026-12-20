@@ -1,5 +1,6 @@
 //! Render a short vocal and lever-harp production on the shared sample clock.
 mod harp;
+use crate::expression::{self, Line, Map};
 use crate::{
     preview::{
         Note, Preview,
@@ -19,7 +20,10 @@ pub struct Production {
     arrangement: String,
     harp_part: String,
     instrument: Instrument,
+    #[serde(default)]
     performance: Value,
+    #[serde(default)]
+    mix: Value,
 }
 #[derive(Deserialize)]
 struct Instrument {
@@ -49,12 +53,20 @@ fn dynamic(mark: &str) -> Option<f64> {
         _ => return None,
     })
 }
-fn harp_events(request: &Production, quarter: f64) -> Result<Vec<harp::Event>, String> {
+fn harp_events(request: &Production, map: &Map) -> Result<Vec<harp::Event>, String> {
     let score = read_vocal_part(
         &request.arrangement,
         voice_id(&request.arrangement, &request.harp_part)?,
     )?;
     let player = &request.performance["players"][&request.harp_part];
+    let automatic = !crate::interpretation::complete_phrases(&request.performance);
+    let spread = |field: &str, default: f64| {
+        player[field]
+            .as_f64()
+            .unwrap_or(if automatic { default } else { 0. })
+    };
+    let timing = spread("timing_spread_seconds", 0.006);
+    let velocity_spread = spread("velocity_spread", 0.012);
     let mut random = Random::seeded(player["seed"].as_u64().unwrap_or(0) as u32);
     let mut events = Vec::new();
     let mut level = 0.42;
@@ -78,12 +90,11 @@ fn harp_events(request: &Production, quarter: f64) -> Result<Vec<harp::Event>, S
         } else {
             0.
         };
-        let time = (note.start * quarter * 1e12).round() / 1e12
+        let time = (map.at(note.start) * 1e12).round() / 1e12
             + player["lay_back_seconds"].as_f64().unwrap_or(0.)
             + f64::from(rank) * roll
-            + random.normal() * player["timing_spread_seconds"].as_f64().unwrap_or(0.);
-        let velocity = (level + random.normal() * player["velocity_spread"].as_f64().unwrap_or(0.))
-            .clamp(0.08, 0.95);
+            + random.normal() * timing;
+        let velocity = (level + random.normal() * velocity_spread).clamp(0.08, 0.95);
         events.push(harp::Event {
             time,
             midi,
@@ -150,13 +161,14 @@ pub fn render(request: Production) -> Result<[Vec<f64>; 2], String> {
 
 pub struct Plan {
     mix: Packet,
+    seats: [f64; 2],
     pub events: Vec<Vec<crate::timing::Segment>>,
     pub reused: usize,
 }
 
 impl Plan {
     pub fn render(&self) -> Result<[Vec<f64>; 2], String> {
-        Ok(concert_production::Request::decode(&self.mix.0)?.try_render()?)
+        Ok(concert_production::Request::decode(&self.mix.0)?.render_seated(self.seats)?)
     }
 }
 
@@ -171,6 +183,7 @@ struct State {
 
 struct Cached {
     input: Preview,
+    expression: Line,
     before: State,
     after: State,
     events: Vec<crate::timing::Segment>,
@@ -179,26 +192,28 @@ struct Cached {
 
 #[derive(Default)]
 pub struct Session {
-    performance: Value,
-    quarter: f64,
+    map: Map,
     phrases: Vec<Cached>,
 }
 
 impl Production {
     // A single unedited vocal can cover the entire written part. An editor
     // request with individual lines already carries its own boundaries.
-    fn divide_vocal(&mut self, part: &crate::score::Part) -> Result<(), String> {
+    fn divide_vocal(
+        &mut self,
+        part: &crate::score::Part,
+        expression: &[Line],
+    ) -> Result<(), String> {
         let [whole] = self.phrases.as_slice() else {
             return Ok(());
         };
         if whole.sources.end.is_some() || whole.sources.edit.is_some() {
             return Ok(());
         }
-        let plan = crate::structure::voice(&part.clock, part, &self.performance)?;
+
         let mut lines: Vec<Preview> = Vec::new();
-        let mut settings = vec![];
-        for phrase in plan["phrases"].as_array().unwrap() {
-            let pos = part.clock.position(phrase["start"].as_str().unwrap())?;
+        for phrase in expression {
+            let pos = part.clock.position(&phrase.start)?;
             let at = (pos.bar + 1, pos.beat.as_f64());
             if at < whole.sources.start {
                 continue;
@@ -210,23 +225,10 @@ impl Production {
             }
             let mut line = whole.clone();
             line.sources.start = at;
-            line.syllable_count = 0;
+            line.syllable_count = phrase.syllables.len();
             lines.push(line);
-            settings.push(phrase.clone());
         }
         if lines.len() > 1 {
-            for n in part
-                .notes
-                .iter()
-                .map(|n| &n.value)
-                .filter(|n| n.lyrics.iter().any(|l| !l.value.text.is_empty()))
-            {
-                let at = (n.position.bar + 1, n.position.beat.as_f64());
-                let index = lines.partition_point(|line| line.sources.start <= at);
-                if index > 0 {
-                    lines[index - 1].syllable_count += 1;
-                }
-            }
             let total = lines.iter().map(|line| line.syllable_count).sum();
             let mut first = 0;
             for line in &mut lines {
@@ -236,7 +238,6 @@ impl Production {
                 first += line.syllable_count;
             }
             self.phrases = lines;
-            self.performance["phrases"] = Value::Array(settings);
         }
         Ok(())
     }
@@ -244,6 +245,15 @@ impl Production {
 
 impl Session {
     pub fn plan(&mut self, mut request: Production) -> Result<Plan, String> {
+        let mut seats = [0.; 2];
+        for (angle, key) in seats.iter_mut().zip(["voice", "harp"]) {
+            if let Some(value) = request.mix["stage_degrees"].get(key) {
+                *angle = value
+                    .as_f64()
+                    .filter(|a| (-90.0..=90.).contains(a))
+                    .ok_or("invalid stage angle")?;
+            }
+        }
         let first = request.phrases.first().ok_or("no vocal phrases")?;
         let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
         let part = score
@@ -256,15 +266,27 @@ impl Session {
             return Err("short mixer needs a constant tempo".into());
         }
         let quarter = 60. / clock["tempo"][0]["bpm"].as_f64().unwrap();
-        let duration = clock["seconds"].as_f64().unwrap();
+        let structure = crate::structure::voice(&part.clock, part, &request.performance)?;
+        let lines = expression::resolve(
+            part,
+            &request.performance,
+            structure["phrases"].as_array().unwrap(),
+        )?;
+        let map = Map::new(quarter, &lines, &clock["sections"], &request.performance)?;
+        let duration = map.at(part.clock.duration().as_f64());
         if !(0.1..=16.).contains(&duration) {
             return Err("production exceeds the single-segment mixer".into());
         }
-        request.divide_vocal(part)?;
+        request.divide_vocal(part, &lines)?;
+        if !crate::interpretation::complete_phrases(&request.performance) {
+            for phrase in &mut request.phrases {
+                phrase.sources.articulation.get_or_insert_default();
+            }
+        }
         let first = &request.phrases[0];
-        let frames = (duration * 44100.) as u32;
+        let frames = (duration * 44100.).round() as u32;
         let harp = harp::packet(
-            &harp_events(&request, quarter)?,
+            &harp_events(&request, &map)?,
             &request.instrument.sympathetic_strings,
             frames,
             first.transpose,
@@ -278,20 +300,27 @@ impl Session {
             clock: Clock::new(duration),
         };
         let mut previous = std::mem::take(&mut self.phrases).into_iter();
-        let same = self.performance == request.performance && self.quarter == quarter;
+        let same = self.map == map;
         let mut next = Vec::new();
         let mut events = Vec::new();
         let mut reused = 0;
         for (i, phrase) in request.phrases.iter_mut().enumerate() {
-            let cached = if let Some(old) = previous
-                .next()
-                .filter(|old| same && old.input == *phrase && old.before == state)
-            {
+            let line = lines
+                .iter()
+                .find(|line| {
+                    part.clock
+                        .position(&line.start)
+                        .is_ok_and(|pos| (pos.bar + 1, pos.beat.as_f64()) == phrase.sources.start)
+                })
+                .ok_or("missing phrase on performance clock")?;
+            let cached = if let Some(old) = previous.next().filter(|old| {
+                same && old.expression == *line && old.input == *phrase && old.before == state
+            }) {
                 reused += 1;
                 state = old.after.clone();
                 old
             } else {
-                state.prepare(phrase, i, quarter, &request.performance)?
+                state.prepare(phrase, i, &map, line)?
             };
             events.push(cached.events.clone());
             stem.words(&[
@@ -308,9 +337,9 @@ impl Session {
         mix.0.extend(stem.0);
         mix.0.extend(harp.0);
         self.phrases = next;
-        self.performance = request.performance;
-        self.quarter = quarter;
+        self.map = map;
         Ok(Plan {
+            seats,
             mix,
             events,
             reused,
@@ -323,8 +352,8 @@ impl State {
         &mut self,
         phrase: &mut Preview,
         i: usize,
-        quarter: f64,
-        performance: &Value,
+        map: &Map,
+        line: &Line,
     ) -> Result<Cached, String> {
         let input = phrase.clone();
         let before = self.clone();
@@ -337,26 +366,11 @@ impl State {
             &phrase.sources.abc,
             voice_id(&phrase.sources.abc, &phrase.sources.voice)?,
         )?;
-        let dyn_level = score
-            .notes
-            .iter()
-            .take_while(|n| (n.bar, n.beat) <= phrase.sources.start)
-            .flat_map(|n| &n.decorations)
-            .filter_map(|m| match *m {
-                "ppp" => Some(0.20),
-                "pp" => Some(0.29),
-                "p" => Some(0.41),
-                "mp" => Some(0.48),
-                "mf" => Some(0.56),
-                "f" => Some(0.66),
-                "ff" => Some(0.77),
-                "fff" => Some(0.86),
-                _ => None,
-            })
-            .last()
-            .unwrap_or(0.45);
-        phrase.arc = [dyn_level, dyn_level + 0.13, dyn_level - 0.035, 0.39];
+        phrase.arc.copy_from_slice(&line.arc[..4]);
         let mut syllables = resolve_score(&phrase.sources, &score)?;
+        if syllables.len() != line.syllables.len() {
+            return Err("phrase differs from written assignments".into());
+        }
         let start = syllables[0].notes[0].start;
         let origin = start - phrase.sources.start.1;
         let written_beats: Vec<_> = syllables
@@ -365,14 +379,20 @@ impl State {
             .collect();
         for s in &mut syllables {
             for n in &mut s.notes {
-                n.start = rounded(n.start * quarter);
-                n.duration = rounded(n.duration * quarter);
+                let at = map.at(n.start);
+                n.duration = rounded(map.at(n.start + n.duration) - at);
+                n.start = rounded(at);
             }
         }
         for j in 1..syllables.len() {
-            let d = (0.004 + delays.normal() * 0.016)
-                .clamp(-0.03, 0.035)
+            let draw = (0.004 + delays.normal() * 0.016).clamp(-0.03, 0.035);
+            let d = line.syllables[j]
+                .late_seconds
+                .unwrap_or(draw)
                 .min(syllables[j].notes[0].duration * 0.45);
+            if syllables[j - 1].notes.last().unwrap().duration + d <= 0. {
+                return Err("delay reverses note order".into());
+            }
             syllables[j].notes[0].start += d;
             syllables[j].notes[0].duration -= d;
             syllables[j - 1].notes.last_mut().unwrap().duration += d;
@@ -390,7 +410,7 @@ impl State {
                 target.push(if onset.beat == written_beats[index] {
                     performed[index]
                 } else {
-                    rounded((origin + onset.beat) * quarter)
+                    rounded(map.at(origin + onset.beat))
                 });
             }
             let last = syllables.last().unwrap().notes.last().unwrap();
@@ -403,23 +423,14 @@ impl State {
         for (index, s) in syllables.iter().enumerate() {
             let n = &s.notes[0];
             let last = s.notes.last().unwrap();
-            let fifths = (n.midi * 7).rem_euclid(12);
+            let setting = &line.syllables[index];
             let level = phrase
                 .sources
                 .edit
                 .as_ref()
                 .and_then(|e| e.syllables[index].level.as_deref())
-                .and_then(|name| match name {
-                    "ppp" => Some(0.20),
-                    "pp" => Some(0.29),
-                    "p" => Some(0.41),
-                    "mp" => Some(0.48),
-                    "mf" => Some(0.56),
-                    "f" => Some(0.66),
-                    "ff" => Some(0.77),
-                    "fff" => Some(0.86),
-                    _ => None,
-                });
+                .and_then(expression::level)
+                .or(setting.level);
             notes.push(Note {
                 midi: f64::from(n.midi),
                 time: n.start,
@@ -427,7 +438,7 @@ impl State {
                 weak: s.weak,
                 word_start: s.word_start,
                 articulation: s.articulation,
-                level_db: 0.12 * f64::from(fifths.min(12 - fifths)),
+                level_db: setting.charge,
                 level,
                 continuations: s
                     .notes
@@ -437,25 +448,11 @@ impl State {
                     .collect(),
             });
         }
-        let segments = line_segments(&syllables, 1., timings, false)?;
-        let mood = performance["phrases"][i]["mood"]
-            .as_str()
-            .unwrap_or("plain");
-        let colour = performance["mood_presets"][mood]["colour"]
-            .as_str()
-            .unwrap_or(mood);
-        let colours = &performance["colour"][colour];
-        let tracks = clock.controls(
-            phrase,
-            &notes,
-            &segments,
-            [
-                colours[0].as_f64().unwrap_or(0.5),
-                colours[1].as_f64().unwrap_or(0.5),
-            ],
-        );
+        let segments = line_segments(&syllables, 1., timings, true)?;
+        let tracks = clock.controls(phrase, &notes, &segments, Some(line));
         let packet = packet::phrase(phrase, &segments, &notes, &tracks, i)?;
         Ok(Cached {
+            expression: line.clone(),
             input,
             before,
             after: self.clone(),

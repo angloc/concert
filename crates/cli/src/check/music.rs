@@ -387,7 +387,7 @@ pub(super) fn check(
                 clock = Some(&part.clock);
             }
             let fail = |msg: String| error(path(&m["score"]), "", "invalid-structure", msg);
-            let vocal = structure::voice(clock.unwrap(), part, perf).map_err(fail)?;
+            let mut vocal = structure::voice(clock.unwrap(), part, perf).map_err(fail)?;
             let phrases = list(&vocal["phrases"]);
             references::sections(m, perf, phrases)?;
             if k == lead {
@@ -399,6 +399,9 @@ pub(super) fn check(
                     plan["cues"] = cues.get("cues").unwrap_or(&cues).clone();
                     plan["selectors"] = docs["song"]["sections"].clone();
                 }
+                let lines =
+                    concert_engine::expression::resolve(part, perf, phrases).map_err(fail)?;
+                vocal["expression"] = json!(lines);
                 plan["voices"][k] = vocal;
             }
         }
