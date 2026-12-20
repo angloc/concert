@@ -19,8 +19,12 @@ fn diagnostics_are_separate_from_results() {
 
 #[test]
 fn catalogue_reads_original_score_bytes_without_python() {
-    let result = Command::new(env!("CARGO_BIN_EXE_concert-native"))
-        .env_clear()
+    let mut command = Command::new(env!("CARGO_BIN_EXE_concert-native"));
+    command.env_clear();
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
+    let result = command
         .arg("catalogue")
         .arg(concat!(
             env!("CARGO_MANIFEST_DIR"),
