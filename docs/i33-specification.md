@@ -6,7 +6,7 @@
 
 ## Songwriter controls for stress and pronunciation
 
-**Planned extension, not yet built.** The original editor requirements below remain the baseline. The [songwriter tutorial](user/making-lyrics-sing.md) illustrates the new behaviour. [Decision 0037](decisions/0037-sung-word-stress.md) defines the separation of responsibilities.
+**Native [guide validation](user/formats-v1.md#native-production-input) is available. Editing and audible interpretation remain planned.** The original editor requirements below remain the baseline. The [songwriter tutorial](user/making-lyrics-sing.md) illustrates the new behaviour. [Decision 0037](decisions/0037-sung-word-stress.md) defines the separation of responsibilities.
 
 An author can start with ordinary lyrics and the selected accent and lexicon. A separate pronunciation guide can supply a reading for a word or a particular occurrence. Keep the original spelling, punctuation, capitalisation and accents in the displayed lyric and score. Interpret marks only in the guide. Accept equivalent composed and combining accent marks. Ordinary capitals carry no instruction.
 

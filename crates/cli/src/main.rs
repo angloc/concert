@@ -1,4 +1,5 @@
 //! File adapter for the shared engine during the Python application migration.
+mod check;
 use concert_engine::{SingerDesign, preview, production::Session, resolve, score, timing};
 use std::{
     env,
@@ -8,14 +9,16 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str =
-    "usage: concert-native (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str = "usage: concert-native check [--json] [--resource-path DIR] PRODUCTION or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
-fn run() -> Result<(), Box<dyn Error>> {
+fn run() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let [operation, path, rest @ ..] = args.as_slice() else {
         return Err(USAGE.into());
     };
+    if operation == "check" {
+        return check::run(&args[1..]);
+    }
     let mut input = Vec::new();
     if operation == "catalogue" && rest.is_empty() {
         let reader: Box<dyn Read> = if path == "-" {
@@ -30,7 +33,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             &mut io::stdout(),
             &score::catalogue(&path.to_string_lossy(), &input)?,
         )?;
-        return Ok(());
+        return Ok(ExitCode::SUCCESS);
     }
     if path == "-" {
         io::stdin().read_to_end(&mut input)?;
@@ -62,7 +65,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
         _ => return Err(USAGE.into()),
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 fn pcm(samples: &[f64]) -> Vec<u8> {
@@ -74,7 +77,7 @@ fn pcm(samples: &[f64]) -> Vec<u8> {
 
 fn main() -> ExitCode {
     match run() {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(status) => status,
         Err(error) => {
             eprintln!("concert-native: {error}");
             ExitCode::FAILURE

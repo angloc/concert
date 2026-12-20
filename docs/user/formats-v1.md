@@ -30,6 +30,31 @@ The native catalogue reads one UTF-8 ABC tune or a partwise MusicXML score. Expo
 
 For a compressed `.mxl` file, use stored or DEFLATE compression. The container manifest must identify a single MusicXML score. A PDF with its own media type may accompany it. Keep the input and the uncompressed score within 16 MiB each, with at most 128 archive members and 32 MiB of declared contents overall. See [reader limits and notation](../knowledge/description/score-format.md#direct-musicxml-input).
 
+## Native production input
+
+The table above describes the complete inputs for Python rendering. For native checking, a song can start with just `score` and `lexicon`. Omit `cues` when nothing needs a cue. Omit `performance` or supply a file containing `{"format_version": 1}` for automatic interpretation. An explicit file must exist. An empty object is invalid. A sparse file can specify just the exceptions, for example `{"format_version": 1, "phrases": [{"start": "4:0", "tempo": {"final_stretch": 1}}]}`. The start must be a sung onset. Word and syllable settings must point to their own onsets within that phrase. A complete performance with colour, mood and verse but no rules retains explicit timing. A named instrumental section still needs a declaration.
+
+For an optional pronunciation guide, add `"pronunciation_guide": "guide.json"` to the song. This [guide](../../crates/cli/src/check/guide.schema.json) checks one occurrence in *The Leaving of Liverpool*.
+
+```json
+{
+  "format_version": 1,
+  "readings": [
+    {
+      "word": "California",
+      "accent": "scouse",
+      "occurrence": 1,
+      "reading": "Càl-i-fór-nia",
+      "connection": [null, null, null, "glide"]
+    }
+  ]
+}
+```
+
+Match whole words in score order within each cast part. Occurrences start at 1. Omit the occurrence for all matches or the accent for all singers. The accent is the filename without its extension. An occurrence takes priority over a general word choice and an accent-specific entry takes priority within that scope. For an alternative lexicon entry give its key in `pronunciation`. The selected entry, hyphenated reading and score must agree on syllable count. A held note adds no syllable.
+
+Spell the word with hyphens between syllables. Acute and grave marks in the reading indicate primary and secondary stress. Mark at most one primary stress. Leave a vowel unmarked to inherit. The optional `stress` array accepts `"primary"`, `"secondary"`, `"unstressed"` or `null` per syllable. The `connection` array accepts `"glide"`, `"separate"` or `null`. Null inherits. Native checking validates the guide without changing the lyric or producing audio. Keep these additions out of Python render inputs.
+
 ## Check report
 
 | Field | Meaning |

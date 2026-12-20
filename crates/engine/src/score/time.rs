@@ -8,6 +8,9 @@ use std::{collections::BTreeMap, fmt, str::FromStr};
 pub struct Fraction(Ratio<i64>);
 
 impl Fraction {
+    pub fn as_f64(self) -> f64 {
+        *self.0.numer() as f64 / *self.0.denom() as f64
+    }
     pub fn new(n: i64, d: i64) -> Result<Self, String> {
         if d <= 0 {
             return Err("expected a positive denominator".into());

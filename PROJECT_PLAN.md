@@ -1,25 +1,5 @@
 # Project plan
 
-## I32c: Read authored productions and implement native check
-
-Benefit: Authors can validate an external song and its cast without installing Python or preparing a score in advance.
-
-Deliver:
-- I32c.5 Use the shared score reader for native check and compare its output with the Python reference. Validate the optional pronunciation guide and accent-specific variants. Identify conflicting stresses, unavailable readings and unassigned syllables at their source.
-- Resolve explicit paths at their declaring files and named resources in CLI, environment and bundled order. Validate documents, cast, parts, ranges, tempo, lexicon, cues and section references with source locations.
-- Define the compatible input contract for an optional performance file, including a version-only document (`{"format_version": 1}`), sparse overrides and existing explicit performances. Provide the same structural information to `check`, planning and the editor catalogue.
-
-Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/coordinates.md, change docs/knowledge/description/model.md, change docs/knowledge/tech-stack.md
-
-Publishes: none
-
-Acceptance:
-- Compare ABC and MusicXML words and assignments for multiple verses, pickups, ties and several notes per syllable. Check four and five syllables against compatible and incompatible assignments. Preserve ordinary diacritics and distinguish an unmarked vowel from explicit unstressed.
-- Compare parts, pitches, exact onsets and durations, lyrics, harmony, dynamics and marks across equivalent scores. Include pickups, ties, rests, repeated bar labels and multiple parts. Diagnose unsupported or malformed notation without silent loss.
-- Run `concert check` outside the checkout without Python. Compare human and JSON reports, pointers, warnings and exit status for valid and invalid resources. Distinguish an omitted interpretation from a missing explicitly named file or an invalid override.
-
-Read first: [sung words](docs/knowledge/performance/sung-words.md), [reader comparison](docs/knowledge/description/score-format.md#native-reader-comparison), [proposed readers](docs/decisions/0036-native-score-readers.md), [coordinates](docs/knowledge/description/coordinates.md), [resource lookup](docs/decisions/0030-named-production-resources.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md)
-
 ## I32d: Plan and audition a score with optional interpretation
 
 Benefit: A score, lyrics, pronunciation resources and cast can yield a musical first performance before the author writes any overrides.

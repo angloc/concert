@@ -22,7 +22,16 @@ From the checkout, run `make native-engine` once. You can then use the resulting
 build/editor-engine/release/concert-native catalogue songs/danny-boy/score.abc
 ```
 
-Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input). The JSON result lists each part's ID, name, bar count and note count. Use the name for the cast. This checks the score structure. Use `concert check` below to check the production and its cast.
+Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input). The JSON result lists each part's ID, name, bar count and note count. Use the name for the cast. This checks the score structure. To check a production without Python, save the full path to the native program before changing directory.
+
+```bash
+checker="$PWD/build/editor-engine/release/concert"
+cd /path/to/my-song
+"$checker" check production.json
+"$checker" check production.json --resource-path /path/to/my-library --json
+```
+
+The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). It uses the same resource search order and report format as the Python command. When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`. The commands below use the Python application for the complete rendering workflow.
 
 ## Edit and play productions offline
 

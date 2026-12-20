@@ -140,15 +140,16 @@ pub fn read_score(source: &str, data: &[u8]) -> Result<Score, String> {
 /// The two hosts expose the same part list before a production is selected.
 pub fn catalogue(source: &str, data: &[u8]) -> Result<Vec<u8>, String> {
     let score = read_score(source, data)?;
+    // Keep wire order stable with or without serde_json preserve_order on the host.
     let parts: Vec<_> = score
         .parts
         .iter()
         .map(|p| {
             serde_json::json!({
-                "id":p.id, "name":p.name,"bars":p.clock.bars().len(),"notes":p.notes.len()
+                "bars":p.clock.bars().len(),"id":p.id,"name":p.name,"notes":p.notes.len()
             })
         })
         .collect();
-    serde_json::to_vec(&serde_json::json!({"title":score.title,"parts":parts}))
+    serde_json::to_vec(&serde_json::json!({"parts":parts,"title":score.title}))
         .map_err(|e| e.to_string())
 }

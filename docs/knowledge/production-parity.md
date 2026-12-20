@@ -28,6 +28,7 @@ These are single-run measurements. The Linux Python command includes score resol
 
 | Operation | Request | Result |
 | --- | --- | --- |
+| `check` | Production path with optional repeated `--resource-path` and `--json` | [Check report](../user/formats-v1.md#check-report). JSON includes failures on standard output. Human errors go to standard error. |
 | `catalogue` | Original ABC, MusicXML or MXL bytes | JSON title and parts with IDs, names, bar counts and written note counts |
 | `resolve`, `plan` | `PhraseSources` with ABC voice ID, lexicon, accent and score coordinates | Written syllables or timed phones on standard output as JSON |
 | `fit` | `SingerDesign` with profile and resolved targets | Compiled singer file |
@@ -36,7 +37,7 @@ These are single-run measurements. The Linux Python command includes score resol
 
 Audio files contain little-endian 32-bit floating point samples at 44,100 Hz, left channel followed by right for stereo. The mixer supports a single segment up to 16 seconds. The editor loads precompiled singers.
 
-`make editor-diction-verify` compares both hosts with the Python score and phone planners. `make verify-editor` loads the compressed Bach score through the embedded `score_catalogue` Wasm export with no imports, compares its output byte for byte with the native catalogue and checks all 165 note entries. It captures the packaged worker's actual input and compares a native preview and both Row Home mixes. Phone events and frame counts must match exactly. Each sample must agree within 0.000001 absolute amplitude. The worker must also reproduce the [saved PCM signatures](../../benchmarks/fixtures/editor-pcm.json) exactly. The edit moves the second syllable by an eighth of a quarter note and sets it to forte. Reset and replay must recover the original signature. The [session test](../../crates/engine/tests/audition.rs) checks that this edit reuses the second phrase and that a changed calibration invalidates it.
+`make editor-diction-verify` [compares native check](../../benchmarks/verify_check.py) with Python for equivalent ABC and MusicXML, bundled productions and invalid references, including both streams and exit status in a temporary directory with an empty executable search path. It also compares both hosts with the Python score and phone planners. `make verify-editor` loads the compressed Bach score through the embedded `score_catalogue` Wasm export with no imports, compares its output byte for byte with the native catalogue and checks all 165 note entries. It captures the packaged worker's actual input and compares a native preview and both Row Home mixes. Phone events and frame counts must match exactly. Each sample must agree within 0.000001 absolute amplitude. The worker must also reproduce the [saved PCM signatures](../../benchmarks/fixtures/editor-pcm.json) exactly. The edit moves the second syllable by an eighth of a quarter note and sets it to forte. Reset and replay must recover the original signature. The [session test](../../crates/engine/tests/audition.rs) checks that this edit reuses the second phrase and that a changed calibration invalidates it.
 
 ## Handover to Rust
 

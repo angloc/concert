@@ -249,8 +249,10 @@ NATIVE_ENGINE := $(EDITOR_RUST_BUILD)/release/concert-native
 native-engine:
 	cargo clippy --locked -p concert-cli -p concert-engine --all-targets -- -D warnings
 	cargo build --locked -p concert-cli --release --target-dir "$(EDITOR_RUST_BUILD)"
+	ln -sf concert-native "$(EDITOR_RUST_BUILD)/release/concert"
 
 editor-diction-verify: native-engine
+	$(UV) python benchmarks/verify_check.py "$(EDITOR_RUST_BUILD)/release/concert"
 	cargo clippy --locked -p concert-fit --all-targets -- -D warnings
 	cargo clippy --locked -p concert-wasm --lib --target wasm32-unknown-unknown -- -D warnings
 	cd crates/wasm && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"

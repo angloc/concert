@@ -1,5 +1,6 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
 pub mod diction;
+pub mod interpretation;
 pub mod preview;
 pub mod production;
 pub mod score;

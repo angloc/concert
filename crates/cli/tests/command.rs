@@ -33,6 +33,7 @@ fn catalogue_reads_original_score_bytes_without_python() {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
+    assert_eq!(result.stdout,br#"{"parts":[{"bars":2,"id":"A","name":"Song","notes":5},{"bars":2,"id":"B","name":"Bass","notes":2}],"title":"Two lines"}"#);
     let data: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(data["title"], "Two lines");
     assert_eq!(
