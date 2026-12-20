@@ -4,18 +4,18 @@ use crate::{PhraseSources, SungSyllable, resolve_score};
 use concert_voice::{Random, score::read_vocal_part};
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct LineEdit {
     pub(crate) syllables: Vec<OnsetEdit>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub(crate) struct OnsetEdit {
     pub(crate) beat: f64,
     pub(crate) level: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Segment {
     pub ph: String,
     pub syl: usize,

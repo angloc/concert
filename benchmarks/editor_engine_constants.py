@@ -57,4 +57,4 @@ def write_models(folder: Path):
 
 
 if __name__ == "__main__":
-    write_models(Path(__file__).resolve().parents[1] / "crates/editor-engine" / "model")
+    write_models(Path(__file__).resolve().parents[1] / "crates/engine" / "model")

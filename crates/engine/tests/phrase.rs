@@ -1,4 +1,4 @@
-use concert_editor_engine::{
+use concert_engine::{
     PhraseSources,
     diction::{Accent, Lexicon},
     resolve,
@@ -85,7 +85,7 @@ fn pronunciation_checks_lexical_symbols_and_finds_the_longest_legal_onset() {
 
 #[test]
 fn editor_moves_vowel_onsets_and_preserves_the_phrase_end() {
-    use concert_editor_engine::timing::plan;
+    use concert_engine::timing::plan;
     let mut source = row();
     let original = plan(&source).unwrap();
     let edit = |beats: &[f64]| {

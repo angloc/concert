@@ -12,11 +12,11 @@ The root [Cargo workspace](../../Cargo.toml) contains the [Rust packages](../../
 
 The Python application is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
-The [Rust application runtime](../decisions/0034-rust-application-runtime.md) is the target design. The Row Home native command and browser worker share the Rust phrase planner, voice and harp synthesis, room processing and stereo master. The build prepares the score, fitted voice controls and arrangement as a packet before either host runs. Python serves build preparation, packaging, CI and parity checks. The main `concert` command retains its Python implementation. The [project plan](../../PROJECT_PLAN.md) tracks the remaining runtime stages.
+The [Rust runtime decision](../decisions/0034-rust-application-runtime.md) assigns musical operations to a shared library. The Python `concert` application still loads complete productions, packages the editor and supplies reference results. The [project plan](../../PROJECT_PLAN.md) tracks the remaining operations.
 
 ## Shared application engine
 
-Target design, not yet built. The [Rust runtime decision](../decisions/0034-rust-application-runtime.md) assigns both hosts the same musical operations. The [performance defaults decision](../decisions/0035-performance-defaults.md) defines how the planner resolves a sparse interpretation.
+The native application and worker accept authored phrase requests. The separate parity runners also accept prepared packets. The [performance defaults decision](../decisions/0035-performance-defaults.md) defines how the planner resolves a sparse interpretation.
 
 ```mermaid
 flowchart TD
@@ -34,13 +34,13 @@ flowchart TD
 
 The two hosts share score interpretation and rendering through the engine.
 
-| Planned module | Responsibility and interface |
+| Module | Responsibility and interface |
 | --- | --- |
-| `crates/cli` and `crates/wasm` | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
-| `crates/engine` | Resolve a production, select performers and sections, generate the catalogue and plan a performance. Apply edits against the original score clock and pass resolved events to the renderer. |
-| `crates/score` | Read the supported notation and preserve exact positions, lyrics, parts and marks. Start as a module until several packages need the interface. |
-| `crates/production` | Assemble voice and instrument stems, mix them on the stage and apply the room. Keep packet encodings at the host boundary. |
-| `crates/instruments` | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
+| [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
+| [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short voice and harp mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
+| `crates/score` (not yet built) | Read the supported notation and preserve exact positions, lyrics, parts and marks. Start as a module until several packages need the interface. |
+| [Production](../../crates/production/) | Assemble voice and instrument stems, mix them on the stage and apply the room. Keep packet encodings at the host boundary. |
+| `crates/instruments` (not yet built) | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
 
 Keep the existing voice, fitting and room libraries. Introduce each new crate when its first caller needs the boundary. During migration the Python implementation supplies comparison results until its callers switch and fixtures preserve the evidence.
 
@@ -130,7 +130,7 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 ### Prosody editor
 
-The offline editor exposes timing and dynamics for each syllable. The line component draws the ruler and handles snapping and editing. The song component handles documents, selection and history. Version 2 records each edited start in quarter-note beats from the first displayed bar and its dynamic marking. Exported JSON also includes the score catalogue so it can travel with the edits. Older documents resolve against the bundled catalogues. The Python adapter matches an editor export to the lead score and applies edits on the existing cast clock. The offline editor previews the selected bundled singer through its embedded Rust engine and renders the full Row Home mix. For other portable scores it displays the native audition command. The unified builder packages the authored sources and compiled singer data into the versioned editor. Code: [src/concert/prosody/](../../src/concert/prosody/), [editor engine](../../crates/editor-engine/).
+The offline editor exposes timing and dynamics for each syllable. The line component draws the ruler and handles snapping and editing. The song component handles documents, selection and history. Version 2 records each edited start in quarter-note beats from the first displayed bar and its dynamic marking. Exported JSON also includes the score catalogue so it can travel with the edits. Older documents resolve against the bundled catalogues. The Python adapter matches an editor export to the lead score and applies edits on the existing cast clock. The offline editor previews the selected bundled singer through its embedded Rust engine and renders the full Row Home mix. For other portable scores it displays the native audition command. The unified builder packages the authored sources and compiled singer data into the versioned editor. Code: [src/concert/prosody/](../../src/concert/prosody/), [editor engine](../../crates/engine/).
 
 ### Offline HTML assembly
 

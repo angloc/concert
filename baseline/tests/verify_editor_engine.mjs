@@ -24,19 +24,64 @@ const files = data("sources");
 const code = Buffer.from(script("engine"), "base64");
 const worker = data("source-worker");
 
+const native =
+  options.includes("--native") && options[options.indexOf("--native") + 1];
+
+async function compare(operation, input, channels, engine) {
+  const directory = await mkdtemp(join(tmpdir(), "concert-native-"));
+  try {
+    const output = join(directory, "audio.f32");
+    const events = execFileSync(native, [operation, "-", output], { input });
+    if (operation === "mix") {
+      const bytes = new Uint8Array(
+        engine.memory.buffer,
+        engine.phrase_ptr(),
+        engine.phrase_len(),
+      );
+      const planned = JSON.parse(new TextDecoder().decode(bytes));
+      assert.ok(planned.length && planned.every((line) => line.length));
+      assert.deepEqual(JSON.parse(events), planned);
+    }
+    const pcm = await readFile(output);
+    const frames = channels[0].length;
+    assert.equal(pcm.length, frames * channels.length * 4);
+    let peak = 0;
+    for (const [i, samples] of channels.entries()) {
+      for (const [j, value] of samples.entries()) {
+        peak = Math.max(
+          peak,
+          Math.abs(value - pcm.readFloatLE(4 * (i * frames + j))),
+        );
+      }
+    }
+    console.error(operation, frames, "frames, peak residual", peak);
+    assert.ok(peak <= 1e-6);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 const results = {};
 for (const { production: entry, lines } of data("catalogues")) {
   const self = {};
-  runInNewContext(worker, {
+  let input;
+  // Observe the actual worker boundary without duplicating request assembly.
+  const context = {
     self,
-    TextEncoder,
+    TextEncoder: class extends TextEncoder {
+      encode(text) {
+        input = super.encode(text);
+        return input;
+      }
+    },
     TextDecoder,
     performance,
     WebAssembly,
     Blob,
     Response,
     DecompressionStream,
-  });
+  };
+  runInNewContext(worker, context);
   let reply;
   self.postMessage = (message) => {
     reply = message;
@@ -58,7 +103,19 @@ for (const { production: entry, lines } of data("catalogues")) {
     },
   });
   async function render(label, edits) {
+    const start = performance.now();
     const { channels, rate } = await request({ edits });
+    if (score.mix && native && !label.startsWith("changed")) {
+      console.error(label, (performance.now() - start).toFixed(1), "ms");
+      if (label !== "replay" && label !== "reset") {
+        await compare(
+          edits.line ? "preview" : "mix",
+          input,
+          edits.line ? [channels[0]] : channels,
+          runInNewContext("engine", context),
+        );
+      }
+    }
     assert.equal(rate, 44100);
     assert.equal(channels.length, 2);
     assert.ok(channels[0].length > 0);
@@ -125,6 +182,10 @@ for (const { production: entry, lines } of data("catalogues")) {
   }
   if (score.mix) {
     const normal = await render("mix", {});
+    if (native) {
+      assert.equal(await render("replay", {}), normal);
+      delete results[entry + " replay"];
+    }
     const line = lines[0];
     const syllables = line.notation.starts.map((beat, i) => ({
       beat: i === 1 ? beat + 0.125 : beat,
@@ -134,6 +195,10 @@ for (const { production: entry, lines } of data("catalogues")) {
       await render("edited mix", { [line.anchor]: { syllables } }),
       normal,
     );
+    if (native) {
+      assert.equal(await render("reset", {}), normal);
+      delete results[entry + " reset"];
+    }
   }
 }
 console.log(JSON.stringify(results, null, 2));

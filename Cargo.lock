@@ -15,7 +15,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "concert-editor-engine"
+name = "concert-cli"
+version = "0.1.0"
+dependencies = [
+ "concert-engine",
+ "serde_json",
+]
+
+[[package]]
+name = "concert-engine"
 version = "0.1.0"
 dependencies = [
  "concert-fit",
@@ -56,6 +64,15 @@ version = "0.1.0"
 [[package]]
 name = "concert-voice"
 version = "0.1.0"
+
+[[package]]
+name = "concert-wasm"
+version = "0.1.0"
+dependencies = [
+ "concert-engine",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "crc32fast"

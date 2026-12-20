@@ -1,0 +1,67 @@
+//! File adapter for the shared engine during the Python application migration.
+use concert_engine::{SingerDesign, preview, production::Session, resolve, timing};
+use std::{
+    env,
+    error::Error,
+    fs,
+    io::{self, Read},
+    process::ExitCode,
+};
+
+const USAGE: &str = "usage: concert-native (resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let [operation, path, rest @ ..] = args.as_slice() else {
+        return Err(USAGE.into());
+    };
+    let mut input = Vec::new();
+    if path == "-" {
+        io::stdin().read_to_end(&mut input)?;
+    } else {
+        input = fs::read(path)?;
+    }
+    match (operation.to_str(), rest) {
+        (Some("resolve"), []) => {
+            serde_json::to_writer(io::stdout(), &resolve(&serde_json::from_slice(&input)?)?)?
+        }
+        (Some("plan"), []) => serde_json::to_writer(
+            io::stdout(),
+            &timing::plan(&serde_json::from_slice(&input)?)?,
+        )?,
+        (Some("fit"), [out]) => {
+            fs::write(out, serde_json::from_slice::<SingerDesign>(&input)?.fit()?)?
+        }
+        (Some("preview"), [out]) => {
+            let mono = preview::render(serde_json::from_slice(&input)?)?;
+            fs::write(out, pcm(&mono))?;
+        }
+        (Some("mix"), [out]) => {
+            let plan = Session::default().plan(serde_json::from_slice(&input)?)?;
+            let [left, right] = plan.render()?;
+            let mut bytes = pcm(&left);
+            bytes.extend(pcm(&right));
+            fs::write(out, bytes)?;
+            serde_json::to_writer(io::stdout(), &plan.events)?;
+        }
+        _ => return Err(USAGE.into()),
+    }
+    Ok(())
+}
+
+fn pcm(samples: &[f64]) -> Vec<u8> {
+    samples
+        .iter()
+        .flat_map(|&sample| (sample as f32).to_le_bytes())
+        .collect()
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("concert-native: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

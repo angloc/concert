@@ -144,32 +144,130 @@ fn harp_events(request: &Production, quarter: f64) -> Result<Vec<harp::Event>, S
     Ok(events)
 }
 
-pub fn render(mut request: Production) -> Result<[Vec<f64>; 2], String> {
-    let first = request.phrases.first().ok_or("no vocal phrases")?;
-    let written = read_vocal_part(
-        &first.sources.abc,
-        voice_id(&first.sources.abc, &first.sources.voice)?,
-    )?;
-    let quarter = 60. / written.quarter_bpm;
-    let last = written.notes.last().ok_or("empty score")?;
-    let duration = (last.start + last.duration) * quarter;
-    if !(0.1..=16.).contains(&duration) {
-        return Err("production exceeds the single-segment mixer".into());
+pub fn render(request: Production) -> Result<[Vec<f64>; 2], String> {
+    Session::default().plan(request)?.render()
+}
+
+pub struct Plan {
+    mix: Packet,
+    pub events: Vec<Vec<crate::timing::Segment>>,
+    pub reused: usize,
+}
+
+impl Plan {
+    pub fn render(&self) -> Result<[Vec<f64>; 2], String> {
+        Ok(concert_production::Request::decode(&self.mix.0)?.try_render()?)
     }
-    let frames = (duration * 44100.) as u32;
-    let harp = harp::packet(
-        &harp_events(&request, quarter)?,
-        &request.instrument.sympathetic_strings,
-        frames,
-        first.transpose,
-        request.instrument.tuning_cents,
-    );
-    let mut stem = Packet(b"STEM".to_vec());
-    stem.words(&[0, frames, request.phrases.len() as u32, 0]);
-    let mut timings = Random::seeded(11);
-    let mut delays = Random::seeded(23);
-    let mut clock = Clock::new(duration);
-    for (i, phrase) in request.phrases.iter_mut().enumerate() {
+}
+
+// A phrase consumes random draws from three continuous streams. Reuse is
+// safe only at the same position with the same incoming state.
+#[derive(Clone, PartialEq)]
+struct State {
+    timings: Random,
+    delays: Random,
+    clock: Clock,
+}
+
+struct Cached {
+    input: Preview,
+    before: State,
+    after: State,
+    events: Vec<crate::timing::Segment>,
+    packet: Packet,
+}
+
+#[derive(Default)]
+pub struct Session {
+    performance: Value,
+    quarter: f64,
+    phrases: Vec<Cached>,
+}
+
+impl Session {
+    pub fn plan(&mut self, mut request: Production) -> Result<Plan, String> {
+        let first = request.phrases.first().ok_or("no vocal phrases")?;
+        let written = read_vocal_part(
+            &first.sources.abc,
+            voice_id(&first.sources.abc, &first.sources.voice)?,
+        )?;
+        let quarter = 60. / written.quarter_bpm;
+        let last = written.notes.last().ok_or("empty score")?;
+        let duration = (last.start + last.duration) * quarter;
+        if !(0.1..=16.).contains(&duration) {
+            return Err("production exceeds the single-segment mixer".into());
+        }
+        let frames = (duration * 44100.) as u32;
+        let harp = harp::packet(
+            &harp_events(&request, quarter)?,
+            &request.instrument.sympathetic_strings,
+            frames,
+            first.transpose,
+            request.instrument.tuning_cents,
+        );
+        let mut stem = Packet(b"STEM".to_vec());
+        stem.words(&[0, frames, request.phrases.len() as u32, 0]);
+        let mut state = State {
+            timings: Random::seeded(11),
+            delays: Random::seeded(23),
+            clock: Clock::new(duration),
+        };
+        let mut previous = std::mem::take(&mut self.phrases).into_iter();
+        let same = self.performance == request.performance && self.quarter == quarter;
+        let mut next = Vec::new();
+        let mut events = Vec::new();
+        let mut reused = 0;
+        for (i, phrase) in request.phrases.iter_mut().enumerate() {
+            let cached = if let Some(old) = previous
+                .next()
+                .filter(|old| same && old.input == *phrase && old.before == state)
+            {
+                reused += 1;
+                state = old.after.clone();
+                old
+            } else {
+                state.prepare(phrase, i, quarter, &request.performance)?
+            };
+            events.push(cached.events.clone());
+            stem.words(&[
+                cached.packet.0.len() as u32,
+                phrase.profile["mic"].as_u64().unwrap_or(0) as u32,
+            ]);
+            stem.0.extend_from_slice(&cached.packet.0);
+            next.push(cached);
+        }
+        let mut mix = Packet(b"CP01".to_vec());
+        mix.words(&[frames, stem.0.len() as u32, harp.0.len() as u32]);
+        mix.words(&Random::seed_state(1));
+        mix.0.extend(include_bytes!("../model/master.bin"));
+        mix.0.extend(stem.0);
+        mix.0.extend(harp.0);
+        self.phrases = next;
+        self.performance = request.performance;
+        self.quarter = quarter;
+        Ok(Plan {
+            mix,
+            events,
+            reused,
+        })
+    }
+}
+
+impl State {
+    fn prepare(
+        &mut self,
+        phrase: &mut Preview,
+        i: usize,
+        quarter: f64,
+        performance: &Value,
+    ) -> Result<Cached, String> {
+        let input = phrase.clone();
+        let before = self.clone();
+        let State {
+            timings,
+            delays,
+            clock,
+        } = self;
         let score = read_vocal_part(
             &phrase.sources.abc,
             voice_id(&phrase.sources.abc, &phrase.sources.voice)?,
@@ -272,14 +370,14 @@ pub fn render(mut request: Production) -> Result<[Vec<f64>; 2], String> {
                     .collect(),
             });
         }
-        let segments = line_segments(&syllables, 1., &mut timings, false)?;
-        let mood = request.performance["phrases"][i]["mood"]
+        let segments = line_segments(&syllables, 1., timings, false)?;
+        let mood = performance["phrases"][i]["mood"]
             .as_str()
             .unwrap_or("plain");
-        let colour = request.performance["mood_presets"][mood]["colour"]
+        let colour = performance["mood_presets"][mood]["colour"]
             .as_str()
             .unwrap_or(mood);
-        let colours = &request.performance["colour"][colour];
+        let colours = &performance["colour"][colour];
         let tracks = clock.controls(
             phrase,
             &notes,
@@ -290,17 +388,12 @@ pub fn render(mut request: Production) -> Result<[Vec<f64>; 2], String> {
             ],
         );
         let packet = packet::phrase(phrase, &segments, &notes, &tracks, i)?;
-        stem.words(&[
-            packet.0.len() as u32,
-            phrase.profile["mic"].as_u64().unwrap_or(0) as u32,
-        ]);
-        stem.0.extend(packet.0);
+        Ok(Cached {
+            input,
+            before,
+            after: self.clone(),
+            events: segments,
+            packet,
+        })
     }
-    let mut mix = Packet(b"CP01".to_vec());
-    mix.words(&[frames, stem.0.len() as u32, harp.0.len() as u32]);
-    mix.words(&Random::seed_state(1));
-    mix.0.extend(include_bytes!("../model/master.bin"));
-    mix.0.extend(stem.0);
-    mix.0.extend(harp.0);
-    Ok(concert_production::Request::decode(&mix.0)?.try_render()?)
 }

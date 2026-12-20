@@ -29,7 +29,7 @@ fn legal_onset(cluster: &[String]) -> bool {
 }
 
 type PhoneMap = BTreeMap<String, Vec<String>>;
-#[derive(Deserialize)]
+#[derive(Clone, PartialEq, Deserialize)]
 pub struct Accent {
     vowels: PhoneMap,
     #[serde(default)]

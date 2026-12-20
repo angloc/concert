@@ -1,24 +1,5 @@
 # Project plan
 
-## I32b: Share the application engine between native and browser hosts
-
-Benefit: The same edit produces the same musical decisions and audio on either host.
-
-Deliver:
-- Extract the reusable logic in editor-engine into a host-independent Rust engine. Give the native command responsibility for files, arguments, diagnostics and exit status. Give the Wasm adapter responsibility for exports and memory transfer. Keep interaction, browser files and playback in JavaScript.
-- Share typed inputs for phrase resolution, voice fitting, synthesis and mixing. Keep existing packet formats at the compatibility boundary. Separate the application command from the parity runners and disambiguate the Python and Rust executables during migration.
-- Establish the handover for every remaining operation. Capture small reference inputs, expected results, tolerances and provenance, compare Rust with Python, switch callers and retire the superseded Python code and tests once the replacement covers their behaviour.
-
-Docs: change README.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md
-
-Publishes: none
-
-Acceptance:
-- Send the same authored phrase and syllable edit through the native host and the packaged offline worker. Compare resolved events, frame counts and stereo samples using the established parity checks. Reproduce both Row Home mixes and exercise singer selection, reset and replay with networking disabled.
-- Record cold start, first listen, warm replay and edited render separately on the same machine. Demonstrate that a changed phrase can reuse the unaffected plan.
-
-Read first: [shared engine](docs/knowledge/architecture.md#shared-application-engine), [production parity](docs/knowledge/production-parity.md), [dry vocal synthesis parity](docs/knowledge/vocal-parity.md)
-
 ## I32c: Read authored productions and implement native check
 
 Benefit: Authors can validate an external song and its cast without installing Python or preparing a score in advance.

@@ -26,6 +26,7 @@ pub(super) fn rounded(x: f64, places: usize) -> f64 {
     format!("{x:.places$}").parse().expect("formatted float")
 }
 
+#[derive(Clone, PartialEq)]
 pub(crate) struct Clock {
     random: Random,
     drift: Vec<f64>,
