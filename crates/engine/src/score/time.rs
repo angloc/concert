@@ -126,6 +126,15 @@ impl Clock {
         })
     }
 
+    pub fn duration(&self) -> Fraction {
+        // Construction checks every cumulative sum and requires a nonempty part.
+        self.starts
+            .last()
+            .unwrap()
+            .add_checked(self.bars.last().unwrap().value.duration)
+            .unwrap()
+    }
+
     pub fn bars(&self) -> &[Located<Bar>] {
         &self.bars
     }

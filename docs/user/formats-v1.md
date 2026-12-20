@@ -40,6 +40,14 @@ For a compressed `.mxl` file, use stored or DEFLATE compression. The container m
 
 The table above describes the complete inputs for Python rendering. For native checking, a song can start with just `score` and `lexicon`. Omit `cues` when nothing needs a cue. Omit `performance` or supply a file containing `{"format_version": 1}` for automatic interpretation. An explicit file must exist. An empty object is invalid. A sparse file can specify just the exceptions, for example `{"format_version": 1, "phrases": [{"start": "4:0", "tempo": {"final_stretch": 1}}]}`. The start must be a sung onset. Word and syllable settings must point to their own onsets within that phrase. A complete performance with colour, mood and verse but no rules retains explicit timing. A named instrumental section still needs a declaration.
 
+### Inspect the written clock
+
+Run `concert-native check --structure songs/row-home/production.json` to include `structure` in the JSON check report. The lead sets the tempo and the length of the score for the cast. Row Home lasts 15 quarter notes at 90 quarter notes per minute. The voice enters at quarter 3. The interlude starts at quarter 6 (four seconds), the singer returns at quarter 9 and the ending runs from quarter 12 to 15.
+
+Each voice lists phrase starts and gaps in singing. Gap pairs give the start and exclusive end in quarter notes from zero. Exact positions are strings such as `"5/2"`. The tempo map and total seconds describe the score before expressive timing. Named sections have written start positions. Cues and song selectors retain their definitions, including references that need a performance to determine their final time.
+
+Concert keeps a list with a mood and verse on every phrase intact. With sparse settings it retains supplied starts and adds starts at the first word, after gaps between words, after breath marks and fermatas, and after strong punctuation. A held syllable continues across its assigned notes. A gap alone never supplies a section name.
+
 For an optional pronunciation guide, add `"pronunciation_guide": "guide.json"` to the song. This [guide](../../crates/cli/src/check/guide.schema.json) checks one occurrence in *The Leaving of Liverpool*.
 
 ```json

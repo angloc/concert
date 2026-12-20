@@ -184,19 +184,84 @@ pub struct Session {
     phrases: Vec<Cached>,
 }
 
+impl Production {
+    // A single unedited vocal can cover the entire written part. An editor
+    // request with individual lines already carries its own boundaries.
+    fn divide_vocal(&mut self, part: &crate::score::Part) -> Result<(), String> {
+        let [whole] = self.phrases.as_slice() else {
+            return Ok(());
+        };
+        if whole.sources.end.is_some() || whole.sources.edit.is_some() {
+            return Ok(());
+        }
+        let plan = crate::structure::voice(&part.clock, part, &self.performance)?;
+        let mut lines: Vec<Preview> = Vec::new();
+        let mut settings = vec![];
+        for phrase in plan["phrases"].as_array().unwrap() {
+            let pos = part.clock.position(phrase["start"].as_str().unwrap())?;
+            let at = (pos.bar + 1, pos.beat.as_f64());
+            if at < whole.sources.start {
+                continue;
+            }
+            if let Some(previous) = lines.last_mut() {
+                previous.sources.end = Some(at);
+            } else if at != whole.sources.start {
+                return Ok(());
+            }
+            let mut line = whole.clone();
+            line.sources.start = at;
+            line.syllable_count = 0;
+            lines.push(line);
+            settings.push(phrase.clone());
+        }
+        if lines.len() > 1 {
+            for n in part
+                .notes
+                .iter()
+                .map(|n| &n.value)
+                .filter(|n| n.lyrics.iter().any(|l| !l.value.text.is_empty()))
+            {
+                let at = (n.position.bar + 1, n.position.beat.as_f64());
+                let index = lines.partition_point(|line| line.sources.start <= at);
+                if index > 0 {
+                    lines[index - 1].syllable_count += 1;
+                }
+            }
+            let total = lines.iter().map(|line| line.syllable_count).sum();
+            let mut first = 0;
+            for line in &mut lines {
+                if let Some(settings) = &mut line.sources.articulation {
+                    settings.retain_phrase(first, line.syllable_count, total)?;
+                }
+                first += line.syllable_count;
+            }
+            self.phrases = lines;
+            self.performance["phrases"] = Value::Array(settings);
+        }
+        Ok(())
+    }
+}
+
 impl Session {
     pub fn plan(&mut self, mut request: Production) -> Result<Plan, String> {
         let first = request.phrases.first().ok_or("no vocal phrases")?;
-        let written = read_vocal_part(
-            &first.sources.abc,
-            voice_id(&first.sources.abc, &first.sources.voice)?,
-        )?;
-        let quarter = 60. / written.quarter_bpm;
-        let last = written.notes.last().ok_or("empty score")?;
-        let duration = (last.start + last.duration) * quarter;
+        let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
+        let part = score
+            .parts
+            .iter()
+            .find(|p| p.name == first.sources.voice)
+            .ok_or("unknown vocal part")?;
+        let clock = crate::structure::lead(&score, part, &request.performance)?;
+        if clock["tempo"].as_array().unwrap().len() != 1 {
+            return Err("short mixer needs a constant tempo".into());
+        }
+        let quarter = 60. / clock["tempo"][0]["bpm"].as_f64().unwrap();
+        let duration = clock["seconds"].as_f64().unwrap();
         if !(0.1..=16.).contains(&duration) {
             return Err("production exceeds the single-segment mixer".into());
         }
+        request.divide_vocal(part)?;
+        let first = &request.phrases[0];
         let frames = (duration * 44100.) as u32;
         let harp = harp::packet(
             &harp_events(&request, quarter)?,

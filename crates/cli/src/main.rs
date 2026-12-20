@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: concert-native check [--json] [--resource-path DIR] PRODUCTION or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
 fn run() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();

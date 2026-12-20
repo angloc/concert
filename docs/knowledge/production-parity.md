@@ -28,7 +28,7 @@ These are single-run measurements. The Linux Python command includes score resol
 
 | Operation | Request | Result |
 | --- | --- | --- |
-| `check` | Production path with optional repeated `--resource-path` and `--json` | [Check report](../user/formats-v1.md#check-report). JSON includes failures on standard output. Human errors go to standard error. |
+| `check` | Production path with optional repeated `--resource-path` and `--json` or [`--structure`](../user/formats-v1.md#inspect-the-written-clock) | [Check report](../user/formats-v1.md#check-report). JSON includes failures on standard output. Human errors go to standard error. |
 | `catalogue` | Original ABC, MusicXML or MXL bytes | JSON title and parts with IDs, names, bar counts and written note counts |
 | `resolve`, `plan` | `PhraseSources` with ABC voice ID, lexicon, accent and score coordinates | Written syllables or timed phones on standard output as JSON |
 | `fit` | `SingerDesign` with profile and resolved targets | Compiled singer file |

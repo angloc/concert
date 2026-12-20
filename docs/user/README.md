@@ -28,6 +28,7 @@ Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input
 checker="$PWD/build/editor-engine/release/concert"
 cd /path/to/my-song
 "$checker" check production.json
+"$checker" check production.json --structure
 "$checker" check production.json --resource-path /path/to/my-library --json
 ```
 

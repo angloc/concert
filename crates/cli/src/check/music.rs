@@ -201,7 +201,12 @@ impl Findings<'_> {
     }
 }
 
-pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Checked<()> {
+pub(super) fn check(
+    report: &Value,
+    docs: &Value,
+    output: &mut Vec<Value>,
+    structure: bool,
+) -> Checked<Value> {
     let resources = &report["resources"];
     let production = &docs["production"];
     let cast = &report["cast"];
@@ -366,6 +371,8 @@ pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Ch
     }
     let mut seen = std::collections::HashSet::new();
     output.extend(findings.into_iter().filter(|d| seen.insert(d.to_string())));
+    let mut plan = Value::Null;
+    let mut clock = None;
     if !output.iter().any(|d| d["severity"] == "error") {
         guide.finish()?;
         for (k, m) in voices {
@@ -375,10 +382,21 @@ pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Ch
                 .get(string(&m["performance"]))
                 .unwrap_or(&Value::Null);
             references::phrases(score, part, m, perf)?;
+            if structure {
+                use concert_engine::structure;
+                let fail = |msg: String| error(path(&m["score"]), "", "invalid-structure", msg);
+                if k == lead {
+                    clock = Some(&part.clock);
+                    plan = structure::lead(score, part, perf).map_err(fail)?;
+                    plan["cues"] = cues.get("cues").unwrap_or(&cues).clone();
+                    plan["selectors"] = docs["song"]["sections"].clone();
+                }
+                plan["voices"][k] = structure::voice(clock.unwrap(), part, perf).map_err(fail)?;
+            }
             if k == lead {
                 references::lead(part, resources, docs, perf, &cues)?
             }
         }
     }
-    Ok(())
+    Ok(plan)
 }

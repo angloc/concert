@@ -13,11 +13,7 @@ pub enum Mode {
 pub fn mode(document: &Value) -> Mode {
     if document.get("rules").is_none()
         && document.get("colour").is_some()
-        && document["phrases"].as_array().is_some_and(|p| {
-            !p.is_empty()
-                && p.iter()
-                    .all(|v| v.get("mood").is_some() && v.get("verse").is_some())
-        })
+        && complete_phrases(document)
     {
         Mode::Explicit
     } else {
@@ -116,4 +112,13 @@ pub fn matches_spelling(guide: &[Reading], word: &str) -> bool {
         .filter_map(|s| s.pronunciation.as_deref())
         .collect();
     spelling.is_empty() || letters(&spelling) == letters(word)
+}
+
+// A fully labelled phrase list remains authoritative even with expressive rules.
+pub(crate) fn complete_phrases(document: &Value) -> bool {
+    document["phrases"].as_array().is_some_and(|p| {
+        !p.is_empty()
+            && p.iter()
+                .all(|v| v.get("mood").is_some() && v.get("verse").is_some())
+    })
 }

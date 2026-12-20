@@ -110,6 +110,8 @@ An accent maps English lexical sets and consonants to renderable phones in `acce
 
 ### Score
 
+The [structure planner](../../crates/engine/src/structure.rs) derives vocal boundaries and the lead clock for native checks and the short mixer.
+
 Native [production checking](production-parity.md#authored-requests) and the editor catalogue share the Rust score reader. Python uses abc2xml and music21. Both expose parts, bars, notes, lyric syllables, marks, chord symbols and exact `bar:offset` coordinates for diagnostics. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The audio build checks the production score before rendering. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
 
 ### Production

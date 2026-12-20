@@ -26,12 +26,7 @@ pub(super) fn phrases(score: &Score, part: &Part, member: &Value, perf: &Value) 
         .chain(&score.parts[0].marks)
         .map(|m| &m.value)
         .find(|m| m.kind == "tempo");
-    if !tempo.is_some_and(|m| {
-        m.value
-            .parse::<f64>()
-            .or_else(|_| m.value.parse::<Fraction>().map(Fraction::as_f64))
-            .is_ok_and(|bpm| bpm.is_finite() && bpm > 0.)
-    }) {
+    if tempo.is_none_or(|m| concert_engine::structure::tempo(&m.value).is_err()) {
         return Err(error(
             path(&member["score"]),
             "",

@@ -7,7 +7,7 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 Deliver:
 - Resolve whole-word pronunciation and stress before applying weak forms. Combine stress, emphasis and musical accent independently. Plan vowel clarity and duration, consonant overlap, glide and diphthong timing, attack, energy, colour and vibrato within the singer’s limits.
 - Add the [songwriter controls](docs/i33-specification.md#songwriter-controls-for-stress-and-pronunciation) to the editor and shared performance inputs. Preview alignment changes and report conflicts before applying them. Support audition, undo, redo, reset and portable overrides.
-- Derive phrase boundaries, rests and the full metric span from notation, including instrumental openings, interludes and endings. Preserve explicit boundaries, section labels, verse selectors and named cues. Share the lead clock across the cast.
+- Carry the [written structure](docs/user/formats-v1.md#inspect-the-written-clock) from native checking into full performance planning and the editor catalogue. Apply expressive timing to the shared lead clock and resolve performed cues.
 - Apply the [precedence rules](docs/decisions/0035-performance-defaults.md) in one resolver. Supply neutral mood, singer colour and vibrato, expressive timing, dynamics, articulation, seating and reproducible player variation. Retain existing explicit timing, diction, permissions, feasibility checks and strict failures.
 - Route `plan`, `audition` and editor catalogue generation through the engine. Move cast and section selection out of Python packaging. Show effective values in the editor, save only authored differences and let reset restore inherited values. Preserve portable edit documents and their score information.
 

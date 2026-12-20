@@ -44,8 +44,12 @@ pub fn run(args: &[OsString]) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut roots = vec![];
     let mut production = None;
     let mut json = false;
+    let mut structure = false;
     while let Some(arg) = args.next() {
-        if arg == "--json" {
+        if arg == "--structure" {
+            structure = true;
+            json = true
+        } else if arg == "--json" {
             json = true
         } else if arg == "--resource-path" {
             roots.push(PathBuf::from(args.next().ok_or(super::USAGE)?))
@@ -76,7 +80,12 @@ pub fn run(args: &[OsString]) -> Result<ExitCode, Box<dyn std::error::Error>> {
         json!({"format_version":1,"production":file,"lead":null,"resources":{},"cast":{}});
     let mut findings = vec![];
     if let Err(e) = resources::resolve(&file, &roots, &mut report)
-        .and_then(|production| music::check(&report, &production, &mut findings))
+        .and_then(|production| music::check(&report, &production, &mut findings, structure))
+        .map(|plan| {
+            if structure && !plan.is_null() {
+                report["structure"] = plan
+            }
+        })
     {
         findings.push(e);
     }

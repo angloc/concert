@@ -71,6 +71,18 @@ fn editing_one_phrase_reuses_only_unaffected_plans() {
     };
     let original = plan(&mut session, &input);
     assert_eq!(original.reused, 0);
+    let mut whole = input.clone();
+    whole["performance"] = json!({"format_version":1});
+    whole["phrases"] = json!([phrase(2)]);
+    whole["phrases"][0]["end"] = Value::Null;
+    whole["phrases"][0]["syllable_count"] = json!(6);
+    whole["phrases"][0]["articulation"] = json!({"syllables":[{},{},{},{},{},{}]});
+    assert_eq!(
+        plan(&mut production::Session::default(), &whole)
+            .events
+            .len(),
+        2
+    );
     assert_eq!(plan(&mut session, &input).reused, 2);
     input["phrases"][0]["edit"] = edit();
     let edited = plan(&mut session, &input);

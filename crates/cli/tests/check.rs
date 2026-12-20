@@ -474,3 +474,46 @@ fn arrangement_origins_and_equivalent_scores() {
     assert_eq!(list_errors(&run(false))["code"], "invalid-arrangement");
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn written_structure() {
+    for song in [
+        "row-home/production",
+        "wild-rover/ensemble",
+        "danny-boy/production",
+        "leaving-of-liverpool/production",
+        "wild-rover/production",
+    ] {
+        let out = check()
+            .arg("--structure")
+            .arg(root().join(format!("songs/{song}.json")))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{song}: {}{}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let s = &report["structure"];
+        if song.starts_with("row-home") {
+            assert_eq!(s["quarters"], "15");
+            assert_eq!(s["seconds"], 10.0);
+            assert_eq!(s["voices"]["lead"]["phrases"][1]["start"], "4:0");
+            assert_eq!(s["voices"]["lead"]["phrases"][1]["verse"], 2);
+            assert_eq!(
+                s["voices"]["lead"]["gaps"],
+                json!([["0", "3"], ["6", "9"], ["12", "15"]])
+            );
+            assert_eq!(s["cues"]["interlude"]["section"], "interlude");
+            assert_eq!(s["sections"]["interlude"], "6");
+        }
+        if song.ends_with("ensemble") {
+            assert_eq!(s["voices"].as_object().unwrap().len(), 4);
+            for voice in s["voices"].as_object().unwrap().values() {
+                assert_eq!(voice["phrases"].as_array().unwrap().len(), 32);
+            }
+        }
+    }
+}

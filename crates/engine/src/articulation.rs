@@ -67,6 +67,19 @@ impl Resolved {
 }
 
 impl Settings {
+    pub(crate) fn retain_phrase(
+        &mut self,
+        first: usize,
+        count: usize,
+        total: usize,
+    ) -> Result<(), String> {
+        self.check_count(total)?;
+        if let Some(choices) = &mut self.syllables {
+            *choices = choices[first..first + count].to_vec();
+        }
+        Ok(())
+    }
+
     pub(crate) fn check_count(&self, count: usize) -> Result<(), String> {
         if self.syllables.as_ref().is_some_and(|s| s.len() != count) {
             return Err(format!("expected {count} articulation choices in phrase"));
