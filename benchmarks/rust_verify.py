@@ -55,18 +55,24 @@ def instrument(root: Path, env: dict[str, str]) -> tuple[dict, list]:
                 print(line)
                 continue
             item = json.loads(line)
-            if item.get("executable") and item["profile"]["test"]:
+            # Cargo also emits the actual binaries run by integration tests.
+            # Their coverage maps are separate from the test harnesses.
+            if item.get("executable"):
                 objects.append(Path(item["executable"]))
         for item in package["targets"]:
             if "bin" not in item["kind"]:
                 continue
             name = item["name"]
+            key = name.removeprefix("concert-")
+            # Only the renderers and fitter need a second, optimised build.
+            if target / "debug" / name in objects and key not in (*RENDERERS, "fit"):
+                continue
             subprocess.run(
                 ["cargo", "build", "--release", *cargo, "--bin", name],
                 check=True,
                 env=env,
             )
-            binaries[name.removeprefix("concert-")] = target / "release" / name
+            binaries[key] = target / "release" / name
     return binaries, objects
 
 

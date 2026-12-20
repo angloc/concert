@@ -4,6 +4,24 @@
 
 **Replacement criterion.** Work from the Python score, diction, performance, voice, harp and mixing sources. Reuse the maintained Rust DSP and singer compiler. Express the missing behaviour in named Rust types and functions with musical units and explicit inputs. The saved engine supplies expected outputs for comparison. The delivered engine must build and pass those comparisons after removing the mechanically translated runtime and the archived executable from the build checkout.
 
+## Songwriter controls for stress and pronunciation
+
+**Native [guide validation](user/formats-v1.md#native-production-input) is available. Editing and audible interpretation remain planned.** The original editor requirements below remain the baseline. The [songwriter tutorial](user/making-lyrics-sing.md) illustrates the new behaviour. [Decision 0037](decisions/0037-sung-word-stress.md) defines the separation of responsibilities.
+
+An author can start with ordinary lyrics and the selected accent and lexicon. A separate pronunciation guide can supply a reading for a word or a particular occurrence. Keep the original spelling, punctuation, capitalisation and accents in the displayed lyric and score. Interpret marks only in the guide. Accept equivalent composed and combining accent marks. Ordinary capitals carry no instruction.
+
+| Choice | Author's control | Required effect |
+| --- | --- | --- |
+| Word stress | Automatic, unstressed, secondary or primary on a syllable | An acute accent marks primary stress and a grave marks secondary stress. Unmarked vowels inherit. Explicit unstressed is a deliberate override. |
+| Pronunciation | Automatic or a selected reading with hyphens between sung syllables | Distinguish `Càl-i-fór-nia` from `Càl-i-fór-ni-a`. Select a compatible pronunciation for the accent. Keep the specialist lexicon available. |
+| Vowel connection | Automatic, glide or separate | Distinguish a quick slide into a vowel from two separately sung vowels. Allow an earlier or later change within a diphthong without adding a syllable. |
+| Expressive emphasis | Automatic, subdued, normal, emphasised or strongly emphasised | Direct attention to a word or syllable in this performance. Keep the word's pronunciation and underlying stress available. |
+| Musical accent | Written metre, pitch, duration, dynamics and accent marks | Retain the score. Keep timing and loudness editable independently. |
+
+Show the selected part, verse, word and syllable. Preview the resulting division against the notes before applying it. A syllable can span several notes. If a new reading needs a different assignment, ask the author to resolve it, with the affected lyric and score position. Never silently move later words. Flag conflicting stress marks and unavailable readings. Suggest a rhythm change when the desired stress cannot be sung clearly within the available time.
+
+The editor and native planner must agree on the effective reading and the source of each choice. Support audition, undo, redo, reset, save and reopen. Reset removes the local choice. Existing scores and portable edits remain readable. Preserve deliberate zero or neutral overrides. Use the [articulation design](knowledge/performance/sung-words.md) for timing, conflict handling and listening tests.
+
 ## What was lost and what survived
 
 | Stage | Evidence and scope |

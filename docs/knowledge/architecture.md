@@ -38,7 +38,7 @@ The two hosts share score interpretation and rendering through the engine.
 | --- | --- |
 | [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
 | [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short voice and harp mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
-| `crates/score` (not yet built) | Read the supported notation and preserve exact positions, lyrics, parts and marks. Start as a module until several packages need the interface. |
+| [Engine score module](../../crates/engine/src/score/) | `read_score` maps [ABC](../../crates/engine/src/score/abc/) and [MusicXML or MXL](../../crates/engine/src/score/musicxml/) to exact parts and lyrics ([design](../decisions/0036-native-score-readers.md)). |
 | [Production](../../crates/production/) | Assemble voice and instrument stems, mix them on the stage and apply the room. Keep packet encodings at the host boundary. |
 | `crates/instruments` (not yet built) | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
 
@@ -110,7 +110,7 @@ An accent maps English lexical sets and consonants to renderable phones in `acce
 
 ### Score
 
-Hides how a written score is read. `read_score(path)` reads ABC through the abc2xml command or reads MusicXML directly, using music21 to interpret notation. The read-only score exposes parts, bars, notes, lyric syllables, marks and chord symbols. The score exposes written `bar:offset` coordinates, with exact quarter-note offsets. Diagnostics use those coordinates directly. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The audio build checks the production score before rendering. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
+Native [production checking](production-parity.md#authored-requests) and the editor catalogue share the Rust score reader. Python uses abc2xml and music21. Both expose parts, bars, notes, lyric syllables, marks, chord symbols and exact `bar:offset` coordinates for diagnostics. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The audio build checks the production score before rendering. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
 
 ### Production
 
@@ -121,6 +121,8 @@ Hides how a written score is read. `read_score(path)` reads ABC through the abc2
 Hides how metric time becomes seconds. The performance builds a piecewise-linear map in eighth notes, with knots for the vocal notes, rests and instrumental passages. `build/score.json` carries the map and the resolved voice score. Versioned documents use quarter-note units at the authoring boundary. The production input loader converts them to the internal clock units used by the band and the timeline. Written cue targets also project through the lead’s score positions to account for inserted sections. Decision: [0018](../decisions/0018-metric-clock.md). Code: [src/concert/tempo/](../../src/concert/tempo/).
 
 ### Diction
+
+The [sung-word design](performance/sung-words.md) is not yet built. Both hosts will pass word and note assignments to the shared engine. Diction resolves pronunciation and stress. Performance combines them with emphasis and musical accent before planning gestures. A deferred MCP server would use the same engine interface.
 
 Hides the song-neutral language rules: turning lexicon words into sung syllables through an accent (`lexicon`), the connected-speech catalogue and its rule functions (`connected`, `connected_speech.json`), the experiment switches read from `BIDE_LEGATO` (`opts`) and singer loading (`singer`). Interface: functions called by the performance and the voice. Code: [src/concert/diction/](../../src/concert/diction/).
 

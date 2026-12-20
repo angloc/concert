@@ -1,0 +1,16 @@
+[workspace]
+
+[package]
+name = "score-readers"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+abc-parser = "=0.4.0"
+concert-voice = { path = "../../crates/voice", default-features = false }
+musicxml = "=1.1.2"
+roxmltree = "=0.21.3"
+zip9 = { package = "zip", optional = true, version = "=9.10.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip8 = { package = "zip", version = "=8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+quick-xml = "=0.42.0"

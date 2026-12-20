@@ -1,6 +1,7 @@
 // Exercise the actual worker embedded in the offline editor, including the JSON
 // transfer boundary and the conversion to Float32 PCM used by Web Audio.
 import assert from "node:assert/strict";
+import { gunzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -59,6 +60,37 @@ async function compare(operation, input, channels, engine) {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+// Use the installed reference corpus only to supply bytes to the offline hosts.
+if (native) {
+  const mxl = execFileSync("uv", [
+    "run",
+    "--locked",
+    "python",
+    "-c",
+    "import music21, pathlib, sys; sys.stdout.buffer.write((pathlib.Path(music21.__file__).parent/'corpus/bach/bwv66.6.mxl').read_bytes())",
+  ]);
+  const module = new WebAssembly.Module(gunzipSync(code));
+  assert.deepEqual(WebAssembly.Module.imports(module), []);
+  const engine = new WebAssembly.Instance(module).exports;
+  const ptr = engine.reserve(mxl.length);
+  new Uint8Array(engine.memory.buffer, ptr, mxl.length).set(mxl);
+  assert.ok(engine.score_catalogue());
+  const catalogue = Buffer.from(
+    engine.memory.buffer,
+    engine.phrase_ptr(),
+    engine.phrase_len(),
+  );
+  assert.deepEqual(
+    catalogue,
+    execFileSync(native, ["catalogue", "-"], { input: mxl, env: {} }),
+  );
+  const { parts } = JSON.parse(catalogue.toString());
+  assert.equal(
+    parts.reduce((n, part) => n + part.notes, 0),
+    165,
+  );
 }
 
 const results = {};

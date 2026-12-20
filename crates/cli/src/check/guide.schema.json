@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "required": ["format_version", "readings"],
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {"const": 1},
+    "readings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["word"],
+        "minProperties": 2,
+        "additionalProperties": false,
+        "properties": {
+          "word": {"type": "string", "minLength": 1},
+          "occurrence": {"type": "integer", "minimum": 1},
+          "accent": {"type": "string", "minLength": 1},
+          "reading": {"type": "string", "minLength": 1},
+          "pronunciation": {"type": "string", "minLength": 1},
+          "stress": {"type": "array", "items": {"enum": [null,"primary","secondary","unstressed"]}},
+          "connection": {"type": "array", "items": {"enum": [null,"glide","separate"]}}
+        }
+      }
+    }
+  }
+}

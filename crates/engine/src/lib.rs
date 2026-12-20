@@ -1,7 +1,9 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
 pub mod diction;
+pub mod interpretation;
 pub mod preview;
 pub mod production;
+pub mod score;
 pub mod timing;
 use concert_voice::score::{Note, VocalScore, read_vocal_part};
 use diction::{Accent, Lexicon, Syllable};

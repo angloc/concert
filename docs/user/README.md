@@ -2,6 +2,8 @@
 
 Use a configured Concert checkout. The [developer setup](../../README.md#developing) installs the command and synthesiser dependencies. Once the environment is ready, run the commands from your song directory with the checkout's virtual environment on `PATH`.
 
+[Making your lyrics sing](making-lyrics-sing.md) is a short listening exercise for songwriters. It introduces stress, joined vowels and emphasis, with a preview of the planned pronunciation controls.
+
 ## Author a song
 
 1. Create a folder for the song outside the checkout. Write the melody and words in ABC, or export a MusicXML score. Name the vocal part `Voice` or use its actual written name in the cast.
@@ -11,6 +13,25 @@ Use a configured Concert checkout. The [developer setup](../../README.md#develop
 5. Check the production. Fix errors in the cited file and field. Review advisories in their musical context before rendering.
 
 The [format reference](formats-v1.md) gives the input fields. [Row Home](../../songs/row-home/song.json) shows a short written score, lexicon, performance and cues together. Its [production](../../songs/row-home/production.json) adds a harp.
+
+### Find the part names
+
+From the checkout, run `make native-engine` once. You can then use the resulting program on its own.
+
+```bash
+build/editor-engine/release/concert-native catalogue songs/danny-boy/score.abc
+```
+
+Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input). The JSON result lists each part's ID, name, bar count and note count. Use the name for the cast. This checks the score structure. To check a production without Python, save the full path to the native program before changing directory.
+
+```bash
+checker="$PWD/build/editor-engine/release/concert"
+cd /path/to/my-song
+"$checker" check production.json
+"$checker" check production.json --resource-path /path/to/my-library --json
+```
+
+The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). It uses the same resource search order and report format as the Python command. When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`. The commands below use the Python application for the complete rendering workflow.
 
 ## Edit and play productions offline
 

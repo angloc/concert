@@ -8,7 +8,13 @@ description: How to write score positions, name cue targets and express timing a
 
 Written positions use `bar:offset`, where `offset` is an integer or reduced fraction of a quarter note counted from zero. `3:5/2` is two and a half quarter notes into bar 3 in any metre. Use the actual bar label, including a pickup's label (`0:0` if the score labels it 0) and any suffix (`12a:0`). If a part contains the same bar label more than once, Concert appends `#1`, `#2` and so on in document order, as in `12a#2:0`. The bare repeated label is ambiguous. Qualifiers count occurrences in the input document. Use the next bar's zero offset for a bar boundary. The final bar also accepts its end offset.
 
+Native checking resolves phrase starts against sung onsets and cue coordinates against the lead clock. An omitted performance supplies no author-defined section names. A [guide occurrence](../../user/formats-v1.md#native-production-input) counts whole words in the selected part, including words held across several notes only once.
+
 The relevant part is implicit in a performance file or a player entry. A note override appends the written MIDI pitch before transposition or `unpitched`, such as `3:5/2:63`. Use the position printed by `concert-score-check` directly in an edit or a cue for that part.
+
+The [Rust clock](../../../crates/engine/src/score/time.rs) stores a zero-based bar index and an exact offset. It reconstructs the qualified label for display. Bar starts accumulate actual durations, including the pickup. The [direct ABC reader](score-format.md#direct-abc-input) labels a short opening bar 0 and starts full bars at 1. It multiplies each written length by the unit length in quarters before advancing the clock. [Decision 0038](../../decisions/0038-exact-score-time.md) sets the arithmetic limits.
+
+The [MusicXML reader](score-format.md#direct-musicxml-input) measures durations and signed offsets in the current divisions per quarter. A chord member uses the previous onset. A backup rewinds the cursor and a forward advances it. The furthest end reached by any voice sets the actual bar length. An offset moves the direction or harmony alone.
 
 ## Cues
 

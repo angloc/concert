@@ -1,0 +1,476 @@
+use serde_json::{Value, json};
+use std::{fs, path::PathBuf, process::Command};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
+}
+fn check() -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_concert-native"));
+    cmd.env_clear()
+        .current_dir(std::env::temp_dir())
+        .arg("check");
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        cmd.env("LLVM_PROFILE_FILE", profile);
+    }
+    cmd
+}
+
+#[test]
+fn outside_checkout() {
+    for (song, count) in [
+        ("row-home/production", 0),
+        ("leaving-of-liverpool/production", 0),
+        ("danny-boy/production", 84),
+        ("wild-rover/ensemble", 60),
+        ("wild-rover/production", 60),
+    ] {
+        let path = root().join(format!("songs/{song}.json"));
+        let out = check().arg(&path).arg("--json").output().unwrap();
+        assert!(
+            out.status.success(),
+            "{song}: {}{}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["resources"]["production"], json!(path));
+        assert_eq!(report["diagnostics"].as_array().unwrap().len(), count);
+        assert_eq!(report["ok"], true);
+        let out = check().arg(path).output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty());
+        assert!(String::from_utf8_lossy(&out.stdout).contains("Production checks passed: "));
+    }
+}
+
+#[test]
+fn sparse_and_guided() {
+    let dir = std::env::temp_dir().join(format!("concert-check-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let write = |file: &str, data: Value| fs::write(dir.join(file), data.to_string()).unwrap();
+    let run = |ok: bool| {
+        let out = check()
+            .arg("--json")
+            .arg(dir.join("production.json"))
+            .output()
+            .unwrap();
+        assert!(
+            out.stderr.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(out.status.success(), ok, "{report}");
+        assert_eq!(report["ok"], ok);
+        report
+    };
+    let song = root().join("songs/row-home");
+    write(
+        "production.json",
+        json!({"format_version":1,"song":"song.json","cast":{"a":{"part":"Voice","voice":"baritone","accent":"irish-performance"}}}),
+    );
+    let mut doc = json!({"score":song.join("score.abc"),"lexicon":song.join("lexicon.txt")});
+    write("song.json", doc.clone());
+    assert!(run(true)["resources"].get("performance").is_none());
+    doc["performance"] = json!("how.json");
+    write("song.json", doc.clone());
+    assert_eq!(run(false)["diagnostics"][0]["field"], "/performance");
+    write("how.json", json!({"format_version":1}));
+    run(true);
+    write(
+        "how.json",
+        json!({"format_version":1,"phrases":[{"start":"2:0","verse":1}]}),
+    );
+    run(true);
+    write("how.json", json!({"format_version":1,"bad/~":1}));
+    assert_eq!(run(false)["diagnostics"][0]["field"], "/bad~1~0");
+    write("how.json", json!({"format_version":1}));
+    doc["pronunciation_guide"] = json!("guide.json");
+    write("song.json", doc);
+    for (reading, code) in [
+        (
+            json!({"word":"row","reading":"rów","occurrence":1,"accent":"irish-performance"}),
+            "",
+        ),
+        (json!({"word":"row","reading":"ró̀w"}), "conflicting-stress"),
+        (
+            json!({"word":"home","reading":"ho-me"}),
+            "unassigned-syllable",
+        ),
+        (
+            json!({"word":"row","pronunciation":"missing"}),
+            "unavailable-reading",
+        ),
+    ] {
+        write(
+            "guide.json",
+            json!({"format_version":1,"readings":[reading]}),
+        );
+        let report = run(code.is_empty());
+        if !code.is_empty() {
+            assert_eq!(report["diagnostics"][0]["code"], code);
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn sources_and_errors() {
+    let dir = std::env::temp_dir().join(format!("concert-sources-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("production.json");
+    let write = |name: &str, data: Value| fs::write(dir.join(name), data.to_string()).unwrap();
+    let song = root().join("songs/row-home");
+    let production = json!({"format_version":1,"song":"./song.json","cast":{"lead":{"part":"Voice","voice":"baritone","accent":"irish-performance"}}});
+    let descriptor = json!({"score":"score.abc","lexicon":"lexicon.txt","performance":"how.json","cues":"cues.json"});
+    let score = fs::read_to_string(song.join("score.abc")).unwrap();
+    let restore = || {
+        write("production.json", production.clone());
+        write("song.json", descriptor.clone());
+        fs::write(dir.join("score.abc"), &score).unwrap();
+        for (from, to) in [
+            ("lexicon.txt", "lexicon.txt"),
+            ("performance.json", "how.json"),
+            ("cues.json", "cues.json"),
+        ] {
+            fs::copy(song.join(from), dir.join(to)).unwrap();
+        }
+    };
+    let run = |cmd: &mut Command, ok: bool| {
+        let out = cmd.arg(&file).arg("--json").output().unwrap();
+        assert!(
+            out.stderr.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(out.status.success(), ok, "{report}");
+        report
+    };
+    let bad = |code: &str, pointer: &str| {
+        let report = run(&mut check(), false);
+        let d = list_errors(&report);
+        assert_eq!(d["code"], code, "{report}");
+        if !pointer.is_empty() {
+            assert_eq!(d["field"], pointer, "{report}")
+        }
+        restore()
+    };
+    restore();
+    for folder in ["one", "two"] {
+        let path = dir.join(folder).join("singers/baritone");
+        fs::create_dir_all(&path).unwrap();
+        write(
+            &format!("{folder}/singers/baritone/profile.json"),
+            json!({"pitch_range_midi":[10,20]}),
+        );
+    }
+    let report = run(
+        check()
+            .env("CONCERT_PATH", dir.join("one"))
+            .arg("--resource-path")
+            .arg(dir.join("two")),
+        true,
+    );
+    assert_eq!(
+        report["resources"]["voice"],
+        json!(dir.join("two/singers/baritone/profile.json"))
+    );
+    assert_eq!(report["diagnostics"][0]["code"], "out-of-range");
+    assert_eq!(
+        run(check().env("CONCERT_PATH", dir.join("one")), true)["resources"]["voice"],
+        json!(dir.join("one/singers/baritone/profile.json"))
+    );
+    for (key, value, code, field) in [
+        ("song", json!("missing"), "unresolved-resource", "/song"),
+        (
+            "song",
+            json!("./missing.json"),
+            "unresolved-resource",
+            "/song",
+        ),
+        ("cast", json!({"a/b":{}}), "invalid-cast", "/cast/a~1b"),
+        ("cast", json!({"a":{}}), "invalid-cast", "/cast/a"),
+        ("lead", json!("missing"), "invalid-cast", "/lead"),
+        (
+            "mix",
+            json!({"fade":["unknown","outro"]}),
+            "invalid-mix-cue",
+            "/mix/fade/0",
+        ),
+        (
+            "mix",
+            json!({"room_change":{"cue":"unknown"}}),
+            "invalid-mix-cue",
+            "/mix/room_change/cue",
+        ),
+        ("arrangement", json!("wrong.json"), "wrong-song", "/song"),
+    ] {
+        write("wrong.json", json!({"song":"elsewhere"}));
+        let mut p = production.clone();
+        p[key] = value;
+        write("production.json", p);
+        bad(code, field);
+    }
+    for (key, value, code) in [
+        ("voice", json!("no-singer"), "unresolved-resource"),
+        ("part", json!("missing"), "invalid-part"),
+        ("from_arrangement", json!(true), "invalid-cast"),
+        ("sections", json!(["absent"]), "invalid-section"),
+        ("voice", json!("bad.json"), "invalid-profile"),
+    ] {
+        write("bad.json", json!({"pitch_range_midi":[66,20]}));
+        let mut p = production.clone();
+        p["cast"]["lead"][key] = value;
+        write("production.json", p);
+        bad(code, "");
+    }
+    for (cue, key) in [
+        (json!({"word":"moon","occurrence":1,"edge":"onset"}), "word"),
+        (json!({"section":"missing"}), "section"),
+        (json!({"at":"23:0"}), "at"),
+        (json!({"at":"1:9"}), "at"),
+        (json!({"at":"bad"}), "at"),
+    ] {
+        write(
+            "cues.json",
+            json!({"format_version":1,"cues":{"light/on":cue}}),
+        );
+        bad("invalid-cue", &format!("/cues/light~1on/{key}"))
+    }
+    for (selection, ok) in [
+        (json!([["2:0", "4:0@end"]]), true),
+        (json!([["2:0", "8:0"]]), false),
+        (json!([["4:0", "2:0"]]), false),
+        (json!([{"verse":88}]), false),
+    ] {
+        let mut d = descriptor.clone();
+        d["sections"] = json!({"part":selection});
+        write("song.json", d);
+        if ok {
+            run(&mut check(), true);
+        } else {
+            bad("invalid-section", "/sections/part")
+        }
+    }
+    for (data, code) in [
+        (
+            json!({"format_version":1,"phrases":[{"start":"1:0"}]}),
+            "invalid-phrase",
+        ),
+        (
+            json!({"format_version":1,"phrases":[{"start":"4:0"},{"start":"2:0"}]}),
+            "invalid-performance",
+        ),
+        (
+            json!({"format_version":1,"phrases":[{}]}),
+            "invalid-setting",
+        ),
+        (
+            json!({"format_version":1,"phrases":[{"start":"2:0","tempo":{"final_stretch":0}}]}),
+            "invalid-setting",
+        ),
+        (
+            json!({"format_version":1,"instrumental_sections":[{"name":"intro","before":"4:0","duration_quarters":3,"performed_quarters":3}]}),
+            "invalid-section",
+        ),
+        (
+            json!({"format_version":1,"phrases":[{"start":"2:0","syllables":{"4:0":{}}},{"start":"4:0"}]}),
+            "invalid-syllable",
+        ),
+        (
+            json!({"format_version":1,"phrases":[{"start":"2:0","words":{"3:0":{}}}]}),
+            "invalid-word",
+        ),
+        (
+            json!({"format_version":1,"phrases":[{"start":"2:0","tempo":{"pickup_quarters":"1/0"}}]}),
+            "invalid-setting",
+        ),
+        (
+            json!({"format_version":1,"instrumental_sections":[{"name":"open","duration_quarters":"bad","performed_quarters":3}]}),
+            "invalid-setting",
+        ),
+        (json!([]), "invalid-setting"),
+        (json!({}), "invalid-setting"),
+    ] {
+        write("how.json", data);
+        bad(code, "");
+    }
+    for (replacement, code) in [
+        (score.replace("Q:1/4=90\n", ""), "invalid-tempo"),
+        (
+            score.replace("Row row home Row row home", "Row row home Row row"),
+            "unassigned-syllable",
+        ),
+        (score.replace("Row", "Moon"), "unknown-word"),
+        (score.replace("E F G", "E F G2"), "bar-length"),
+        ("broken".into(), "invalid-score"),
+    ] {
+        fs::write(dir.join("score.abc"), replacement).unwrap();
+        bad(code, "")
+    }
+    for (lex, code) in [
+        ("row R GOAT1\nrow R GOAT1", "invalid-lexicon"),
+        ("row R GOAT1 GOAT1", "lyric-syllables"),
+        ("row R UNKNOWN1", "invalid-lexicon"),
+    ] {
+        fs::write(dir.join("lexicon.txt"), lex).unwrap();
+        bad(code, "")
+    }
+    write("production.json", json!({"format_version":1}));
+    let out = check().arg(file).output().unwrap();
+    assert!(String::from_utf8_lossy(&out.stderr).contains("#/song: error [invalid-setting]"));
+    fs::remove_dir_all(dir).unwrap();
+}
+fn list_errors(report: &Value) -> &Value {
+    report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["severity"] == "error")
+        .unwrap()
+}
+
+#[test]
+fn accent_and_occurrence_select_readings_without_respacing_notes() {
+    let dir = std::env::temp_dir().join(format!("concert-guide-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, data: Value| fs::write(dir.join(name), data.to_string()).unwrap();
+    let song = root().join("songs/leaving-of-liverpool");
+    write(
+        "production.json",
+        json!({"format_version":1,"song":"./song.json","cast":{"solo":{"part":"Voice","voice":"baritone","accent":"scouse"}}}),
+    );
+    let mut text = fs::read_to_string(song.join("lexicon.txt")).unwrap();
+    text.push_str("\nlonger K TRAP0 L KIT0 F NORTH1 N KIT0 commA0\n");
+    fs::write(dir.join("lexicon.txt"), text).unwrap();
+    write(
+        "song.json",
+        json!({"score":song.join("score.abc"),"lexicon":"lexicon.txt","pronunciation_guide":"guide.json"}),
+    );
+    let first = json!({"word":"California","reading":"Càl-i-fór-nia","connection":[null,null,null,"glide"]});
+    for (entries, code) in [
+        (
+            json!([first,{"word":"California","occurrence":2,"accent":"scouse","reading":"Ca\u{300}l-i-fo\u{301}r-nia","stress":["secondary","unstressed","primary",null],"connection":[null,null,null,"separate"]}]),
+            "",
+        ),
+        (json!([first, first]), "conflicting-reading"),
+        (
+            json!([{"word":"California","occurrence":3,"reading":"Cal-i-for-nia"}]),
+            "unavailable-reading",
+        ),
+        (
+            json!([{"word":"California","accent":"other","reading":"Cal-i-for-nia"}]),
+            "unavailable-reading",
+        ),
+        (
+            json!([{"word":"California","reading":"Càl-i-fór-ni-a","pronunciation":"longer"}]),
+            "unassigned-syllable",
+        ),
+        (
+            json!([{"word":"California","pronunciation":"longer"}]),
+            "unavailable-reading",
+        ),
+        (
+            json!([{"word":"California","reading":"Càl-i-fór-nia","stress":[null,null,"unstressed",null]}]),
+            "conflicting-stress",
+        ),
+        (
+            json!([{"word":"California","reading":"Cál-i-fór-nia"}]),
+            "conflicting-stress",
+        ),
+        (
+            json!([{"word":"California","reading":"Cal--for-nia"}]),
+            "invalid-reading",
+        ),
+        (
+            json!([{"word":"California","reading":"Cál-i-fór-nia","stress":[null]}]),
+            "invalid-reading",
+        ),
+        (
+            json!([{"word":"California","reading":"Ćal-i-for-nia"}]),
+            "invalid-reading",
+        ),
+        (
+            json!([{"word":"California","reading":"un-re-la-ted"}]),
+            "unavailable-reading",
+        ),
+    ] {
+        write("guide.json", json!({"format_version":1,"readings":entries}));
+        let out = check()
+            .arg(dir.join("production.json"))
+            .arg("--json")
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(out.status.success(), code.is_empty(), "{entries}: {report}");
+        if !code.is_empty() {
+            let d = list_errors(&report);
+            assert_eq!(d["code"], code, "{entries}: {d}");
+            assert_eq!(d["file"], json!(dir.join("guide.json")));
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn arrangement_origins_and_equivalent_scores() {
+    let dir = std::env::temp_dir().join(format!("concert-duet-{}", std::process::id()));
+    fs::create_dir_all(dir.join("band")).unwrap();
+    let write = |name: &str, data: Value| fs::write(dir.join(name), data.to_string()).unwrap();
+    let run = |ok: bool| {
+        let out = check()
+            .arg("--json")
+            .arg(dir.join("production.json"))
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(out.status.success(), ok, "{report}");
+        report
+    };
+    let production = json!({"format_version":1,"song":"./song.json","arrangement":"./band/arr.json","cast":{"solo":{"voice":"baritone","accent":"irish-performance"},"lower":{"instrument":"lever-harp"}}});
+    write("production.json", production.clone());
+    fs::write(
+        dir.join("lexicon.txt"),
+        "go G GOAT1\non LOT1 N\nhome HH GOAT1 M\n",
+    )
+    .unwrap();
+    write(
+        "band/how.json",
+        json!({"format_version":1,"colour":{"plain":[0.3,0.4]},"phrases":[{"start":"1:0","mood":"plain","verse":1}]}),
+    );
+    let mut band = json!({"format_version":1,"cast":{"solo":{"part":"Song","performance":"how.json"},"lower":{"part":"Bass","sections":["first"]}}});
+    let mut expected = None;
+    for ext in ["abc", "musicxml"] {
+        let file = root().join(format!("benchmarks/score-readers/cases/duet.{ext}"));
+        write(
+            "song.json",
+            json!({"score":file,"lexicon":"lexicon.txt","sections":{"first":[{"verse":1}]}}),
+        );
+        band["score"] = json!(file);
+        write("band/arr.json", band.clone());
+        let report = run(true);
+        assert_eq!(
+            report["cast"]["solo"]["performance"],
+            json!(dir.join("band/how.json"))
+        );
+        assert_eq!(
+            report["diagnostics"],
+            *expected.get_or_insert_with(|| report["diagnostics"].clone())
+        );
+    }
+    band["cast"]["lower"]["part"] = json!("missing");
+    write("band/arr.json", band.clone());
+    let report = run(false);
+    assert_eq!(list_errors(&report)["code"], "invalid-part");
+    assert_eq!(
+        list_errors(&report)["file"],
+        json!(dir.join("band/arr.json"))
+    );
+    band.as_object_mut().unwrap().shift_remove("score");
+    write("band/arr.json", band);
+    assert_eq!(list_errors(&run(false))["code"], "invalid-arrangement");
+    fs::remove_dir_all(dir).unwrap();
+}

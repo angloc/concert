@@ -1,43 +1,28 @@
 # Project plan
 
-## I32c: Read authored productions and implement native check
-
-Benefit: Authors can validate an external song and its cast without installing Python or preparing a score in advance.
-
-Deliver:
-- Compare parser support for equivalent ABC, partwise MusicXML and compressed MXL inputs before choosing dependencies. Replace the runtime paths through abc2xml and music21. Retain exact written positions until a rendering clock is needed.
-- Resolve explicit paths at their declaring files and named resources in CLI, environment and bundled order. Validate documents, cast, parts, ranges, tempo, lexicon, cues and section references with source locations.
-- Define the compatible input contract for an optional performance file, including a version-only document (`{"format_version": 1}`), sparse overrides and existing explicit performances. Provide the same structural information to `check`, planning and the editor catalogue.
-
-Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/coordinates.md, change docs/knowledge/description/model.md, change docs/knowledge/tech-stack.md
-
-Publishes: none
-
-Acceptance:
-- Compare parts, pitches, exact onsets and durations, lyrics, harmony, dynamics and marks across equivalent scores. Include pickups, ties, rests, repeated bar labels and multiple parts. Diagnose unsupported or malformed notation without silent loss.
-- Run `concert check` outside the checkout without Python. Compare human and JSON reports, pointers, warnings and exit status for valid and invalid resources. Distinguish an omitted interpretation from a missing explicitly named file or an invalid override.
-
-Read first: [score format evidence](docs/knowledge/description/score-format.md), [coordinates](docs/knowledge/description/coordinates.md), [resource lookup](docs/decisions/0030-named-production-resources.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md)
-
 ## I32d: Plan and audition a score with optional interpretation
 
 Benefit: A score, lyrics, pronunciation resources and cast can yield a musical first performance before the author writes any overrides.
 
 Deliver:
+- Resolve whole-word pronunciation and stress before applying weak forms. Combine stress, emphasis and musical accent independently. Plan vowel clarity and duration, consonant overlap, glide and diphthong timing, attack, energy, colour and vibrato within the singer’s limits.
+- Add the [songwriter controls](docs/i33-specification.md#songwriter-controls-for-stress-and-pronunciation) to the editor and shared performance inputs. Preview alignment changes and report conflicts before applying them. Support audition, undo, redo, reset and portable overrides.
 - Derive phrase boundaries, rests and the full metric span from notation, including instrumental openings, interludes and endings. Preserve explicit boundaries, section labels, verse selectors and named cues. Share the lead clock across the cast.
 - Apply the [precedence rules](docs/decisions/0035-performance-defaults.md) in one resolver. Supply neutral mood, singer colour and vibrato, expressive timing, dynamics, articulation, seating and reproducible player variation. Retain existing explicit timing, diction, permissions, feasibility checks and strict failures.
 - Route `plan`, `audition` and editor catalogue generation through the engine. Move cast and section selection out of Python packaging. Show effective values in the editor, save only authored differences and let reset restore inherited values. Preserve portable edit documents and their score information.
 
-Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md
+Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
 
 Publishes: none
 
 Acceptance:
+- In both Liverpool occurrences, distinguish standalone “for” from stressed “for-” in “California”. Compare baseline, stress only, glide only and both by ear. Verify the intended vowel count, stress, timing, musical continuity and native/worker agreement. Test another singer, accent and word. Review intentional audio changes before updating reference signatures.
+- Check that quiet stress, a long light syllable, changes in sentence emphasis and earlier or later diphthong transitions preserve the score. Test old documents, reset and re-import across hosts.
 - Compare an omitted performance, a version-only document and the equivalent explicit defaults on a short production with a cast and no named section dependencies. Verify identical plans and auditions. Test an isolated change at each level, an explicit zero or unity value, reset and export followed by re-import. Preserve existing explicit performances, including the ten-second Row Home clock and its interlude cue.
 - Audition the bundled repertoire without expressive overrides, retaining structural references where needed. Review phrasing, intelligibility, balance and musicality by ear. Use short representative fixtures in routine CI.
 - Exercise cold planning, fitted voice reuse, saved plans, an edited line, stale inputs and protection of completed builds. Compare native and offline auditions, timings and diagnostics. Verify that unaffected phrases keep their original results.
 
-Read first: [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
+Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
 
 ## I32e: Render productions with reusable instrument models
 
@@ -116,4 +101,22 @@ Publishes: none
 Acceptance:
 - For each case, a fixture reads into the score model and back to MusicXML, and the losses are listed.
 - Each loss is fixed or recorded in a decision.
-Read first: [score format evidence](docs/knowledge/description/score-format.md), [decision 0016](docs/decisions/0016-score-format.md)
+Read first: [reader comparison](docs/knowledge/description/score-format.md#native-reader-comparison), [proposed readers](docs/decisions/0036-native-score-readers.md), [decision 0016](docs/decisions/0016-score-format.md)
+
+### I34: Direct performances through a Model Context Protocol server
+
+Benefit: A songwriter can use a compatible assistant to inspect a performance, compare interpretations and save the preferred edits for further work in Concert.
+
+Deliver:
+- Expose score, cast, pronunciation, stress, timing and effective settings through a thin MCP adapter to the shared engine. Keep natural-language interpretation in the client.
+- Support scoped edits, audition and comparison, undo, restore, save, render and export. Return explicit changes, affected locations and diagnostics. Use the same performance documents as the CLI and editor.
+
+Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/tech-stack.md
+
+Publishes: none
+
+Acceptance:
+- Use a client to inspect one word, preview an alternative, compare it with the original and save the selection. Open the result in the editor and native CLI, verify matching plans, then restore the original.
+- Confirm invalid edits leave the source intact. Reproduce the same result without an assistant from the saved inputs and seed. Keep client-specific logic outside the synthesis engine.
+
+Read first: [shared application engine](docs/knowledge/architecture.md#shared-application-engine), [sung words](docs/knowledge/performance/sung-words.md), [performance defaults](docs/decisions/0035-performance-defaults.md)

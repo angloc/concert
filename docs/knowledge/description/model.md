@@ -8,6 +8,14 @@ description: The approved design for describing productions, songs, arrangements
 
 Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the remaining audio and video work.
 
+## Shared written score
+
+The [Rust score module](../../../crates/engine/src/score/) represents parts in document order. Each part owns a [clock](coordinates.md), notes, marks and chords. Pitched notes keep spelling and exact MIDI value. Rests, hidden notes and unpitched events remain distinguishable. Marks can carry an end position, staff, voice and pitch. Harmony keeps the symbol alongside root, bass and pitch classes.
+
+Callers retain the original document. Readers attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
+
+The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) come from the Python production and export path. The [native checker](../../../crates/cli/src/check/) resolves each reference where written, merges arrangement defaults by performer and checks the cast against those parts. The [input contract](../../user/formats-v1.md#native-production-input) distinguishes automatic interpretation from a complete explicit performance. Preview synthesis still uses the selected vocal part reader.
+
 ## Aim
 
 Each thing that varies between renders is described once, as data, at the weight of ordinary musical notation. A song is marked-up words and a tune, plus zero or more instrumental scores. Nothing in a song file is there only because the engine needs it. The engine, voice, band and mix stay song-neutral ([decision 0007](../../decisions/0007-songs-and-singers-in-folders.md)).
@@ -103,6 +111,8 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 `concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part and the written `bar:offset` coordinate. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. A production check also reports notes outside the cast singer’s or instrument model’s declared range in sounding MIDI pitch. Range findings are advisories.
 
 ## Performance inputs
+
+The [pronunciation and emphasis design](../performance/sung-words.md) is not yet built. Preserve the displayed lyric and its note assignments. The lexicon supplies the usual reading. A pronunciation guide records exceptions, and the performance can emphasise particular words independently of their lexical stress and written dynamics.
 
 `performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase selects a mood and can set explicit tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. See [authored units](coordinates.md#performance-and-instrumental-units) for timing and pitch fields.
 
