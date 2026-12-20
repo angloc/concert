@@ -124,3 +124,41 @@ fn diphthong_turn_and_emphasis_change_the_sound_on_the_same_clock() {
     assert_eq!(quiet.len(), late.len());
     assert!(early != late && quiet != late);
 }
+
+#[test]
+fn release_a_word_final_d_before_f_but_preserve_the_transition_to_v() {
+    let sing = |second: &str, phone: &str, join: &str| {
+        let mut p = phrase(2);
+        p["voice"] = json!("V");
+        p["abc"] = json!(format!(
+            "Q:1/4=90\nL:1/4\nK:C\n[V:V] z3 | C D E |\nw: bound{join}{second} home"
+        ));
+        p["lexicon"] = json!(format!(
+            "bound B MOUTH1 N D\n{second} {phone} KIT1 T\nbound{second} B MOUTH1 N D {phone} KIT1 T\nhome HH GOAT1 M"
+        ));
+        preview::render(serde_json::from_value(p).unwrap()).unwrap()
+    };
+    let separate = sing("fit", "F", " ");
+    let joined = sing("fit", "F", "-");
+    assert_eq!(separate.len(), joined.len());
+    assert!(separate != joined);
+    assert!(sing("vit", "V", " ") == sing("vit", "V", "-"));
+}
+
+#[test]
+fn inspect_uses_the_edited_clock_without_a_compiled_singer() {
+    let inspect = |value| preview::inspect(serde_json::from_value(value).unwrap());
+    let mut input = phrase(2);
+    input["compiled"] = json!([]);
+    let original = inspect(input.clone()).unwrap();
+    assert_eq!(original.len(), 3);
+    assert_eq!(original[0]["notes"], 1);
+    assert!(original[0]["articulation"].is_null());
+    input["edit"] = edit();
+    input["articulation"] = json!({"syllables":[{"emphasis":"subdued"},{},{}]});
+    let edited = inspect(input.clone()).unwrap();
+    assert_eq!(edited[0]["articulation"]["emphasis"], "subdued");
+    assert_ne!(original[0]["vowel_ms"], edited[0]["vowel_ms"]);
+    input["syllable_count"] = json!(7);
+    assert!(inspect(input).is_err());
+}

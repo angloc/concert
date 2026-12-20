@@ -122,7 +122,7 @@ Hides how metric time becomes seconds. The performance builds a piecewise-linear
 
 ### Diction
 
-The [sung-word design](performance/sung-words.md) is not yet built. Both hosts will pass word and note assignments to the shared engine. Diction resolves pronunciation and stress. Performance combines them with emphasis and musical accent before planning gestures. A deferred MCP server would use the same engine interface.
+The [shared engine](performance/sung-words.md) resolves whole words and stress before combining emphasis and musical accent. Inspection and playback use the same phrase planner. The editor validates imported readings in a separate worker.
 
 Hides the song-neutral language rules: turning lexicon words into sung syllables through an accent (`lexicon`), the connected-speech catalogue and its rule functions (`connected`, `connected_speech.json`), the experiment switches read from `BIDE_LEGATO` (`opts`) and singer loading (`singer`). Interface: functions called by the performance and the voice. Code: [src/concert/diction/](../../src/concert/diction/).
 
@@ -132,7 +132,7 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 ### Prosody editor
 
-The offline editor exposes timing and dynamics for each syllable. The line component draws the ruler and handles snapping and editing. The song component handles documents, selection and history. Version 2 records each edited start in quarter-note beats from the first displayed bar and its dynamic marking. Exported JSON also includes the score catalogue so it can travel with the edits. Older documents resolve against the bundled catalogues. The Python adapter matches an editor export to the lead score and applies edits on the existing cast clock. The offline editor previews the selected bundled singer through its embedded Rust engine and renders the full Row Home mix. For other portable scores it displays the native audition command. The unified builder packages the authored sources and compiled singer data into the versioned editor. Code: [src/concert/prosody/](../../src/concert/prosody/), [editor engine](../../crates/engine/).
+The offline editor exposes timing, dynamics and pronunciation for each syllable. The line component draws the ruler and handles snapping and editing. The song component handles documents, selection and history. Version 2 records each edited start in quarter-note beats from the first displayed bar and its dynamic marking. Exported JSON also includes the score catalogue so it can travel with the edits. Older documents resolve against the bundled catalogues. The Python adapter matches a version 2 export to the lead score and applies edits on the existing cast clock. The offline editor previews the selected bundled singer through its embedded Rust engine and renders the full Row Home mix. For other portable scores it displays the native audition command. The unified builder packages the authored sources and compiled singer data into the versioned editor. Code: [src/concert/prosody/](../../src/concert/prosody/), [editor engine](../../crates/engine/).
 
 ### Offline HTML assembly
 

@@ -182,6 +182,8 @@ pub(crate) fn phrase(
                     None => 0,
                 };
                 u32::from(notes[g.syl].weak) | turn
+            } else if g.role == "on" && notes[g.syl].word_start {
+                concert_voice::WORD_ONSET
             } else {
                 0
             },

@@ -22,7 +22,16 @@ async function openEngine(file) {
   return engineDownload;
 }
 
+// Keep rapid validation and playback requests paired with their replies.
+const pending = new WeakMap();
 function exchange(target, data) {
+  const send = () => sendRequest(target, data);
+  const next = (pending.get(target) ?? Promise.resolve()).then(send, send);
+  pending.set(target, next);
+  return next;
+}
+
+function sendRequest(target, data) {
   return new Promise((resolve, reject) => {
     target.onmessage = ({ data }) =>
       data.error ? reject(Error(data.error)) : resolve(data);
@@ -91,6 +100,51 @@ openSources?.addEventListener("submit", async (event) => {
   }
 });
 
+async function openBundle(target, entry) {
+  engineDownload ??= Uint8Array.from(
+    atob(document.querySelector("#engine").textContent),
+    (c) => c.charCodeAt(0),
+  );
+  const files = JSON.parse(document.querySelector("#sources").textContent);
+  const voice = JSON.parse(document.querySelector("#voices").textContent)[
+    entry
+  ];
+  const score = JSON.parse(
+    document.querySelector("#catalogues").textContent,
+  ).find((s) => s.production === entry);
+  if (!voice || !score) throw Error("This vocal part is not bundled.");
+  const bank = JSON.parse(
+    document.querySelector("#compiled-singers").textContent,
+  );
+  const compiled = Array.from(atob(bank[voice.voice]), (c) => c.charCodeAt(0));
+  const { score: support } = await exchange(target, {
+    code: engineDownload,
+    open: { entry, files, voice, compiled },
+  });
+  return { score, support };
+}
+
+async function validateReadings(score, lines) {
+  const chosen = score.lines.filter((line) => lines[line.anchor]?.articulation);
+  if (!chosen.length) return;
+  const target = sourceWorker();
+  try {
+    const bundle = await openBundle(target, score.production);
+    if (!sameScore(score, bundle.score))
+      throw Error(
+        "The pronunciation choices need their original bundled score.",
+      );
+    for (const line of chosen) {
+      await exchange(target, {
+        inspect: true,
+        edits: { line, edit: lines[line.anchor] },
+      });
+    }
+  } finally {
+    target.terminate();
+  }
+}
+
 class SourceAudition extends HTMLElement {
   #button;
   #status;
@@ -121,28 +175,7 @@ class SourceAudition extends HTMLElement {
     mix.parentElement.hidden = true;
     status.textContent = "Opening production…";
     try {
-      engineDownload ??= Uint8Array.from(
-        atob(document.querySelector("#engine").textContent),
-        (c) => c.charCodeAt(0),
-      );
-      const files = JSON.parse(document.querySelector("#sources").textContent);
-      const voice = JSON.parse(document.querySelector("#voices").textContent)[
-        entry
-      ];
-      const score = JSON.parse(
-        document.querySelector("#catalogues").textContent,
-      ).find((s) => s.production === entry);
-      if (!voice || !score) throw Error("This vocal part is not bundled.");
-      const bank = JSON.parse(
-        document.querySelector("#compiled-singers").textContent,
-      );
-      const compiled = Array.from(atob(bank[voice.voice]), (c) =>
-        c.charCodeAt(0),
-      );
-      const { score: support } = await exchange(target, {
-        code: engineDownload,
-        open: { entry, files, voice, compiled },
-      });
+      const { score, support } = await openBundle(target, entry);
       if (worker !== target) return;
       mix.parentElement.hidden = !support.mix;
       sourceScore = score;
@@ -250,3 +283,154 @@ class SourceAudition extends HTMLElement {
 }
 
 customElements.define("prosody-audition", SourceAudition);
+
+// Keep proposed readings outside the undo history until the engine accepts them.
+class DictionPanel {
+  constructor(panel, save) {
+    const find = (selector) => panel.querySelector(selector);
+    const piece = find("[data-piece]");
+    const reading = find("[data-reading]");
+    const fields = [...panel.querySelectorAll("[data-choice]")];
+    const apply = find("[data-apply-word]");
+    const reset = find("[data-reset-word]");
+    const output = find("output");
+    const labels = {
+      stress: ["unstressed", "secondary", "primary"],
+      emphasis: ["subdued", "normal", "emphasised", "strongly-emphasised"],
+      connection: ["glide", "separate"],
+      transition: ["earlier", "later"],
+    };
+    for (const field of fields) {
+      field.add(new Option("Automatic", ""));
+      for (const key of labels[field.dataset.choice])
+        field.add(
+          new Option(
+            key[0].toUpperCase() + key.slice(1).replaceAll("-", " "),
+            key,
+          ),
+        );
+    }
+    let line, edit, first, last, index, current, pendingEdit;
+    let revision = 0;
+    const choices = () => current.map((item) => ({ ...item }));
+    const proposed = (list) => {
+      const next = { ...edit };
+      if (list.some((c) => Object.keys(c).length))
+        next.articulation = { syllables: list };
+      else delete next.articulation;
+      return Object.keys(next).length ? next : null;
+    };
+    const check = async () => {
+      const id = ++revision;
+      apply.disabled = true;
+      const list = choices();
+      list[index] = {};
+      for (const field of fields)
+        if (field.value) list[index][field.dataset.choice] = field.value;
+      if (reading.value.trim()) list[first].reading = reading.value.trim();
+      else delete list[first].reading;
+      const candidate = proposed(list);
+      output.textContent = "Checking the notes…";
+      output.removeAttribute("aria-invalid");
+      try {
+        const result = await exchange(worker, {
+          inspect: true,
+          edits: { line, edit: candidate },
+        });
+        if (id !== revision) return;
+        const selected = result.syllables[index];
+        const a = selected.articulation;
+        const labels =
+          list[first].reading?.split("-") ?? line.syllables.slice(first, last);
+        const parts = labels.map((label, i) => {
+          const n = result.syllables[first + i].notes;
+          return (
+            label.replace(/-$/, "") + " · " + n + (n === 1 ? " note" : " notes")
+          );
+        });
+        find("[data-assignment]").textContent = parts.join("   /   ");
+        output.textContent =
+          "Syllable " +
+          (index + 1) +
+          " · " +
+          (a
+            ? a.stress +
+              " (" +
+              a.stress_source +
+              ") · " +
+              a.emphasis +
+              " emphasis"
+            : "original timing") +
+          " · " +
+          selected.vowel_ms +
+          " ms vowel" +
+          (a?.glide ? " · glide" : "") +
+          (a?.transition ? " · " + a.transition + " change" : "");
+        pendingEdit = candidate;
+        apply.disabled = sameScore(list, current);
+      } catch (error) {
+        if (id === revision) {
+          output.setAttribute("aria-invalid", "true");
+          output.textContent = line.anchor + " · " + error.message;
+        }
+      }
+    };
+    const select = () => {
+      index = piece.selectedIndex;
+      first = index;
+      while (first > 0 && line.syllables[first - 1].endsWith("-")) first--;
+      last = index + 1;
+      while (
+        last < line.syllables.length &&
+        line.syllables[last - 1].endsWith("-")
+      )
+        last++;
+      reading.placeholder = line.syllables.slice(first, last).join("");
+      reading.value = current[first].reading ?? "";
+      for (const field of fields)
+        field.value = current[index][field.dataset.choice] ?? "";
+      reset.disabled = !current
+        .slice(first, last)
+        .some((c) => Object.keys(c).length);
+      find("[data-assignment]").textContent = reading.placeholder;
+      check();
+    };
+    this.load = (score, selected, stored) => {
+      const prior = line === selected ? piece.selectedIndex : 0;
+      ++revision;
+      panel.disabled = !sameScore(
+        score,
+        sourceScore ??
+          JSON.parse(document.querySelector("#catalogues").textContent).find(
+            (s) => s.production === score.production,
+          ),
+      );
+      panel.hidden = panel.disabled;
+      if (panel.disabled) return;
+      line = selected;
+      edit = stored;
+      current = edit?.articulation?.syllables ?? line.syllables.map(() => ({}));
+      piece.replaceChildren(
+        ...line.syllables.map((s, i) => new Option(i + 1 + " · " + s, i)),
+      );
+      piece.selectedIndex = prior;
+      select();
+    };
+    piece.addEventListener("change", select);
+    reading.addEventListener("input", check);
+
+    for (const field of fields) field.addEventListener("change", check);
+    apply.addEventListener("click", () => save(pendingEdit));
+    reset.addEventListener("click", () => {
+      const list = choices();
+      for (let i = first; i < last; i++) list[i] = {};
+      save(proposed(list));
+    });
+    this.focus = (i) => {
+      if (!panel.disabled && piece.selectedIndex !== i) {
+        piece.selectedIndex = i;
+        select();
+      }
+    };
+  }
+}

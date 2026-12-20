@@ -6,7 +6,7 @@ Try singing this line from *The Leaving of Liverpool*.
 
 Which part of *California* do you lean on? How many separate sounds do you sing at the end? Those are two different choices. Try them one at a time.
 
-**What you can try today.** In the [offline editor](README.md#edit-and-play-productions-offline), choose *The Leaving of Liverpool*, find the line and press **Preview singer line**. You can change timing and loudness and listen again. The pronunciation marks and extra controls below are planned. For now, try them by singing the examples yourself. Keep the marks out of your score.
+**What you can try today.** In the [offline editor](README.md#edit-and-play-productions-offline), choose *The Leaving of Liverpool*, find the line and press **Preview singer line**. Select a syllable on the timing ruler or in the list. Type the whole word **Càl-i-fór-nia** in **Word reading**. Check the note counts and stress, choose **Apply changes**, then preview again. The first choice switches on automatic stress and vowel shaping across that line. **Undo** lets you compare the previous performance. **Reset word** clears the choices for this occurrence while keeping your timing and loudness edits.
 
 ## Find the heart of a word
 
@@ -14,13 +14,13 @@ Say “California” slowly. Now try “Cal-**I**-for-nia” and “Cal-i-**FOR*
 
 That little extra weight on **FOR** is called *stress*. Try whispering the word. You can still hear where the stress falls. A singer can make a vowel clearer, give it a little more time or start it more firmly, even in a quiet passage.
 
-In Concert's planned pronunciation guide you can put a small mark above a vowel. Leave the word alone when the singer already gets it right.
+In the word reading you can put a small mark above a vowel. Leave the word alone when the singer already gets it right.
 
 | What you mean | What you would write | What to listen for |
 | --- | --- | --- |
 | Give one part the most weight | re-mém-ber | Lean on **mem**. |
 | Give another part a little weight too | Càl-i-fór-nia | A little on **Cal**, most on **for**. |
-| Let the singer decide | California | Start here and listen. |
+| Let the singer decide | Leave the box empty | Start here and listen. |
 
 The forward-sloping mark in **ó** gives the main stress. The other mark in **à** gives a lighter stress. An unmarked vowel leaves the usual choice in place. The audience still sees *California*.
 
@@ -34,7 +34,7 @@ Tap once for each part you sing. Try both versions.
 
 For four taps, slide through the end in one movement, roughly “nya”, with the **y** of *yes*. For five, let “nee” and “uh” each have a turn. The main stress stays on **FOR** both times.
 
-A hyphen in the guide divides two sung syllables. If the tune has four places for words and you want five, decide where the extra syllable will go. You can also carry one syllable across several notes. Try singing *home* on three notes while keeping the **m** for the end.
+A hyphen in the guide divides two sung syllables. The bundled score gives *California* four places. Try **Càl-i-fór-ni-a** to see the warning. To sing *ni* and *a* separately, first give each a place in the score. The editor keeps your last playable version until the reading fits. You can also carry one syllable across several notes. Try singing *home* on three notes while keeping the **m** for the end.
 
 ## Let a vowel change shape
 
@@ -60,8 +60,8 @@ The tune has a say too. In Concert's arrangement, the **i** lasts a beat and a h
 | --- | --- |
 | The singer rushes a word or arrives late | Move the syllable slightly and replay the line. |
 | The whole passage is too forceful | Lower the loudness. |
-| The wrong part of a word stands out | Change the word stress when that control is available. |
-| You hear an extra “ee” in *nia* | Choose the joined ending in the planned pronunciation guide. |
+| The wrong part of a word stands out | Select the syllable and change **Word stress**. |
+| You hear an extra “ee” in *nia* | Choose **Glide** on *nia* if the reading supports it. |
 | The words sound clear but the point of the line is lost | Try emphasising a different word. |
 
 Change one thing, listen again, then sing the whole verse. A word can sound lovely in isolation and still draw attention away from the story.

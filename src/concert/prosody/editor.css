@@ -231,3 +231,38 @@ prosody-audition {
   display: block;
   margin-block: 1rem;
 }
+
+.word-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.65rem;
+}
+.word-fields label {
+  margin: 0;
+  max-inline-size: 100%;
+  min-width: 0;
+}
+.word-fields input,
+.word-fields select {
+  width: 100%;
+  box-sizing: border-box;
+  display: block;
+  padding: 0.32rem;
+}
+[data-diction] output {
+  display: block;
+  margin-block: 0.5rem;
+}
+[data-diction] p {
+  margin-block: 0.65rem 0.25rem;
+}
+[data-diction] [aria-invalid="true"] {
+  color: light-dark(#a52916, #ffb59e);
+}
+[data-apply-word]:enabled {
+  background: #155651;
+  color: white;
+  border: 1px solid #155651;
+  border-radius: 0.3rem;
+  padding: 0.25rem 0.65rem;
+}

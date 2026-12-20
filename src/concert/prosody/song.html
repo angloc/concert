@@ -11,7 +11,7 @@
           <button type="button" data-action="copy">Copy JSON</button>
           <details>
             <summary>Audition the edited line</summary>
-            <p>Download the JSON as edit.json and run this command beside your production file.</p>
+            <p>For timing and loudness edits, download the JSON as edit.json and run this command beside your production file. Audition pronunciation edits in this editor.</p>
             <p><code data-audition-command></code></p>
           </details>
           <details>
@@ -36,6 +36,27 @@
             </button>
           </div>
           <prosody-editor name="line"></prosody-editor>
+          {% if voices is defined %}
+          <fieldset data-diction>
+            <legend>Pronunciation</legend>
+            <div class="word-fields">
+              <label>Syllable<select data-piece></select></label>
+              <label>Word reading<input type="text" data-reading spellcheck="false" autocomplete="off"></label>
+              <label>Word stress<select data-choice="stress"></select></label>
+              <label>Emphasis<select data-choice="emphasis"></select></label>
+              <label>Vowel connection<select data-choice="connection"></select></label>
+              <label>Vowel change<select data-choice="transition"></select></label>
+            </div>
+            <p>The first change enables automatic stress and vowel shaping throughout this line.</p>
+            <p data-assignment></p>
+            <output role="status"></output>
+            <div><button type="button" data-apply-word disabled>Apply changes</button>
+            <button type="button" data-reset-word disabled>Reset word</button></div>
+            <details><summary>How to mark a word</summary>
+            <p>Use hyphens for sung syllables, as in Càl-i-fór-nia. An acute accent gives the main stress and a grave accent gives lighter stress. Keep one syllable per existing assignment. The lyric stays as written.</p>
+            <p>Emphasis draws attention to a word. Use an earlier or later change for a vowel that moves, as in “bound”. Apply your choices, then preview the line.</p></details>
+          </fieldset>
+          {% endif %}
           {% if audition is defined %}
           <prosody-audition>
             {% if audition.comparison %}

@@ -27,12 +27,19 @@ pub(crate) struct Note {
     pub(crate) duration: f64,
     pub(crate) continuations: Vec<(f64, f64)>,
     pub(crate) weak: bool,
+    pub(crate) word_start: bool,
     pub(crate) articulation: Option<crate::articulation::Resolved>,
     pub(crate) level_db: f64,
     pub(crate) level: Option<f64>,
 }
 
-pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
+struct Prepared {
+    notes: Vec<Note>,
+    segments: Vec<Segment>,
+    duration: f64,
+}
+
+fn prepare(request: &mut Preview) -> Result<Prepared, String> {
     let source = &mut request.sources;
     let voice_id = source
         .abc
@@ -62,6 +69,9 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
     // Written-line auditions pronounce each word in isolation.
     source.accent.linking_r = false;
     let mut syllables = resolve_score(source, &score)?;
+    if syllables.is_empty() || syllables.len() != request.syllable_count {
+        return Err("preview does not match the written syllables".into());
+    }
     let first = syllables[0].notes[0].start;
     let mut gains = vec![0.; syllables.len()];
     if let Some(edit) = &source.edit {
@@ -101,6 +111,7 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
             duration: last.start + last.duration - start.start,
             continuations,
             weak: syl.weak,
+            word_start: syl.word_start,
             articulation: syl.articulation,
             level_db: gains[i],
             level: None,
@@ -112,6 +123,39 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
     }
     let segments = line_segments(&syllables, 1., &mut Random::seeded(11), true)?;
     let duration = end + 0.5;
+    Ok(Prepared {
+        notes,
+        segments,
+        duration,
+    })
+}
+
+/// Validate the same assignment and timing used by the player before committing an edit.
+pub fn inspect(mut request: Preview) -> Result<Vec<Value>, String> {
+    let prepared = prepare(&mut request)?;
+    let mut vowels = prepared.segments.iter().filter(|g| g.role == "nuc");
+    let mut assignments = Vec::with_capacity(prepared.notes.len());
+    for (i, note) in prepared.notes.iter().enumerate() {
+        let vowel = vowels
+            .next()
+            .filter(|g| g.syl == i)
+            .ok_or("missing vowel in preview")?;
+        let vowel_ms = ((vowel.t1 - vowel.t0) * 1000.).round() as u32;
+        assignments.push(serde_json::json!({
+            "articulation": note.articulation,
+            "notes": 1 + note.continuations.len(),
+            "vowel_ms": vowel_ms
+        }));
+    }
+    Ok(assignments)
+}
+
+pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
+    let Prepared {
+        notes,
+        segments,
+        duration,
+    } = prepare(&mut request)?;
     let samples = tracks::Clock::new(duration).controls(&request, &notes, &segments, [0.5, 0.5]);
     packet::synthesise(&request, &segments, &notes, &samples, duration)
 }

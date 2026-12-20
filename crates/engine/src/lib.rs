@@ -34,6 +34,8 @@ pub struct SungSyllable<'a> {
     pub text: &'a str,
     pub word: String,
     pub weak: bool,
+    #[serde(skip)]
+    pub(crate) word_start: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub articulation: Option<articulation::Resolved>,
     pub phones: Syllable,
@@ -149,6 +151,7 @@ fn resolve_score<'a>(
             result.push(SungSyllable {
                 text,
                 word: word.clone(),
+                word_start: index == 0,
                 weak: pronunciation.weak
                     && !articulation.is_some_and(|a| a.weight() > 0. || a.focus() > 0.),
                 articulation,

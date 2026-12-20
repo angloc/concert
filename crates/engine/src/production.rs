@@ -360,6 +360,7 @@ impl State {
                 time: n.start,
                 duration: last.start + last.duration - n.start,
                 weak: s.weak,
+                word_start: s.word_start,
                 articulation: s.articulation,
                 level_db: 0.12 * f64::from(fifths.min(12 - fifths)),
                 level,

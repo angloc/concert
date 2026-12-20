@@ -115,10 +115,10 @@ function readDocument(source, catalogues) {
   const data = JSON.parse(source);
   if (
     !isObject(data) ||
-    ![1, 2].includes(data.version) ||
+    ![1, 2, 3].includes(data.version) ||
     !isObject(data.lines)
   ) {
-    throw new Error("Expected a version 1 or 2 prosody document.");
+    throw new Error("Expected a version 1, 2 or 3 prosody document.");
   }
   const catalogue = data.score ?? catalogues.get(data.production);
   if (!validCatalogue(catalogue) || catalogue.production !== data.production) {
@@ -131,6 +131,19 @@ function readDocument(source, catalogues) {
     const line = catalogue.lines.find((item) => item.anchor === anchor);
     if (!line || !isObject(edit))
       throw new Error(`Invalid song line ${anchor}.`);
+    if (data.version === 3 && "articulation" in edit) {
+      const a = edit.articulation;
+      if (
+        !isObject(a) ||
+        Object.keys(a).length !== 1 ||
+        !Array.isArray(a.syllables) ||
+        a.syllables.length !== line.syllables.length ||
+        !a.syllables.every(isObject)
+      )
+        throw Error("Invalid pronunciation for line " + anchor);
+      lines[anchor] = { articulation: a };
+      if (!("syllables" in edit)) continue;
+    }
     const syllables =
       data.version === 1 ? convertGuide(line, edit) : edit.syllables;
     if (
@@ -151,6 +164,7 @@ function readDocument(source, catalogues) {
       );
     }
     lines[anchor] = {
+      ...lines[anchor],
       syllables: syllables.map(({ beat, level }) => ({ beat, level })),
     };
   }
@@ -193,6 +207,8 @@ class SongProsody extends HTMLElement {
     const file = this.querySelector('input[type="file"]');
     const paste = this.querySelector("textarea");
     const action = (name) => this.querySelector(`[data-action="${name}"]`);
+    const panel = this.querySelector("[data-diction]");
+    const diction = panel && new DictionPanel(panel, (edit) => commit(edit));
     const undo = [];
     const redo = [];
     let data;
@@ -205,11 +221,15 @@ class SongProsody extends HTMLElement {
       if (audition) {
         const line = catalogue.lines[select.selectedIndex];
         audition.load(catalogue, line, data.lines[line.anchor], data.lines);
+        diction?.load(catalogue, line, data.lines[line.anchor]);
       }
     };
     const loadLine = () => {
       const line = catalogue.lines[select.selectedIndex];
-      editor.load(line, data.lines[line.anchor]);
+      editor.load(
+        line,
+        data.lines[line.anchor]?.syllables ? data.lines[line.anchor] : null,
+      );
       this.querySelector("[data-audition-command]").textContent =
         "concert audition production.json --build rehearsal --prosody edit.json " +
         "--line " +
@@ -299,6 +319,14 @@ class SongProsody extends HTMLElement {
         const candidate = readDocument(source, catalogues);
         if (id !== importId) return;
         const score = candidate.score;
+        if (Object.values(candidate.lines).some((edit) => edit.articulation)) {
+          if (!diction)
+            throw Error(
+              "Open this document in the bundled pronunciation editor.",
+            );
+          await validateReadings(score, candidate.lines);
+          if (id !== importId) return;
+        }
         const option = [...production.options].find(
           (item) => item.value === score.production,
         );
@@ -317,7 +345,14 @@ class SongProsody extends HTMLElement {
           status.textContent = `Could not open JSON. ${error.message}`;
       }
     };
-    const json = () => `${JSON.stringify(data, null, 2)}\n`;
+    const json = () => {
+      const version = Object.values(data.lines).some(
+        (edit) => edit.articulation,
+      )
+        ? 3
+        : 2;
+      return JSON.stringify({ ...data, version }, null, 2) + "\n";
+    };
     const goBack = () => restore(undo, redo, "before");
     const goForward = () => restore(redo, undo, "after");
     action("undo").addEventListener("click", goBack);
@@ -347,8 +382,17 @@ class SongProsody extends HTMLElement {
       status.textContent = "";
     });
     select.addEventListener("change", loadLine);
+    if (diction)
+      editor.addEventListener("focusin", (event) => {
+        const group = event.target.closest("[data-syllable]");
+        if (group)
+          diction.focus(
+            [...editor.querySelectorAll("[data-syllable]")].indexOf(group),
+          );
+      });
     editor.addEventListener("input", (event) => {
-      if (event.target === editor) commit(JSON.parse(editor.value));
+      if (event.target === editor)
+        commit({ ...data.lines[select.value], ...JSON.parse(editor.value) });
     });
     form.addEventListener("submit", (event) => event.preventDefault());
     file.addEventListener("change", () => {

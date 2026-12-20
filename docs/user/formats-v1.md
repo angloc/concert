@@ -18,6 +18,12 @@ Song file paths are relative to the song descriptor. Arrangement score, performa
 
 A cue sheet can start with `{"format_version": 1, "cues": {}}`. A word cue such as `{"word": "home", "occurrence": 1, "edge": "onset"}` selects the first sung occurrence of “home”. Occurrences start at 1. Use `end` for the end of a word. A first-word onset can precede playback time zero when the consonant leads into the first beat. Use the word's end or a later onset if the cue must fall inside playback. See [cue selectors](../knowledge/description/coordinates.md#cues) for written positions, instrumental spans and elapsed seconds.
 
+## Offline pronunciation edits
+
+The offline editor reads prosody versions 1, 2 and 3. It exports version 2 until a line contains pronunciation choices. Version 3 retains the production, score and line anchors. Each edited line can carry timing and loudness in `syllables`, pronunciation in `articulation.syllables`, or both. Each array follows the score's syllable order.
+
+Use one object per syllable, with `{}` for inheritance. A word's first object can hold a `reading` such as `Càl-i-fór-nia`. The spelling and syllable count must match the assigned word. Each object can also hold `stress`, `emphasis`, `connection` or `transition` as described in [sung words](../knowledge/performance/sung-words.md#audition-a-phrase). A reading applies to that occurrence only. The editor validates the complete import against the matching bundled score before replacing the current edits. Python prosody commands do not read version 3.
+
 ## ABC 2.1 and the song lexicon
 
 Use `X:`, `T:`, `M:`, `L:`, `Q:` and `K:` for the tune number, title, metre, default note length, tempo and key. Use `V:V name="Voice"` to name the voice and `[V:V]` to select it after the key. Add `w:` lyrics below their notes. Use one syllable per sung onset, a hyphen inside a multi-syllable word and an underscore for a continuation onto another note. Write a rest as `z` with its duration. Put dynamics such as `!mp!` at the notes they affect. See the [bundled ABC example](../../songs/row-home/score.abc) and [notation coverage](../knowledge/description/score-format.md). For MusicXML, give the cast the part name as exported.

@@ -133,10 +133,115 @@ test("the source worker returns the score, stereo PCM and render diagnostics", a
     return reply;
   };
   expect((await send({ code, open })).score.mix).toBe(true);
-  const result = await send({ edits: { line: score.lines[0] } });
+  const line = score.lines[0];
+  const edit = {
+    articulation: { syllables: [{ emphasis: "subdued" }, {}, {}] },
+  };
+  const inspection = await send({ inspect: true, edits: { line, edit } });
+  expect(inspection.error).toBeUndefined();
+  expect(inspection.syllables[0].articulation.emphasis).toBe("subdued");
+  expect(inspection.syllables[0].vowel_ms).toBeGreaterThan(0);
+  expect(
+    (
+      await send({
+        inspect: true,
+        edits: {
+          line,
+          edit: { articulation: { syllables: [{ reading: "ro-w" }, {}, {}] } },
+        },
+      })
+    ).error,
+  ).toContain("2 syllables");
+  const result = await send({ edits: { line, edit } });
   expect(result.rate).toBe(44100);
   expect(result.channels[0].length).toBeGreaterThan(1000);
   expect((await send({ edits: { line: {} } })).error).toBeTruthy();
   expect((await send({ code, open: {} })).error).toBeTruthy();
+  win.frameElement.remove();
+});
+
+test("checks pronunciation before committing and preserves portable choices", async () => {
+  const win = await frame();
+  const doc = win.document;
+  doc.body.append(
+    new DOMParser()
+      .parseFromString(await commands.bundledEditor(), "text/html")
+      .querySelector("main"),
+  );
+  for (const name of ["editor", "source", "song"])
+    await script(win, "src/concert/prosody/" + name + ".js");
+  const find = (s) => doc.querySelector(s);
+  const change = (s, value) => {
+    const el = find(s);
+    el.value = value;
+    el.dispatchEvent(
+      new win.Event(s === "[data-reading]" ? "input" : "change", {
+        bubbles: true,
+      }),
+    );
+  };
+  const action = (name) => find('[data-action="' + name + '"]').click();
+  change("[data-production]", "songs/leaving-of-liverpool/production.json");
+  change("[name=anchor]", "7:0");
+  expect(find("[data-diction]")).toBeTruthy();
+  const summary = () => find("[data-diction] output").textContent;
+  const apply = find("[data-apply-word]");
+  await expect.poll(() => find("[data-piece]").options.length).toBe(9);
+  doc
+    .querySelectorAll("[data-syllable]")[7]
+    .querySelector("[role=slider]")
+    .dispatchEvent(new win.Event("focusin", { bubbles: true }));
+  expect(find("[data-piece]").selectedIndex).toBe(7);
+  await expect.poll(summary).toContain("original timing");
+  change("[data-reading]", "Cal-i-fór-ni-a");
+  await expect.poll(summary).toContain("5 syllables");
+  expect(apply.disabled).toBe(true);
+  change("[data-reading]", "Càl-i-fór-nia");
+  change("[data-choice=emphasis]", "subdued");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  await expect.poll(summary).toContain("primary");
+  action("undo");
+  expect(find("[data-reading]").value).toBe("");
+  action("redo");
+  expect(find("[data-reading]").value).toBe("Càl-i-fór-nia");
+  const play = find("prosody-audition button");
+  await expect.poll(() => play.disabled).toBe(false);
+  play.click();
+  await expect
+    .poll(() => find("prosody-audition output").textContent, { timeout: 15000 })
+    .toBe("Playing singer line");
+  play.click();
+  const timing = find("[data-timing]");
+  timing.dispatchEvent(
+    new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+  );
+  const docText = () => find("textarea").value;
+  Object.defineProperty(win.navigator, "clipboard", {
+    value: undefined,
+    configurable: true,
+  });
+  action("copy");
+  const saved = JSON.parse(docText());
+  expect(saved.lines["7:0"].articulation.syllables[7].emphasis).toBe("subdued");
+  expect(saved.lines["7:0"].syllables[0].beat).toBeGreaterThan(0);
+  action("reset");
+  expect(find("[data-reading]").value).toBe("");
+  action("paste");
+  await expect
+    .poll(() => find("song-prosody > output").textContent)
+    .toBe("Opened JSON.");
+  change("[name=anchor]", "7:0");
+  change("[data-piece]", "7");
+  expect(find("[data-reading]").value).toBe("Càl-i-fór-nia");
+  saved.lines["7:0"].articulation.syllables[7].transition = "later";
+  find("textarea").value = JSON.stringify(saved);
+  action("paste");
+  await expect
+    .poll(() => find("song-prosody > output").textContent)
+    .toContain("Could not open");
+  expect(find("[data-choice=emphasis]").value).toBe("subdued");
+  find("[data-reset-word]").click();
+  expect(find("[data-reading]").value).toBe("");
   win.frameElement.remove();
 });

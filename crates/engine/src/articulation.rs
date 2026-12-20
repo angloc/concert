@@ -13,9 +13,10 @@ pub struct Settings {
     syllables: Option<Vec<Choice>>,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Deserialize)]
+#[derive(Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Choice {
+    reading: Option<String>,
     stress: Option<Stress>,
     connection: Option<Connection>,
     emphasis: Option<Emphasis>,
@@ -41,6 +42,7 @@ pub enum Transition {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Resolved {
     pub stress: Stress,
+    pub stress_source: &'static str,
     pub emphasis: Emphasis,
     pub glide: bool,
     pub transition: Option<Transition>,
@@ -82,11 +84,49 @@ impl Settings {
             .syllables
             .as_ref()
             .map(|s| &s[first..first + phones.len()]);
-        let primary = choices.map_or(0, |s| {
-            s.iter()
-                .filter(|c| c.stress == Some(Stress::Primary))
-                .count()
-        });
+        let mut choices =
+            choices.map_or_else(|| vec![Choice::default(); phones.len()], |s| s.to_vec());
+        if choices.iter().skip(1).any(|c| c.reading.is_some()) {
+            return Err(format!("{word}: put the reading on the first syllable"));
+        }
+        let mut sources = choices
+            .iter()
+            .map(|c| {
+                if c.stress.is_some() {
+                    "override"
+                } else {
+                    "lexicon"
+                }
+            })
+            .collect::<Vec<_>>();
+        if let Some(text) = choices[0].reading.take() {
+            let guide =
+                crate::interpretation::reading(&serde_json::json!({"reading":text}), phones.len())
+                    .map_err(|(_, msg)| format!("{word}: {msg}"))?;
+            if guide.len() != phones.len() {
+                return Err(format!(
+                    "{word}: {} syllables need a new assignment. The score has {}.",
+                    guide.len(),
+                    phones.len()
+                ));
+            }
+            if !crate::interpretation::matches_spelling(&guide, word) {
+                return Err(format!("The reading must spell {word}"));
+            }
+            for (i, mark) in guide.iter().enumerate() {
+                if let Some(stress) = mark.stress {
+                    if choices[i].stress.is_some_and(|s| s != stress) {
+                        return Err(format!("{word}: conflicting stress on syllable {}", i + 1));
+                    }
+                    choices[i].stress = Some(stress);
+                    sources[i] = "reading";
+                }
+            }
+        }
+        let primary = choices
+            .iter()
+            .filter(|c| c.stress == Some(Stress::Primary))
+            .count();
         if primary > 1 {
             return Err(format!(
                 "{word} at syllable {}: conflicting primary stresses",
@@ -97,7 +137,7 @@ impl Settings {
             .iter()
             .enumerate()
             .map(|(i, ph)| {
-                let choice = choices.map(|s| s[i]).unwrap_or_default();
+                let choice = &choices[i];
                 let stress = choice.stress.unwrap_or(match ph.stress {
                     _ if self.stress == Some(false) => Stress::Unstressed,
                     1 if primary == 0 => Stress::Primary,
@@ -124,6 +164,15 @@ impl Settings {
                 }
                 Ok(Resolved {
                     stress,
+                    stress_source: if choice.stress.is_some() {
+                        sources[i]
+                    } else if self.stress == Some(false) {
+                        "disabled"
+                    } else if primary > 0 && ph.stress == 1 {
+                        "moved primary"
+                    } else {
+                        "lexicon"
+                    },
                     glide,
                     transition: choice.transition,
                     emphasis: choice.emphasis.unwrap_or(Emphasis::Normal),

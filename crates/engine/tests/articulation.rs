@@ -127,3 +127,22 @@ fn explicit_light_and_secondary_stress_survive_a_quiet_edit() {
     };
     assert!(vowel(&secondary) > vowel(&light));
 }
+
+#[test]
+fn marked_readings_validate_the_written_word_and_move_stress() {
+    let src = edited(5, json!({"reading":"Cál-i-for-nia"}));
+    let out = serde_json::to_value(resolve(&src).unwrap()).unwrap();
+    assert_eq!(out[5]["articulation"]["stress"], "primary");
+    assert_eq!(out[7]["articulation"]["stress"], "unstressed");
+    for bad in ["Càl-i-fór-ni-a", "Cal-i-for-nio", "Cál-i-fór-nia"] {
+        assert!(resolve(&edited(5, json!({"reading":bad}))).is_err());
+    }
+    assert!(resolve(&edited(6, json!({"reading":"Cal-i-for-nia"}))).is_err());
+    assert!(
+        resolve(&edited(
+            5,
+            json!({"reading":"Cál-i-for-nia","stress":"secondary"})
+        ))
+        .is_err()
+    );
+}

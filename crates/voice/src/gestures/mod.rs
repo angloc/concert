@@ -88,6 +88,7 @@ struct Segment {
     final_release: bool,
     fit: Option<f64>,
     advance_ms: f64,
+    word_onset: bool,
     turn: u32,
     pitch: f64,
     acoustic: [f64; 4],
@@ -122,6 +123,7 @@ impl Segment {
             advance_ms,
             pitch: 0.0,
             weak: flags & 1 != 0,
+            word_onset: flags & WORD_ONSET != 0,
             turn: flags & (EARLY_TURN | LATE_TURN),
             undershoot: flags & 2 != 0,
             final_release: flags & 4 != 0,
@@ -143,6 +145,7 @@ struct Shape {
 
 struct Voice(HashMap<String, Shape>);
 
+pub const WORD_ONSET: u32 = 64;
 pub const EARLY_TURN: u32 = 16;
 pub const LATE_TURN: u32 = 32;
 
