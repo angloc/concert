@@ -38,7 +38,7 @@ The two hosts share score interpretation and rendering through the engine.
 | --- | --- |
 | [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
 | [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short voice and harp mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
-| `crates/score` (not yet built) | Read the supported notation and preserve exact positions, lyrics, parts and marks. Start as a module until several packages need the interface. |
+| [Engine score module](../../crates/engine/src/score/) | Preserve written positions, notation and lyric assignments. Direct readers are still planned. |
 | [Production](../../crates/production/) | Assemble voice and instrument stems, mix them on the stage and apply the room. Keep packet encodings at the host boundary. |
 | `crates/instruments` (not yet built) | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
 

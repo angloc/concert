@@ -10,6 +10,8 @@ Written positions use `bar:offset`, where `offset` is an integer or reduced frac
 
 The relevant part is implicit in a performance file or a player entry. A note override appends the written MIDI pitch before transposition or `unpitched`, such as `3:5/2:63`. Use the position printed by `concert-score-check` directly in an edit or a cue for that part.
 
+The [Rust clock](../../../crates/engine/src/score/time.rs) stores a zero-based bar index and an exact offset. It reconstructs the qualified label for display. Bar starts accumulate actual durations, including the pickup. [Decision 0038](../../decisions/0038-exact-score-time.md) sets the arithmetic limits.
+
 ## Cues
 
 Production definitions, arrangements with an alternate cue sheet, performance files and cue documents use `"format_version": 1`. Files without that field retain the original units and cue syntax. In a production, `transpose_semitones` shifts sounding pitch. The version applies independently to each document. A named production can reference an older performance file and vice versa. A versioned arrangement can name its own `cues` file relative to its descriptor when it supplies a different lead score. The Wild Rover ensemble uses this to address its chorus cues on the choir score.

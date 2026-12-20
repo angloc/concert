@@ -30,3 +30,18 @@ Each ABC row then has two groups of three fields for Concert's XML export and th
 3. **Stream** repeats the element comparison using quick-xml and the start tag ranges. ZIP 8.6 and roxmltree read the container manifest for both low-level probes. Neither element check interprets music.
 
 `same` means agreement for that column only. `reject` means the candidate returned an error. A crash or timeout stops the experiment. The snapshot records observed shortcomings, never an acceptance target for the eventual implementation. Review changes against the hand-written cases and pinned source revision before replacing it.
+
+## Shared score model
+
+The [Rust model tests](../../crates/engine/tests/score.rs) use [frozen events](model.txt) from the current Python readers. Reproduce the comparison from the repository root.
+
+```bash
+set -eu
+probe=benchmarks/score-readers
+uv run --locked python "$probe/model.py" | diff -u "$probe/model.txt" -
+cargo test --locked -p concert-engine --test score
+```
+
+The pipe-separated rows are test data for these three inputs only. Each note and mark records both its anchor and the independent elapsed time in quarter notes. Rust reconstructs each part's clock from the unqualified labels and durations. It checks the anchors and times, including the negative direction offset, pickup and second staff in `offsets.musicxml`.
+
+The two duet files were written independently. Match parts by order and name because the ABC converter prefixes their identifiers. Compare notes, ties, chords, metre, tempo, dynamics and sung assignments. ABC explicitly extends “on” over the tied D. MusicXML supplies only the tie. Keep those source differences, the different tempo and key spellings and the omitted key on the MusicXML bass. This checks the representation before the native readers supply events.

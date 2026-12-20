@@ -2,6 +2,7 @@
 pub mod diction;
 pub mod preview;
 pub mod production;
+pub mod score;
 pub mod timing;
 use concert_voice::score::{Note, VocalScore, read_vocal_part};
 use diction::{Accent, Lexicon, Syllable};

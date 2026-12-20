@@ -8,6 +8,14 @@ description: The approved design for describing productions, songs, arrangements
 
 Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the remaining audio and video work.
 
+## Shared written score
+
+The [Rust score module](../../../crates/engine/src/score/) represents parts in document order. Each part owns a [clock](coordinates.md), notes, marks and chords. Pitched notes keep spelling and exact MIDI value. Rests, hidden notes and unpitched events remain distinguishable. Marks can carry an end position, staff, voice and pitch. Harmony keeps the symbol alongside root, bass and pitch classes.
+
+Readers retain the original document and attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
+
+The [comparison](../../../benchmarks/score-readers/README.md#shared-score-model) supplies events from the Python readers. The direct Rust readers are still planned. The production and preview paths continue to use their existing readers.
+
 ## Aim
 
 Each thing that varies between renders is described once, as data, at the weight of ordinary musical notation. A song is marked-up words and a tune, plus zero or more instrumental scores. Nothing in a song file is there only because the engine needs it. The engine, voice, band and mix stay song-neutral ([decision 0007](../../decisions/0007-songs-and-singers-in-folders.md)).
