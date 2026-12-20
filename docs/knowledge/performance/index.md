@@ -6,3 +6,4 @@
 * [Model corrections](model-corrections.md) - corrections to the voice model: on by default, candidates, and not adopted
 * [Listening verdicts](listening-verdicts.md) - listening judgements on builds and experiments, for calibration
 * [Production audition measurements](audition-evidence.md) - stage timings and parity for full renders and an editor-driven audition
+* [Sung words and articulation](sung-words.md) - planned word stress, pronunciation, emphasis and their effect on the singer

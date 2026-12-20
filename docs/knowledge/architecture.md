@@ -122,6 +122,8 @@ Hides how metric time becomes seconds. The performance builds a piecewise-linear
 
 ### Diction
 
+The [sung-word design](performance/sung-words.md) is not yet built. Both hosts will pass word and note assignments to the shared engine. Diction resolves pronunciation and stress. Performance combines them with emphasis and musical accent before planning gestures. A deferred MCP server would use the same engine interface.
+
 Hides the song-neutral language rules: turning lexicon words into sung syllables through an accent (`lexicon`), the connected-speech catalogue and its rule functions (`connected`, `connected_speech.json`), the experiment switches read from `BIDE_LEGATO` (`opts`) and singer loading (`singer`). Interface: functions called by the performance and the voice. Code: [src/concert/diction/](../../src/concert/diction/).
 
 ### Performance

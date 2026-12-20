@@ -104,6 +104,8 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Performance inputs
 
+The [pronunciation and emphasis design](../performance/sung-words.md) is not yet built. Preserve the displayed lyric and its note assignments. The lexicon supplies the usual reading. A pronunciation guide records exceptions, and the performance can emphasise particular words independently of their lexical stress and written dynamics.
+
 `performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase selects a mood and can set explicit tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. See [authored units](coordinates.md#performance-and-instrumental-units) for timing and pitch fields.
 
 ### Performance rules

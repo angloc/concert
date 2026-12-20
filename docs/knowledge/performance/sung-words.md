@@ -1,0 +1,49 @@
+---
+type: architecture
+title: Sung words and articulation
+description: How lyric alignment, pronunciation, stress, emphasis and musical accent guide the shared singer.
+---
+
+# Sung words and articulation
+
+The [songwriter controls](../../i33-specification.md#songwriter-controls-for-stress-and-pronunciation) are **not yet built**. [Decision 0037](../../decisions/0037-sung-word-stress.md) applies to both native and offline performances.
+
+## What the current path misses
+
+The lexicon records primary (1), secondary (2) and unstressed (0) vowels. The [Rust engine](../../../crates/engine/) resolves these digits. Its line preview also tests individual lyric fragments against a weak-word list. Stripping the hyphen makes `for-` in *California* match the preposition. The [Python performance path](../../../src/concert/performance/) also checks stripped fragments. The short Rust production mixer sets its weak flag to false. None of these shortcuts expresses the intended contrast consistently.
+
+## Shared design
+
+The following flow shows how the proposed engine combines the three sources of prominence before synthesis.
+
+```mermaid
+flowchart TD
+    Score[Written score and lyric] --> Align[Word and note alignment]
+    Guide[Pronunciation guide] --> Diction[Resolve syllables and stress]
+    Accent[Lexicon and singer accent] --> Diction
+    Align --> Diction
+    Diction --> Plan[Plan articulation]
+    Score --> Music[Musical accents and clock]
+    Music --> Plan
+    Edits[Performance emphasis and edits] --> Plan
+    Plan --> Check[Check timing and feasibility]
+    Check --> Voice[Voice gestures]
+    Check --> Report[Resolved choices and diagnostics]
+```
+
+- **Score model**, not yet built in `crates/score`. Keep exact written positions, source spans, part, verse, word boundaries, syllable order and links to all supporting notes. Retain ties, lyric extensions and original text separately from the optional guide. Map ABC lyric continuations and MusicXML syllabic and extension information into the same structure. Keep performance instructions in Concert data when a notation format cannot represent them. Preserve links on export and re-import, or report the loss.
+- **Diction**, planned in the [engine](../../../crates/engine/). Reassemble a word before lexical lookup or weak-form selection. Match variants to the selected accent, syllable count and guide. Use a weak form only for an eligible whole word in context. Select a single reading with an explanation or report ambiguity. A glide has no independent vowel centre. A diphthong has one centre with a changing shape. Separate vowels each have a centre. Retain the distinction through timing and synthesis.
+- **Performance**, planned in the same engine. Resolve each field separately under [decision 0035](../../decisions/0035-performance-defaults.md). The lexicon supplies defaults. A word guide can override them and a local occurrence can override the word guide. Moving the primary stress replaces the inherited primary in that word. Reject contradictory instructions at the same scope. Preserve the difference between automatic and explicit neutral values. Keep the stress pattern, expressive emphasis and musical accents separately inspectable.
+- **Hosts**. The [editor](../../../src/concert/prosody/) and [native command](../../../crates/cli/) pass the same authored choices to the engine. Scope local edits to production, vocal part, verse, written word occurrence and, where needed, syllable. Revalidate alignment on a variant change. Retain the previous valid edit if resolution fails. Save overrides and portable score information, then recompute inherited values on load. Invalidate affected phrase plans, including neighbouring transitions where necessary.
+
+## From intention to sound
+
+A stressed vowel should have time to reach a distinct shape. Prefer a clear onset and sustained vowel over a fixed gain boost. On a short note, assess how much time the surrounding consonants and glides occupy. Allow overlap and redistribution within the singer's permitted limits. Respect [consonant timing](consonant-timing.md), [feasibility](feasibility.md), explicit edits, rests, ties and the shared clock. Report unresolved conflicts at the word and written coordinate.
+
+For lighter syllables, allow connected movement and accent-appropriate vowel reduction. Keep a glide moving into the next vowel without a separate attack or sustained intermediate vowel. On a long diphthong the singer can sustain the first shape and turn towards the second near the end. Respect an explicit transition setting. Let vocal energy, tone colour, attack, timing and vibrato respond to emphasis within the singer's range. A long or high note can remain light. A quiet syllable can carry the main stress.
+
+## Listening and regression checks
+
+In [The Leaving of Liverpool](../../../songs/leaving-of-liverpool/score.abc), use both lines starting at `7:0` and `19:0`. The [lexicon](../../../songs/leaving-of-liverpool/lexicon.txt) already assigns primary stress to the third syllable. At revision `655d1ca`, the native written plans gave its vowel about 119 and 113 ms respectively. The preceding vowel had about 764 ms in both. These are timing observations. They do not establish how many syllables a listener hears.
+
+Compare the original, stress correction alone, glide correction alone and both together. Keep the singer, accent, score, seed and listening level consistent. Ask listeners which syllable stands out, how many they hear and whether the rhythm sounds natural. Check the four-syllable ending against an intentionally separate five-syllable example with compatible notes. Test a different word, accent and singer too. Keep fixes general. Never encode a song-specific timing or gain adjustment in the model.
