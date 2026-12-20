@@ -1,0 +1,22 @@
+<score-partwise version="4.0">
+  <part-list><score-part id="P"><part-name>Keys</part-name></score-part></part-list>
+  <part id="P">
+    <measure number="0" implicit="yes">
+      <attributes><divisions>3</divisions><time><beats>2</beats><beat-type>4</beat-type></time><staves>2</staves></attributes>
+      <note><rest/><duration>1</duration><voice>1</voice><staff>1</staff></note>
+    </measure>
+    <measure number="12a">
+      <note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><staff>1</staff></note>
+      <note><chord/><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><staff>1</staff></note>
+      <forward><duration>2</duration></forward>
+      <direction><direction-type><dynamics><ff/></dynamics></direction-type><offset>-1</offset><staff>1</staff></direction>
+      <note><rest/><duration>3</duration><voice>1</voice><staff>1</staff></note>
+      <backup><duration>6</duration></backup>
+      <note><pitch><step>C</step><octave>3</octave></pitch><duration>6</duration><voice>2</voice><staff>2</staff></note>
+    </measure>
+    <measure number="12a">
+      <attributes><divisions>4</divisions></attributes>
+      <note><rest/><duration>8</duration></note>
+    </measure>
+  </part>
+</score-partwise>
