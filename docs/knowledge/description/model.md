@@ -14,7 +14,7 @@ The [Rust score module](../../../crates/engine/src/score/) represents parts in d
 
 Callers retain the original document. Readers attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
 
-The [comparison](../../../benchmarks/score-readers/README.md#shared-score-model) supplies events from the Python readers. The production and preview paths continue to use their existing readers. Direct MusicXML and MXL input in Rust is not yet built. The [direct ABC reader](score-format.md#direct-abc-input) builds the same model from authored notation.
+The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) come from the Python production and export path. Preview synthesis still uses the selected vocal part reader.
 
 ## Aim
 

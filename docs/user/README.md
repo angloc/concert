@@ -14,6 +14,16 @@ Use a configured Concert checkout. The [developer setup](../../README.md#develop
 
 The [format reference](formats-v1.md) gives the input fields. [Row Home](../../songs/row-home/song.json) shows a short written score, lexicon, performance and cues together. Its [production](../../songs/row-home/production.json) adds a harp.
 
+### Find the part names
+
+From the checkout, run `make native-engine` once. You can then use the resulting program on its own.
+
+```bash
+build/editor-engine/release/concert-native catalogue songs/danny-boy/score.abc
+```
+
+Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input). The JSON result lists each part's ID, name, bar count and note count. Use the name for the cast. This checks the score structure. Use `concert check` below to check the production and its cast.
+
 ## Edit and play productions offline
 
 Open `prosody-editor_<version>.html` in a browser. Choose a bundled score and singer, select a line and move a syllable or change its dynamics. **Preview singer line** auditions the selected phrase. For Row Home, select **Render full production mix**, then **Render production** to hear the full ten-second stereo mix, including the harp and room, with edits from both lines. Save the edits as prosody JSON to reopen them later.

@@ -587,3 +587,294 @@ fn direct_abc_printed_hyphen_is_distinct_from_syllable_break() {
     );
     assert_eq!(p.notes[2].value.lyrics[0].span.text(source), Some("fé"));
 }
+
+const DUET: &str = include_str!("../../../benchmarks/score-readers/cases/duet.musicxml");
+const OFFSETS: &str = include_str!("../../../benchmarks/score-readers/cases/offsets.musicxml");
+const MANIFEST: &str =
+    "<container><rootfiles><rootfile full-path='nested/song.xml'/></rootfiles></container>";
+
+fn archive(entries: &[(&str, &str)]) -> Vec<u8> {
+    use std::io::Write;
+    let mut output = Vec::new();
+    let mut zip = rawzip::ZipArchiveWriter::new(&mut output);
+    for &(name, data) in entries {
+        let (mut file, config) = zip
+            .new_file(name)
+            .compression_method(rawzip::CompressionMethod::DEFLATE)
+            .start()
+            .unwrap();
+        let mut writer = config.wrap(flate2::write::DeflateEncoder::new(
+            &mut file,
+            flate2::Compression::default(),
+        ));
+        writer.write_all(data.as_bytes()).unwrap();
+        let (encoder, descriptor) = writer.finish().unwrap();
+        encoder.finish().unwrap();
+        file.finish(descriptor).unwrap();
+    }
+    zip.finish().unwrap();
+    output
+}
+
+fn mxl(manifest: &str, xml: &str) -> Vec<u8> {
+    archive(&[
+        ("nested/song.xml", xml),
+        ("META-INF/container.xml", manifest),
+    ])
+}
+
+#[test]
+fn musicxml_reference_models_and_mxl() {
+    let [_, duet, offsets]: [Score; 3] = fixtures().try_into().unwrap();
+    for (xml, expected) in [(DUET, duet), (OFFSETS, offsets)] {
+        let score = read_score("song.musicxml", xml.as_bytes()).unwrap();
+        assert_eq!(score, expected);
+        let packed = read_score("song.mxl", &mxl(MANIFEST, xml)).unwrap();
+        assert_eq!(packed, score);
+        let span = &packed.parts[0].notes[0].span;
+        assert_eq!(span.source, "song.mxl!/nested/song.xml");
+        assert!(span.text(xml).unwrap().starts_with("<note>"));
+    }
+}
+
+fn piece(measure: &str) -> String {
+    format!(
+        r#"<!DOCTYPE score-partwise SYSTEM "partwise.dtd"><score-partwise><part-list><score-part id="1"><part-name>Voice</part-name></score-part></part-list><part id="1"><measure number="1">{measure}</measure></part></score-partwise>"#
+    )
+}
+const REST: &str = "<note><rest/><duration>1</duration></note>";
+
+#[test]
+fn musicxml_verses_assign_the_same_words_as_abc() {
+    let abc = read_score(
+        "words.abc",
+        "L:1/4\nK:C\nC D E F G\nw: Ca-li-for-nia _\nw: É-té _ _ fin".as_bytes(),
+    )
+    .unwrap();
+    let mut body = String::new();
+    for ((step, one), two) in "CDEFG"
+        .chars()
+        .zip(["Ca", "li", "for", "nia", ""])
+        .zip(["É", "té", "", "", "fin"])
+    {
+        body.push_str(&format!(
+            "<note><pitch><step>{step}</step><octave>4</octave></pitch><duration>1</duration>"
+        ));
+        for (verse, text) in [(1, one), (2, two)] {
+            let boundary = match text {
+                "Ca" | "É" => "begin",
+                "li" | "for" => "middle",
+                "nia" | "té" => "end",
+                _ => "single",
+            };
+            let extend = match (step, verse) {
+                ('D', 2) | ('F', 1) => "<extend type='start'/>",
+                ('C', _) | ('D', 1) | ('E', 1) | ('G', 2) => "",
+                ('E', 2) => "<extend type='continue'/>",
+                _ => "<extend type='stop'/>",
+            };
+            body.push_str(&format!("<lyric number='{verse}'><syllabic>{boundary}</syllabic><text>{text}</text>{extend}</lyric>"));
+        }
+        body.push_str("</note>");
+    }
+    let xml = piece(&body);
+    let score = read_score("voice.xml", xml.as_bytes()).unwrap();
+    assert_eq!(
+        score.parts[0].words().unwrap(),
+        abc.parts[0].words().unwrap()
+    );
+}
+
+#[test]
+fn musicxml_rejects_malformed_notation() {
+    for bad in [
+        "<backup><duration>1</duration></backup>",
+        "<attributes><divisions>0</divisions></attributes>",
+        "<note><chord/><rest/><duration>1</duration></note>",
+        "<unknown/>",
+        "<note><duration>1</duration></note>",
+        "<note><rest/><duration>-1</duration></note>",
+        "<direction><offset>-1</offset></direction>",
+        "<note><pitch><step>H</step><octave>3</octave></pitch><duration>1</duration></note>",
+        "<attributes><transpose/></attributes>",
+        "<note><rest/><duration>1</duration><notations><ornaments/></notations></note>",
+    ] {
+        let e = read_score("bad.xml", piece(&format!("{bad}{REST}")).as_bytes()).unwrap_err();
+        assert!(
+            e.contains("bad.xml:") && e.contains("measure 1"),
+            "{bad}: {e}"
+        );
+    }
+    for s in [
+        "<score-timewise/>",
+        "<score-partwise>",
+        "<!DOCTYPE score-partwise [<!ENTITY e 'text'>]><score-partwise/>",
+        "<score-partwise/>",
+    ] {
+        assert!(read_score("bad.xml", s.as_bytes()).is_err());
+    }
+}
+
+#[test]
+fn musicxml_archive_limits_and_ambiguity() {
+    for manifest in [
+        "<container/>",
+        "<container><rootfiles><rootfile full-path='../song.xml'/></rootfiles></container>",
+        "<container><rootfiles><rootfile full-path='a.xml'/><rootfile full-path='nested/song.xml'/></rootfiles></container>",
+        "<container><rootfiles><rootfile full-path='other.xml'/></rootfiles></container>",
+    ] {
+        assert!(read_score("bad.mxl", &mxl(manifest, DUET)).is_err());
+    }
+    assert!(
+        read_score("bad.mxl", &mxl(&" ".repeat(65537), DUET))
+            .unwrap_err()
+            .contains("limit")
+    );
+    assert!(read_score("bad.mxl", b"PK\x03\x04").is_err());
+    let names: Vec<_> = (0..129).map(|i| format!("f{i}")).collect();
+    let entries: Vec<_> = names.iter().map(|n| (n.as_str(), "")).collect();
+    assert!(
+        read_score("many.mxl", &archive(&entries))
+            .unwrap_err()
+            .contains("limit")
+    );
+}
+
+#[test]
+fn musicxml_repeat_and_direction_boundaries() {
+    let body = format!(
+        "{REST}<direction><direction-type><dynamics><p/></dynamics></direction-type></direction><barline><repeat direction='backward' times='3'/></barline></measure><measure number='2'>{REST}"
+    );
+    let p = read_score("boundary.xml", piece(&body).as_bytes())
+        .unwrap()
+        .parts
+        .remove(0);
+    assert_eq!(p.marks[1].value.kind, "repeat");
+    assert_eq!(p.marks[1].value.value, "backward 3");
+    for m in &p.marks {
+        assert_eq!(p.clock.anchor(m.value.position).unwrap(), "2:0");
+    }
+}
+
+#[test]
+fn musicxml_catalogue_and_breaths() {
+    let body = r#"<attributes><time><beats>3+2</beats><beat-type>8</beat-type></time><key><fifths>1</fifths><mode>major</mode></key></attributes>
+    <direction><direction-type><metronome><beat-unit>eighth</beat-unit><beat-unit-dot/><per-minute>120</per-minute></metronome></direction-type></direction>
+    <direction><direction-type><wedge type="crescendo"/></direction-type></direction>
+    <direction><direction-type><words>pizz.</words></direction-type></direction>
+    <harmony><root><root-step>E</root-step><root-alter>-1</root-alter></root><kind text="7sus4">suspended-fourth</kind><degree print-object="no"><degree-value>7</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree><bass><bass-step>B</bass-step><bass-alter>-1</bass-alter></bass></harmony>
+    <note print-object="no"><pitch><step>F</step><alter>0.5</alter><octave>4</octave></pitch><duration>1</duration><notations><articulations><breath-mark/></articulations><slur type="start"/><technical><up-bow/><harmonic><natural/></harmonic></technical><dynamics><other-dynamics>sf</other-dynamics></dynamics></notations></note>
+    <direction><direction-type><wedge type="stop"/></direction-type></direction>
+    <note><unpitched/><duration>1</duration></note>"#;
+    let bytes = mxl(MANIFEST, &piece(body));
+    let score = read_score("breath.mxl", &bytes).unwrap();
+    let p = &score.parts[0];
+    assert_eq!(p.marks[0].value.value, "3/8+2/8");
+    assert_eq!(p.marks[2].value.value, "90");
+    assert_eq!(p.marks[3].value.end.unwrap().beat, q("1"));
+    assert_eq!(p.marks[5].value.kind, "breath-mark");
+    assert_eq!(p.marks[5].value.pitch, Some(q("131/2")));
+    assert_eq!(p.chords[0].value.symbol, "Eb7sus4/Bb");
+    assert_eq!(p.chords[0].value.pitch_classes, [1, 3, 8, 10].into());
+    assert!(p.notes[0].value.hidden);
+    assert_eq!(p.notes[1].value.pitch, Pitch::Unpitched);
+}
+
+#[test]
+fn musicxml_rejects_lossy_input() {
+    for bad in [
+        "<note><rest/><duration>1</duration><duration>2</duration></note>",
+        "<note><rest/><duration>1</duration><lyric><text>sí</text></lyric></note>",
+        "<note><rest/><duration>1</duration><tie type='start'/></note>",
+        "<direction><direction-type><wedge type='stop'/></direction-type></direction>",
+        "<sound tempo='nan'/>",
+        "<direction><direction-type><octave-shift type='up'/></direction-type></direction>",
+        "<barline><repeat direction='left'/></barline>",
+        "<note><rest/><duration>1</duration><mystery/></note>",
+        "<harmony><root><root-step>F</root-step></root><kind>unknown</kind></harmony>",
+        "<note><rest/><duration>1</duration><notations><technical><bend/></technical></notations></note>",
+    ] {
+        assert!(
+            read_score("bad.xml", piece(&format!("{bad}{REST}")).as_bytes()).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn musicxml_bounded_archive_and_manifest() {
+    let valid = MANIFEST.replace(
+        "</rootfiles>",
+        "<rootfile full-path='book.pdf' media-type='application/pdf'/></rootfiles>",
+    );
+    assert_eq!(
+        read_score("ok.mxl", &mxl(&valid, DUET)).unwrap().title,
+        "Two lines"
+    );
+    for bad in [
+        archive(&[
+            ("META-INF/container.xml", MANIFEST),
+            ("nested/song.xml", DUET),
+            ("nested/song.xml", OFFSETS),
+        ]),
+        archive(&[("nested/song.xml", DUET)]),
+        mxl("<other/>", DUET),
+        mxl(MANIFEST, "<broken>"),
+        mxl(
+            &MANIFEST.replace("nested/song.xml", &"x".repeat(1025)),
+            DUET,
+        ),
+        mxl(MANIFEST, &" ".repeat(16 * 1024 * 1024 + 1)),
+    ] {
+        assert!(read_score("bad.mxl", &bad).is_err());
+    }
+    let mut corrupt = mxl(MANIFEST, DUET);
+    corrupt[49] ^= 1;
+    assert!(read_score("corrupt.mxl", &corrupt).is_err());
+    assert!(read_score("large.xml", &vec![0; 16 * 1024 * 1024 + 1]).is_err());
+}
+
+#[test]
+fn musicxml_invalid_pitch_lyrics_and_part_references() {
+    for replacement in [
+        "<step>X</step>",
+        "<step>C</step><octave>12</octave>",
+        "<step>C</step><alter>0.5</alter><octave>-2</octave>",
+    ] {
+        let xml = DUET.replace("<step>C</step><octave>4</octave>", replacement);
+        assert!(read_score("bad.xml", xml.as_bytes()).is_err());
+    }
+    for (before, after) in [
+        ("Go", "Go</text><text>on"),
+        ("<text>Go</text>", "<syllabic>unknown</syllabic>"),
+        ("<text>Go</text>", "<extend type='bad'/>"),
+        ("<text>Go</text>", ""),
+        ("id=\"B\"", "id=\"A\""),
+        ("<part id=\"A\"", "<part id=\"X\""),
+        ("<beat-type>4</beat-type>", ""),
+        (
+            "<time><beats>3</beats><beat-type>4</beat-type></time>",
+            "<time/>",
+        ),
+        ("<step>C</step>", "<step>C</step><alter>99</alter>"),
+    ] {
+        assert!(
+            read_score("bad.xml", DUET.replace(before, after).as_bytes()).is_err(),
+            "{before}"
+        );
+    }
+}
+
+#[test]
+fn musicxml_rejects_ambiguous_root_and_duplicate_voice() {
+    for xml in [
+        DUET.replace("<part-list>", "<part-list/><part-list>"),
+        DUET.replace(
+            "<duration>3</duration>",
+            "<duration>3</duration><voice>1</voice><voice>2</voice>",
+        ),
+        DUET.replace("<part-list>", "<unknown/><part-list>"),
+    ] {
+        assert!(read_score("bad.xml", xml.as_bytes()).is_err());
+    }
+}

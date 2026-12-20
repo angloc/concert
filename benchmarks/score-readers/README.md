@@ -1,6 +1,6 @@
 # Score reader comparison
 
-This is an isolated Cargo workspace for the [reader investigation](../../docs/knowledge/description/score-format.md#native-reader-comparison). The application lock file and release packages exclude the candidates. Only run the probe on this fixed corpus. It reads whole archives and deliberately tries permissive parsers.
+This is an isolated Cargo workspace for the [reader investigation](../../docs/knowledge/description/score-format.md#native-reader-comparison). The application has its own lock file. Its [direct readers](../../docs/knowledge/description/score-format.md#direct-musicxml-input) share roxmltree with this probe. Only run the probe on this fixed corpus. It reads whole archives and deliberately tries permissive parsers.
 
 Run from the repository root with the pinned Rust toolchain and the project's Python and Node environments. The Python environment supplies music21's examples. The comparison reads those files locally without redistributing them.
 

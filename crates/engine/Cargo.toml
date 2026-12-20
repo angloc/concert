@@ -13,3 +13,6 @@ concert-production = { path = "../production", default-features = false }
 num-complex = "=0.4.6"
 num-rational = { version = "=0.4.2", default-features = false }
 num-traits = "=0.2.19"
+roxmltree = "=0.21.3"
+rawzip = "=0.5.3"
+flate2 = { version = "=1.1.11", default-features = false, features = ["zlib-rs"] }

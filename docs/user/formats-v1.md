@@ -24,6 +24,12 @@ Use `X:`, `T:`, `M:`, `L:`, `Q:` and `K:` for the tune number, title, metre, def
 
 The lexicon is text. Each line starts with a lower-case word followed by space-separated consonant phones and stressed lexical sets. Use `#` for comments. For example, `home HH GOAT1 M` uses the selected accent's GOAT vowel. Use one lexical set per syllable with stress `0`, `1` or `2`. The [Irish](../../accents/irish.json) and [Scouse](../../accents/scouse.json) profiles show the available vowel keys. Use ordinary English consonant phones such as `HH`, `M`, `S` and `TH`. The [Row Home lexicon](../../songs/row-home/lexicon.txt) shows a complete short example.
 
+## Native score input
+
+The native catalogue reads one UTF-8 ABC tune or a partwise MusicXML score. Export partwise MusicXML with numbered measures and positive integer divisions. Write each verse with its own lyric number. Preserve syllable boundaries, ties and extension marks when exporting. Each entry in a chord counts as a note, as do rests and grace notes. Repeats count once as written.
+
+For a compressed `.mxl` file, use stored or DEFLATE compression. The container manifest must identify a single MusicXML score. A PDF with its own media type may accompany it. Keep the input and the uncompressed score within 16 MiB each, with at most 128 archive members and 32 MiB of declared contents overall. See [reader limits and notation](../knowledge/description/score-format.md#direct-musicxml-input).
+
 ## Check report
 
 | Field | Meaning |

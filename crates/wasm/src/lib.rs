@@ -112,3 +112,14 @@ pub extern "C" fn render_mix() -> usize {
         }
     })
 }
+
+/// Read the worker's original ABC, MusicXML or MXL bytes without a network or filesystem.
+#[unsafe(no_mangle)]
+pub extern "C" fn score_catalogue() -> bool {
+    TRANSFER.with_borrow_mut(|buffer| {
+        let result = concert_engine::score::catalogue("input", buffer);
+        let ok = result.is_ok();
+        *buffer = result.unwrap_or_else(String::into_bytes);
+        ok
+    })
+}

@@ -12,6 +12,8 @@ The relevant part is implicit in a performance file or a player entry. A note ov
 
 The [Rust clock](../../../crates/engine/src/score/time.rs) stores a zero-based bar index and an exact offset. It reconstructs the qualified label for display. Bar starts accumulate actual durations, including the pickup. The [direct ABC reader](score-format.md#direct-abc-input) labels a short opening bar 0 and starts full bars at 1. It multiplies each written length by the unit length in quarters before advancing the clock. [Decision 0038](../../decisions/0038-exact-score-time.md) sets the arithmetic limits.
 
+The [MusicXML reader](score-format.md#direct-musicxml-input) measures durations and signed offsets in the current divisions per quarter. A chord member uses the previous onset. A backup rewinds the cursor and a forward advances it. The furthest end reached by any voice sets the actual bar length. An offset moves the direction or harmony alone.
+
 ## Cues
 
 Production definitions, arrangements with an alternate cue sheet, performance files and cue documents use `"format_version": 1`. Files without that field retain the original units and cue syntax. In a production, `transpose_semitones` shifts sounding pitch. The version applies independently to each document. A named production can reference an older performance file and vice versa. A versioned arrangement can name its own `cues` file relative to its descriptor when it supplies a different lead score. The Wild Rover ensemble uses this to address its chorus cues on the choir score.

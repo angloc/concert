@@ -2,6 +2,7 @@
 mod abc;
 mod harmony;
 mod lyrics;
+mod musicxml;
 mod time;
 pub use abc::read_abc;
 pub use lyrics::*;
@@ -110,4 +111,44 @@ pub struct Chord {
     pub bass: u8,
     pub staff: u32,
     pub pitch_classes: BTreeSet<u8>,
+}
+
+pub const MAX_SCORE_BYTES: usize = 16 * 1024 * 1024;
+
+/// Read one authored score from memory. The caller retains the bytes for diagnostics.
+pub fn read_score(source: &str, data: &[u8]) -> Result<Score, String> {
+    if data.len() > MAX_SCORE_BYTES {
+        return Err(format!("{source}: score exceeds 16 MiB input limit"));
+    }
+    let ext = source.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    if ext == "mxl" || data.starts_with(b"PK\x03\x04") {
+        return musicxml::archive(source, data).map_err(|e| format!("{source}: {e}"));
+    }
+    let text = std::str::from_utf8(data).map_err(|e| format!("{source}: {e}"))?;
+    if matches!(ext.as_str(), "xml" | "musicxml")
+        || text
+            .trim_start_matches('\u{feff}')
+            .trim_start()
+            .starts_with('<')
+    {
+        musicxml::read(source, text).map_err(|e| format!("{source}: {e}"))
+    } else {
+        read_abc(source, text)
+    }
+}
+
+/// The two hosts expose the same part list before a production is selected.
+pub fn catalogue(source: &str, data: &[u8]) -> Result<Vec<u8>, String> {
+    let score = read_score(source, data)?;
+    let parts: Vec<_> = score
+        .parts
+        .iter()
+        .map(|p| {
+            serde_json::json!({
+                "id":p.id, "name":p.name,"bars":p.clock.bars().len(),"notes":p.notes.len()
+            })
+        })
+        .collect();
+    serde_json::to_vec(&serde_json::json!({"title":score.title,"parts":parts}))
+        .map_err(|e| e.to_string())
 }

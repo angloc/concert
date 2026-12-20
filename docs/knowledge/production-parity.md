@@ -24,10 +24,11 @@ These are single-run measurements. The Linux Python command includes score resol
 
 ## Authored requests
 
-`concert-native OPERATION INPUT [OUTPUT]` reads one JSON request from a file or from standard input with `-`. Failures produce a diagnostic on standard error and a non-zero exit status. The [engine](../../crates/engine/) owns the request types. The [offline worker](../../src/concert/prosody/source-worker.js) shows how to assemble them from the bundled resources.
+`concert-native OPERATION INPUT [OUTPUT]` reads one score or JSON request from a file or from standard input with `-`. Failures produce a diagnostic on standard error and a non-zero exit status. The [engine](../../crates/engine/) owns the request types. The [offline worker](../../src/concert/prosody/source-worker.js) shows how to assemble them from the bundled resources.
 
 | Operation | Request | Result |
 | --- | --- | --- |
+| `catalogue` | Original ABC, MusicXML or MXL bytes | JSON title and parts with IDs, names, bar counts and written note counts |
 | `resolve`, `plan` | `PhraseSources` with ABC voice ID, lexicon, accent and score coordinates | Written syllables or timed phones on standard output as JSON |
 | `fit` | `SingerDesign` with profile and resolved targets | Compiled singer file |
 | `preview` | `Preview` with singer, arc and line | Mono audio file |
@@ -35,7 +36,7 @@ These are single-run measurements. The Linux Python command includes score resol
 
 Audio files contain little-endian 32-bit floating point samples at 44,100 Hz, left channel followed by right for stereo. The mixer supports a single segment up to 16 seconds. The editor loads precompiled singers.
 
-`make editor-diction-verify` compares both hosts with the Python score and phone planners. `make verify-editor` captures the packaged worker's actual input and compares a native preview and both Row Home mixes. Phone events and frame counts must match exactly. Each sample must agree within 0.000001 absolute amplitude. The worker must also reproduce the [saved PCM signatures](../../benchmarks/fixtures/editor-pcm.json) exactly. The edit moves the second syllable by an eighth of a quarter note and sets it to forte. Reset and replay must recover the original signature. The [session test](../../crates/engine/tests/audition.rs) checks that this edit reuses the second phrase and that a changed calibration invalidates it.
+`make editor-diction-verify` compares both hosts with the Python score and phone planners. `make verify-editor` loads the compressed Bach score through the embedded `score_catalogue` Wasm export with no imports, compares its output byte for byte with the native catalogue and checks all 165 note entries. It captures the packaged worker's actual input and compares a native preview and both Row Home mixes. Phone events and frame counts must match exactly. Each sample must agree within 0.000001 absolute amplitude. The worker must also reproduce the [saved PCM signatures](../../benchmarks/fixtures/editor-pcm.json) exactly. The edit moves the second syllable by an eighth of a quarter note and sets it to forte. Reset and replay must recover the original signature. The [session test](../../crates/engine/tests/audition.rs) checks that this edit reuses the second phrase and that a changed calibration invalidates it.
 
 ## Handover to Rust
 

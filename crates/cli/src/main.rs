@@ -1,5 +1,5 @@
 //! File adapter for the shared engine during the Python application migration.
-use concert_engine::{SingerDesign, preview, production::Session, resolve, timing};
+use concert_engine::{SingerDesign, preview, production::Session, resolve, score, timing};
 use std::{
     env,
     error::Error,
@@ -8,7 +8,8 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: concert-native (resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str =
+    "usage: concert-native (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -16,6 +17,21 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err(USAGE.into());
     };
     let mut input = Vec::new();
+    if operation == "catalogue" && rest.is_empty() {
+        let reader: Box<dyn Read> = if path == "-" {
+            Box::new(io::stdin())
+        } else {
+            Box::new(fs::File::open(path)?)
+        };
+        reader
+            .take(score::MAX_SCORE_BYTES as u64 + 1)
+            .read_to_end(&mut input)?;
+        io::Write::write_all(
+            &mut io::stdout(),
+            &score::catalogue(&path.to_string_lossy(), &input)?,
+        )?;
+        return Ok(());
+    }
     if path == "-" {
         io::stdin().read_to_end(&mut input)?;
     } else {

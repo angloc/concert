@@ -5,8 +5,7 @@
 Benefit: Authors can validate an external song and its cast without installing Python or preparing a score in advance.
 
 Deliver:
-- I32c.4 Read partwise MusicXML and compressed MXL. Verify the written cursor, breath marks, numbered verses, syllabic boundaries, extensions, archive limits and offline Wasm loading. Replace the runtime paths through abc2xml and music21 once the supported scores agree.
-- I32c.5 Implement native check and compare its output with the Python reference. Validate the optional pronunciation guide and accent-specific variants. Identify conflicting stresses, unavailable readings and unassigned syllables at their source.
+- I32c.5 Use the shared score reader for native check and compare its output with the Python reference. Validate the optional pronunciation guide and accent-specific variants. Identify conflicting stresses, unavailable readings and unassigned syllables at their source.
 - Resolve explicit paths at their declaring files and named resources in CLI, environment and bundled order. Validate documents, cast, parts, ranges, tempo, lexicon, cues and section references with source locations.
 - Define the compatible input contract for an optional performance file, including a version-only document (`{"format_version": 1}`), sparse overrides and existing explicit performances. Provide the same structural information to `check`, planning and the editor catalogue.
 
