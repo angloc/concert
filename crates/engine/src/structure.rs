@@ -1,7 +1,7 @@
 //! Written time precedes rubato. Only the lead supplies the tempo and extent.
 use crate::{
     interpretation::complete_phrases,
-    score::{Clock, Fraction, Part, Score},
+    score::{Clock, Fraction, Part, Position, Score},
 };
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -75,6 +75,47 @@ pub fn lead(score: &Score, part: &Part, performance: &Value) -> Result<Value, St
     )
 }
 
+// Prefer the opening beat in uninterrupted singing. Leave room for a final bar
+// before the next written break and never split a word to meet the target.
+fn divide_run(
+    clock: &Clock,
+    starts: &mut BTreeMap<Fraction, Value>,
+    run: &[(Fraction, Position)],
+    end: Fraction,
+) -> Result<(), String> {
+    let Some(&(mut last, opening)) = run.first() else {
+        return Ok(());
+    };
+    let mut last_bar = opening.bar;
+    let pickup = opening.beat != Fraction::default();
+    let half = Fraction::new(1, 2)?;
+    let target = Fraction::new(8, 1)?;
+    let fallback = Fraction::new(12, 1)?;
+    let tail = Fraction::new(4, 1)?;
+    for &(at, pos) in &run[1..] {
+        let elapsed = at.sub_checked(last)?;
+        if elapsed < target {
+            continue;
+        }
+        let distance = pos
+            .beat
+            .max(opening.beat)
+            .sub_checked(pos.beat.min(opening.beat))?;
+        let aligned = if pickup {
+            distance <= half
+        } else {
+            pos.beat == opening.beat
+        };
+        let paired = (pos.bar - last_bar).is_multiple_of(2);
+        if ((paired && aligned) || elapsed >= fallback) && end.sub_checked(at)? >= tail {
+            starts.insert(at, json!({"start":clock.anchor(pos)?}));
+            last = at;
+            last_bar = pos.bar;
+        }
+    }
+    Ok(())
+}
+
 pub fn voice(clock: &Clock, part: &Part, performance: &Value) -> Result<Value, String> {
     let mut starts = BTreeMap::new();
     for phrase in performance["phrases"].as_array().into_iter().flatten() {
@@ -114,16 +155,27 @@ pub fn voice(clock: &Clock, part: &Part, performance: &Value) -> Result<Value, S
     let mut cursor = Fraction::default();
     let mut split = true;
     let automatic = !complete_phrases(performance);
+    let mut run = Vec::new();
     for (at, (pos, end, stop)) in spans {
         if at > cursor {
             gaps.push([cursor.to_string(), at.to_string()]);
         }
-        if automatic && (split || at > cursor) && !starts.contains_key(&at) {
-            starts.insert(at, json!({"start":part.clock.anchor(pos)?}));
+        if automatic {
+            if split || at > cursor || starts.contains_key(&at) {
+                divide_run(&part.clock, &mut starts, &run, cursor)?;
+                run.clear();
+                starts
+                    .entry(at)
+                    .or_insert(json!({"start":part.clock.anchor(pos)?}));
+            }
+            if at >= cursor {
+                run.push((at, pos));
+            }
         }
         split = stop;
         cursor = cursor.max(end);
     }
+    divide_run(&part.clock, &mut starts, &run, cursor)?;
     if cursor < clock.duration() {
         gaps.push([cursor.to_string(), clock.duration().to_string()]);
     }

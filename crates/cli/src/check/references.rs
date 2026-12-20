@@ -110,6 +110,11 @@ pub(super) fn phrases(score: &Score, part: &Part, member: &Value, perf: &Value) 
             }
         }
     }
+    Ok(())
+}
+
+pub(super) fn sections(member: &Value, perf: &Value, phrases: &[Value]) -> Checked<()> {
+    let file = path(&member["performance"]);
     let mut names = std::collections::HashSet::new();
     for (i, section) in list(&perf["instrumental_sections"]).iter().enumerate() {
         if !names.insert(string(&section["name"])) {
@@ -140,6 +145,7 @@ pub(super) fn lead(
     docs: &Value,
     perf: &Value,
     cues: &Value,
+    phrases: &[Value],
 ) -> Checked<()> {
     let versioned = cues.get("format_version").is_some();
     let entries = if versioned { &cues["cues"] } else { cues };
@@ -208,7 +214,6 @@ pub(super) fn lead(
     if let Some(v) = mix["room_change"].get("cue") {
         check("/mix/room_change/cue", v)?
     }
-    let phrases = list(&perf["phrases"]);
     for (name, selectors) in fields(&docs["song"]["sections"]) {
         let fail = |msg: String| {
             error(

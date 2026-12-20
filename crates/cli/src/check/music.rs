@@ -2,6 +2,7 @@ use super::*;
 use concert_engine::{
     diction::{Accent, Lexicon},
     score::{self, Fraction, Pitch, Position},
+    structure,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -382,19 +383,23 @@ pub(super) fn check(
                 .get(string(&m["performance"]))
                 .unwrap_or(&Value::Null);
             references::phrases(score, part, m, perf)?;
+            if k == lead {
+                clock = Some(&part.clock);
+            }
+            let fail = |msg: String| error(path(&m["score"]), "", "invalid-structure", msg);
+            let vocal = structure::voice(clock.unwrap(), part, perf).map_err(fail)?;
+            let phrases = list(&vocal["phrases"]);
+            references::sections(m, perf, phrases)?;
+            if k == lead {
+                references::lead(part, resources, docs, perf, &cues, phrases)?;
+            }
             if structure {
-                use concert_engine::structure;
-                let fail = |msg: String| error(path(&m["score"]), "", "invalid-structure", msg);
                 if k == lead {
-                    clock = Some(&part.clock);
                     plan = structure::lead(score, part, perf).map_err(fail)?;
                     plan["cues"] = cues.get("cues").unwrap_or(&cues).clone();
                     plan["selectors"] = docs["song"]["sections"].clone();
                 }
-                plan["voices"][k] = structure::voice(clock.unwrap(), part, perf).map_err(fail)?;
-            }
-            if k == lead {
-                references::lead(part, resources, docs, perf, &cues)?
+                plan["voices"][k] = vocal;
             }
         }
     }

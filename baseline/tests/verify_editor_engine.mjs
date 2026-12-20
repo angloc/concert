@@ -62,6 +62,28 @@ async function compare(operation, input, channels, engine) {
   }
 }
 
+// Give both hosts the same continuous vocal part, without authored cuts.
+async function compareInferredMix(input, engine, frames) {
+  const request = JSON.parse(new TextDecoder().decode(input));
+  const count = request.phrases.length;
+  request.performance = { format_version: 1 };
+  request.phrases = [{ ...request.phrases[0], end: null }];
+  const raw = new TextEncoder().encode(JSON.stringify(request));
+  const ptr = engine.reserve(raw.length);
+  new Uint8Array(engine.memory.buffer, ptr, raw.length).set(raw);
+  assert.equal(engine.render_mix(), frames);
+  const events = Buffer.from(
+    engine.memory.buffer,
+    engine.phrase_ptr(),
+    engine.phrase_len(),
+  );
+  assert.equal(JSON.parse(events.toString()).length, count);
+  const channels = [engine.audio_ptr(), engine.right_ptr()].map((address) =>
+    Float32Array.from(new Float64Array(engine.memory.buffer, address, frames)),
+  );
+  await compare("mix", raw, channels, engine);
+}
+
 // Use the installed reference corpus only to supply bytes to the offline hosts.
 if (native) {
   const mxl = execFileSync("uv", [
@@ -230,6 +252,11 @@ for (const { production: entry, lines } of data("catalogues")) {
     if (native) {
       assert.equal(await render("reset", {}), normal);
       delete results[entry + " reset"];
+      await compareInferredMix(
+        input,
+        runInNewContext("engine", context),
+        results[entry + " mix"].frames,
+      );
     }
   }
 }

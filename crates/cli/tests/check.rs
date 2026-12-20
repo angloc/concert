@@ -84,6 +84,29 @@ fn sparse_and_guided() {
         json!({"format_version":1,"phrases":[{"start":"2:0","verse":1}]}),
     );
     run(true);
+    // A named interlude can end at the inferred return after a rest.
+    write(
+        "how.json",
+        json!({"format_version":1,"instrumental_sections":[
+            {"name":"interlude","before":"4:0","duration_quarters":3,"performed_quarters":3}
+        ]}),
+    );
+    let mut ranged = doc.clone();
+    ranged["sections"] = json!({"return":[["4:0","4:0@end"]]});
+    write("song.json", ranged);
+    run(true);
+    let out = check()
+        .arg("--structure")
+        .arg(dir.join("production.json"))
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["structure"]["sections"]["interlude"], "6");
+    assert_eq!(
+        report["structure"]["voices"]["a"]["phrases"][1]["start"],
+        "4:0"
+    );
+    write("song.json", doc.clone());
     write("how.json", json!({"format_version":1,"bad/~":1}));
     assert_eq!(run(false)["diagnostics"][0]["field"], "/bad~1~0");
     write("how.json", json!({"format_version":1}));
@@ -273,7 +296,7 @@ fn sources_and_errors() {
             "invalid-setting",
         ),
         (
-            json!({"format_version":1,"instrumental_sections":[{"name":"intro","before":"4:0","duration_quarters":3,"performed_quarters":3}]}),
+            json!({"format_version":1,"instrumental_sections":[{"name":"intro","before":"4:1","duration_quarters":3,"performed_quarters":3}]}),
             "invalid-section",
         ),
         (
