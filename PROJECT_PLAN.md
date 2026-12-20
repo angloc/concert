@@ -7,9 +7,9 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 Deliver:
 - Resolve whole-word pronunciation and stress before applying weak forms. Combine stress, emphasis and musical accent independently. Plan vowel clarity and duration, consonant overlap, glide and diphthong timing, attack, energy, colour and vibrato within the singer’s limits.
 - Add the [songwriter controls](docs/i33-specification.md#songwriter-controls-for-stress-and-pronunciation) to the editor and shared performance inputs. Preview alignment changes and report conflicts before applying them. Support audition, undo, redo, reset and portable overrides.
-- Carry the [written structure](docs/user/formats-v1.md#inspect-the-written-clock) from native checking into full performance planning and the editor catalogue. Apply expressive timing to the shared lead clock and resolve performed cues.
+- Use the [full vocal plan](docs/knowledge/production-parity.md#full-vocal-plan) in the editor catalogue and audition. Compare planned word cues with the final consonant timings.
 - Use the [shared interpretation](docs/knowledge/production-parity.md#interpretation-in-a-short-mix) in full planning and audition. Preserve the [precedence rules](docs/decisions/0035-performance-defaults.md), explicit timing, diction, permissions, feasibility checks and strict failures across hosts.
-- Route `plan`, `audition` and editor catalogue generation through the engine. Move cast and section selection out of Python packaging. Show effective values in the editor, save only authored differences and let reset restore inherited values. Preserve portable edit documents and their score information.
+- Route `plan`, `audition` and editor catalogue generation through the engine. Reuse the engine’s cast section selection in place of Python packaging logic. Show effective values in the editor, save only authored differences and let reset restore inherited values. Preserve portable edit documents and their score information.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
 

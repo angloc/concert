@@ -374,6 +374,34 @@ fn accent_and_occurrence_select_readings_without_respacing_notes() {
         json!({"score":song.join("score.abc"),"lexicon":"lexicon.txt","pronunciation_guide":"guide.json"}),
     );
     let first = json!({"word":"California","reading":"Càl-i-fór-nia","connection":[null,null,null,"glide"]});
+    write(
+        "guide.json",
+        json!({"format_version":1,"readings":[first,{"word":"California","occurrence":2,"stress":["primary",null,null,null]}]}),
+    );
+    let out = check()
+        .arg(dir.join("production.json"))
+        .arg("--structure")
+        .output()
+        .unwrap();
+    let plan: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let events = plan["structure"]["voices"]["solo"]["events"]
+        .as_array()
+        .unwrap();
+    let cal: Vec<_> = events
+        .iter()
+        .filter(|e| e["word"] == "california")
+        .collect();
+    assert_eq!(cal.len(), 8);
+    assert_eq!(cal[0]["articulation"]["stress"], "secondary");
+    assert_eq!(cal[4]["articulation"]["stress"], "primary");
+    assert_eq!(cal[6]["articulation"]["stress"], "unstressed");
+    assert_eq!(cal[7]["articulation"]["glide"], true);
+    assert_eq!(cal[2]["weak"], false);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["word"] == "for" && e["weak"] == true)
+    );
     for (entries, code) in [
         (
             json!([first,{"word":"California","occurrence":2,"accent":"scouse","reading":"Ca\u{300}l-i-fo\u{301}r-nia","stress":["secondary","unstressed","primary",null],"connection":[null,null,null,"separate"]}]),
@@ -520,7 +548,28 @@ fn written_structure() {
         );
         let report: Value = serde_json::from_slice(&out.stdout).unwrap();
         let s = &report["structure"];
+        let performed = &s["performed"];
+        assert!(
+            performed["seconds"].as_f64().unwrap_or_default() > 0.,
+            "{song}"
+        );
+        for (name, voice) in s["voices"].as_object().unwrap() {
+            let events = voice["events"].as_array().unwrap();
+            assert!(!events.is_empty());
+            for e in events {
+                assert!(e["end"].as_f64().unwrap() > e["start"].as_f64().unwrap());
+                if song.ends_with("ensemble") && name != "lead" {
+                    assert_eq!(
+                        voice["phrases"][e["line"].as_u64().unwrap() as usize]["mood"],
+                        "chorus"
+                    );
+                }
+            }
+        }
         if song.starts_with("row-home") {
+            assert_eq!(performed["seconds"], 10.);
+            assert_eq!(performed["cues"]["interlude"], 4.);
+            assert!((performed["cues"]["second-row"].as_f64().unwrap() - 8. / 3.).abs() < 1e-9);
             assert_eq!(s["quarters"], "15");
             assert_eq!(s["seconds"], 10.0);
             assert_eq!(s["voices"]["lead"]["phrases"][1]["start"], "4:0");
@@ -534,6 +583,16 @@ fn written_structure() {
             let lines = &s["voices"]["lead"]["expression"];
             assert_eq!(lines[1]["start"], "4:0");
             assert_eq!(lines[1]["syllables"][2]["stretch"], 1.0);
+        }
+        if song.starts_with("danny-boy") {
+            let cues = &performed["cues"];
+            let last = s["voices"]["lead"]["events"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap();
+            assert_eq!(cues["outro"], last["end"]);
+            assert!(cues["fade-end"].as_f64().unwrap() < performed["seconds"].as_f64().unwrap());
         }
         if song.ends_with("ensemble") {
             assert_eq!(s["voices"].as_object().unwrap().len(), 4);

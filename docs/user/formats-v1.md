@@ -50,6 +50,14 @@ Concert keeps a list with a mood and verse on every phrase intact. With sparse s
 
 For uninterrupted singing Concert looks for a whole word after at least eight quarter notes, preferring pairs of bars with the same opening beat. A pickup can shift by half a quarter note. After twelve quarter notes the next word can start a phrase on any beat. These extra divisions leave at least four quarter notes before the next break and add no rests. Supply a complete phrase list to keep a different grouping.
 
+### Inspect the performed clock
+
+In the same report, `structure.performed.seconds` gives the lead duration after expressive timing. The entries in `structure.performed.cues` give times in seconds. A word cue uses the planned first syllable onset or last syllable end. The eventual sound can differ as consonants are timed during synthesis.
+
+Open `structure.voices.<name>.events` to see what each singer sings. Each syllable refers to a zero-based phrase in `phrases` and `expression`. Its notes follow the lead clock, including tempo changes and the singer’s offset. A local delay changes the syllable onset independently. In the Wild Rover ensemble the three supporting voices retain the complete phrase list but have events only in the refrains.
+
+Read `phones.stress` for the lexical value and `articulation.stress` for the effective stress. Guide fields inherit in order from word, accent, occurrence and accent-specific occurrence. Moving the primary stress clears the previous primary. In Liverpool, the third syllable of “California” belongs to the whole word and remains distinct from standalone “for”.
+
 ### Inspect the interpretation
 
 In the native `--structure` report, look under `structure.voices` for the singer and open `expression`. Each line gives its mood, voice colour, pitch-dependent gain and dynamic arc. The six arc entries are the starting level, peak level, ending level, position of the peak, scoop and fall. Each syllable records its written position and duration in quarter notes, stretch factor, melodic emphasis in dB and any local choices. A null delay or vibrato setting leaves the decision to the singer.

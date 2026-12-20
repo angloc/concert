@@ -223,29 +223,10 @@ pub(super) fn lead(
                 msg,
             )
         };
-        let mut matched = false;
-        for selection in list(selectors) {
-            if selection.is_array() {
-                let endpoint = |v: &Value| {
-                    let anchor = string(v);
-                    let start = anchor.strip_suffix("@end").unwrap_or(anchor);
-                    phrases
-                        .iter()
-                        .position(|p| p["start"] == start)
-                        .map(|i| i + usize::from(start != anchor))
-                        .ok_or_else(|| fail(format!("Unknown section or phrase anchor '{anchor}'")))
-                };
-                if endpoint(&selection[0])? >= endpoint(&selection[1])? {
-                    return Err(fail("Section ends before it starts".into()));
-                }
-                matched = true
-            } else {
-                matched |= phrases
-                    .iter()
-                    .any(|p| fields(selection).all(|(k, v)| p[k] == *v))
-            }
-        }
-        if !matched {
+        if concert_engine::performance::section(phrases, selectors)
+            .map_err(fail)?
+            .is_empty()
+        {
             return Err(fail(format!(
                 "Section '{name}' does not select any phrases"
             )));

@@ -170,3 +170,34 @@ fn metric_break_keeps_the_pickup_with_the_following_line() {
     assert_eq!(phrases[0]["start"], "1:5/2");
     assert_eq!(phrases[1]["start"], "5:2");
 }
+
+#[test]
+fn tempo_changes_inside_a_held_note_and_cues_use_the_same_clock() {
+    use concert_engine::{expression::resolve, performance::Timeline};
+    let score = read_abc(
+        "held.abc",
+        "X:1\nT:Test\nM:4/4\nL:1/4\nQ:1/4=120\nV:V name=\"Voice\"\nK:C\n[V:V]\nC4 |]\nw: Hold\n",
+    )
+    .unwrap();
+    let part = &score.parts[0];
+    let perf = json!({"phrases":[{"start":"1:0","tempo":{"final_stretch":2}}]});
+    let mut written = lead(&score, part, &perf).unwrap();
+    written["tempo"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"quarter":"2","bpm":60}));
+    written["cues"] = json!({"beat":{"at":"1:3"},"fixed":{"elapsed_seconds":0.75},"end":{"word":"hold","edge":"end"}});
+    let lines = resolve(part, &perf, perf["phrases"].as_array().unwrap()).unwrap();
+    let time = Timeline::new(&written, &lines, &perf).unwrap();
+    let report = time
+        .report(
+            part,
+            &written,
+            &[json!({"word":"hold","occurrence":1,"end":6.})],
+        )
+        .unwrap();
+    assert_eq!(
+        report,
+        json!({"seconds":6.,"cues":{"beat":4.,"fixed":0.75,"end":6.}})
+    );
+}

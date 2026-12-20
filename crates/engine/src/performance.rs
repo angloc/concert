@@ -1,0 +1,303 @@
+//! Plan the vocal cast on the lead's performed clock before synthesis.
+use crate::{
+    articulation::Settings,
+    diction::{Accent, Lexicon},
+    expression::{Line, Map, quarters},
+    score::{Part, Pitch, Reading, Stress},
+};
+use serde_json::{Value, json};
+
+#[derive(Default)]
+pub struct Selection {
+    pub key: Option<String>,
+    marks: Vec<Reading>,
+}
+impl Selection {
+    pub fn overlay(&mut self, key: Option<&str>, marks: Vec<Reading>) {
+        if let Some(key) = key {
+            self.key = Some(key.to_owned())
+        }
+        if marks.iter().any(|m| m.stress == Some(Stress::Primary)) {
+            for m in &mut self.marks {
+                if m.stress == Some(Stress::Primary) {
+                    m.stress = Some(Stress::Unstressed)
+                }
+            }
+        }
+        self.marks.resize(marks.len(), Reading::default());
+        for (base, local) in self.marks.iter_mut().zip(marks) {
+            base.stress = local.stress.or(base.stress);
+            base.connection = local.connection.or(base.connection);
+        }
+    }
+}
+
+pub fn normal(text: &str) -> String {
+    text.trim_matches(|c: char| " ,.;:!?\"“”".contains(c))
+        .to_lowercase()
+        .replace('’', "'")
+}
+
+pub fn section(phrases: &[Value], selectors: &Value) -> Result<Vec<usize>, String> {
+    let mut selected = vec![false; phrases.len()];
+    for sel in selectors.as_array().into_iter().flatten() {
+        if sel.is_array() {
+            let index = |v: &Value| {
+                let anchor = v.as_str().ok_or("missing section anchor")?;
+                let start = anchor.strip_suffix("@end").unwrap_or(anchor);
+                phrases
+                    .iter()
+                    .position(|p| p["start"] == start)
+                    .map(|i| i + usize::from(start != anchor))
+                    .ok_or_else(|| format!("Unknown section or phrase anchor '{anchor}'"))
+            };
+            let a = index(&sel[0])?;
+            let b = index(&sel[1])?;
+            if a >= b {
+                return Err("Section ends before it starts".into());
+            }
+            selected[a..b].fill(true);
+        } else if let Some(fields) = sel.as_object() {
+            for (p, active) in phrases.iter().zip(&mut selected) {
+                *active |= fields.iter().all(|(k, v)| p[k] == *v);
+            }
+        }
+    }
+    Ok(selected
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &yes)| yes.then_some(i))
+        .collect())
+}
+
+// Each insertion extends a short vocal rest up to the declared instrumental
+// length. The preceding release stays on the near side of the insertion.
+#[derive(Default)]
+struct Insertions(Vec<(f64, f64)>);
+impl Insertions {
+    fn position(&self, q: f64, onset: bool) -> f64 {
+        q + self
+            .0
+            .iter()
+            .filter(|(at, _)| *at < q || (onset && *at == q))
+            .map(|(_, extra)| extra)
+            .sum::<f64>()
+    }
+}
+pub struct Timeline {
+    map: Map,
+    insertions: Insertions,
+    sections: Value,
+    selectors: Value,
+}
+impl Timeline {
+    pub fn new(clock: &Value, lines: &[Line], performance: &Value) -> Result<Self, String> {
+        let mut expanded = clock.clone();
+        let mut insertions = Insertions::default();
+        let mut spans = vec![];
+        for section in performance["instrumental_sections"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let name = section["name"].as_str().ok_or("missing section name")?;
+            let start = quarters(&clock["sections"][name])?.ok_or("missing section")?;
+            let length = quarters(&section["duration_quarters"])?.ok_or("missing duration")?;
+            let until = start + length;
+            let release = lines
+                .iter()
+                .flat_map(|l| &l.syllables)
+                .filter(|s| s.quarter < until - 1e-9)
+                .map(|s| s.quarter + s.duration)
+                .fold(0., f64::max);
+            if release > until + 1e-9 {
+                return Err(format!("section {name} splits a syllable"));
+            }
+            if release > start + 1e-9 {
+                insertions.0.push((until, release - start));
+            }
+            spans.push((name, until, length));
+        }
+        for (name, until, length) in spans {
+            expanded["sections"][name] = json!(insertions.position(until, true) - length);
+        }
+        for mark in expanded["tempo"].as_array_mut().ok_or("missing tempo")? {
+            let q = quarters(&mark["quarter"])?.ok_or("missing tempo position")?;
+            mark["quarter"] = json!(insertions.position(q, true));
+        }
+        let mut shifted = lines.to_vec();
+        for s in shifted.iter_mut().flat_map(|l| &mut l.syllables) {
+            s.quarter = insertions.position(s.quarter, true);
+        }
+        let map = Map::score(&expanded, &shifted, performance)?;
+        Ok(Self {
+            map,
+            insertions,
+            selectors: expanded["selectors"].take(),
+            sections: expanded["sections"].take(),
+        })
+    }
+    fn at(&self, q: f64, onset: bool) -> f64 {
+        self.map.at(self.insertions.position(q, onset))
+    }
+    pub fn report(&self, part: &Part, clock: &Value, events: &[Value]) -> Result<Value, String> {
+        let mut cues = json!({});
+        for (name, cue) in clock["cues"].as_object().into_iter().flatten() {
+            let seconds = if let Some(at) = cue["at"].as_str() {
+                self.at(part.clock.time(part.clock.position(at)?)?.as_f64(), true)
+            } else if let Some(key) = cue["section"].as_str() {
+                let start = quarters(&self.sections[key])?.ok_or("unknown section")?;
+                self.map
+                    .at(start + quarters(&cue["offset_quarters"])?.unwrap_or_default())
+            } else if let Some(word) = cue["word"].as_str() {
+                let n = cue["occurrence"].as_u64().unwrap_or(1);
+                let edge = if cue["edge"] == "end" { "end" } else { "start" };
+                let word = normal(word);
+                let mut event = events
+                    .iter()
+                    .filter(|e| e["word"] == word && e["occurrence"] == n);
+                let e = if edge == "end" {
+                    event.next_back()
+                } else {
+                    event.next()
+                };
+                e.and_then(|e| e[edge].as_f64())
+                    .ok_or_else(|| format!("cue '{name}' has no sung word"))?
+            } else {
+                cue["elapsed_seconds"]
+                    .as_f64()
+                    .or_else(|| cue["elapsed"].as_f64())
+                    .ok_or_else(|| format!("unsupported cue '{name}'"))?
+            };
+            cues[name] = json!(seconds);
+        }
+        Ok(json!({"seconds":self.at(part.clock.duration().as_f64(),true),"cues":cues}))
+    }
+}
+
+pub struct Singer<'a> {
+    pub part: &'a Part,
+    pub accent: &'a Accent,
+    pub choices: &'a [Selection],
+    pub shift: f64,
+    pub offset: f64,
+}
+impl Singer<'_> {
+    pub fn events(
+        &self,
+        timeline: &Timeline,
+        lex: &Lexicon,
+        lines: &[Line],
+        phrases: &[Value],
+        sections: &Value,
+    ) -> Result<Vec<Value>, String> {
+        let mut events = vec![];
+        let mut counts = std::collections::BTreeMap::new();
+        let mut link = None;
+        let part = self.part;
+        let words = part.words()?;
+        if words.len() != self.choices.len() {
+            return Err("missing word readings".into());
+        }
+        let mut settings = std::collections::BTreeMap::new();
+        let mut active = std::collections::BTreeSet::new();
+        if let Some(names) = sections.as_array() {
+            for name in names {
+                let key = name.as_str().ok_or("missing section name")?;
+                let matched = section(phrases, &timeline.selectors[key])?;
+                if matched.is_empty() {
+                    return Err(format!("no vocal phrases in section {key}"));
+                }
+                active.extend(matched);
+            }
+        } else {
+            active.extend(0..lines.len())
+        }
+        if phrases.len() != lines.len() {
+            return Err("missing phrase settings".into());
+        }
+        for line in active {
+            for s in &lines[line].syllables {
+                settings.insert(&s.anchor, (line, s));
+            }
+        }
+        for (w, choice) in words.iter().zip(self.choices) {
+            let first = &part.notes[w.syllables[0].notes[0]].value;
+            let anchor = part.clock.anchor(first.position)?;
+            let Some(&(line, _)) = settings.get(&anchor) else {
+                if !sections.is_array() {
+                    return Err(format!("no phrase covers {anchor}"));
+                }
+                continue;
+            };
+            let word = normal(&w.text);
+            let occurrence = counts.entry(word.clone()).or_insert(0usize);
+            *occurrence += 1;
+            let key = choice.key.as_deref().unwrap_or(&word);
+            let mut pronunciation = lex
+                .resolve_word(key, self.accent)
+                .or_else(|_| lex.resolve_word(key.trim_matches('\''), self.accent))?;
+            let sounds = &mut pronunciation.syllables;
+            if sounds.len() != w.syllables.len() {
+                return Err(format!("syllable count differs for {word}"));
+            }
+            if link == Some((line, part.clock.time(first.position)?)) && sounds[0].onset.is_empty()
+            {
+                sounds[0].onset.push(self.accent.r_phone().into());
+            }
+            let controls = if choice.marks.is_empty() {
+                Settings::default()
+            } else {
+                Settings::guided(&choice.marks)
+            };
+            controls.check_count(sounds.len())?;
+            let resolved = controls.word(&word, 0, sounds)?;
+            let permissions = &phrases[line]["words"][&anchor]["permissions"];
+            for ((s, phones), art) in w.syllables.iter().zip(sounds).zip(resolved) {
+                let pos = part.notes[s.notes[0]].value.position;
+                let at = part.clock.anchor(pos)?;
+                let &(index, setting) = settings.get(&at).ok_or("word crosses cast selection")?;
+                if index != line {
+                    return Err(format!("phrase splits {word}"));
+                }
+                let mut notes = vec![];
+                let mut end = part.clock.time(pos)?;
+                for &i in &s.notes {
+                    let note = &part.notes[i].value;
+                    let Pitch::Pitched { midi, .. } = note.pitch else {
+                        return Err("expected sung pitch".into());
+                    };
+                    let q = part.clock.time(note.position)?;
+                    let to = q.add_checked(note.duration)?;
+                    end = end.max(to);
+                    notes.push(json!({
+                        "midi":midi.as_f64()+self.shift,
+                        "start":timeline.at(q.as_f64(),true)+self.offset,
+                        "end":timeline.at(to.as_f64(),false)+self.offset,
+                        "tie":note.tie.is_some()
+                    }));
+                }
+                link = (pronunciation.links_next
+                    && !w.text.ends_with([',', '.', ';', ':', '!', '?']))
+                .then_some((line, end));
+                let start = timeline.at(setting.quarter, true)
+                    + setting.late_seconds.unwrap_or_default()
+                    + self.offset;
+                let stop = timeline.at(end.as_f64(), false) + self.offset;
+                if start >= stop {
+                    return Err(format!("delay consumes syllable at {at}"));
+                }
+                let weak = pronunciation.weak
+                    && art.weight() == 0.
+                    && permissions["weak-forms"] != "forbidden";
+                events.push(json!({
+                    "line":line,"anchor":at,"verse":w.verse,
+                    "word":word,"occurrence":*occurrence,"text":s.text,
+                    "start":start,"end":stop,"phones":phones,"articulation":art,
+                    "weak":weak,"permissions":permissions,"notes":notes
+                }));
+            }
+        }
+        Ok(events)
+    }
+}

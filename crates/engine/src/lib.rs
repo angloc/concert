@@ -3,6 +3,7 @@ pub mod articulation;
 pub mod diction;
 pub mod expression;
 pub mod interpretation;
+pub mod performance;
 pub mod preview;
 pub mod production;
 pub mod score;

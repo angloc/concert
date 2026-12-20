@@ -279,7 +279,7 @@ fn line(part: &Part, perf: &Value, p: &Value, entries: &[Entry]) -> Result<Line,
     })
 }
 
-fn quarters(v: &Value) -> Result<Option<f64>, String> {
+pub(crate) fn quarters(v: &Value) -> Result<Option<f64>, String> {
     match v.as_str() {
         Some(s) => Ok(Some(s.parse::<Fraction>()?.as_f64())),
         None => Ok(v.as_f64()),
@@ -346,6 +346,38 @@ impl Map {
             map.0.push((at, seconds, quarter * stretch));
             map.0
                 .push((to, seconds + (to - at) * quarter * stretch, quarter));
+        }
+        Ok(map)
+    }
+    /// Integrate changes of written tempo even inside a stretched syllable.
+    pub(crate) fn score(clock: &Value, lines: &[Line], perf: &Value) -> Result<Self, String> {
+        let tempo = clock["tempo"].as_array().ok_or("missing tempo")?;
+        let rate = |m: &Value| m["bpm"].as_f64().map(|b| 60. / b).ok_or("missing bpm");
+        let initial = rate(tempo.first().ok_or("empty tempo")?)?;
+        if tempo.len() == 1 {
+            return Self::new(initial, lines, &clock["sections"], perf);
+        }
+        let stretches = Self::new(1., lines, &clock["sections"], perf)?;
+        let mut changes = vec![];
+        for m in tempo {
+            changes.push((
+                quarters(&m["quarter"])?.ok_or("missing tempo position")?,
+                rate(m)?,
+            ));
+        }
+        let mut points: Vec<_> = changes
+            .iter()
+            .map(|m| m.0)
+            .chain(stretches.0.iter().map(|m| m.0))
+            .collect();
+        points.sort_by(f64::total_cmp);
+        points.dedup();
+        let mut map = Self::default();
+        for at in points {
+            let bpm_rate = changes[changes.partition_point(|m| m.0 <= at).saturating_sub(1)].1;
+            let factor = stretches.0[stretches.0.partition_point(|m| m.0 <= at) - 1].2;
+            let seconds = if map.0.is_empty() { 0. } else { map.at(at) };
+            map.0.push((at, seconds, bpm_rate * factor));
         }
         Ok(map)
     }

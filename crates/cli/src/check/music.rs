@@ -1,6 +1,7 @@
 use super::*;
 use concert_engine::{
     diction::{Accent, Lexicon},
+    performance::{Singer, Timeline},
     score::{self, Fraction, Pitch, Position},
     structure,
 };
@@ -235,6 +236,7 @@ pub(super) fn check(
     let text = fs::read_to_string(lex_file).map_err(|e| invalid(e.to_string()))?;
     let lex = Lexicon::parse(&text).map_err(invalid)?;
     let mut guide = guide::Guide::load(&resources["pronunciation_guide"])?;
+    let mut readings = BTreeMap::new();
     let mut scores = BTreeMap::new();
     let mut findings = vec![];
     let mut voices: Vec<_> = fields(cast)
@@ -289,13 +291,13 @@ pub(super) fn check(
             &accent,
         )?;
         let mut assigned = vec![false; part.notes.len()];
-        for (word, choice) in words.iter().zip(choices) {
+        for (word, choice) in words.iter().zip(&choices) {
             for i in word.syllables.iter().flat_map(|s| &s.notes) {
                 assigned[*i] = true
             }
             let pos = part.notes[word.syllables[0].notes[0]].value.position;
             let text = guide::normal(&word.text);
-            let key = choice.as_ref().unwrap_or(&text);
+            let key = choice.key.as_ref().unwrap_or(&text);
             let prefix = format!("verse {}: '{text}'", word.verse);
             let written = word.syllables.len();
             match lex.pronounce(key, &accent).or_else(|e| {
@@ -334,6 +336,7 @@ pub(super) fn check(
                 )
             }
         }
+        readings.insert(k, (accent, choices));
         f.finish(&mut findings)
     }
     let band = resources.get("instrumental_score").map(path);
@@ -374,6 +377,7 @@ pub(super) fn check(
     output.extend(findings.into_iter().filter(|d| seen.insert(d.to_string())));
     let mut plan = Value::Null;
     let mut clock = None;
+    let mut timeline = None;
     if !output.iter().any(|d| d["severity"] == "error") {
         guide.finish()?;
         for (k, m) in voices {
@@ -401,6 +405,29 @@ pub(super) fn check(
                 }
                 let lines =
                     concert_engine::expression::resolve(part, perf, phrases).map_err(fail)?;
+                if k == lead {
+                    timeline = Some(Timeline::new(&plan, &lines, perf).map_err(fail)?);
+                }
+                let time = timeline.as_ref().unwrap();
+                let (accent, choices) = &readings[k];
+                let offset = production["cast"][k]["offset_ms"]
+                    .as_f64()
+                    .unwrap_or_default()
+                    / 1000.;
+                let singer = Singer {
+                    part,
+                    accent,
+                    choices,
+                    shift,
+                    offset,
+                };
+                let events = singer
+                    .events(time, &lex, &lines, phrases, &m["sections"])
+                    .map_err(fail)?;
+                if k == lead {
+                    plan["performed"] = time.report(part, &plan, &events).map_err(fail)?;
+                }
+                vocal["events"] = Value::Array(events);
                 vocal["expression"] = json!(lines);
                 plan["voices"][k] = vocal;
             }

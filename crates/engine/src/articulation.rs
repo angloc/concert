@@ -67,6 +67,22 @@ impl Resolved {
 }
 
 impl Settings {
+    pub(crate) fn guided(marks: &[crate::score::Reading]) -> Self {
+        Self {
+            syllables: Some(
+                marks
+                    .iter()
+                    .map(|mark| Choice {
+                        stress: mark.stress,
+                        connection: mark.connection,
+                        ..Choice::default()
+                    })
+                    .collect(),
+            ),
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn retain_phrase(
         &mut self,
         first: usize,
