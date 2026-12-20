@@ -27,6 +27,7 @@ pub(crate) struct Note {
     pub(crate) duration: f64,
     pub(crate) continuations: Vec<(f64, f64)>,
     pub(crate) weak: bool,
+    pub(crate) articulation: Option<crate::articulation::Resolved>,
     pub(crate) level_db: f64,
     pub(crate) level: Option<f64>,
 }
@@ -100,6 +101,7 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
             duration: last.start + last.duration - start.start,
             continuations,
             weak: syl.weak,
+            articulation: syl.articulation,
             level_db: gains[i],
             level: None,
         });

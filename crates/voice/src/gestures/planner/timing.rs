@@ -190,6 +190,7 @@ fn segment(syl: &Syllable, index: usize, phone: &str, role: Role, start: f64, en
         final_release: syl.release,
         fit: syl.fit,
         advance_ms: 0.0,
+        turn: 0,
         pitch: 0.0,
         acoustic: [0.0; 4],
     }

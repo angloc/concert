@@ -88,6 +88,7 @@ struct Segment {
     final_release: bool,
     fit: Option<f64>,
     advance_ms: f64,
+    turn: u32,
     pitch: f64,
     acoustic: [f64; 4],
 }
@@ -121,6 +122,7 @@ impl Segment {
             advance_ms,
             pitch: 0.0,
             weak: flags & 1 != 0,
+            turn: flags & (EARLY_TURN | LATE_TURN),
             undershoot: flags & 2 != 0,
             final_release: flags & 4 != 0,
             fit: (flags & 8 != 0).then_some(overlap),
@@ -140,6 +142,28 @@ struct Shape {
 }
 
 struct Voice(HashMap<String, Shape>);
+
+pub const EARLY_TURN: u32 = 16;
+pub const LATE_TURN: u32 = 32;
+
+pub fn is_diphthong(phone: &str) -> bool {
+    diphthong(phone).is_some()
+}
+
+fn diphthong(phone: &str) -> Option<(&'static str, &'static str, f64)> {
+    match phone {
+        "AY" => Some(("A", "IH", 1.0)),
+        "OY" => Some(("AO", "IH", 1.0)),
+        "AW" => Some(("A", "UH", 1.1)),
+        "EY" => Some(("EY", "IY", 0.75)),
+        "OW" => Some(("O", "UW", 0.62)),
+        "GOAT_CENTRAL" => Some(("AX", "UH", 0.90)),
+        "NEAR_GLIDE" => Some(("IH", "AX", 0.85)),
+        "SQUARE_GLIDE" => Some(("EH", "AX", 0.85)),
+        "CURE_GLIDE" => Some(("UH", "AX", 0.85)),
+        _ => None,
+    }
+}
 
 impl Voice {
     fn decode(packet: &mut Packet<'_>, count: u32) -> Result<Self, &'static str> {
@@ -185,19 +209,7 @@ impl Voice {
     ) -> Result<(Posture, Option<Posture>), &'static str> {
         let phone = segment.phone.as_str();
         let pitch = segment.pitch;
-        let diphthong = match phone {
-            "AY" => Some(("A", "IH", 1.0)),
-            "OY" => Some(("AO", "IH", 1.0)),
-            "AW" => Some(("A", "UH", 1.1)),
-            "EY" => Some(("EY", "IY", 0.75)),
-            "OW" => Some(("O", "UW", 0.62)),
-            "GOAT_CENTRAL" => Some(("AX", "UH", 0.90)),
-            "NEAR_GLIDE" => Some(("IH", "AX", 0.85)),
-            "SQUARE_GLIDE" => Some(("EH", "AX", 0.85)),
-            "CURE_GLIDE" => Some(("UH", "AX", 0.85)),
-            _ => None,
-        };
-        if let Some((from, to, part)) = diphthong {
+        if let Some((from, to, part)) = diphthong(phone) {
             let start = self.opened(from, pitch)?;
             return Ok((start, Some(mix(start, self.opened(to, pitch)?, part))));
         }
@@ -421,8 +433,18 @@ impl Score {
                 let end = g.end + if i + 1 < segments.len() { 0.02 } else { -0.05 };
                 let advance = (g.advance_ms / 1000.0).min(0.25 * duration);
                 for k in BODY {
-                    let start = end - width * if k == LP { 1.15 } else { 1.0 };
-                    tracks.move_to(k, start, end - advance, glide[k], 4.3);
+                    let span = width * if k == LP { 1.15 } else { 1.0 };
+                    let (from, to) = match g.turn {
+                        EARLY_TURN | LATE_TURN => {
+                            // Preserve both targets inside the existing nucleus.
+                            let fraction = if g.turn == EARLY_TURN { 0.38 } else { 0.78 };
+                            let centre = g.start + fraction * duration;
+                            let half = (span * 0.5).min(0.19 * duration);
+                            (centre - half, centre + half)
+                        }
+                        _ => (end - span, end - advance),
+                    };
+                    tracks.move_to(k, from, to, glide[k], 4.3);
                 }
             } else if duration > 0.16 {
                 let next = nuclei

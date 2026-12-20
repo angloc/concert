@@ -4,6 +4,7 @@ mod acoustics;
 mod curves;
 mod edit;
 mod gestures;
+pub use gestures::{EARLY_TURN, LATE_TURN, is_diphthong};
 mod output;
 pub mod score;
 mod source;

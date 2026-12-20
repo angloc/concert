@@ -108,3 +108,19 @@ fn lyric_division_does_not_turn_part_of_a_word_into_a_weak_form() {
         "same word and notes sounded different"
     );
 }
+
+#[test]
+fn diphthong_turn_and_emphasis_change_the_sound_on_the_same_clock() {
+    let mut p = phrase(2);
+    p["lexicon"] = json!("row R PRICE1\nhome HH GOAT1 M");
+    let mut sing = |choice: Value| {
+        p["articulation"] = json!({"syllables":[choice,{},{}]});
+        preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap()
+    };
+    let early = sing(json!({"transition":"earlier"}));
+    let late = sing(json!({"transition":"later"}));
+    let quiet = sing(json!({"transition":"later","emphasis":"subdued"}));
+    assert_eq!(early.len(), late.len());
+    assert_eq!(quiet.len(), late.len());
+    assert!(early != late && quiet != late);
+}

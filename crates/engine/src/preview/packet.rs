@@ -174,7 +174,17 @@ pub(crate) fn phrase(
                 _ => 2,
             },
             g.syl as u32,
-            u32::from(g.role == "nuc" && notes[g.syl].weak),
+            if g.role == "nuc" {
+                use crate::articulation::Transition;
+                let turn = match notes[g.syl].articulation.and_then(|a| a.transition) {
+                    Some(Transition::Earlier) => concert_voice::EARLY_TURN,
+                    Some(Transition::Later) => concert_voice::LATE_TURN,
+                    None => 0,
+                };
+                u32::from(notes[g.syl].weak) | turn
+            } else {
+                0
+            },
         ]);
         p.numbers(&[g.t0, g.t1, 0., 0., openness(&g.ph), 0., 0., 0.]);
     }

@@ -1,4 +1,5 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
+pub mod articulation;
 pub mod diction;
 pub mod interpretation;
 pub mod preview;
@@ -15,6 +16,7 @@ pub struct PhraseSources {
     pub voice: String,
     pub lexicon: String,
     pub accent: Accent,
+    pub articulation: Option<articulation::Settings>,
     pub edit: Option<timing::LineEdit>,
     /// Start and exclusive end as written (bar, quarter notes within the bar).
     pub start: (usize, f64),
@@ -32,6 +34,8 @@ pub struct SungSyllable<'a> {
     pub text: &'a str,
     pub word: String,
     pub weak: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub articulation: Option<articulation::Resolved>,
     pub phones: Syllable,
     pub notes: Vec<SungNote>,
 }
@@ -110,6 +114,9 @@ fn resolve_score<'a>(
         tied = *tied_forward;
     }
 
+    if let Some(settings) = &sources.articulation {
+        settings.check_count(pieces.len())?;
+    }
     let mut result = Vec::new();
     let mut word = String::new();
     let mut pending = Vec::new();
@@ -132,11 +139,19 @@ fn resolve_score<'a>(
             sounds[0].onset.push(sources.accent.r_phone().into());
         }
         links = pronunciation.links_next && !text.ends_with([',', '.', ';', ':', '!', '?']);
-        for ((text, notes), phones) in pending.drain(..).zip(sounds) {
+        let choices = sources
+            .articulation
+            .as_ref()
+            .map(|settings| settings.word(&word, result.len(), &sounds))
+            .transpose()?;
+        for (index, ((text, notes), phones)) in pending.drain(..).zip(sounds).enumerate() {
+            let articulation = choices.as_ref().map(|s| s[index]);
             result.push(SungSyllable {
                 text,
                 word: word.clone(),
-                weak: pronunciation.weak,
+                weak: pronunciation.weak
+                    && !articulation.is_some_and(|a| a.weight() > 0. || a.focus() > 0.),
+                articulation,
                 phones,
                 notes,
             });

@@ -150,12 +150,22 @@ impl Clock {
             level += wobble[i]
                 - 10. * smooth((t - (end - 0.22)) / 0.22)
                 - 14. * (1. - smooth((t - start) / 0.10));
+            // Stress firms the attack without changing the written dynamic.
+            // Emphasis independently colours the sustained sound.
+            let (mut firmness, mut air) = (0., 0.);
+            if let Some(a) = nt.articulation {
+                let envelope = smooth((x + 0.045) / 0.065) * (1. - smooth((x - d + 0.1) / 0.1));
+                let attack = a.weight() * (1. - smooth(x / 0.16));
+                firmness = envelope * (0.10 * attack + 0.045 * a.focus());
+                air = envelope * (0.055 * attack + 0.035 * a.focus());
+            }
             let q = (dy - 0.45) * 0.55;
             rows[i] = [
                 440. * 2f64.powf((m - 69.) / 12.),
                 level,
-                (colour[0] + q * 0.6 + wobble[i] * 0.02).clamp(0.05, 0.95),
-                (colour[1] - q * 0.5 + 0.25 * smooth((t - (end - 0.35)) / 0.35)).clamp(0.03, 0.95),
+                (colour[0] + q * 0.6 + firmness + wobble[i] * 0.02).clamp(0.05, 0.95),
+                (colour[1] - q * 0.5 - air + 0.25 * smooth((t - (end - 0.35)) / 0.35))
+                    .clamp(0.03, 0.95),
             ];
         }
         for g in segments.iter().filter(|g| {
