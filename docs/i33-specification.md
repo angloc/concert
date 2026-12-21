@@ -94,11 +94,11 @@ This gives **five production entries, eight vocal selections and 162 line previe
 
 Run `make bundled-editor` to generate `build/production-prosody.html` from the authored productions and handwritten Rust. The native compiler calibrates each singer at build time. The browser worker resolves the line, applies edits and generates PCM locally. Open the HTML directly from disk.
 
-Run `make verify-editor` for the eight calibrated voices, a changed singer design, representative lines from every vocal selection and both Row Home mixes. To repeat the full comparison with the original handwritten editor, run:
+Run `make verify-editor` for the eight calibrated voices, a changed singer design, representative lines from every vocal selection and both Row Home mixes. For the [full comparison](knowledge/production-parity.md#repertoire-comparison) with native production auditions, include the native engine. The historical reference below predates the full vocal plan. Differences in solo lines require listening review.
 
 ```sh
-node baseline/tests/verify_editor_engine.mjs build/production-prosody.html --all-lines > build/editor-pcm-all.json
+node baseline/tests/verify_editor_engine.mjs build/production-prosody.html --native build/editor-engine/release/concert-native --all-lines > build/editor-pcm-all.json
 diff -u benchmarks/fixtures/editor-pcm-all.json build/editor-pcm-all.json
 ```
 
-All 164 complete stereo PCM signatures matched the supplied original. The offline Chromium interaction check exercised Danny Boy, ensemble singer selection, editing and resetting Row Home, and replay of its stereo mix with zero HTTP requests.
+At recovery, all 164 stereo PCM signatures matched the supplied original. The offline Chromium interaction check exercised Danny Boy, ensemble singer selection, editing and resetting Row Home, and replay of its stereo mix with zero HTTP requests.

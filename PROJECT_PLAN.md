@@ -5,11 +5,8 @@
 Benefit: A score, lyrics, pronunciation resources and cast can yield a musical first performance before the author writes any overrides.
 
 Deliver:
-- Resolve whole-word pronunciation and stress before applying weak forms. Combine stress, emphasis and musical accent independently. Plan vowel clarity and duration, consonant overlap, glide and diphthong timing, attack, energy, colour and vibrato within the singer’s limits.
-- Add the [songwriter controls](docs/i33-specification.md#songwriter-controls-for-stress-and-pronunciation) to the editor and shared performance inputs. Preview alignment changes and report conflicts before applying them. Support audition, undo, redo, reset and portable overrides.
-- Use the [full vocal plan](docs/knowledge/production-parity.md#full-vocal-plan) in the editor catalogue and offline audition. Compare the offline phone boundaries with the native acoustic cues. Carry [local readings](docs/user/formats-v1.md#sing-two-words-together-or-two-vowels-on-one-note) through audition, reset and portable edits.
-- Use the [shared interpretation](docs/knowledge/production-parity.md#interpretation-in-a-short-mix) in full planning and audition. Preserve the [precedence rules](docs/decisions/0035-performance-defaults.md), explicit timing, diction, permissions, feasibility checks and strict failures across hosts.
-- I32d.8 uses native cast selection for the catalogue and the shared singer plan for offline audition. The editor exposes local gain, onset shifts, contractions and paired vowels. Extend inheritance and reset to the remaining performance controls and save only authored differences. Preserve portable edit documents and their score information.
+- Complete the listening review of [automatic and directed readings](docs/knowledge/production-parity.md#repertoire-comparison). Record any remaining changes against the word and written position.
+- Review the complete repertoire signatures against the accepted readings before replacing the historical reference. Keep routine CI on short examples.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
 
