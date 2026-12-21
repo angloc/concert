@@ -8,6 +8,8 @@ description: How lyric alignment, pronunciation, stress, emphasis and musical ac
 
 Native and offline phrase requests can opt into articulation. The [songwriter controls](../../i33-specification.md#songwriter-controls-for-stress-and-pronunciation) in the offline editor apply to individual occurrences. The editor asks the same phrase planner for note counts, stress sources and vowel durations before accepting a reading. [Decision 0037](../../decisions/0037-sung-word-stress.md) applies to both native and offline performances.
 
+The bundled editor overlays [delivery choices](../../user/formats-v1.md#offline-pronunciation-edits) on a copy of the selected phrase before planning the cast member. A joined sound reports the same note count and vowel times at both written positions. The accent supplies the list of eligible vowel targets. The short mixer consumes the written phrase’s random draws before substituting the edited vocal events so later phrases keep their timing.
+
 ## Whole words in the shared engine
 
 The [phrase resolver](../../../crates/engine/src/lib.rs) joins lyric fragments before looking up the word. The result retains the original fragment in `text`, the assembled spelling in `word`, the assigned notes and the vowel’s lexical stress in `phones.stress`. Stress values are primary (1), secondary (2) and unstressed (0). A phrase boundary cannot split a word, even across a tie or a held vowel.

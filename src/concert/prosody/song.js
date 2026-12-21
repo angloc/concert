@@ -174,7 +174,7 @@ function readDocument(source, catalogues) {
 /** Own the song document, line selection and undo history. */
 class SongProsody extends HTMLElement {
   connectedCallback() {
-    if (this.querySelector("option")) return;
+    if (this.querySelector("[data-production] option")) return;
     const catalogues = new Map(
       JSON.parse(document.querySelector("#catalogues").textContent).map(
         (score) => [score.production, score],

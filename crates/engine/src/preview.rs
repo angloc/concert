@@ -9,6 +9,7 @@ use serde_json::Value;
 
 mod glottis;
 pub(crate) mod packet;
+pub(crate) mod performed;
 pub(crate) mod tracks;
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -18,6 +19,7 @@ pub struct Preview {
     #[serde(flatten)]
     pub voice: Voice,
     pub syllable_count: usize,
+    pub production: Option<performed::Context>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Voice {
@@ -139,6 +141,11 @@ fn prepare(request: &mut Preview) -> Result<Prepared, String> {
 
 /// Validate the same assignment and timing used by the player before committing an edit.
 pub fn inspect(mut request: Preview) -> Result<Vec<Value>, String> {
+    if let Some(context) = request.production.take() {
+        let mut result = context.plan(&request)?.inspect()?;
+        result[0]["targets"] = serde_json::json!(request.sources.accent.targets());
+        return Ok(result);
+    }
     let prepared = prepare(&mut request)?;
     let mut vowels = prepared.segments.iter().filter(|g| g.role == "nuc");
     let mut assignments = Vec::with_capacity(prepared.notes.len());
@@ -158,6 +165,14 @@ pub fn inspect(mut request: Preview) -> Result<Vec<Value>, String> {
 }
 
 pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
+    if let Some(context) = request.production.take() {
+        let planned = context.plan(&request)?;
+        return planned.vocal.audition(
+            planned.index,
+            request.voice.profile,
+            request.voice.compiled,
+        );
+    }
     let Prepared {
         notes,
         segments,

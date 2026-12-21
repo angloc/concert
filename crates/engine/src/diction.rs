@@ -183,6 +183,17 @@ impl<'a> Lexicon<'a> {
     }
 }
 impl Accent {
+    pub(crate) fn targets(&self) -> Vec<&str> {
+        let mut names: Vec<_> = self
+            .vowels
+            .keys()
+            .map(String::as_str)
+            .filter(|name| self.target(name).is_ok())
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
     pub(crate) fn target(&self, set: &str) -> Result<String, String> {
         match self.vowels.get(set).map(Vec::as_slice) {
             Some([phone]) if contains(VOWELS, phone) && !concert_voice::is_diphthong(phone) => {

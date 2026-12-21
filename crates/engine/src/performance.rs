@@ -138,7 +138,7 @@ impl Timeline {
             sections: expanded["sections"].take(),
         })
     }
-    fn at(&self, q: f64, onset: bool) -> f64 {
+    pub(crate) fn at(&self, q: f64, onset: bool) -> f64 {
         self.map.at(self.insertions.position(q, onset))
     }
     pub fn report(&self, part: &Part, clock: &Value, events: &[Value]) -> Result<Value, String> {
@@ -193,6 +193,7 @@ pub struct Singer<'a> {
     pub choices: &'a [Selection],
     pub shift: f64,
     pub offset: f64,
+    pub editor: Option<(usize, &'a Settings)>,
 }
 impl Singer<'_> {
     pub fn plan(
@@ -230,14 +231,14 @@ impl Singer<'_> {
             return Err("missing phrase settings".into());
         }
         for line in active {
-            for s in &lines[line].syllables {
-                settings.insert(&s.anchor, (line, s));
+            for (i, s) in lines[line].syllables.iter().enumerate() {
+                settings.insert(&s.anchor, (line, s, i));
             }
         }
         for (w, choice) in words.iter().zip(self.choices) {
             let first = &part.notes[w.syllables[0].notes[0]].value;
             let anchor = part.clock.anchor(first.position)?;
-            let Some(&(line, _)) = settings.get(&anchor) else {
+            let Some(&(line, _, first_index)) = settings.get(&anchor) else {
                 if !sections.is_array() {
                     return Err(format!("no phrase covers {anchor}"));
                 }
@@ -264,14 +265,21 @@ impl Singer<'_> {
                 Settings::guided(&choice.marks)
             };
             controls.check_count(sounds.len())?;
-            let resolved = controls.word(&word, 0, sounds)?;
+            let resolved =
+                if let Some((_, editor)) = self.editor.filter(|(selected, _)| *selected == line) {
+                    editor.check_count(lines[line].syllables.len())?;
+                    editor.word(&word, first_index, sounds)?
+                } else {
+                    controls.word(&word, 0, sounds)?
+                };
             let permissions = &phrases[line]["words"][&anchor]["permissions"];
             for (index_in_word, ((s, phones), art)) in
                 w.syllables.iter().zip(sounds).zip(resolved).enumerate()
             {
                 let pos = part.notes[s.notes[0]].value.position;
                 let at = part.clock.anchor(pos)?;
-                let &(index, setting) = settings.get(&at).ok_or("word crosses cast selection")?;
+                let &(index, setting, _) =
+                    settings.get(&at).ok_or("word crosses cast selection")?;
                 if index != line {
                     return Err(format!("phrase splits {word}"));
                 }

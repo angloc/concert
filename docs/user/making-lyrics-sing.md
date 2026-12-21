@@ -6,7 +6,15 @@ Try singing this line from *The Leaving of Liverpool*.
 
 Which part of *California* do you lean on? How many separate sounds do you sing at the end? Those are two different choices. Try them one at a time.
 
-**What you can try today.** In the [offline editor](README.md#edit-and-play-productions-offline), choose *The Leaving of Liverpool*, find the line and press **Preview singer line**. Select a syllable on the timing ruler or in the list. Type the whole word **Càl-i-fór-nia** in **Word reading**. Check the note counts and stress, choose **Apply changes**, then preview again. The first choice switches on automatic stress and vowel shaping across that line. **Undo** lets you compare the previous performance. **Reset word** clears the choices for this occurrence while keeping your timing and loudness edits.
+**What you can try today.** In the [offline editor](README.md#edit-and-play-productions-offline), choose *The Leaving of Liverpool*, find the line and press **Preview singer line**. Select a syllable on the timing ruler or in the list. Type the whole word **Càl-i-fór-nia** in **Word reading**. Check the note counts and stress, choose **Apply changes**, then preview again. You can hear the production’s stress and vowel shaping before making any changes. **Undo** lets you compare the previous performance. **Reset word** clears the choices for this occurrence while keeping your timing and loudness edits.
+
+## Try two readings of Liverpool
+
+Choose the line beginning **For I am bound**. The singer already sings “I’m” across two pitches. Select **I**, set **Next word** to **Sing separately**, apply and listen. Undo to hear the contraction again.
+
+Select **bound**. The singer comes in 490 milliseconds early to leave room for the consonants and a long “ou”. Enter **0** in **Onset shift**, apply and listen for the shorter vowel. Undo and compare with “bound once more” later in the song. The two words that follow still need time to sound.
+
+Select **nia**. The singer moves from the vowel in *fleece* to the vowel in *palm*, giving “ne-ah” on one note. Under **Vowels on this note**, choose **Two vowels**. Try changing **Change at** from 43% to 60%. That holds the first sound longer. Apply, preview and undo to compare. **Reset word** restores the whole of “California”, including any stress changes.
 
 ## Find the heart of a word
 

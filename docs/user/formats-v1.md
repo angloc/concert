@@ -24,6 +24,8 @@ The offline editor reads prosody versions 1, 2 and 3. It exports version 2 until
 
 Use one object per syllable, with `{}` for inheritance. A word's first object can hold a `reading` such as `Càl-i-fór-nia`. The spelling and syllable count must match the assigned word. Each object can also hold `stress`, `emphasis`, `connection` or `transition` as described in [sung words](../knowledge/performance/sung-words.md#audition-a-phrase). A reading applies to that occurrence only. The editor validates the complete import against the matching bundled score before replacing the current edits. Python prosody commands do not read version 3.
 
+A syllable’s optional `delivery` object uses the [production settings](#sing-two-words-together-or-two-vowels-on-one-note) for `late_seconds`, `gain_db`, `join_next_as` and `vowel_pair`. The editor converts milliseconds to seconds and percentages to fractions. Omit a field to inherit it. Zero explicitly cancels a shift or gain. An empty `join_next_as` separates a pair and `single_vowel: true` removes an inherited vowel pair. Set a contraction on its first written word and leave the second empty. A moved onset on the timing ruler takes precedence over the shift for that syllable.
+
 ## ABC 2.1 and the song lexicon
 
 Use `X:`, `T:`, `M:`, `L:`, `Q:` and `K:` for the tune number, title, metre, default note length, tempo and key. Use `V:V name="Voice"` to name the voice and `[V:V]` to select it after the key. Add `w:` lyrics below their notes. Use one syllable per sung onset, a hyphen inside a multi-syllable word and an underscore for a continuation onto another note. Write a rest as `z` with its duration. Put dynamics such as `!mp!` at the notes they affect. See the [bundled ABC example](../../songs/row-home/score.abc) and [notation coverage](../knowledge/description/score-format.md). For MusicXML, give the cast the part name as exported.
@@ -60,7 +62,7 @@ Read `phones.stress` for the lexical value and `articulation.stress` for the eff
 
 ### Sing two words together or two vowels on one note
 
-In a performance phrase, use the `syllables` entry at the written start of the sound. These controls apply to the native production plan and solo audition. The earlier Python renderer and offline editor do not yet reproduce the full reading.
+In a performance phrase, use the `syllables` entry at the written start of the sound. The native planner, solo audition and bundled editor use these controls. The earlier Python renderer does not reproduce the full reading.
 
 - `join_next_as` uses a one-syllable lexicon entry for two adjacent one-syllable words in the same phrase. The second must have no local settings. Both pitches remain. The event records `sung_as` and the `joined` source word. A cue for either word refers to the shared sound.
 - `late_seconds` can be negative. An early onset shortens the preceding pitch without deleting it. The score coordinates and written note spans remain available.

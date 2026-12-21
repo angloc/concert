@@ -32,7 +32,9 @@ async function compare(operation, input, channels, engine) {
   const directory = await mkdtemp(join(tmpdir(), "concert-native-"));
   try {
     const output = join(directory, "audio.f32");
-    const events = execFileSync(native, [operation, "-", output], { input });
+    const events = Array.isArray(operation)
+      ? execFileSync(native, [...operation, output])
+      : execFileSync(native, [operation, "-", output], { input });
     if (operation === "mix") {
       const bytes = new Uint8Array(
         engine.memory.buffer,
@@ -192,6 +194,15 @@ for (const { production: entry, lines } of data("catalogues")) {
   async function render(label, edits) {
     const start = performance.now();
     const { channels, rate } = await request({ edits });
+    if (native && label.startsWith("line ")) {
+      const role = member ?? plan.lead;
+      const phrases = plan.structure.voices[role].phrases;
+      const index = phrases.findIndex((p) => p.start === edits.line.anchor);
+      assert.ok(index >= 0);
+      await compare(["audition", file, role, String(index)], undefined, [
+        channels[0],
+      ]);
+    }
     if (score.mix && native && !label.startsWith("changed")) {
       console.error(label, (performance.now() - start).toFixed(1), "ms");
       if (label !== "replay" && label !== "reset") {
@@ -217,9 +228,23 @@ for (const { production: entry, lines } of data("catalogues")) {
     results[entry + " " + label] = { frames: channels[0].length, hash };
     return hash;
   }
+  const [file, member] = entry.split("#");
+  const plan =
+    native &&
+    JSON.parse(
+      execFileSync(native, ["plan", "--production", file], {
+        maxBuffer: 10_000_000,
+      }),
+    );
   for (const [i, line] of lines.entries()) {
-    if (i && !options.includes("--all-lines")) break;
-    await render("line " + line.anchor + " " + i, { line });
+    if (
+      i &&
+      !options.includes("--all-lines") &&
+      !(entry.includes("leaving-of-liverpool") && [2, 8].includes(i))
+    )
+      continue;
+    const label = "line " + line.anchor + " " + i;
+    await render(label, { line });
   }
   if (score.mix && options.includes("--compiler")) {
     const directory = await mkdtemp(join(tmpdir(), "concert-singer-"));

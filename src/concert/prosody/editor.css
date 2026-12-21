@@ -266,3 +266,11 @@ prosody-audition {
   border-radius: 0.3rem;
   padding: 0.25rem 0.65rem;
 }
+.word-fields.delivery {
+  margin-top: 0.8rem;
+  border-top: 1px solid #8886;
+  padding-top: 0.8rem;
+}
+.performance-help {
+  font-size: 0.9rem;
+}

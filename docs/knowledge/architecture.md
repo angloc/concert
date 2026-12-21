@@ -124,7 +124,7 @@ Hides how metric time becomes seconds. The performance builds a piecewise-linear
 
 ### Diction
 
-The [shared engine](performance/sung-words.md) resolves whole words and stress before combining emphasis and musical accent. Inspection and playback use the same phrase planner. The editor validates imported readings in a separate worker.
+The [shared engine](performance/sung-words.md) resolves words and stress before emphasis and musical accent. Native cast events select the catalogue. The offline worker uses one vocal plan for inspection and playback. A separate worker validates imports.
 
 Hides the song-neutral language rules: turning lexicon words into sung syllables through an accent (`lexicon`), the connected-speech catalogue and its rule functions (`connected`, `connected_speech.json`), the experiment switches read from `BIDE_LEGATO` (`opts`) and singer loading (`singer`). Interface: functions called by the performance and the voice. Code: [src/concert/diction/](../../src/concert/diction/).
 

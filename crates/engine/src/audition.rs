@@ -13,12 +13,12 @@ use std::collections::BTreeMap;
 
 pub struct VocalPlan {
     pub events: Vec<Value>,
-    phrases: BTreeMap<usize, Phrase>,
+    pub(crate) phrases: BTreeMap<usize, Phrase>,
 }
-struct Phrase {
-    segments: Vec<Segment>,
-    notes: Vec<Note>,
-    expression: Line,
+pub(crate) struct Phrase {
+    pub segments: Vec<Segment>,
+    pub notes: Vec<Note>,
+    pub expression: Line,
 }
 
 // Contract words only after their score positions and cue identities have
@@ -54,7 +54,14 @@ fn readings(
             let [phones] = reading.syllables.as_slice() else {
                 return Err(format!("{anchor}: join needs a single-syllable reading"));
             };
-            let art = Settings::default().word(key, 0, &reading.syllables)?[0];
+            let mut art = Settings::default().word(key, 0, &reading.syllables)?[0];
+            if let Some(original) = syllables[i].articulation {
+                art.emphasis = original.emphasis;
+                if original.stress_source != "lexicon" {
+                    art.stress = original.stress;
+                    art.stress_source = original.stress_source;
+                }
+            }
             let next = syllables.remove(i + 1);
             let item = &mut syllables[i];
             item.notes.extend(next.notes);

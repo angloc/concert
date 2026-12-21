@@ -112,7 +112,7 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Performance inputs
 
-[Offline pronunciation edits](../../user/formats-v1.md#offline-pronunciation-edits) apply to one occurrence. The [phrase planner](../performance/sung-words.md) preserves lyrics and assignments. Reset restores inherited stress and emphasis without losing timing edits.
+[Offline pronunciation edits](../../user/formats-v1.md#offline-pronunciation-edits) apply to one occurrence. The [phrase planner](../performance/sung-words.md) preserves lyrics and assignments. Reset word restores the production’s stress, emphasis, onset shift, gain, joins and vowel choices. Separate ruler edits survive.
 
 `performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase selects a mood and can set explicit tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. See [authored units](coordinates.md#performance-and-instrumental-units) for timing and pitch fields.
 

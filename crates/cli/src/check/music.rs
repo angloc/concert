@@ -416,6 +416,7 @@ pub(super) fn check(
                     .unwrap_or_default()
                     / 1000.;
                 let singer = Singer {
+                    editor: None,
                     part,
                     accent,
                     choices,

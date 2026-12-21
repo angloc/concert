@@ -291,6 +291,15 @@ class DictionPanel {
     const piece = find("[data-piece]");
     const reading = find("[data-reading]");
     const fields = [...panel.querySelectorAll("[data-choice]")];
+    const gain = find("[data-gain]");
+    const offset = find("[data-offset]");
+    const join = find("[data-join]");
+    const as = find("[data-as]");
+    const vowels = find("[data-vowels]");
+    const from = find("[data-from]");
+    const to = find("[data-to]");
+    const turn = find("[data-turn]");
+    const inputs = [...panel.querySelectorAll("[data-delivery]")];
     const apply = find("[data-apply-word]");
     const reset = find("[data-reset-word]");
     const output = find("output");
@@ -329,17 +338,67 @@ class DictionPanel {
         if (field.value) list[index][field.dataset.choice] = field.value;
       if (reading.value.trim()) list[first].reading = reading.value.trim();
       else delete list[first].reading;
+      const pair = vowels.value === "pair";
+      const contracted = join.value === "join";
+      for (const control of [from, to, turn])
+        control.parentElement.hidden = !pair;
+      as.parentElement.hidden = !contracted;
+      const delivery = {};
+      if (offset.value) delivery.late_seconds = Number(offset.value) / 1000;
+      if (gain.value) delivery.gain_db = Number(gain.value);
+      if (join.value)
+        delivery.join_next_as = contracted
+          ? as.value.trim().toLowerCase().replaceAll("’", "'")
+          : "";
+      if (vowels.value === "single") delivery.single_vowel = true;
+      if (pair)
+        delivery.vowel_pair = {
+          from:
+            from.value || current[index].delivery?.vowel_pair?.from || "FLEECE",
+          to: to.value || current[index].delivery?.vowel_pair?.to || "PALM",
+          turn: Number(turn.value) / 100,
+        };
+      if (Object.keys(delivery).length) list[index].delivery = delivery;
       const candidate = proposed(list);
       output.textContent = "Checking the notes…";
       output.removeAttribute("aria-invalid");
       try {
+        if (contracted && !delivery.join_next_as)
+          throw Error("Enter the joined word.");
+        if (
+          inputs.some(
+            (input) => !input.parentElement.hidden && !input.validity.valid,
+          )
+        )
+          throw Error("Check the highlighted value and its range.");
         const result = await exchange(worker, {
           inspect: true,
           edits: { line, edit: candidate },
         });
         if (id !== revision) return;
         const selected = result.syllables[index];
+        if (!from.options.length) {
+          for (const menu of [from, to]) {
+            for (const set of result.syllables[0].targets)
+              menu.add(new Option(set, set));
+          }
+          from.value = delivery.vowel_pair?.from ?? "FLEECE";
+          to.value = delivery.vowel_pair?.to ?? "PALM";
+        }
         const a = selected.articulation;
+        const effective = selected.delivery ?? {};
+        offset.placeholder = String(
+          Math.round((effective.late_seconds ?? 0) * 1000),
+        );
+        gain.placeholder = String(effective.gain_db ?? 0);
+        if (!pair) {
+          from.value = effective.vowel_pair?.from ?? "FLEECE";
+          to.value = effective.vowel_pair?.to ?? "PALM";
+          turn.value = String(
+            Math.round((effective.vowel_pair?.turn ?? 0.5) * 10000) / 100,
+          );
+        }
+        if (!contracted) as.value = selected.sung_as ?? "";
         const labels =
           list[first].reading?.split("-") ?? line.syllables.slice(first, last);
         const parts = labels.map((label, i) => {
@@ -362,8 +421,24 @@ class DictionPanel {
               " emphasis"
             : "original timing") +
           " · " +
-          selected.vowel_ms +
+          selected.vowels.join(" + ") +
           " ms vowel" +
+          (selected.sung_as
+            ? " · sung as " +
+              selected.sung_as +
+              " across " +
+              selected.notes +
+              " notes"
+            : "") +
+          (effective.vowel_pair
+            ? " · " +
+              effective.vowel_pair.from +
+              " → " +
+              effective.vowel_pair.to +
+              " at " +
+              Math.round(effective.vowel_pair.turn * 100) +
+              "%"
+            : "") +
           (a?.glide ? " · glide" : "") +
           (a?.transition ? " · " + a.transition + " change" : "");
         pendingEdit = candidate;
@@ -387,6 +462,17 @@ class DictionPanel {
         last++;
       reading.placeholder = line.syllables.slice(first, last).join("");
       reading.value = current[first].reading ?? "";
+      const d = current[index].delivery ?? {};
+      gain.value = d.gain_db ?? "";
+      offset.value =
+        d.late_seconds == null ? "" : String(d.late_seconds * 1000);
+      join.value =
+        d.join_next_as == null ? "" : d.join_next_as ? "join" : "separate";
+      as.value = d.join_next_as ?? "";
+      vowels.value = d.vowel_pair ? "pair" : d.single_vowel ? "single" : "";
+      from.value = d.vowel_pair?.from ?? "FLEECE";
+      to.value = d.vowel_pair?.to ?? "PALM";
+      turn.value = String((d.vowel_pair?.turn ?? 0.5) * 100);
       for (const field of fields)
         field.value = current[index][field.dataset.choice] ?? "";
       reset.disabled = !current
@@ -407,6 +493,11 @@ class DictionPanel {
       );
       panel.hidden = panel.disabled;
       if (panel.disabled) return;
+      if (panel.dataset.production !== score.production) {
+        panel.dataset.production = score.production;
+        from.replaceChildren();
+        to.replaceChildren();
+      }
       line = selected;
       edit = stored;
       current = edit?.articulation?.syllables ?? line.syllables.map(() => ({}));
@@ -419,7 +510,10 @@ class DictionPanel {
     piece.addEventListener("change", select);
     reading.addEventListener("input", check);
 
-    for (const field of fields) field.addEventListener("change", check);
+    for (const field of [...fields, ...inputs])
+      field.addEventListener("change", check);
+    for (const input of inputs)
+      if (input.tagName === "INPUT") input.addEventListener("input", check);
     apply.addEventListener("click", () => save(pendingEdit));
     reset.addEventListener("click", () => {
       const list = choices();

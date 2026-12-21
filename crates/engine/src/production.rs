@@ -320,7 +320,7 @@ impl Session {
                 state = old.after.clone();
                 old
             } else {
-                state.prepare(phrase, i, &map, line)?
+                state.prepare(phrase, i, &map, line, &request.performance)?
             };
             events.push(cached.events.clone());
             stem.words(&[
@@ -354,6 +354,7 @@ impl State {
         i: usize,
         map: &Map,
         line: &Line,
+        performance: &Value,
     ) -> Result<Cached, String> {
         let input = phrase.clone();
         let before = self.clone();
@@ -432,7 +433,24 @@ impl State {
             notes.push(Note::sung(s, setting.charge, level));
         }
         let segments = line_segments(&syllables, 1., timings, true)?;
-        let tracks = clock.controls(&phrase.voice, &notes, &segments, Some(line));
+        // Advance the mix's random streams with the written assignments above.
+        // A local contraction must not move the next phrase.
+        let performed;
+        let (segments, expression) = if phrase
+            .sources
+            .articulation
+            .as_ref()
+            .is_some_and(|a| a.has_delivery())
+        {
+            phrase.syllable_count = line.syllables.len();
+            performed = crate::preview::performed::mix_phrase(phrase, performance, line)?;
+            phrase.voice.transpose = 0.;
+            notes = performed.notes;
+            (performed.segments, &performed.expression)
+        } else {
+            (segments, line)
+        };
+        let tracks = clock.controls(&phrase.voice, &notes, &segments, Some(expression));
         let packet = packet::phrase(&phrase.voice, &segments, &notes, &tracks, i)?;
         Ok(Cached {
             expression: line.clone(),

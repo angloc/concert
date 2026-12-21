@@ -264,9 +264,9 @@ rust-verify: editor-diction-verify
 .PHONY: bundled-editor
 bundled-editor: prosody
 
-prosody: compiled-singers
+prosody: compiled-singers native-engine
 	cd crates/wasm && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
-	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_wasm.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)"
+	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_wasm.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)" "$(NATIVE_ENGINE)"
 
 .PHONY: verify-editor
 verify-editor: verify-singers native-engine

@@ -71,6 +71,17 @@ fn editing_one_phrase_reuses_only_unaffected_plans() {
     };
     let original = plan(&mut session, &input);
     assert_eq!(original.reused, 0);
+    let mut paired = input.clone();
+    paired["phrases"][0]["articulation"] = json!({"syllables":[{"delivery":{"vowel_pair":{"from":"FLEECE","to":"PALM","turn":0.5}}},{},{}]});
+    let changed = plan(&mut production::Session::default(), &paired);
+    assert_eq!(
+        changed.events[0]
+            .iter()
+            .filter(|g| g.syl == 0 && g.role == "nuc")
+            .count(),
+        2
+    );
+    assert_eq!(changed.events[1], original.events[1]);
     let mut whole = input.clone();
     whole["performance"] = json!({"format_version":1});
     whole["phrases"] = json!([phrase(2)]);
@@ -243,4 +254,46 @@ fn shared_clock_accounts_for_a_stretched_interlude() {
     let longer = plan(input);
     assert_eq!(normal.events[0], longer.events[0]);
     assert!((longer.events[1][0].t0 - normal.events[1][0].t0 - 1.).abs() < 1e-8);
+}
+
+#[test]
+fn performed_editor_readings_follow_the_native_clock() {
+    let mut p = phrase(7);
+    p["abc"] = json!(include_str!(
+        "../../../songs/leaving-of-liverpool/score.abc"
+    ));
+    p["lexicon"] = json!(include_str!(
+        "../../../songs/leaving-of-liverpool/lexicon.txt"
+    ));
+    p["accent"] = parsed(include_str!("../../../accents/scouse.json"));
+    p["syllable_count"] = json!(9);
+    p["production"] = json!({"lead":"Voice","anchor":"7:0","performance":parsed(include_str!("../../../songs/leaving-of-liverpool/performance.json"))});
+    let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
+    let inherited = inspect(&p).unwrap();
+    assert_eq!(inherited[1]["sung_as"], "i'm");
+    assert_eq!(inherited[1], inherited[2]);
+    assert_eq!(inherited[3]["vowel_ms"], 543);
+    assert_eq!(inherited[8]["vowels"], json!([262, 347]));
+    let mut edits = vec![json!({}); 9];
+    edits[1] = json!({"delivery":{"join_next_as":""}});
+    edits[3] = json!({"delivery":{"late_seconds":0,"gain_db":0}});
+    edits[8] = json!({"delivery":{"vowel_pair":{"from":"FLEECE","to":"PALM","turn":0.60}}});
+    p["articulation"] = json!({"syllables":edits});
+    let revised = inspect(&p).unwrap();
+    assert_eq!(revised[1]["notes"], 1);
+    assert!(revised[3]["vowel_ms"].as_u64().unwrap() < 200);
+    assert_eq!(revised[8]["vowels"], json!([365, 243]));
+    p["articulation"]["syllables"][8]["delivery"] = json!({"single_vowel":true});
+    assert_eq!(
+        inspect(&p).unwrap()[8]["vowels"].as_array().unwrap().len(),
+        1
+    );
+    for bad in [
+        json!({"gain_db":13}),
+        json!({"late_seconds":1}),
+        json!({"vowel_pair":{"from":"TRAP","to":"PALM","turn":1.2}}),
+    ] {
+        p["articulation"]["syllables"][8]["delivery"] = bad;
+        assert!(inspect(&p).is_err());
+    }
 }

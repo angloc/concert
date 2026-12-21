@@ -2,6 +2,7 @@
 let engine;
 let selection;
 let production;
+let context;
 function relative(file, path) {
   const parts = file.split("/").slice(0, -1);
   for (const part of path.split("/")) {
@@ -78,6 +79,13 @@ self.onmessage = async ({ data }) => {
         compiled,
         transpose: voice.transpose,
       };
+      context = {
+        lead: voice.lead,
+        performance: JSON.parse(files[voice.performance]),
+        sections: voice.sections,
+        selectors: voice.selectors,
+        offset_ms: voice.offset_ms,
+      };
       production = backing(data.open);
       self.postMessage({ score: { mix: !!production } });
       return;
@@ -86,6 +94,7 @@ self.onmessage = async ({ data }) => {
     const request = line
       ? {
           ...selection,
+          production: { ...context, anchor: line.anchor },
           compiled: data.inspect ? [] : selection.compiled,
           ...performanceEdit(edit),
           start: coordinate(line.anchor),

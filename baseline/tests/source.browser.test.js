@@ -192,7 +192,30 @@ test("checks pronunciation before committing and preserves portable choices", as
     .querySelector("[role=slider]")
     .dispatchEvent(new win.Event("focusin", { bubbles: true }));
   expect(find("[data-piece]").selectedIndex).toBe(7);
-  await expect.poll(summary).toContain("original timing");
+  await expect.poll(summary).toContain("primary");
+  change("[data-piece]", "1");
+  await expect.poll(summary).toContain("i'm");
+  change("[data-join]", "separate");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  await expect.poll(summary).not.toContain("i'm");
+  action("undo");
+  await expect.poll(summary).toContain("i'm");
+  change("[data-piece]", "3");
+  await expect.poll(summary).toContain("543 ms");
+  change("[data-offset]", "0");
+  change("[data-gain]", "0");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  await expect.poll(summary).toContain("136 ms");
+  action("undo");
+  change("[data-piece]", "8");
+  await expect.poll(summary).toContain("262 + 347 ms");
+  change("[data-vowels]", "pair");
+  change("[data-turn]", "60");
+  await expect.poll(summary).toContain("365 + 243 ms");
+  apply.click();
+  change("[data-piece]", "7");
   change("[data-reading]", "Cal-i-fór-ni-a");
   await expect.poll(summary).toContain("5 syllables");
   expect(apply.disabled).toBe(true);
@@ -224,6 +247,9 @@ test("checks pronunciation before committing and preserves portable choices", as
   action("copy");
   const saved = JSON.parse(docText());
   expect(saved.lines["7:0"].articulation.syllables[7].emphasis).toBe("subdued");
+  expect(
+    saved.lines["7:0"].articulation.syllables[8].delivery.vowel_pair.turn,
+  ).toBe(0.6);
   expect(saved.lines["7:0"].syllables[0].beat).toBeGreaterThan(0);
   action("reset");
   expect(find("[data-reading]").value).toBe("");

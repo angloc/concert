@@ -16,6 +16,7 @@ pub struct Settings {
 #[derive(Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Choice {
+    delivery: Option<Delivery>,
     reading: Option<String>,
     stress: Option<Stress>,
     connection: Option<Connection>,
@@ -48,6 +49,24 @@ pub struct Resolved {
     pub transition: Option<Transition>,
 }
 
+#[derive(Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Delivery {
+    gain_db: Option<f64>,
+    late_seconds: Option<f64>,
+    join_next_as: Option<String>,
+    vowel_pair: Option<Pair>,
+    #[serde(default)]
+    single_vowel: bool,
+}
+#[derive(Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Pair {
+    from: String,
+    to: String,
+    turn: f64,
+}
+
 impl Resolved {
     pub(crate) fn weight(self) -> f64 {
         match self.stress {
@@ -67,6 +86,64 @@ impl Resolved {
 }
 
 impl Settings {
+    pub(crate) fn has_delivery(&self) -> bool {
+        self.syllables
+            .iter()
+            .flatten()
+            .any(|c| c.delivery.is_some())
+    }
+
+    pub(crate) fn overlay(
+        &self,
+        phrase: &mut serde_json::Value,
+        line: &crate::expression::Line,
+    ) -> Result<(), String> {
+        self.check_count(line.syllables.len())?;
+        let Some(choices) = &self.syllables else {
+            return Ok(());
+        };
+        for (s, c) in line.syllables.iter().zip(choices) {
+            let Some(d) = &c.delivery else { continue };
+            let local = &mut phrase["syllables"][&s.anchor];
+            if let Some(gain) = d.gain_db {
+                if !(-24.0..=12.).contains(&gain) {
+                    return Err("Gain must be between −24 and +12 dB".into());
+                }
+                local["gain_db"] = gain.into();
+            }
+            if let Some(offset) = d.late_seconds {
+                local["late_seconds"] = offset.into();
+            }
+            if let Some(key) = &d.join_next_as {
+                if key.is_empty() {
+                    if let Some(o) = local.as_object_mut() {
+                        o.remove("join_next_as");
+                    }
+                } else {
+                    local["join_next_as"] = key.clone().into();
+                }
+            }
+            if let Some(pair) = &d.vowel_pair {
+                if d.single_vowel || !(0. < pair.turn && pair.turn < 1.) {
+                    return Err("Choose one vowel or a turn between 0 and 100%".into());
+                }
+                local["vowel_pair"] = serde_json::json!(pair);
+            } else if d.single_vowel
+                && let Some(o) = local.as_object_mut()
+            {
+                o.remove("vowel_pair");
+            }
+        }
+        for (i, pair) in line.syllables.windows(2).enumerate() {
+            if phrase["syllables"][&pair[0].anchor]["join_next_as"].is_string()
+                && choices[i + 1] != Choice::default()
+            {
+                return Err("Edit the first word of the pair or sing the words separately".into());
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn guided(marks: &[crate::score::Reading]) -> Self {
         Self {
             syllables: Some(
@@ -112,7 +189,11 @@ impl Settings {
         let choices = self
             .syllables
             .as_ref()
-            .map(|s| &s[first..first + phones.len()]);
+            .map(|s| {
+                s.get(first..first + phones.len())
+                    .ok_or("word extends beyond this phrase")
+            })
+            .transpose()?;
         let mut choices =
             choices.map_or_else(|| vec![Choice::default(); phones.len()], |s| s.to_vec());
         if choices.iter().skip(1).any(|c| c.reading.is_some()) {
