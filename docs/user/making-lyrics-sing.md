@@ -6,19 +6,19 @@ Try singing this line from *The Leaving of Liverpool*.
 
 Which part of *California* do you lean on? How many separate sounds do you sing at the end? Those are two different choices. Try them one at a time.
 
-**What you can try today.** In the [offline editor](README.md#edit-and-play-productions-offline), choose *The Leaving of Liverpool*, find the line and press **Preview singer line**. Select a syllable on the timing ruler or in the list. Type the whole word **Càl-i-fór-nia** in **Word reading**. Check the note counts and stress, choose **Apply changes**, then preview again. You can hear the production’s stress and vowel shaping before making any changes. **Undo** lets you compare the previous performance. **Reset word** clears the choices for this occurrence while keeping your timing and loudness edits.
+In the [offline editor](README.md#edit-and-play-productions-offline), start with *Danny Boy*. Select **Oh**. It already has primary stress. Set **Expressive emphasis** to **Strongly emphasised**. Press **Hear sound** to hear just the opening syllable. Alternate **Hear applied** and **Hear proposal**. Listen for a stronger opening on the same note. Now try **Subdued**. The mark above the O stays where it is. Press **Apply changes** to keep a reading.
 
-### Add accents without changing your keyboard
+### Mark a word by ear
 
-Type **Cal-i-for-nia** in **Word reading**. Select the **a** in *Cal*, open **Insert an accented letter**, choose **a** and then **à Lighter stress**. Select the **o** in *for*, choose **o** and then **ó Main stress**. Look for **Càl-i-fór-nia** above the controls. The editor moves accepted accents into **Syllable stress**, leaving the typing box plain. Click **fór**. Bold shows which syllable you are editing. An underline means you made a choice, even if the singer would have sung it that way anyway. Try **Unstressed** to remove the accent. Check what **Reset** promises, then press it to hear the usual stress after applying. You can also place the cursor between two letters to insert a vowel. The accent changes the reading only. The printed lyric keeps its spelling.
+In *The Leaving of Liverpool*, choose the line beginning *For I am bound*. Click **Cal** on the performed line and set **Syllable stress** to **Secondary**. The word should read **Càl-i-fór-nia**. Click **fór** and try **Unstressed**. Bold shows the selection. An underline shows your choice, even if it matches the usual reading. Check the Reset prediction and try resetting. Concert keeps the printed lyric intact.
 
 ## Try two readings of Liverpool
 
-Choose the line beginning **For I am bound**. The singer already sings “I’m” across two pitches. Select **I**, set **Next word** to **Sing separately**, apply and listen. Undo to hear the contraction again.
+Choose the line beginning **For I am bound**. The singer already sings “I’m” across two pitches. Select **I**, open **Join, split or move a boundary**, set **Next word** to **Sing separately**, apply and listen. Undo to hear the contraction again.
 
-Select **bound**. The singer comes in 490 milliseconds early to leave room for the consonants and a long “ou”. Enter **0** in **Onset shift**, apply and listen for the shorter vowel. Undo and compare with “bound once more” later in the song. The two words that follow still need time to sound.
+Select **bound**. The dashed outline marks the written note. The singer starts the vowel 490 ms early. Drag the left edge towards the written start and listen for the shorter vowel. Drag the right edge left a little. Watch the gap appear before the next word. The singer still needs time to close the **nd**. Drag the middle to move both ends. Compare with “bound once more” later in the song.
 
-Select **nia**. The singer moves from the vowel in *fleece* to the vowel in *palm*, giving “ne-ah” on one note. Under **Vowels on this note**, choose **Two vowels**. Try changing **Change at** from 43% to 60%. That holds the first sound longer. Apply, preview and undo to compare. **Reset word** restores the whole of “California”, including any stress changes.
+Select **nia** and open **Vowel sounds and movement**. The singer moves from the vowel in *fleece* to the vowel in *palm*, giving “ne-ah” on one note. Drag the band towards the right to hold the first sound longer. Spread the handles apart for a slower change. Listen before applying. **Reset word** restores the whole of *California*.
 
 ## Find the heart of a word
 
@@ -26,15 +26,15 @@ Say “California” slowly. Now try “Cal-**I**-for-nia” and “Cal-i-**FOR*
 
 That little extra weight on **FOR** is called *stress*. Try whispering the word. You can still hear where the stress falls. A singer can make a vowel clearer, give it a little more time or start it more firmly, even in a quiet passage.
 
-In the word reading you can put a small mark above a vowel. Leave the word alone when the singer already gets it right.
+The singer’s accents appear on the word. Leave **Syllable stress** on **Automatic** when the singer already gets it right.
 
-| What you mean | What you would write | What to listen for |
+| What you mean | What you see | What to listen for |
 | --- | --- | --- |
 | Give one part the most weight | re-mém-ber | Lean on **mem**. |
 | Give another part a little weight too | Càl-i-fór-nia | A little on **Cal**, most on **for**. |
-| Let the singer decide | Leave the box empty | Start here and listen. |
+| Let the singer decide | Automatic | Start here and listen. |
 
-The forward-sloping mark in **ó** gives the main stress. The other mark in **à** gives a lighter stress. An unmarked vowel leaves the usual choice in place. The audience still sees *California*.
+The forward-sloping mark in **ó** gives the main stress. The other mark in **à** gives a lighter stress. An unmarked syllable in this display is unstressed. The audience still sees *California*.
 
 ## Count the syllables
 
@@ -46,11 +46,11 @@ Tap once for each part you sing. Try both versions.
 
 For four taps, slide through the end in one movement, roughly “nya”, with the **y** of *yes*. For five, let “nee” and “uh” each have a turn. The main stress stays on **FOR** both times.
 
-A hyphen in the guide divides two sung syllables. The bundled score gives *California* four places. Try **Càl-i-fór-ni-a** to see the warning. Keep the written score as it is. Use **Split** to give each sound its own place in the performance. The editor keeps your last playable version until the reading fits. You can also carry one syllable across several notes. Try singing *home* on three notes while keeping the **m** for the end.
+The score gives *California* four sung places. Use **Split** to give the two sounds at the end a place each. One syllable can also span several notes. Try singing *home* on three notes and keeping the **m** for the end.
 
 ### Try a split without rewriting the lyric
 
-1. Select **nia**. Under **Sung syllables**, choose **Split**. The editor suggests **ni-a** and the two sounds from the performance. You can change the spelling, accent either half or choose a different pair of sounds. With both menus on **Automatic**, the singer keeps the first vowel and adds the weak final sound of *comma*.
+1. Select **nia**. Open **Join, split or move a boundary**. Under **Sung syllables**, choose **Split**. The editor suggests **ni-a** and the two sounds from the performance. You can change the spelling, accent either half or choose a different pair of sounds. With both menus on **Automatic**, the singer keeps the first vowel and adds the weak final sound of *comma*.
 2. Set **First part** to **45**. The first syllable gets 45% of the written span. Both parts keep the pitch. The preview shows each pitch as a MIDI number. Check the original and proposed counts. If you already chose a vowel pair, confirm that the singer can set it aside.
 3. Press **Hear proposal**. Compare it with **Preview singer line**, which plays the saved reading. To cancel, return to **Follow original**. **Apply changes** makes the whole change in one step. Undo and redo it to compare.
 4. Download the JSON and open it again. Select **nia**, choose **Restore original**, listen and apply. Your earlier vowel pair and its exact division return.
@@ -61,7 +61,7 @@ To join words, start with **I** and **Sing separately** in the Liverpool exercis
 
 Sing *my* on a long note. Hold the open “ah” sound and slide towards “ee” just before you finish. Now make that change near the beginning. Listen to how much of the note turns into “ee”.
 
-A vowel that changes shape within one syllable is called a *diphthong*. Try *boy* and *day* as well. You can choose when to make the change without adding a syllable. In *nia*, the quick slide comes **into** the vowel. In *my*, it comes **out of** it.
+A vowel that changes shape within one syllable is called a *diphthong*. Try *boy* and *day* as well. You can choose when to make the change without adding a syllable. In *nia*, the quick slide comes **into** the vowel. In *my*, it comes **out of** it. Open **Vowel sounds and movement**. On a 600 ms vowel, a band from 35% to 65% allows 210 ms on the first sound, 180 ms of movement and 210 ms on the last sound. The singer needs at least 4 ms for movement and 40 ms per target in a pair.
 
 ## Decide what the line means
 

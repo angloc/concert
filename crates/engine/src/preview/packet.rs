@@ -165,7 +165,18 @@ pub(crate) fn phrase(
         super::tracks::rounded(0.42 + 0.45 * req.arc[1], 3),
     ]);
     p.words(&[160, segments.len() as u32]);
-    for g in segments {
+    for (index, g) in segments.iter().enumerate() {
+        // An explicit vowel interval belongs to the second target only.
+        let width = if g.role == "nuc"
+            && index > 0
+            && segments[index - 1].role == "nuc"
+            && segments[index - 1].syl == g.syl
+        {
+            notes[g.syl].articulation.and_then(|a| a.width)
+        } else {
+            None
+        };
+        let movement = notes[g.syl].articulation.and_then(|a| a.movement);
         p.name(&g.ph);
         p.words(&[
             match g.role {
@@ -181,14 +192,31 @@ pub(crate) fn phrase(
                     Some(Transition::Later) => concert_voice::LATE_TURN,
                     None => 0,
                 };
-                u32::from(notes[g.syl].weak) | turn
+                u32::from(notes[g.syl].weak)
+                    | turn
+                    | if movement.is_some() {
+                        concert_voice::GLIDE_WINDOW
+                    } else if width.is_some() {
+                        concert_voice::VOWEL_WINDOW
+                    } else {
+                        0
+                    }
             } else if g.role == "on" && notes[g.syl].word_start {
                 concert_voice::WORD_ONSET
             } else {
                 0
             },
         ]);
-        p.numbers(&[g.t0, g.t1, 0., 0., openness(&g.ph), 0., 0., 0.]);
+        p.numbers(&[
+            g.t0,
+            g.t1,
+            movement.map_or(0., |m| m[0]),
+            movement.map_or(width.unwrap_or(0.), |m| m[1]),
+            openness(&g.ph),
+            0.,
+            0.,
+            0.,
+        ]);
     }
     voice(&mut p, source, &req.compiled)?;
     Ok(p)

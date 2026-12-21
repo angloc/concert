@@ -58,6 +58,8 @@ fn readings(
             if let Some(original) = syllables[i].articulation {
                 art.emphasis = original.emphasis;
                 art.emphasis_source = original.emphasis_source;
+                art.release = original.release;
+                art.width = original.width;
                 if original.stress_source != "lexicon" {
                     art.stress = original.stress;
                     art.stress_source = original.stress_source;
@@ -84,6 +86,9 @@ fn readings(
             event["joined"] = json!({"anchor":joined["anchor"],"word":joined["word"],"occurrence":joined["occurrence"]});
             event["sung_as"] = json!(key);
             event["weak"] = json!(item.weak);
+        }
+        if let Some(set) = choice["target"].as_str() {
+            syllables[i].phones.nucleus = accent.target(set)?;
         }
         if let Some(pair) = choice.get("vowel_pair") {
             let target =
@@ -197,16 +202,55 @@ impl VocalPlan {
                     mapped = true;
                 }
             }
+            let mut divisions = BTreeMap::new();
             if mapped
                 || local.as_object().is_some_and(|fields| {
-                    fields
-                        .values()
-                        .any(|v| v.get("join_next_as").is_some() || v.get("vowel_pair").is_some())
+                    fields.values().any(|v| {
+                        v.get("join_next_as").is_some()
+                            || v.get("vowel_pair").is_some()
+                            || v.get("target").is_some()
+                    })
                 })
             {
-                let pairs = readings(&mut syllables, &mut line, &mut current, local, lex, accent)?;
+                divisions = readings(&mut syllables, &mut line, &mut current, local, lex, accent)?;
                 segments = line_segments(&syllables, 1., &mut replay, true)?;
-                divide_vowels(&mut segments, pairs, &line)?;
+            }
+            for (i, event) in current.iter_mut().enumerate() {
+                let at = &line.syllables[i].anchor;
+                let Some(delta) = local[at]["release_seconds"].as_f64() else {
+                    continue;
+                };
+                let end = event["notes"].as_array().unwrap().last().unwrap()["end"]
+                    .as_f64()
+                    .unwrap()
+                    + delta;
+                let last = syllables[i].notes.last_mut().unwrap();
+                let next = segments.iter().find(|g| g.syl == i + 1);
+                let limit = next.map_or(last.start + last.duration, |g| {
+                    g.t0.min(last.start + last.duration)
+                });
+                if end > limit + 0.00001 || end <= last.start {
+                    return Err(format!(
+                        "{at}: release must keep the final pitch and respect the next attack or rest"
+                    ));
+                }
+                let old = segments.iter().rev().find(|g| g.syl == i).unwrap().t1;
+                for g in segments.iter_mut().filter(|g| g.syl == i && g.role != "on") {
+                    if g.role == "off" {
+                        g.t0 += end - old;
+                    }
+                    g.t1 += end - old;
+                    if g.role == "nuc" && g.t1 - g.t0 < 0.04 {
+                        return Err(format!(
+                            "{at}: leave 40 ms for the vowel plus closing consonants"
+                        ));
+                    }
+                }
+                last.duration = end - last.start;
+                event["end"] = json!(end);
+            }
+            divide_vowels(&mut segments, divisions, &line)?;
+            if mapped {
                 for g in &segments {
                     if current[g.syl]["unit"].is_array() && g.role == "nuc" && g.t1 - g.t0 < 0.04 {
                         return Err(format!(

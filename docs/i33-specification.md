@@ -6,7 +6,7 @@
 
 ## Songwriter controls for stress and pronunciation
 
-**Native [guide validation](user/formats-v1.md#native-production-input) is available. The shared engine can [audition phrase choices](knowledge/performance/sung-words.md#audition-a-phrase). The offline editor supports occurrence-specific readings on existing assignments. The catalogue carries the production guide for each voice into the offline singer. A letter picker inserts acute and grave accents into the reading.** The original editor requirements below remain the baseline. The [songwriter tutorial](user/making-lyrics-sing.md) illustrates the new behaviour. [Decision 0037](decisions/0037-sung-word-stress.md) defines the separation of responsibilities.
+**Native [guide validation](user/formats-v1.md#native-production-input) is available. The shared engine can [audition phrase choices](knowledge/performance/sung-words.md#audition-a-phrase). The offline editor supports occurrence-specific readings on existing assignments. The catalogue carries the production guide for each voice into the offline singer. The syllable dropdown sets stress directly. A letter picker remains available for split spellings.** The original editor requirements below remain the baseline. The [songwriter tutorial](user/making-lyrics-sing.md) illustrates the new behaviour. [Decision 0037](decisions/0037-sung-word-stress.md) defines the separation of responsibilities.
 
 An author can start with ordinary lyrics and the selected accent and lexicon. A separate pronunciation guide can supply a reading for a word or a particular occurrence. Keep the original spelling, punctuation, capitalisation and accents in the displayed lyric and score. Interpret marks only in the guide. Accept equivalent composed and combining accent marks. Ordinary capitals carry no instruction.
 
@@ -24,7 +24,7 @@ The editor and native planner must agree on the effective reading and the source
 
 ## Editing a sung performance
 
-**Proposed design, not yet built.** This extends the [current editor](#editor-and-production-choices) before instrument work. It replaces the overlapping form controls described above. The [performance map](knowledge/performance/performance-map.md) defines how the editor and native planner share these decisions.
+**Implementation in progress.** The offline editor now has phrase controls, a performed line, a selected sound ruler and vowel handles. Named performances and recovery remain planned. This extends the [current editor](#editor-and-production-choices) before instrument work. It replaces the overlapping form controls described above. The [performance map](knowledge/performance/performance-map.md) defines how the editor and native planner share these decisions.
 
 ### What the songwriter sees
 

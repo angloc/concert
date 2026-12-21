@@ -134,7 +134,7 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 ### Prosody editor
 
-The [offline editor](../../src/concert/prosody/) combines a beat and dynamics ruler with a pronunciation panel. The panel inserts marked vowels and checks draft readings through the worker. The song controller owns selection, history and portable documents. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
+The [offline editor](../../src/concert/prosody/) links a score ruler to a performed line and a magnified sound. The worker reports acoustic boundaries, vowel budgets and stress. Both comparison buttons render through the same planner. The score retains the original spellings, note positions and musical levels. The song controller owns selection, history and portable documents. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
 
 The [assignment module](../../crates/engine/src/assignment/) partitions written spans for the shared planner. The [performance map](performance/performance-map.md) describes its interface, editor history and [decision](../decisions/0039-sung-assignments.md). Local recovery is not yet built.
 

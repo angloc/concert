@@ -223,6 +223,14 @@ pub fn line_segments(
                     segment.syl + 1
                 ));
             }
+            if a.movement.is_some_and(|[l, r]| (r - l) * duration < 0.004)
+                || a.width.is_some_and(|w| w * duration < 0.004)
+            {
+                return Err(format!(
+                    "{}: allow at least 4 ms for vowel movement",
+                    syllable.word
+                ));
+            }
             if duration <= 0. {
                 return Err(format!(
                     "{} at syllable {}: no time for the vowel",

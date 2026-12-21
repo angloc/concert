@@ -135,7 +135,7 @@ function plainReading(text) {
 
 function acceptMarks(choices, result) {
   for (const [i, choice] of choices.entries()) {
-    if (choice.reading) choice.reading = plainReading(choice.reading);
+    delete choice.reading;
     const art = result[i].articulation;
     if (
       art?.stress_source === "reading" &&
@@ -155,13 +155,14 @@ function accented(label, stress) {
 
 function withoutChoice(list, key, first, index) {
   const next = list.slice();
-  const at = ["word_emphasis", "reading"].includes(key) ? first : index;
+  const at = key === "word_emphasis" ? first : index;
   const item = (next[at] = { ...next[at] });
   const deliveryKeys = {
     gain: ["gain_db"],
     offset: ["late_seconds"],
+    release: ["release_seconds"],
     join: ["join_next_as"],
-    vowels: ["vowel_pair", "single_vowel"],
+    vowels: ["vowel_pair", "single_vowel", "target", "movement"],
   }[key];
   if (deliveryKeys) {
     item.delivery = { ...item.delivery };
@@ -183,10 +184,10 @@ function describeChoice(key, items, list, first, last, index, line) {
   const pair = d.vowel_pair;
   const number = (value) => Math.round(value * 1000) / 1000;
   switch (key) {
-    case "reading":
+    case "release":
       return [
-        list[first].reading ?? line.syllables.slice(first, last).join(""),
-        list[first].reading ? "local" : "score",
+        Math.round(1000 * (selected.finish - selected.written_end)) + " ms",
+        origin("release_seconds"),
       ];
     case "stress":
       return [art.stress, choice.stress ? "syllable" : art.stress_source];
@@ -232,8 +233,12 @@ function describeChoice(key, items, list, first, last, index, line) {
       return [
         pair
           ? pair.from + " → " + pair.to + " at " + number(100 * pair.turn) + "%"
-          : "original vowel",
-        local.single_vowel ? "syllable" : origin("vowel_pair"),
+          : local.movement
+            ? "natural diphthong"
+            : (d.target ?? "original vowel"),
+        local.movement || local.single_vowel || local.target
+          ? "syllable"
+          : origin("vowel_pair"),
       ];
   }
 }
@@ -348,14 +353,17 @@ class SourceAudition extends HTMLElement {
     this.querySelector("button").disabled = this.#working || !this.#matched;
   }
 
-  preview(edit) {
-    return this.#play({ edit });
+  preview(edit, button, clip) {
+    return this.#play({ edit, button, clip });
   }
 
   async #play(draft) {
+    if (this.#working) return;
     if (this.#node) {
+      const stop =
+        !draft || draft.button.getAttribute("aria-pressed") === "true";
       this.#node.stop();
-      return;
+      if (stop) return;
     }
     this.#working = this.#button.disabled = true;
     const target = worker;
@@ -394,6 +402,8 @@ class SourceAudition extends HTMLElement {
       node.connect(this.#audio.destination);
       node.onended = () => {
         node.disconnect();
+        draft?.button.setAttribute("aria-pressed", "false");
+        if (node !== this.#node) return;
         this.#node = undefined;
         this.#button.textContent = this.#mix?.checked
           ? "Render production"
@@ -401,7 +411,9 @@ class SourceAudition extends HTMLElement {
         this.#status.textContent = "";
       };
       this.#node = node;
-      node.start();
+      if (draft?.clip) node.start(0, ...draft.clip);
+      else node.start();
+      draft?.button.setAttribute("aria-pressed", "true");
       this.#button.textContent = "Stop";
       this.#status.textContent = full
         ? "Playing production"
@@ -465,21 +477,229 @@ function accentPicker(panel, reading) {
 }
 
 // Keep proposed readings outside the undo history until the engine accepts them.
+// The zoomed ruler uses the singer's seconds, including consonants.
+// Store deviations from written boundaries so a new phrase clock can reflow.
+function soundRuler(find, start, end, gain, check) {
+  const track = find(".sound-track"),
+    span = find("[data-span]"),
+    volume = find("[data-volume]");
+  let view, drag;
+  const ms = (t) => Math.round(t * 1000);
+  function place(el, left, right) {
+    el.style.left = (100 * (left - view.origin)) / view.width + "%";
+    el.style.width = (100 * (right - left)) / view.width + "%";
+  }
+  function move(key, delta, free) {
+    const { a, b, item } = view;
+    const origin = key === "end" ? b : a;
+    const grid = key === "end" ? item.written_end : item.written_start;
+    if (!free && Math.abs(origin + delta - grid) < 0.012) delta = grid - origin;
+    if (key !== "end") start.value = ms(a + delta - item.written_start);
+    if (key !== "start") end.value = ms(b + delta - item.written_end);
+    place(
+      span,
+      item.begin + (key === "end" ? 0 : delta),
+      b + (key === "start" ? 0 : delta),
+    );
+  }
+  for (const button of span.children) {
+    const key = button.dataset.edge;
+    button.onkeydown = (e) => {
+      if (!["ArrowLeft", "ArrowRight"].includes(e.key) || !view) return;
+      e.preventDefault();
+      move(
+        key,
+        (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 0.001 : 0.01),
+        true,
+      );
+      check();
+    };
+    button.onpointerdown = (e) => {
+      if (!view || drag || e.button !== 0) return;
+      button.setPointerCapture(e.pointerId);
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        start: start.value,
+        end: end.value,
+      };
+    };
+    button.onpointermove = (e) => {
+      if (e.pointerId !== drag?.id) return;
+      move(
+        key,
+        ((e.clientX - drag.x) * view.width) / track.clientWidth,
+        e.shiftKey,
+      );
+    };
+    button.onpointerup = (e) => {
+      if (e.pointerId !== drag?.id) return;
+      drag = null;
+      check();
+    };
+    button.onpointercancel = (e) => {
+      if (e.pointerId !== drag?.id) return;
+      start.value = drag.start;
+      end.value = drag.end;
+      drag = null;
+      check();
+    };
+  }
+  volume.oninput = () => {
+    gain.value = volume.value;
+    check();
+  };
+  return (items, index) => {
+    const item = items[index];
+    const a = item.vowel_start,
+      b = item.finish;
+    const left = Math.min(item.begin, item.written_start),
+      right = Math.max(item.written_end, b);
+    const pad = Math.max(0.08, (right - left) / 5);
+    view = { a, b, item, origin: left - pad, width: right - left + pad * 2 };
+    place(find("[data-written]"), item.written_start, item.written_end);
+    place(span, item.begin, b);
+    const attack = ms(a - item.begin),
+      length = ms(b - item.begin);
+    const next = items.slice(index + 1).find((i) => i.source !== item.source);
+    const gap = next ? ms(next.begin - b) : 0;
+    find("[data-edge=body]").textContent =
+      item.units.map((u) => u.reading).join("-") + " · " + length + " ms";
+    find("[data-budget]").textContent =
+      attack +
+      " ms onset · " +
+      item.vowel_ms +
+      " ms vowel · " +
+      Math.max(0, length - attack - item.vowel_ms) +
+      " ms closing" +
+      (gap > 0 ? " · " + gap + " ms gap" : "") +
+      (index === 0 ? " · 360 ms opening breath" : "") +
+      (next && next.written_start - item.written_end > 0.001
+        ? " · " + ms(next.written_start - item.written_end) + " ms written rest"
+        : "");
+    end.placeholder = ms(b - item.written_end);
+    start.placeholder = ms(a - item.written_start);
+    volume.value = item.delivery?.gain_db ?? 0;
+  };
+}
+
 class DictionPanel {
   constructor(panel, save) {
     const find = (selector) => panel.querySelector(selector);
     const piece = find("[data-piece]");
-    const reading = find("[data-reading]");
-    const clearAccent = accentPicker(panel, reading);
+    const clearAccent = accentPicker(panel, find("[data-spelling]"));
     const fields = [...panel.querySelectorAll("[data-choice]")];
     const gain = find("[data-gain]");
-    const offset = find("[data-offset]");
+    const offset = find("[data-start]"),
+      release = find("[data-release]");
     const join = find("[data-join]");
     const as = find("[data-as]");
     const vowels = find("[data-vowels]");
     const from = find("[data-from]");
     const to = find("[data-to]");
-    const turn = find("[data-turn]");
+    let turn = 50;
+    const phraseFields = [
+      ...panel.closest("form").querySelectorAll("[data-phrase-key]"),
+    ];
+    const phraseChoice = () =>
+      Object.fromEntries(
+        phraseFields
+          .filter((f) => f.value !== "")
+          .map((f) => [f.dataset.phraseKey, Number(f.value)]),
+      );
+    const motion = find("[data-motion]"),
+      left = find("[data-left]"),
+      right = find("[data-right]");
+    let width,
+      natural = false,
+      movement;
+    const drawMotion = (set, duration) => {
+      motion.hidden = !set;
+      if (!set) return;
+      const centre = 100 * set.turn,
+        half = 50 * (set.width ?? Math.min(0.24, set.turn, 1 - set.turn));
+      left.value = centre - half;
+      right.value = centre + half;
+      const band = find("[data-window]");
+      band.style.left = left.value + "%";
+      band.style.width = 2 * half + "%";
+      const a = Math.round((duration * left.value) / 100),
+        b = Math.round((duration * right.value) / 100);
+      find("[data-motion-label]").textContent =
+        (set.width == null ? "Suggested interval · " : "") +
+        "Centre " +
+        Number(centre.toFixed(1)) +
+        "% (" +
+        Math.round((duration * centre) / 100) +
+        " ms) · move " +
+        Number((2 * half).toFixed(1)) +
+        "% (" +
+        (b - a) +
+        " ms) · hold " +
+        a +
+        " ms, move " +
+        (b - a) +
+        " ms, hold " +
+        (duration - b) +
+        " ms";
+    };
+    const band = find("[data-window]");
+    let slide;
+    band.onpointerdown = (e) => {
+      band.setPointerCapture(e.pointerId);
+      slide = { x: e.clientX, a: +left.value, b: +right.value };
+    };
+    band.onpointermove = (e) => {
+      if (!slide) return;
+      const d = Math.max(
+        -slide.a,
+        Math.min(
+          100 - slide.b,
+          ((e.clientX - slide.x) * 100) / band.parentElement.clientWidth,
+        ),
+      );
+      left.value = slide.a + d;
+      right.value = slide.b + d;
+      band.style.left = left.value + "%";
+    };
+    band.onpointerup = () => {
+      slide = null;
+      left.dispatchEvent(new Event("input"));
+    };
+    band.onpointercancel = () => {
+      slide = null;
+      check();
+    };
+    for (const f of phraseFields) f.oninput = () => check();
+    for (const menu of [from, to])
+      menu.onchange = () => {
+        if ((menu === from && !from.value) || (menu === to && !to.value)) {
+          vowels.value = "";
+        } else if (to.value === "none" || !to.value) {
+          if (natural && to.value === "none" && !from.value)
+            from.value = from.dataset.suggested || "PALM";
+          find("[data-choice=transition]").value = "";
+          vowels.value = from.value ? "target" : "single";
+        } else {
+          if (!from.value)
+            from.value = from.dataset.suggested || from.options[1].value;
+          vowels.value = "pair";
+        }
+        check();
+      };
+    for (const range of [left, right])
+      range.oninput = () => {
+        if (+right.value - +left.value < 1)
+          range.value = range === left ? +right.value - 1 : +left.value + 1;
+        turn = (+left.value + +right.value) / 2;
+        width = (+right.value - +left.value) / 100;
+        vowels.value = natural ? "movement" : "pair";
+        if (natural) {
+          movement = [+left.value / 100, +right.value / 100];
+          find("[data-choice=transition]").value = "";
+        }
+        check();
+      };
     const inputs = [...panel.querySelectorAll("[data-delivery]")];
     const apply = find("[data-apply-word]");
     const reset = find("[data-reset-word]");
@@ -503,7 +723,7 @@ class DictionPanel {
     }
     const resets = new Map();
     for (const [key, control] of [
-      ["reading", reading],
+      ["release", release],
       ["gain", gain],
       ["offset", offset],
       ["join", join],
@@ -541,8 +761,20 @@ class DictionPanel {
     const operation = find("[data-map]");
     const spelling = find("[data-spelling]");
     const division = find("[data-division]");
+    const divider = find("[data-divider]");
+    divider.oninput = () => {
+      division.value = divider.value;
+      check();
+    };
     const displace = find("[data-displace]");
     const sounds = [find("[data-left-sound]"), find("[data-right-sound]")];
+    const solo = find("[data-solo]");
+    let clip;
+    solo.onclick = () =>
+      panel
+        .closest("song-prosody")
+        .querySelector("prosody-audition")
+        .preview(pendingEdit, solo, clip);
     const listen = find("[data-listen]");
     let original, mapping, positions;
     const mappings = () => edit?.articulation?.mappings ?? [];
@@ -568,6 +800,7 @@ class DictionPanel {
         .closest("song-prosody")
         .querySelectorAll("[data-timing]");
       for (const [i, el] of buttons.entries()) {
+        el.toggleAttribute("data-selected", i === index);
         const sung = original[i];
         const continuation = i > 0 && sung.source === original[i - 1].source;
         el.textContent = continuation
@@ -606,17 +839,16 @@ class DictionPanel {
     const showMap = () => {
       const mode = operation.value;
       const split = mode === "split";
+      find("[data-accents]").hidden = !split;
+      if (mode) find("[data-mapping]").open = true;
+      find("[data-detail]").hidden = !!mode;
+      find("[data-shape]").hidden = !!mode;
       spelling.parentElement.hidden = !(split || mode === "join");
+      divider.parentElement.hidden = !(split || mode === "move");
       division.parentElement.hidden = !(split || mode === "move");
       for (const menu of sounds) menu.parentElement.hidden = !split;
       displace.parentElement.hidden = !mode || mode === "restore";
-      for (const el of [
-        ...fields,
-        ...inputs,
-        reading,
-        reset,
-        ...resets.values(),
-      ]) {
+      for (const el of [...fields, ...inputs, reset, ...resets.values()]) {
         if (mode) el.disabled = true;
       }
     };
@@ -712,30 +944,90 @@ class DictionPanel {
         control.tagName === "INPUT" ? "input" : "change",
         () => check(),
       );
+    const drawRuler = soundRuler(find, offset, release, gain, () => check());
+    find("[data-before]").onclick = () =>
+      panel
+        .closest("song-prosody")
+        .querySelector("prosody-audition")
+        .preview(edit, find("[data-before]"));
     listen.addEventListener("click", () =>
       panel
         .closest("song-prosody")
         .querySelector("prosody-audition")
-        .preview(pendingEdit),
+        .preview(pendingEdit, listen),
     );
     const proposed = (list, maps = mappings()) => {
       const next = { ...edit };
-      if (maps.length || list.some((c) => Object.keys(c).length))
+      if (
+        edit?.syllables &&
+        list.some(
+          (c, i) =>
+            c.delivery?.late_seconds !== current[i]?.delivery?.late_seconds,
+        )
+      ) {
+        next.syllables = edit.syllables.map((s, i) =>
+          list[i].delivery?.late_seconds !== current[i]?.delivery?.late_seconds
+            ? { ...s, beat: line.notation.starts[i] }
+            : s,
+        );
+      }
+      const phrase = phraseChoice();
+      if (
+        Object.keys(phrase).length ||
+        maps.length ||
+        list.some((c) => Object.keys(c).length)
+      )
         next.articulation = {
           syllables: list,
+          ...(Object.keys(phrase).length ? { phrase } : {}),
           ...(maps.length ? { mappings: maps } : {}),
         };
       else delete next.articulation;
       return Object.keys(next).length ? next : null;
     };
     const wordView = find("[data-effective-word]");
-    const stressField = find("[data-choice=stress]");
+
     let selectedUnit = 0;
     const showWord = (items, list) => {
       if (!items[index].units[selectedUnit]) selectedUnit = 0;
+      const unit = items[index].units[selectedUnit];
+      clip = [0.55 + unit.begin - items[0].begin, unit.finish - unit.begin];
+      const strip = find("[data-sung-line]");
+      strip.replaceChildren();
+      const origin = items[0].begin,
+        span = items.at(-1).finish - origin;
+      for (const [i, x] of items.entries()) {
+        if (i && x.source === items[i - 1].source) continue;
+        for (const [n, u] of x.units.entries()) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = accented(u.reading.replace(/-$/, ""), u.stress);
+          b.style.left = (100 * (u.begin - origin)) / span + "%";
+          b.style.width = (100 * (u.finish - u.begin)) / span + "%";
+          b.title =
+            b.textContent +
+            " · " +
+            Math.round((u.finish - u.begin) * 1000) +
+            " ms";
+          b.setAttribute(
+            "aria-pressed",
+            String(x.source === items[index].source && n === selectedUnit),
+          );
+          b.onclick = () => {
+            if (i === index) {
+              selectedUnit = n;
+              showWord(items, list);
+            } else {
+              piece.selectedIndex = i;
+              select(n);
+            }
+          };
+          strip.append(b);
+        }
+      }
       const focus = wordView.contains(document.activeElement);
       wordView.replaceChildren();
-      const parts = list[first].reading?.split("-");
+
       if (operation.value) {
         const unit = items[index].units[selectedUnit];
         for (const button of resets.values()) {
@@ -754,7 +1046,7 @@ class DictionPanel {
           button.type = "button";
           const label = item.sung_as
             ? unit.reading
-            : (parts?.[i - first] ?? line.syllables[i].replace(/-$/, ""));
+            : line.syllables[i].replace(/-$/, "");
           const chosen = i === index && n === selectedUnit;
           const local =
             item.units.length > 1
@@ -789,8 +1081,17 @@ class DictionPanel {
       }
     };
     const showSettings = async (id, items, list) => {
+      const mono = last - first === 1;
+      const exception = !!list[index].emphasis;
+      find("[data-choice=emphasis]").closest("label").parentElement.hidden =
+        mono && !exception;
+      find("[data-choice=word_emphasis]").closest(
+        "label",
+      ).parentElement.hidden = mono && exception;
       const predictions = [];
       const joined = items[index].source !== items[0].positions[index];
+      find("[data-detail]").hidden = joined;
+      find("[data-shape]").hidden = joined;
       for (const [control, button] of resets) {
         const key = button.dataset.inherit;
         const hint = button.nextElementSibling;
@@ -847,8 +1148,9 @@ class DictionPanel {
         button.disabled = !!operation.value || !control.value;
         button.textContent = control.value ? "Reset" : "Inherited";
       }
+      divider.value = division.value;
       const id = ++revision;
-      listen.disabled = apply.disabled = true;
+      solo.disabled = listen.disabled = apply.disabled = true;
       if (operation.value) {
         output.removeAttribute("aria-invalid");
         output.textContent = "Checking the assignment…";
@@ -873,7 +1175,7 @@ class DictionPanel {
             proposedUnits.map((item) => item.vowels.join(" + ")).join(" / ") +
             " ms vowel";
           pendingEdit = candidate;
-          listen.disabled = false;
+          solo.disabled = listen.disabled = false;
           apply.disabled = sameScore(candidate, edit);
         } catch (error) {
           if (id === revision) {
@@ -891,27 +1193,31 @@ class DictionPanel {
         if (field.value) choice[key] = field.value;
         else delete choice[key];
       }
-      if (reading.value.trim()) list[first].reading = reading.value.trim();
-      else delete list[first].reading;
+
       const pair = vowels.value === "pair";
       const contracted = join.value === "join";
-      for (const control of [from, to, turn])
-        control.parentElement.hidden = !pair;
+      if (vowels.value === "target") to.value = "none";
       as.parentElement.hidden = !contracted;
       const delivery = {};
       if (offset.value) delivery.late_seconds = Number(offset.value) / 1000;
+      if (release.value)
+        delivery.release_seconds = Number(release.value) / 1000;
       if (gain.value) delivery.gain_db = Number(gain.value);
       if (join.value)
         delivery.join_next_as = contracted
           ? as.value.trim().toLowerCase().replaceAll("’", "'")
           : "";
       if (vowels.value === "single") delivery.single_vowel = true;
+      if (vowels.value === "target")
+        delivery.target = from.value || working[index].delivery?.target;
+      if (vowels.value === "movement") delivery.movement = movement;
       if (pair)
         delivery.vowel_pair = {
           from:
             from.value || current[index].delivery?.vowel_pair?.from || "FLEECE",
           to: to.value || current[index].delivery?.vowel_pair?.to || "PALM",
-          turn: Number(turn.value) / 100,
+          turn: Number(turn) / 100,
+          ...(width == null ? {} : { width }),
         };
       if (Object.keys(delivery).length) list[index].delivery = delivery;
       working = list;
@@ -922,6 +1228,7 @@ class DictionPanel {
         if (contracted && !delivery.join_next_as)
           throw Error("Enter the joined word.");
         if (
+          phraseFields.some((f) => !f.validity.valid) ||
           inputs.some(
             (input) => !input.parentElement.hidden && !input.validity.valid,
           )
@@ -933,45 +1240,70 @@ class DictionPanel {
         });
         if (id !== revision) return;
         if (!original) loadMap(result);
-        if (!mapping) {
-          acceptMarks(list, result.syllables);
-          if (
-            reading.value.trim() !== list[first].reading &&
-            list[first].reading
-          ) {
-            const caret = reading.selectionStart;
-            reading.value = list[first].reading;
-            reading.setSelectionRange(caret, caret);
-          }
-          stressField.value = list[index].stress ?? "";
-        }
         showWord(result.syllables, list);
         if (!operation.value) showSettings(id, result.syllables, list);
         const selected = result.syllables[index];
         if (!from.options.length) {
           for (const menu of [from, to]) {
+            menu.add(new Option("Automatic", ""));
+            if (menu === to) menu.add(new Option("None", "none"));
             for (const set of result.syllables[0].targets)
-              menu.add(new Option(set, set));
+              menu.add(new Option(set.toLowerCase(), set));
           }
-          from.value = delivery.vowel_pair?.from ?? "FLEECE";
-          to.value = delivery.vowel_pair?.to ?? "PALM";
         }
         const a = selected.articulation;
         const effective = selected.delivery ?? {};
-        offset.placeholder = String(
-          Math.round((effective.late_seconds ?? 0) * 1000),
-        );
+        drawRuler(result.syllables, index);
+        const ruler = panel
+          .closest("song-prosody")
+          .querySelector("prosody-editor");
+        ruler.performance(result.syllables, (i, value) => {
+          this.focus(i);
+          if (!gain.disabled) {
+            gain.value = value;
+            check();
+          }
+        });
         gain.placeholder = String(effective.gain_db ?? 0);
-        if (!pair) {
-          from.value = effective.vowel_pair?.from ?? "FLEECE";
-          to.value = effective.vowel_pair?.to ?? "PALM";
-          turn.value = String(
-            Math.round((effective.vowel_pair?.turn ?? 0.5) * 10000) / 100,
-          );
+        const set = effective.vowel_pair;
+        from.value = set?.from ?? effective.target ?? "";
+        to.value =
+          set?.to ?? (effective.target || delivery.single_vowel ? "none" : "");
+        turn = 100 * (set?.turn ?? 0.5);
+        width = set?.width;
+        natural = !set && selected.can_turn && !effective.target;
+        movement = delivery.movement;
+        const mid =
+          a.transition === "earlier"
+            ? 0.38
+            : a.transition === "later"
+              ? 0.78
+              : 0.65;
+        const naturalSet = movement
+          ? {
+              turn: (movement[0] + movement[1]) / 2,
+              width: movement[1] - movement[0],
+            }
+          : { turn: mid };
+        drawMotion(set ?? (natural ? naturalSet : null), selected.vowel_ms);
+        const source = selected.units[0].phones.nucleus;
+        const examples = result.syllables[0].examples;
+        const suggested = selected.opening ?? examples?.[source] ?? "";
+        from.dataset.suggested = suggested;
+        from.options[0].textContent = suggested
+          ? "Automatic · " + suggested.toLowerCase()
+          : "Automatic";
+        to.options[0].textContent = natural ? "Automatic · glide" : "Automatic";
+
+        for (const name of ["transition", "connection"]) {
+          const field = find("[data-choice=" + name + "]");
+          field.parentElement.parentElement.hidden =
+            !!set ||
+            (name === "transition" && !field.value) ||
+            (field.disabled && !field.value);
         }
         if (!contracted) as.value = selected.sung_as ?? "";
-        const labels =
-          list[first].reading?.split("-") ?? line.syllables.slice(first, last);
+        const labels = line.syllables.slice(first, last);
         const parts = labels.map((label, i) => {
           const n = result.syllables[first + i].notes;
           return (
@@ -1013,8 +1345,10 @@ class DictionPanel {
           (a?.glide ? " · glide" : "") +
           (a?.transition ? " · " + a.transition + " change" : "");
         pendingEdit = candidate;
-        listen.disabled = false;
-        apply.disabled = sameScore(list, current);
+        solo.disabled = listen.disabled = false;
+        apply.disabled =
+          sameScore(list, current) &&
+          sameScore(phraseChoice(), edit?.articulation?.phrase ?? {});
         if (mapping) {
           find("[data-assignment]").textContent = summary(
             result.syllables.slice(
@@ -1037,7 +1371,7 @@ class DictionPanel {
       original = mapping = undefined;
       operation.disabled = true;
       operation.value = "";
-      for (const el of [...fields, ...inputs, reading]) el.disabled = false;
+      for (const el of [...fields, ...inputs]) el.disabled = false;
       showMap();
       if (piece.selectedIndex < first || piece.selectedIndex >= last) {
         working = current;
@@ -1060,19 +1394,28 @@ class DictionPanel {
         line.syllables[last - 1].endsWith("-")
       )
         last++;
-      reading.placeholder = line.syllables.slice(first, last).join("");
-      reading.value = working[first].reading ?? "";
       const d = working[index].delivery ?? {};
+      release.value = d.release_seconds == null ? "" : 1000 * d.release_seconds;
       gain.value = d.gain_db ?? "";
       offset.value =
         d.late_seconds == null ? "" : String(d.late_seconds * 1000);
       join.value =
         d.join_next_as == null ? "" : d.join_next_as ? "join" : "separate";
       as.value = d.join_next_as ?? "";
-      vowels.value = d.vowel_pair ? "pair" : d.single_vowel ? "single" : "";
-      from.value = d.vowel_pair?.from ?? "FLEECE";
+      width = d.vowel_pair?.width;
+      movement = d.movement;
+      vowels.value = movement
+        ? "movement"
+        : d.vowel_pair
+          ? "pair"
+          : d.target
+            ? "target"
+            : d.single_vowel
+              ? "single"
+              : "";
+      from.value = d.vowel_pair?.from ?? d.target ?? "";
       to.value = d.vowel_pair?.to ?? "PALM";
-      turn.value = String((d.vowel_pair?.turn ?? 0.5) * 100);
+      turn = (d.vowel_pair?.turn ?? 0.5) * 100;
       for (const field of fields)
         field.value =
           working[field.dataset.choice === "word_emphasis" ? first : index][
@@ -1081,7 +1424,9 @@ class DictionPanel {
       reset.disabled = !current
         .slice(first, last)
         .some((c) => Object.keys(c).length);
-      find("[data-assignment]").textContent = reading.placeholder;
+      find("[data-assignment]").textContent = line.syllables
+        .slice(first, last)
+        .join("");
       check();
     };
     this.load = (score, selected, stored) => {
@@ -1103,9 +1448,12 @@ class DictionPanel {
       }
       line = selected;
       edit = stored;
+      for (const f of phraseFields)
+        f.value = edit?.articulation?.phrase?.[f.dataset.phraseKey] ?? "";
       current = edit?.articulation?.syllables ?? line.syllables.map(() => ({}));
       working = current;
       wordView.replaceChildren();
+      find("[data-sung-line]").replaceChildren();
       piece.replaceChildren(
         ...line.syllables.map((s, i) => new Option(i + 1 + " · " + s, i)),
       );
@@ -1128,7 +1476,6 @@ class DictionPanel {
       });
     }
     piece.addEventListener("change", () => select());
-    reading.addEventListener("input", check);
 
     // A second check on blur would disable Apply between pointer down and click.
     for (const field of [...fields, ...inputs])

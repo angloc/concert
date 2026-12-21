@@ -145,7 +145,21 @@ fn prepare(request: &mut Preview) -> Result<Prepared, String> {
 pub fn inspect(mut request: Preview) -> Result<Vec<Value>, String> {
     if let Some(context) = request.production.take() {
         let mut result = context.plan(&request)?.inspect()?;
-        result[0]["targets"] = serde_json::json!(request.sources.accent.targets());
+        let accent = &request.sources.accent;
+        let mut examples = serde_json::json!({});
+        for set in accent.targets() {
+            examples[accent.target(set)?] = serde_json::json!(set);
+        }
+        for item in &mut result {
+            if let Some((opening, _, _)) = item["units"][0]["phones"]["nucleus"]
+                .as_str()
+                .and_then(concert_voice::diphthong)
+            {
+                item["opening"] = examples[opening].clone();
+            }
+        }
+        result[0]["examples"] = examples;
+        result[0]["targets"] = serde_json::json!(accent.targets());
         return Ok(result);
     }
     let prepared = prepare(&mut request)?;

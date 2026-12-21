@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
+    pub(crate) phrase: Option<Phrasing>,
     #[serde(default)]
     pub(crate) mappings: Vec<crate::assignment::Mapping>,
     stress: Option<bool>,
@@ -52,6 +53,12 @@ pub struct Resolved {
     pub connection_source: &'static str,
     pub glide: bool,
     pub transition: Option<Transition>,
+    #[serde(skip)]
+    pub(crate) width: Option<f64>,
+    #[serde(skip)]
+    pub(crate) release: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) movement: Option<[f64; 2]>,
 }
 
 #[derive(Clone, Default, PartialEq, Deserialize)]
@@ -59,10 +66,13 @@ pub struct Resolved {
 struct Delivery {
     gain_db: Option<f64>,
     late_seconds: Option<f64>,
+    release_seconds: Option<f64>,
     join_next_as: Option<String>,
     vowel_pair: Option<Pair>,
     #[serde(default)]
     single_vowel: bool,
+    target: Option<String>,
+    movement: Option<[f64; 2]>,
 }
 #[derive(Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -70,8 +80,39 @@ struct Pair {
     from: String,
     to: String,
     turn: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    width: Option<f64>,
 }
 
+#[derive(Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Phrasing {
+    tempo_percent: Option<f64>,
+    end_percent: Option<f64>,
+    gain_db: Option<f64>,
+}
+impl Phrasing {
+    pub(crate) fn apply(&self, line: &mut crate::expression::Line) -> Result<(), String> {
+        let tempo = self.tempo_percent.unwrap_or(100.);
+        let end = self.end_percent.unwrap_or(100.);
+        let gain = self.gain_db.unwrap_or(0.);
+        if !(50.0..=200.).contains(&tempo)
+            || !(50.0..=200.).contains(&end)
+            || !(-24.0..=12.).contains(&gain)
+        {
+            return Err("Phrase timing needs 50–200% and gain needs −24 to +12 dB".into());
+        }
+        for s in &mut line.syllables {
+            s.stretch *= 100. / tempo;
+            s.charge += gain;
+        }
+        line.rest_stretch *= 100. / tempo;
+        if let Some(last) = line.syllables.last_mut() {
+            last.stretch *= end / 100.;
+        }
+        Ok(())
+    }
+}
 impl Resolved {
     pub(crate) fn weight(self) -> f64 {
         match self.stress {
@@ -144,6 +185,9 @@ impl Settings {
             if let Some(offset) = d.late_seconds {
                 local["late_seconds"] = offset.into();
             }
+            if let Some(offset) = d.release_seconds {
+                local["release_seconds"] = offset.into();
+            }
             if let Some(key) = &d.join_next_as {
                 if key.is_empty() {
                     if let Some(o) = local.as_object_mut() {
@@ -153,7 +197,27 @@ impl Settings {
                     local["join_next_as"] = key.clone().into();
                 }
             }
+            if d.movement.is_some()
+                && let Some(fields) = local.as_object_mut()
+            {
+                fields.remove("vowel_pair");
+            }
+            if let Some(target) = &d.target {
+                if d.vowel_pair.is_some() || d.single_vowel {
+                    return Err("Choose a single target or a vowel pair".into());
+                }
+                if let Some(fields) = local.as_object_mut() {
+                    fields.remove("vowel_pair");
+                }
+                local["target"] = target.clone().into();
+            }
             if let Some(pair) = &d.vowel_pair {
+                if pair
+                    .width
+                    .is_some_and(|w| w <= 0. || w / 2. > pair.turn.min(1. - pair.turn) + 1e-9)
+                {
+                    return Err("Keep vowel movement inside the vowel".into());
+                }
                 if d.single_vowel || !(0. < pair.turn && pair.turn < 1.) {
                     return Err("Choose one vowel or a turn between 0 and 100%".into());
                 }
@@ -361,7 +425,23 @@ impl Settings {
                 if choice.transition.is_some() && !concert_voice::is_diphthong(&ph.nucleus) {
                     return Err(fail("transition requires a diphthong in this accent"));
                 }
+                let movement = choice.delivery.as_ref().and_then(|d| d.movement);
+                if let Some([left, right]) = movement
+                    && (!(0.0..right).contains(&left)
+                        || right > 1.
+                        || !concert_voice::is_diphthong(&ph.nucleus)
+                        || choice.transition.is_some()
+                        || choice
+                            .delivery
+                            .as_ref()
+                            .is_some_and(|d| d.vowel_pair.is_some() || d.target.is_some()))
+                {
+                    return Err(fail(
+                        "choose an ordered movement inside a natural diphthong",
+                    ));
+                }
                 Ok(Resolved {
+                    movement,
                     stress,
                     stress_source: if choice.stress.is_some() {
                         sources[i]
@@ -373,6 +453,15 @@ impl Settings {
                         "lexicon"
                     },
                     glide,
+                    release: choice
+                        .delivery
+                        .as_ref()
+                        .is_some_and(|d| d.release_seconds.is_some()),
+                    width: choice
+                        .delivery
+                        .as_ref()
+                        .and_then(|d| d.vowel_pair.as_ref())
+                        .and_then(|p| p.width),
                     transition: choice.transition,
                     emphasis,
                     emphasis_source,

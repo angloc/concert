@@ -6,7 +6,7 @@ description: How the proposed editor maps lyrics to a performance, validates edi
 
 # Written and sung syllables
 
-**Current scope.** The bundled editor previews, applies and restores joins, splits and boundary moves. Named performances, contextual controls and local recovery are not yet built. [Decision 0039](../../decisions/0039-sung-assignments.md) supports the [songwriter specification](../../i33-specification.md#editing-a-sung-performance). The [planner](sung-words.md) resolves the original words before changing their sung assignments.
+**Current scope.** The bundled editor previews, applies and restores joins, splits and boundary moves. The performed line projects acoustic durations. The enlarged ruler edits either edge or moves the sound as a unit. The vowel interval drives paired targets and natural diphthongs through the same singer. Named performances and local recovery remain planned. [Decision 0039](../../decisions/0039-sung-assignments.md) supports the [songwriter specification](../../i33-specification.md#editing-a-sung-performance). The [planner](sung-words.md) resolves the original words before changing their sung assignments.
 
 ## Ownership
 

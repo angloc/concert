@@ -70,7 +70,14 @@ impl Context {
         };
         let lead = find(&self.lead)?;
         let part = find(&src.voice)?;
-        let perf = &self.performance;
+        let mut adjusted;
+        let perf = if let Some(shape) = src.articulation.as_ref().and_then(|a| a.phrase.as_ref()) {
+            adjusted = self.performance.clone();
+            adjusted["_editor_lines"][&self.anchor] = json!(shape);
+            &adjusted
+        } else {
+            &self.performance
+        };
         let mut clock = structure::lead(&score, lead, perf)?;
         clock["selectors"] = self.selectors.clone();
         let lead_structure = structure::voice(&lead.clock, lead, perf)?;
@@ -200,6 +207,7 @@ impl Planned {
             .map(|(i, e)| {
                 json!({
                     "id":[e["verse"],e["anchor"],i],
+                    "begin":e["acoustic_start"],"finish":e["acoustic_end"],
                     "reading":e["sung_as"].as_str().or(e["text"].as_str()),
                     "notes":e["notes"],"phones":e["phones"],"stress":e["articulation"]["stress"]
                 })
@@ -212,6 +220,8 @@ impl Planned {
                 ((g["t1"].as_f64().unwrap() - g["t0"].as_f64().unwrap()) * 1000.).round() as u32
             })
             .collect();
+        let last = matching().next_back().unwrap();
+        let written = last["notes"].as_array().unwrap().last().unwrap();
         let start = event["anchor"].as_str().unwrap();
         let phones = &event["phones"];
         let diphthong = phones["nucleus"]
@@ -222,6 +232,9 @@ impl Planned {
             .and_then(|on| on.last())
             .is_some_and(|v| v == "W" || v == "Y");
         Ok(json!({
+            "begin":event["acoustic_start"], "finish":last["acoustic_end"],
+            "written_start":event["notes"][0]["start"], "written_end":written["end"],
+            "vowel_start":event["start"],
             "ruler_offset":self.ruler[start], "can_turn":diphthong, "can_glide":glide,
             "source":event["anchor"],"joined":event["joined"]["anchor"],"units":units,
             "articulation":event["articulation"], "notes":event["notes"].as_array().unwrap().len(),

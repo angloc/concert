@@ -6,6 +6,7 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 
 Deliver:
 - Complete the listening review of [automatic and directed readings](docs/knowledge/production-parity.md#repertoire-comparison). Record any remaining changes against the word and written position.
+- Review the new ruler and sound controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. Check touch interaction on a physical device. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help.
 - Review the complete repertoire signatures against the accepted readings before replacing the historical reference. Keep routine CI on short examples.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
@@ -20,42 +21,6 @@ Acceptance:
 - Exercise cold planning, fitted voice reuse, saved plans, an edited line, stale inputs and protection of completed builds. Compare native and offline auditions, timings and diagnostics. Verify that unaffected phrases keep their original results.
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
-
-## I32d.15: Edit onset, release and dynamics on the ruler
-
-Benefit: The songwriter can shorten a syllable, leave silence or move it as a unit while seeing its written position.
-
-Deliver:
-- Edit phrase tempo, phrasing and overall dynamics on the same clock as syllable and articulation detail. Retain written boundaries. Add lozenge edge, body and shared boundary drags, the continuous dynamics rod, equivalent numeric readouts and accessible keyboard controls.
-- Open the contextual panel on selection. Keep hover stable. Show consonant budgets, rests, gaps and breaths. Reuse the mapping operations and independent resets.
-
-Docs: change docs/user/README.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/performance-map.md
-
-Publishes: none
-
-Acceptance:
-- Exercise pointer, touch and keyboard selection, snapping and bypass on narrow and wide screens. Compare numerical and graphical edits on the same clock, including a tempo change. Verify one drag makes one undo step and a phrase edit retains local exceptions.
-- Shorten “bound” without clipping the closing consonants or moving “once more”. Check a deliberate silence, a breath, a multi-note syllable and an infeasible release. Confirm gain applies once and preserves musical dynamics.
-
-Read first: [ruler](docs/i33-specification.md#timing-and-dynamics-on-the-ruler), [consonant timing](docs/knowledge/performance/consonant-timing.md), [performance map](docs/knowledge/performance/performance-map.md)
-
-## I32d.16: Shape vowel movement within the syllable
-
-Benefit: The songwriter can hear and control both the timing and smoothness of a vowel change without having to classify it.
-
-Deliver:
-- Replace the separate connection, vowel change and paired-vowel inputs with two accent-aware sound menus and a draggable transition interval. Offer examples, suggested alternatives, the supported inventory and audition at pitch.
-- Resolve natural glides, single vowels and two targets within the available vowel time. Display milliseconds and percentages. Keep separation automatic and evaluate whether a separate attack control is useful.
-
-Docs: change docs/user/making-lyrics-sing.md, change docs/user/formats-v1.md, change docs/knowledge/performance/sung-words.md, change docs/knowledge/performance/performance-map.md
-
-Publishes: none
-
-Acceptance:
-- Compare the glide, paired vowels and split “ni-a” in Liverpool. Only the split adds a sung syllable. Check early and late “bound”, a different accent and a single vowel with no second target.
-- Check the 600 ms example, both handles, moving a fixed-width band, a shortened vowel, physical limits, reset and re-import. Compare native and offline timing and sound. Review intelligibility and continuity by ear.
-
-Read first: [vowel controls](docs/i33-specification.md#shaping-the-vowel), [shared controls](docs/knowledge/performance/performance-map.md#shared-controls), [feasibility](docs/knowledge/performance/feasibility.md)
 
 ## I32d.17: Recover and duplicate complete performances
 

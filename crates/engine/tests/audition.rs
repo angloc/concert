@@ -95,6 +95,11 @@ fn editing_one_phrase_reuses_only_unaffected_plans() {
         2
     );
     assert_eq!(changed.events[1], original.events[1]);
+    paired["phrases"][0]["articulation"]["phrase"] = json!({"tempo_percent":80,"gain_db":-2});
+    paired["phrases"][0]["articulation"]["syllables"][0]["delivery"]["vowel_pair"]["width"] =
+        json!(0.2);
+    let slower = plan(&mut production::Session::default(), &paired);
+    assert!(slower.events[1][0].t0 > original.events[1][0].t0);
     let mut whole = input.clone();
     whole["performance"] = json!({"format_version":1});
     whole["phrases"] = json!([phrase(2)]);
@@ -156,6 +161,10 @@ fn diphthong_turn_and_emphasis_change_the_sound_on_the_same_clock() {
     let early = sing(json!({"transition":"earlier"}));
     let late = sing(json!({"transition":"later"}));
     let quiet = sing(json!({"transition":"later","emphasis":"subdued"}));
+    let first = sing(json!({"delivery":{"movement":[0.1,0.4]}}));
+    let last = sing(json!({"delivery":{"movement":[0.6,0.9]}}));
+    assert_eq!(first.len(), last.len());
+    assert!(first.iter().zip(&last).any(|(a, b)| (a - b).abs() > 0.001));
     assert_eq!(early.len(), late.len());
     assert_eq!(quiet.len(), late.len());
     assert!(early != late && quiet != late);
@@ -288,6 +297,25 @@ fn performed_editor_readings_follow_the_native_clock() {
     assert_eq!(inherited[3]["vowel_ms"], 543);
     assert_eq!(inherited[8]["vowels"], json!([262, 347]));
     let mut edits = vec![json!({}); 9];
+    let end = inherited[3]["finish"].as_f64().unwrap();
+    let trim = end - inherited[3]["written_end"].as_f64().unwrap() - 0.1;
+    edits[3] = json!({"delivery":{"release_seconds":trim}});
+    p["articulation"] = json!({"syllables":edits});
+    let shorter = inspect(&p).unwrap();
+    assert_eq!(shorter[3]["vowel_ms"], 443);
+    assert!((end - shorter[3]["finish"].as_f64().unwrap() - 0.1).abs() < 1e-6);
+    assert_eq!(shorter[4], inherited[4]);
+    let pcm = preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap();
+    let middle = 0.55 + end - inherited[0]["begin"].as_f64().unwrap() - 0.05;
+    let pos = (middle * 44100.) as usize;
+    let rms = (pcm[pos - 441..pos + 441].iter().map(|v| v * v).sum::<f64>() / 882.).sqrt();
+    assert!(rms < 0.0005, "gap still sounds at RMS {rms}");
+    for bad in [trim - 0.43, trim + 0.3] {
+        p["articulation"]["syllables"][3]["delivery"]["release_seconds"] = json!(bad);
+        assert!(inspect(&p).is_err());
+    }
+    p["articulation"]["phrase"] = json!({"tempo_percent":20});
+    assert!(inspect(&p).unwrap_err().contains("Phrase timing"));
     edits[1] = json!({"delivery":{"join_next_as":""}});
     edits[3] = json!({"delivery":{"late_seconds":0,"gain_db":0}});
     edits[8] = json!({"delivery":{"vowel_pair":{"from":"FLEECE","to":"PALM","turn":0.60}}});

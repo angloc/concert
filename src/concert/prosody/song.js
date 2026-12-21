@@ -137,6 +137,7 @@ function readDocument(data, catalogues) {
         Object.keys(a).some(
           (key) =>
             key !== "syllables" &&
+            !(key === "phrase" && isObject(a.phrase)) &&
             !(
               data.version === 4 &&
               key === "mappings" &&

@@ -111,7 +111,15 @@ pub fn resolve(part: &Part, perf: &Value, phrases: &[Value]) -> Result<Vec<Line>
     phrases
         .iter()
         .zip(bounds.windows(2))
-        .map(|(p, b)| line(part, perf, p, &entries[b[0]..b[1]]))
+        .map(|(p, b)| {
+            let mut result = line(part, perf, p, &entries[b[0]..b[1]])?;
+            if let Some(value) = perf["_editor_lines"].get(&result.start) {
+                serde_json::from_value::<crate::articulation::Phrasing>(value.clone())
+                    .map_err(|e| e.to_string())?
+                    .apply(&mut result)?;
+            }
+            Ok(result)
+        })
         .collect()
 }
 

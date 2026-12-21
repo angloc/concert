@@ -64,6 +64,26 @@ class ProsodyEditor extends HTMLElement {
   #resize = new ResizeObserver(() => this.#layout());
   #controls;
   #drag;
+  #gains;
+  #changeGain;
+  performance(items, onGain) {
+    this.#changeGain = onGain;
+    this.#gains = items.map((x) => x.delivery?.gain_db ?? 0);
+    const scale = this.querySelector("[data-dynamics]");
+    for (const [i, label] of [...scale.children].entries()) {
+      label.textContent = ["−24", "−18", "−12", "−6", "0", "+6", "+12", "dB"][
+        i
+      ];
+      label.style.setProperty("--reach", i * 27 + "px");
+    }
+    this.#draw();
+  }
+  #gain(index, value) {
+    const next = clamp(Math.round(value * 10) / 10, -24, 12);
+    this.#gains[index] = next;
+    this.#draw();
+    this.#changeGain(index, next);
+  }
   #value = null;
 
   connectedCallback() {
@@ -118,6 +138,15 @@ class ProsodyEditor extends HTMLElement {
   /** Display one line and its stored edit. */
   load(line, edit) {
     this.#line = line;
+    if (this.#gains) {
+      for (const [i, label] of [
+        ...this.querySelector("[data-dynamics]").children,
+      ].entries()) {
+        label.textContent = dynamics[i];
+        label.style.setProperty("--reach", i * levelStep + "px");
+      }
+      this.#gains = null;
+    }
     this.#items = writtenDefaults(line).map((item, i) => ({
       ...item,
       ...edit?.syllables[i],
@@ -186,6 +215,7 @@ class ProsodyEditor extends HTMLElement {
         x: event.clientX,
         y: event.clientY,
         before: this.#items[index],
+        gain: this.#gains?.[index],
       };
     });
     button.addEventListener("keydown", (event) =>
@@ -258,10 +288,13 @@ class ProsodyEditor extends HTMLElement {
   #draw() {
     this.#controls.forEach(({ group, timing, loudness }, index) => {
       const { beat, level } = this.#items[index];
-      const number = dynamics.indexOf(level);
+      const number = this.#gains?.[index] ?? dynamics.indexOf(level);
       const [min, max] = this.#limits(index);
       group.style.setProperty("--position", this.#percent(beat));
-      group.style.setProperty("--reach", `${number * levelStep}px`);
+      group.style.setProperty(
+        "--reach",
+        (this.#gains ? (number + 24) * 4.5 : number * levelStep) + "px",
+      );
       for (const [control, from, to, now, label] of [
         [
           timing,
@@ -270,7 +303,9 @@ class ProsodyEditor extends HTMLElement {
           beat,
           `${Number(beat.toFixed(2))} beats from first bar`,
         ],
-        [loudness, 0, 7, number, level],
+        this.#gains
+          ? [loudness, -24, 12, number, number + " dB"]
+          : [loudness, 0, 7, number, level],
       ]) {
         control.setAttribute("aria-valuemin", Number(from.toFixed(5)));
         control.setAttribute("aria-valuemax", Number(to.toFixed(5)));
@@ -300,6 +335,15 @@ class ProsodyEditor extends HTMLElement {
       drag.currentX = event.clientX;
       this.#moveTiming(drag, event.shiftKey);
     } else {
+      if (this.#gains) {
+        this.#gains[drag.index] = clamp(
+          drag.gain + (drag.y - event.clientY) / 4.5,
+          -24,
+          12,
+        );
+        this.#draw();
+        return;
+      }
       const value =
         dynamics.indexOf(drag.before.level) +
         (drag.y - event.clientY) / levelStep;
@@ -336,6 +380,14 @@ class ProsodyEditor extends HTMLElement {
     if (!drag || event.pointerId !== drag.id) return;
     const { beat, level } = this.#items[drag.index];
     this.#drag = null;
+    if (drag.axis === "level" && this.#gains) {
+      if (!commit) {
+        this.#gains[drag.index] = drag.gain;
+        this.#draw();
+      } else if (this.#gains[drag.index] !== drag.gain)
+        this.#gain(drag.index, this.#gains[drag.index]);
+      return;
+    }
     if (!commit) {
       this.#items[drag.index] = drag.before;
       this.#draw();
@@ -348,6 +400,21 @@ class ProsodyEditor extends HTMLElement {
     if (this.#drag || event.ctrlKey || event.metaKey || event.altKey) return;
     const timing = axis === "timing";
     const { beat, level } = this.#items[index];
+    if (!timing && this.#gains) {
+      const v = this.#gains[index],
+        step = event.shiftKey ? 1 : 0.1;
+      const target = {
+        ArrowDown: v - step,
+        ArrowUp: v + step,
+        Home: -24,
+        End: 12,
+      }[event.key];
+      if (target !== undefined) {
+        event.preventDefault();
+        this.#gain(index, target);
+      }
+      return;
+    }
     const now = timing ? beat : dynamics.indexOf(level);
     const [min, max] = timing ? this.#limits(index) : [0, 7];
     const step = timing ? (event.shiftKey ? 0.25 : 0.0625) : 1;

@@ -90,6 +90,8 @@ struct Segment {
     advance_ms: f64,
     word_onset: bool,
     turn: u32,
+    window: Option<f64>,
+    movement: Option<[f64; 2]>,
     pitch: f64,
     acoustic: [f64; 4],
 }
@@ -124,6 +126,8 @@ impl Segment {
             pitch: 0.0,
             weak: flags & 1 != 0,
             word_onset: flags & WORD_ONSET != 0,
+            movement: (flags & GLIDE_WINDOW != 0).then_some([advance_ms, overlap]),
+            window: (flags & VOWEL_WINDOW != 0).then_some(overlap),
             turn: flags & (EARLY_TURN | LATE_TURN),
             undershoot: flags & 2 != 0,
             final_release: flags & 4 != 0,
@@ -145,6 +149,8 @@ struct Shape {
 
 struct Voice(HashMap<String, Shape>);
 
+pub const GLIDE_WINDOW: u32 = 256;
+pub const VOWEL_WINDOW: u32 = 128;
 pub const WORD_ONSET: u32 = 64;
 pub const EARLY_TURN: u32 = 16;
 pub const LATE_TURN: u32 = 32;
@@ -153,7 +159,7 @@ pub fn is_diphthong(phone: &str) -> bool {
     diphthong(phone).is_some()
 }
 
-fn diphthong(phone: &str) -> Option<(&'static str, &'static str, f64)> {
+pub fn diphthong(phone: &str) -> Option<(&'static str, &'static str, f64)> {
     match phone {
         "AY" => Some(("A", "IH", 1.0)),
         "OY" => Some(("AO", "IH", 1.0)),
@@ -429,7 +435,23 @@ impl Score {
                 } else {
                     4.3
                 };
-                tracks.move_to(k, start, g.start + SETTLE[k], vowel[k], divisor);
+                if let Some(width) = g.window {
+                    let previous = segments
+                        .get(i.wrapping_sub(1))
+                        .filter(|s| s.nucleus() && s.syllable == g.syllable)
+                        .ok_or("missing first vowel")?;
+                    let half = (g.end - previous.start) * width * 0.5;
+                    if !half.is_finite()
+                        || half < 0.002
+                        || g.start - half < previous.start - 1e-7
+                        || g.start + half > g.end + 1e-7
+                    {
+                        return Err("invalid vowel movement");
+                    }
+                    tracks.move_to(k, g.start - half, g.start + half, vowel[k], divisor);
+                } else {
+                    tracks.move_to(k, start, g.start + SETTLE[k], vowel[k], divisor);
+                }
             }
             if let Some(glide) = glide {
                 let width = (duration * 0.52).clamp(0.12, 0.30);
@@ -437,6 +459,19 @@ impl Score {
                 let advance = (g.advance_ms / 1000.0).min(0.25 * duration);
                 for k in BODY {
                     let span = width * if k == LP { 1.15 } else { 1.0 };
+                    if let Some([l, r]) = g.movement {
+                        if !(0.0..r).contains(&l) || r > 1. || (r - l) * duration < 0.003999 {
+                            return Err("invalid glide interval");
+                        }
+                        tracks.move_to(
+                            k,
+                            g.start + duration * l,
+                            g.start + duration * r,
+                            glide[k],
+                            4.3,
+                        );
+                        continue;
+                    }
                     let (from, to) = match g.turn {
                         EARLY_TURN | LATE_TURN => {
                             // Preserve both targets inside the existing nucleus.

@@ -356,3 +356,203 @@ button[data-timing][data-mapped] {
   color: light-dark(#30565b, #b1d3d8);
   overflow-wrap: anywhere;
 }
+[data-diction] [hidden] {
+  display: none;
+}
+[data-diction] {
+  background: light-dark(#f8faf9, #162529);
+  padding: 0.85rem 1rem;
+}
+[data-diction] legend {
+  font-weight: 650;
+}
+.compare {
+  margin-inline-start: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.compare button {
+  border: 1px solid #789e98;
+  padding: 0.38rem 0.7rem;
+  border-radius: 0.45rem;
+}
+[data-listen]:enabled {
+  background: #155651;
+  color: white;
+}
+[data-piece] {
+  max-width: 100%;
+  padding: 0.3rem;
+}
+[data-selected] {
+  outline: 3px solid #d38b19;
+  outline-offset: 2px;
+}
+.sound-track {
+  position: relative;
+  height: 4.1rem;
+  overflow: hidden;
+  background: repeating-linear-gradient(90deg, #9992 0 1px, transparent 1px 5%);
+  border-block: 1px solid #8885;
+}
+[data-span],
+[data-written] {
+  position: absolute;
+  inset-block: 0.7rem;
+  border-radius: 0.6rem;
+  display: flex;
+}
+[data-written] {
+  inset-block: 0.25rem;
+  border: 2px dashed #839d9c;
+}
+[data-span] {
+  background: #146061;
+}
+[data-edge] {
+  border: 0;
+  background: none;
+  margin: 0;
+  color: white;
+  touch-action: none;
+  min-width: 0;
+  flex: 0 1 2.25rem;
+  cursor: ew-resize;
+  font-size: 1.3rem;
+}
+[data-edge="body"] {
+  cursor: grab;
+  flex: 1 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  border-inline: 1px solid #ffffff66;
+}
+[data-budget] {
+  display: block;
+  text-align: center;
+  margin-block: 0.4rem 0.7rem;
+}
+[data-inherit]:disabled {
+  display: none;
+}
+[data-diction] details {
+  border-top: 1px solid #8885;
+  padding-block: 0.55rem;
+}
+[data-diction] summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+[data-diction] summary + div {
+  margin-top: 0.65rem;
+}
+[data-diction] .expression {
+  margin-block: 0.7rem;
+}
+[data-diction] .numbers {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+[data-diction] output {
+  font-size: 0.9rem;
+}
+.motion-rail {
+  position: relative;
+  height: 2.7rem;
+  margin: 0.5rem 1rem;
+  background: linear-gradient(#8885, #8885) center/100% 6px no-repeat;
+}
+[data-window] {
+  position: absolute;
+  top: calc(50% - 4px);
+  height: 8px;
+  background: #268787;
+}
+.motion-rail input {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  background: transparent;
+  pointer-events: none;
+  appearance: none;
+}
+.motion-rail input::-webkit-slider-thumb {
+  appearance: none;
+  border-radius: 50%;
+  height: 24px;
+  width: 24px;
+  background: #136562;
+  border: 2px solid white;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.motion-rail input::-moz-range-thumb {
+  border-radius: 50%;
+  height: 22px;
+  width: 22px;
+  background: #136562;
+  border: 2px solid white;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.motion-rail input:focus-visible {
+  z-index: 1;
+}
+[data-phrase] input {
+  min-width: 0;
+}
+[data-window] {
+  cursor: grab;
+  touch-action: none;
+  height: 20px;
+  top: calc(50% - 10px);
+  border-radius: 8px;
+  background: #26878780;
+}
+[data-motion-label] {
+  display: block;
+  text-align: center;
+}
+[data-sung-line] {
+  position: relative;
+  height: 2.65rem;
+  margin: 0.3rem 0 0.75rem;
+  background: repeating-linear-gradient(
+    135deg,
+    #82969125 0 2px,
+    transparent 2px 7px
+  );
+  border-radius: 0.6rem;
+}
+[data-sung-line] button {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border: 1px solid #f8faf9;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: #d8e9e6;
+  color: #164747;
+  margin: 0;
+  padding: 0;
+  border-radius: 0.6rem;
+}
+[data-sung-line] button[aria-pressed="true"],
+.compare [aria-pressed="true"]:enabled {
+  background: #124749;
+  color: white;
+  box-shadow: inset 0 -4px #df9d3b;
+}
+@media (max-width: 620px) {
+  [data-sung-line] {
+    height: 4.3rem;
+  }
+  [data-sung-line] button {
+    writing-mode: vertical-rl;
+    font-size: 0.8rem;
+  }
+}

@@ -183,11 +183,12 @@ impl Clock {
                 - 10. * smooth((t - (end - 0.22)) / 0.22)
                 - 14. * (1. - smooth((t - start) / 0.10));
             // Stress firms the attack without changing the written dynamic.
-            // Emphasis independently colours the sustained sound.
+            // Emphasis shapes the sung level and colour once per syllable.
             let (mut firmness, mut air) = (0., 0.);
             if let Some(a) = nt.articulation {
                 let envelope = smooth((x + 0.045) / 0.065) * (1. - smooth((x - d + 0.1) / 0.1));
                 let attack = a.weight() * (1. - smooth(x / 0.16));
+                level += 3. * envelope * a.focus();
                 firmness = envelope * (0.10 * attack + 0.045 * a.focus());
                 air = envelope * (0.055 * attack + 0.035 * a.focus());
             }
@@ -215,6 +216,29 @@ impl Clock {
                 .skip(((c - 3. * w) * 200.) as usize)
             {
                 row[0] *= 2f64.powf(-0.30 * (-((i as f64 / 200. - c) / w).powi(2)).exp() / 12.);
+            }
+        }
+        // Keep the coda and the next onset. The gap between them has no
+        // phonemes, but the continuous voice source still needs a release.
+        for pair in segments.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            if a.syl == b.syl || !notes[a.syl].articulation.is_some_and(|s| s.release) {
+                continue;
+            }
+            let gap = b.t0 - a.t1;
+            if gap <= 0. {
+                continue;
+            }
+            let fade = (gap / 3.).min(0.012);
+            for (j, row) in rows
+                .iter_mut()
+                .enumerate()
+                .take((b.t0 * 200.).ceil() as usize)
+                .skip((a.t1 * 200.) as usize)
+            {
+                let time = j as f64 / 200.;
+                let depth = smooth((time - a.t1).min(b.t0 - time) / fade);
+                row[1] += (-100. - row[1]) * depth;
             }
         }
         for row in &mut rows {

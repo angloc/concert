@@ -261,6 +261,24 @@ impl Session {
             .iter()
             .find(|p| p.name == first.sources.voice)
             .ok_or("unknown vocal part")?;
+        for preview in &request.phrases {
+            if let Some(shape) = preview
+                .sources
+                .articulation
+                .as_ref()
+                .and_then(|a| a.phrase.as_ref())
+            {
+                let pos = preview.sources.start;
+                let start = part
+                    .notes
+                    .iter()
+                    .map(|n| n.value.position)
+                    .find(|p| (p.bar + 1, p.beat.as_f64()) == pos)
+                    .ok_or("unknown phrase start")?;
+                request.performance["_editor_lines"][part.clock.anchor(start)?] =
+                    serde_json::json!(shape);
+            }
+        }
         let clock = crate::structure::lead(&score, part, &request.performance)?;
         if clock["tempo"].as_array().unwrap().len() != 1 {
             return Err("short mixer needs a constant tempo".into());

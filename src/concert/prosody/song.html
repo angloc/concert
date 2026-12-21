@@ -2,26 +2,6 @@
         <label>Score <select data-production></select></label>
         {% if singers is defined %}<label hidden>Singer <select data-singer></select></label>
         {% endif %}<h2></h2>
-        <fieldset>
-          <legend>Prosody document</legend>
-          <label
-            >Open JSON file <input type="file" accept=".json,application/json"
-          /></label>
-          <button type="button" data-action="download">Download JSON</button>
-          <button type="button" data-action="copy">Copy JSON</button>
-          <details>
-            <summary>Audition the edited line</summary>
-            <p>For timing and loudness edits, download the JSON as edit.json and run this command beside your production file. Audition pronunciation edits in this editor.</p>
-            <p><code data-audition-command></code></p>
-          </details>
-          <details>
-            <summary>Paste JSON</summary>
-            <label
-              >Prosody JSON <textarea rows="5" spellcheck="false"></textarea>
-            </label>
-            <button type="button" data-action="paste">Open pasted JSON</button>
-          </details>
-        </fieldset>
         <output role="status"></output>
         <form>
           <label
@@ -35,45 +15,71 @@
               Reset line
             </button>
           </div>
+          {% if voices is defined %}
+          <details data-phrase><summary>Phrase timing and dynamics</summary>
+            <div class="word-fields">
+              <label>Tempo (%)<input type="number" data-phrase-key="tempo_percent" min="50" max="200" step="any" placeholder="100"></label>
+              <label>Final stretch (%)<input type="number" data-phrase-key="end_percent" min="50" max="200" step="any" placeholder="100"></label>
+              <label>Phrase gain (dB)<input type="number" data-phrase-key="gain_db" min="-24" max="12" step="any" placeholder="0"></label>
+            </div>
+            <small>Clear a value to inherit. Compare and apply on the ruler below.</small>
+          </details>
+          {% endif %}
           <prosody-editor name="line"></prosody-editor>
           {% if voices is defined %}
           <fieldset data-diction>
-            <legend>Pronunciation and performance</legend>
+            <legend>Performed line</legend>
+            <div data-sung-line role="group" aria-label="Performed durations"></div>
             <div class="word-preview">
+              <select hidden data-piece aria-label="Written syllable"></select>
               <div data-effective-word role="group" aria-label="Sung word" aria-live="polite"></div>
-              <small>Bold shows your selection. Underlining shows your own stress choices.</small>
+              <div class="compare">
+                <button type="button" data-solo disabled>Hear sound</button>
+                <button type="button" data-before>Hear applied</button>
+                <button type="button" data-listen disabled>Hear proposal</button>
+                <button type="button" data-apply-word disabled>Apply changes</button>
+                <button type="button" data-reset-word disabled>Reset word</button>
+              </div>
             </div>
-            <div class="word-fields">
-              <label>Syllable<select data-piece></select></label>
-              <label>Word reading<input type="text" data-reading spellcheck="false" autocomplete="off"></label>
-              <label>Syllable stress<select data-choice="stress"></select></label>
-              <label>Expressive emphasis<select data-choice="word_emphasis"></select></label>
-              <label>Syllable emphasis<select data-choice="emphasis"></select></label>
-              <label>Vowel connection<select data-choice="connection"></select></label>
-              <label>Vowel change<select data-choice="transition"></select></label>
+            <div data-detail>
+              <div class="sound-track">
+                <i data-written></i>
+                <div data-span>
+                  <button type="button" data-edge="start" aria-label="Move onset">‹</button>
+                  <button type="button" data-edge="body" aria-label="Move sound"></button>
+                  <button type="button" data-edge="end" aria-label="Move release">›</button>
+                </div>
+              </div>
+              <small data-budget></small>
+              <div class="word-fields numbers">
+                <label>Start ± ms<input type="number" step="any" data-start data-delivery></label>
+                <label>End ± ms<input type="number" step="any" data-release data-delivery></label>
+                <label>Gain (dB)<input type="number" min="-24" max="12" step="any" data-gain data-delivery></label>
+                <label>Level adjustment<input type="range" min="-24" max="12" step="0.1" data-volume></label>
+              </div>
+              <div class="word-fields expression">
+                <label>Syllable stress<select data-choice="stress"></select></label><label>Expressive emphasis<select data-choice="word_emphasis"></select></label><label>Syllable emphasis<select data-choice="emphasis"></select></label>
+              </div>
             </div>
-            <details data-accents>
-              <summary>Insert an accented letter</summary>
-              <p>Place the cursor in Word reading or select a vowel. Choose a letter, then its stress.</p>
-              <div data-letters></div>
-              <button type="button" data-accent="acute" disabled>´ Main stress</button>
-              <button type="button" data-accent="grave" disabled>` Lighter stress</button>
+            <output role="status"></output>
+            <details data-shape><summary>Vowel sounds and movement</summary>
+              <div class="word-fields">
+                <label>First sound<select data-from></select></label>
+                <label>Second sound<select data-to></select></label>
+                <label>Vowel connection<select data-choice="connection"></select></label>
+                <label>Natural glide<select data-choice="transition"></select></label>
+                <label><span hidden>Vowels</span><input type="hidden" data-vowels></label>
+              </div>
+              <div data-motion hidden>
+                <div class="motion-rail"><div data-window></div>
+                  <input type="range" aria-label="Movement starts (%)" data-left min="0" max="100" step="0.1">
+                  <input type="range" aria-label="Movement ends (%)" data-right min="0" max="100" step="0.1">
+                </div>
+                <small data-motion-label></small>
+              </div>
             </details>
-            <div class="word-fields delivery">
-              <label>Onset shift (ms)<input type="number" step="any" data-offset data-delivery></label>
-              <label>Gain (dB)<input type="number" min="-24" max="12" step="any" data-gain data-delivery></label>
-              <label>Next word<select data-join data-delivery><option value="">As performed</option><option value="join">Sing together</option><option value="separate">Sing separately</option></select></label>
-              <label hidden>Sing as<input data-as data-delivery type="text" autocomplete="off" spellcheck="false"></label>
-              <label>Vowels on this note<select data-vowels data-delivery><option value="">As performed</option><option value="pair">Two vowels</option><option value="single">Original pronunciation</option></select></label>
-              <label hidden>First vowel<select data-from data-delivery></select></label>
-              <label hidden>Second vowel<select data-to data-delivery></select></label>
-              <label hidden>Change at (%)<input data-turn data-delivery type="number" step="any" min="0" max="100"></label>
-            </div>
-            <p class="performance-help">Leave fields blank to inherit the performance. A negative shift starts earlier. Zero cancels an inherited shift or gain.</p>
-            <div>Ruler for this syllable
-              <button type="button" data-reset-beat disabled>Reset timing</button>
-              <button type="button" data-reset-level disabled>Reset loudness</button>
-            </div>
+            <details data-mapping><summary>Join, split or move a boundary</summary>
+              <div class="word-fields"><label>Next word<select data-join data-delivery><option value="">As performed</option><option value="join">Sing together</option><option value="separate">Sing separately</option></select></label><label hidden>Sing as<input data-as data-delivery type="text" autocomplete="off" spellcheck="false"></label></div>
             <div class="word-fields delivery">
               <label>Sung syllables<select data-map disabled>
                 <option value="">Follow original</option>
@@ -83,20 +89,27 @@
                 <option value="restore">Restore original</option>
               </select></label>
               <label hidden>Sung spelling<input data-spelling autocomplete="off" spellcheck="false"></label>
+              <label hidden>Shared boundary<input type="range" min="1" max="99" data-divider></label>
               <label hidden>First part (%)<input type="number" data-division min="1" max="99" step="1"></label>
               <label hidden>First sound<select data-left-sound></select></label>
               <label hidden>Second sound<select data-right-sound></select></label>
             </div>
             <label hidden><input type="checkbox" data-displace> Keep the original choices for restoration and set them aside for this reading</label>
+            <details data-accents hidden>
+              <summary>Insert an accented letter</summary>
+              <p>Place the cursor in Sung spelling or select a vowel. Choose a letter, then its stress.</p>
+              <div data-letters></div>
+              <button type="button" data-accent="acute" disabled>´ Main stress</button>
+              <button type="button" data-accent="grave" disabled>` Lighter stress</button>
+            </details>
             <p data-assignment></p>
-            <output role="status"></output>
-            <div><button type="button" data-listen disabled>Hear proposal</button>
-            <button type="button" data-apply-word disabled>Apply changes</button>
-            <button type="button" data-reset-word disabled>Reset word</button></div>
-            <details><summary>How to mark a word</summary>
-            <p>Use hyphens for sung syllables, as in Càl-i-fór-nia. An acute accent gives the main stress and a grave accent gives lighter stress. Keep one syllable per existing assignment. The lyric stays as written.</p>
-            <p>For a contraction, choose the first of two short words, select Sing together and enter a word from the song’s lexicon. For two vowels, choose example words for the sounds and set the percentage of vowel time spent on the first. In Liverpool, “nia” moves from FLEECE to PALM at 43%.</p>
-            <p>Expressive emphasis follows the stressed syllable. Syllable emphasis overrides it here. A validated accent becomes a stress choice. Use Automatic to inherit again. Use an earlier or later change for a vowel that moves, as in “bound”. Apply your choices, then preview the line.</p></details>
+            </details>
+            <details><summary>Reading the ruler and restoring defaults</summary>
+            <p>Click a syllable on the line, then drag either end of the coloured bar or move the whole sound. The outline marks the score. Start and end are measured from the written note boundaries in milliseconds. Hold Shift for unsnapped moves. Use the arrow keys for fine control.</p>
+            <p>Bold marks your selection. An underline shows an explicit stress. Choose Automatic to inherit. Word emphasis follows the main stress. A syllable exception replaces it. Compare the applied line with your proposal before applying changes.</p>
+            <button type="button" data-reset-beat disabled>Reset timing</button>
+            <button type="button" data-reset-level disabled>Reset loudness</button>
+            </details>
           </fieldset>
           {% endif %}
           {% if audition is defined %}
@@ -138,4 +151,24 @@
           </prosody-audition>
           {% endif %}
         </form>
+        <fieldset>
+          <legend>Prosody document</legend>
+          <label
+            >Open JSON file <input type="file" accept=".json,application/json"
+          /></label>
+          <button type="button" data-action="download">Download JSON</button>
+          <button type="button" data-action="copy">Copy JSON</button>
+          <details>
+            <summary>Audition the edited line</summary>
+            <p>For timing and loudness edits, download the JSON as edit.json and run this command beside your production file. Audition pronunciation edits in this editor.</p>
+            <p><code data-audition-command></code></p>
+          </details>
+          <details>
+            <summary>Paste JSON</summary>
+            <label
+              >Prosody JSON <textarea rows="5" spellcheck="false"></textarea>
+            </label>
+            <button type="button" data-action="paste">Open pasted JSON</button>
+          </details>
+        </fieldset>
       </song-prosody>
