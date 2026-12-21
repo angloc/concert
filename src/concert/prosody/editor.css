@@ -274,3 +274,7 @@ prosody-audition {
 .performance-help {
   font-size: 0.9rem;
 }
+
+.word-fields label[hidden] {
+  display: none;
+}

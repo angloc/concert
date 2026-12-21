@@ -100,7 +100,7 @@
           <prosody-audition>
             {% if voices is defined %}
             <label hidden><input type="checkbox" data-full-mix> Render full production mix</label>
-            <p>Preview uses the written vocal line and the singer’s compiled vocal-tract shapes.</p>
+            <p>Preview uses the singer’s performance and applied edits. The ruler shows written positions and your timing edits.</p>
             {% endif %}
             <button type="button" data-play-production>{{ render_label | default("Play production") }}</button>
             <output role="status"></output>

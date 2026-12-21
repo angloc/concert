@@ -175,7 +175,7 @@ test("checks pronunciation before committing and preserves portable choices", as
     const el = find(s);
     el.value = value;
     el.dispatchEvent(
-      new win.Event(s === "[data-reading]" ? "input" : "change", {
+      new win.Event(el.tagName === "INPUT" ? "input" : "change", {
         bubbles: true,
       }),
     );
@@ -214,6 +214,8 @@ test("checks pronunciation before committing and preserves portable choices", as
   change("[data-vowels]", "pair");
   change("[data-turn]", "60");
   await expect.poll(summary).toContain("365 + 243 ms");
+  find("[data-turn]").dispatchEvent(new win.Event("change"));
+  expect(apply.disabled).toBe(false);
   apply.click();
   change("[data-piece]", "7");
   change("[data-reading]", "Cal-i-fór-ni-a");

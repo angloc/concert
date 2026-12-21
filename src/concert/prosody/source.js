@@ -510,10 +510,12 @@ class DictionPanel {
     piece.addEventListener("change", select);
     reading.addEventListener("input", check);
 
+    // A second check on blur would disable Apply between pointer down and click.
     for (const field of [...fields, ...inputs])
-      field.addEventListener("change", check);
-    for (const input of inputs)
-      if (input.tagName === "INPUT") input.addEventListener("input", check);
+      field.addEventListener(
+        field.tagName === "INPUT" ? "input" : "change",
+        check,
+      );
     apply.addEventListener("click", () => save(pendingEdit));
     reset.addEventListener("click", () => {
       const list = choices();
