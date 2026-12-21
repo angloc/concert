@@ -30,6 +30,7 @@ pub(super) struct Planned {
     pub index: usize,
     anchors: Vec<String>,
     effective: Value,
+    ruler: Value,
     suggestions: Vec<Option<String>>,
     cues: Value,
 }
@@ -101,6 +102,7 @@ impl Context {
             lines = expression::resolve(part, perf, phrases)?;
         }
         let line = &mut lines[index];
+        let mut ruler = json!({});
         if let Some(edit) = &src.edit {
             if edit.syllables.len() != line.syllables.len() {
                 return Err("wrong syllable count in edit".into());
@@ -108,8 +110,9 @@ impl Context {
             let origin = line.syllables[0].quarter - src.start.1;
             for (s, item) in line.syllables.iter_mut().zip(&edit.syllables) {
                 if (s.quarter - origin - item.beat).abs() > 1e-8 {
-                    s.late_seconds =
-                        Some(time.at(origin + item.beat, true) - time.at(s.quarter, true));
+                    let offset = time.at(origin + item.beat, true) - time.at(s.quarter, true);
+                    ruler[&s.anchor] = json!(offset);
+                    s.late_seconds = Some(offset);
                 }
                 if let Some(level) = &item.level {
                     s.level = Some(expression::level(level).ok_or("invalid dynamic")?);
@@ -155,6 +158,7 @@ impl Context {
             })
             .collect();
         Ok(Planned {
+            ruler,
             suggestions,
             cues,
             vocal,
@@ -209,7 +213,16 @@ impl Planned {
             })
             .collect();
         let start = event["anchor"].as_str().unwrap();
+        let phones = &event["phones"];
+        let diphthong = phones["nucleus"]
+            .as_str()
+            .is_some_and(concert_voice::is_diphthong);
+        let glide = phones["onset"]
+            .as_array()
+            .and_then(|on| on.last())
+            .is_some_and(|v| v == "W" || v == "Y");
         Ok(json!({
+            "ruler_offset":self.ruler[start], "can_turn":diphthong, "can_glide":glide,
             "source":event["anchor"],"joined":event["joined"]["anchor"],"units":units,
             "articulation":event["articulation"], "notes":event["notes"].as_array().unwrap().len(),
             "sung_as":event["sung_as"], "delivery":self.effective[start],

@@ -10,7 +10,7 @@ Which part of *California* do you lean on? How many separate sounds do you sing 
 
 ### Add accents without changing your keyboard
 
-Type **Cal-i-for-nia** in **Word reading**. Select the **a** in *Cal*, open **Insert an accented letter**, choose **a** and then **à Lighter stress**. Select the **o** in *for*, choose **o** and then **ó Main stress**. You should see **Càl-i-fór-nia**. You can also place the cursor between two letters to insert a vowel. The accent changes the reading only. The printed lyric keeps its spelling.
+Type **Cal-i-for-nia** in **Word reading**. Select the **a** in *Cal*, open **Insert an accented letter**, choose **a** and then **à Lighter stress**. Select the **o** in *for*, choose **o** and then **ó Main stress**. Look for **Càl-i-fór-nia** above the controls. The editor moves accepted accents into **Syllable stress**, leaving the typing box plain. Click **fór**. Bold shows which syllable you are editing. An underline means you made a choice, even if the singer would have sung it that way anyway. Try **Unstressed** to remove the accent. Check what **Reset** promises, then press it to hear the usual stress after applying. You can also place the cursor between two letters to insert a vowel. The accent changes the reading only. The printed lyric keeps its spelling.
 
 ## Try two readings of Liverpool
 
@@ -71,7 +71,7 @@ Sing the same tune three times. Give a different word the listener's attention e
 - “For I **am** bound for California.” Someone doubts you're going.
 - “For I am bound for **California**.” The destination matters.
 
-This is *emphasis*. You can change it without changing which part of *California* carries the stress.
+This is *emphasis*. Try **Emphasised** under **Expressive emphasis** for the whole word. Now click **fór** and choose **Subdued** under **Syllable emphasis**. The accent stays put. Change the word setting again and watch the Reset prediction for **fór** change while the syllable stays quiet. You can change it without changing which part of *California* carries the stress.
 
 The tune has a say too. In Concert's arrangement, the **i** lasts a beat and a half and **for** gets only half a beat. Try singing the long **i** lightly. Give **FOR** a clear, firm vowel, then let the ending flow away. Keep the tune and rhythm the same. If it still feels awkward, try changing the rhythm before turning up the volume.
 
@@ -81,7 +81,7 @@ The tune has a say too. In Concert's arrangement, the **i** lasts a beat and a h
 | --- | --- |
 | The singer rushes a word or arrives late | Move the syllable slightly and replay the line. |
 | The whole passage is too forceful | Lower the loudness. |
-| The wrong part of a word stands out | Select the syllable and change **Word stress**. |
+| The wrong part of a word stands out | Select the syllable and change **Syllable stress**. |
 | You hear an extra “ee” in *nia* | Choose **Glide** on *nia* if the reading supports it. |
 | The words sound clear but the point of the line is lost | Try emphasising a different word. |
 

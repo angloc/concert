@@ -124,6 +124,120 @@ async function openBundle(target, entry) {
   return { score, support };
 }
 
+// A guide is an input method. Once the planner accepts it, keep each mark
+// as a single explicit stress and leave the score's spelling alone.
+function plainReading(text) {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300\u0301]/gu, "")
+    .normalize("NFC");
+}
+
+function acceptMarks(choices, result) {
+  for (const [i, choice] of choices.entries()) {
+    if (choice.reading) choice.reading = plainReading(choice.reading);
+    const art = result[i].articulation;
+    if (
+      art?.stress_source === "reading" &&
+      result[i].source === result[0].positions[i]
+    )
+      choice.stress = art.stress;
+  }
+}
+
+function accented(label, stress) {
+  const mark =
+    stress === "primary" ? "\u0301" : stress === "secondary" ? "\u0300" : "";
+  return plainReading(label)
+    .replace(/[aeiouy]/iu, "$&" + mark)
+    .normalize("NFC");
+}
+
+function withoutChoice(list, key, first, index) {
+  const next = list.slice();
+  const at = ["word_emphasis", "reading"].includes(key) ? first : index;
+  const item = (next[at] = { ...next[at] });
+  const deliveryKeys = {
+    gain: ["gain_db"],
+    offset: ["late_seconds"],
+    join: ["join_next_as"],
+    vowels: ["vowel_pair", "single_vowel"],
+  }[key];
+  if (deliveryKeys) {
+    item.delivery = { ...item.delivery };
+    for (const name of deliveryKeys) delete item.delivery[name];
+    if (!Object.keys(item.delivery).length) delete item.delivery;
+  } else delete item[key];
+  return next;
+}
+
+// Derive labels from the same resolved assignment used for playback.
+function describeChoice(key, items, list, first, last, index, line) {
+  const selected = items[index];
+  const art = selected.articulation;
+  const d = selected.delivery ?? {};
+  const choice = list[index];
+  const local = choice.delivery ?? {};
+  const origin = (field) =>
+    field in local ? "syllable" : field in d ? "performance" : "default";
+  const pair = d.vowel_pair;
+  const number = (value) => Math.round(value * 1000) / 1000;
+  switch (key) {
+    case "reading":
+      return [
+        list[first].reading ?? line.syllables.slice(first, last).join(""),
+        list[first].reading ? "local" : "score",
+      ];
+    case "stress":
+      return [art.stress, choice.stress ? "syllable" : art.stress_source];
+    case "word_emphasis":
+      return [
+        list[first].word_emphasis ?? "normal",
+        list[first].word_emphasis ? "word" : "default",
+      ];
+    case "emphasis":
+      return [art.emphasis, art.emphasis_source];
+    case "connection":
+      return [
+        art.glide ? "glide" : "separate",
+        choice.connection ? "syllable" : art.connection_source,
+        selected.can_glide ? null : "no glide",
+      ];
+    case "transition":
+      return [
+        art.transition ?? "automatic",
+        choice.transition ? "syllable" : "default",
+        selected.can_turn ? null : "no diphthong",
+      ];
+    case "offset":
+      return [
+        number(1000 * (selected.ruler_offset ?? d.late_seconds ?? 0)) + " ms",
+        selected.ruler_offset != null ? "ruler" : origin("late_seconds"),
+      ];
+    case "gain":
+      return [number(d.gain_db ?? 0) + " dB", origin("gain_db")];
+    case "join":
+      return [
+        d.join_next_as ?? "separate",
+        origin("join_next_as"),
+        !d.join_next_as &&
+        (first !== index ||
+          last !== index + 1 ||
+          last >= items.length ||
+          line.syllables[last].endsWith("-"))
+          ? "no adjacent word"
+          : null,
+      ];
+    case "vowels":
+      return [
+        pair
+          ? pair.from + " → " + pair.to + " at " + number(100 * pair.turn) + "%"
+          : "original vowel",
+        local.single_vowel ? "syllable" : origin("vowel_pair"),
+      ];
+  }
+}
+
 async function validateReadings(score, lines) {
   const chosen = score.lines.filter((line) => lines[line.anchor]?.articulation);
   if (!chosen.length) return;
@@ -136,8 +250,9 @@ async function validateReadings(score, lines) {
       );
     for (const line of chosen) {
       const stored = lines[line.anchor];
+      let source;
       if (stored.articulation.mappings) {
-        await exchange(target, {
+        source = await exchange(target, {
           inspect: true,
           edits: {
             line,
@@ -148,10 +263,11 @@ async function validateReadings(score, lines) {
           },
         });
       }
-      await exchange(target, {
+      const result = await exchange(target, {
         inspect: true,
-        edits: { line, edit: lines[line.anchor] },
+        edits: { line, edit: stored },
       });
+      acceptMarks(stored.articulation.syllables, (source ?? result).syllables);
     }
   } finally {
     target.terminate();
@@ -374,6 +490,7 @@ class DictionPanel {
       connection: ["glide", "separate"],
       transition: ["earlier", "later"],
     };
+    labels.word_emphasis = labels.emphasis;
     for (const field of fields) {
       field.add(new Option("Automatic", ""));
       for (const key of labels[field.dataset.choice])
@@ -404,7 +521,12 @@ class DictionPanel {
       );
       const group = document.createElement("div");
       label.replaceWith(group);
-      group.append(label, button);
+      const hint = document.createElement("small");
+      hint.id = "effective-" + key;
+      hint.dataset.effective = key;
+      control.setAttribute("aria-describedby", hint.id);
+      button.setAttribute("aria-describedby", hint.id);
+      group.append(label, button, hint);
       button.addEventListener("click", () => {
         control.value = "";
         control.focus();
@@ -414,7 +536,8 @@ class DictionPanel {
     }
     let line, edit, first, last, index, current, pendingEdit;
     let revision = 0;
-    const choices = () => current.map((item) => ({ ...item }));
+    let working;
+    const choices = () => working.map((item) => ({ ...item }));
     const operation = find("[data-map]");
     const spelling = find("[data-spelling]");
     const division = find("[data-division]");
@@ -605,8 +728,122 @@ class DictionPanel {
       else delete next.articulation;
       return Object.keys(next).length ? next : null;
     };
+    const wordView = find("[data-effective-word]");
+    const stressField = find("[data-choice=stress]");
+    let selectedUnit = 0;
+    const showWord = (items, list) => {
+      if (!items[index].units[selectedUnit]) selectedUnit = 0;
+      const focus = wordView.contains(document.activeElement);
+      wordView.replaceChildren();
+      const parts = list[first].reading?.split("-");
+      if (operation.value) {
+        const unit = items[index].units[selectedUnit];
+        for (const button of resets.values()) {
+          const hint = button.nextElementSibling;
+          hint.textContent =
+            button.dataset.inherit === "stress"
+              ? unit.stress + " · sung assignment"
+              : "Unavailable during reassignment";
+        }
+      }
+      for (let i = first; i < last; i++) {
+        const item = items[i];
+        const owner = items[0].positions.indexOf(item.source);
+        for (const [n, unit] of item.units.entries()) {
+          const button = document.createElement("button");
+          button.type = "button";
+          const label = item.sung_as
+            ? unit.reading
+            : (parts?.[i - first] ?? line.syllables[i].replace(/-$/, ""));
+          const chosen = i === index && n === selectedUnit;
+          const local =
+            item.units.length > 1
+              ? plainReading(label) !== label
+              : !!list[owner].stress &&
+                !mappings().some((m) => m.source.includes(item.source));
+          button.textContent = accented(label, unit.stress);
+          button.toggleAttribute("data-local", local);
+          button.setAttribute("aria-pressed", String(chosen));
+          button.setAttribute(
+            "aria-label",
+            label +
+              ", " +
+              unit.stress +
+              ", " +
+              (local ? "local" : "inherited") +
+              (chosen ? ", selected" : ""),
+          );
+          button.addEventListener("click", () => {
+            if (owner === index) {
+              selectedUnit = n;
+              showWord(items, list);
+            } else {
+              piece.selectedIndex = owner;
+              select(n);
+            }
+          });
+          if (wordView.childNodes.length) wordView.append("-");
+          wordView.append(button);
+          if (focus && chosen) button.focus({ preventScroll: true });
+        }
+      }
+    };
+    const showSettings = async (id, items, list) => {
+      const predictions = [];
+      const joined = items[index].source !== items[0].positions[index];
+      for (const [control, button] of resets) {
+        const key = button.dataset.inherit;
+        const hint = button.nextElementSibling;
+        if (joined) {
+          control.disabled = button.disabled = true;
+          hint.textContent = "Edit the joined word above";
+          continue;
+        }
+        const [value, source, limit] = describeChoice(
+          key,
+          items,
+          list,
+          first,
+          last,
+          index,
+          line,
+        );
+        hint.textContent =
+          value + " · " + source + (limit ? " · " + limit : "");
+        const local = !!control.value;
+        button.disabled = !!operation.value || !local;
+        button.textContent = local ? "Reset" : "Inherited";
+        control.disabled = !!operation.value || (!!limit && !local);
+        if (!button.disabled) predictions.push([key, hint]);
+      }
+      // A later keystroke cancels any remaining work for this draft.
+      for (const [key, hint] of predictions) {
+        const reduced = withoutChoice(list, key, first, index);
+        try {
+          const reset = await exchange(worker, {
+            inspect: true,
+            edits: { line, edit: proposed(reduced) },
+          });
+          if (id !== revision) return;
+          const [value, source] = describeChoice(
+            key,
+            reset.syllables,
+            reduced,
+            first,
+            last,
+            index,
+            line,
+          );
+          hint.textContent += " · Reset → " + value + " (" + source + ")";
+        } catch (error) {
+          if (id !== revision) return;
+          hint.textContent += " · Reset conflict · " + error.message;
+        }
+      }
+    };
     const check = async () => {
       for (const [control, button] of resets) {
+        button.nextElementSibling.textContent = "";
         button.disabled = !!operation.value || !control.value;
         button.textContent = control.value ? "Reset" : "Inherited";
       }
@@ -622,6 +859,7 @@ class DictionPanel {
             edits: { line, edit: candidate },
           });
           if (id !== revision) return;
+          showWord(result.syllables, current);
           const proposedUnits = result.syllables.slice(at, at + count);
           const cues = Object.keys(result.syllables[0].cues ?? {}).filter(
             (name) => result.syllables[0].cues[name] !== original[0].cues[name],
@@ -647,8 +885,12 @@ class DictionPanel {
       }
       const list = choices();
       list[index] = {};
-      for (const field of fields)
-        if (field.value) list[index][field.dataset.choice] = field.value;
+      for (const field of fields) {
+        const key = field.dataset.choice;
+        const choice = list[key === "word_emphasis" ? first : index];
+        if (field.value) choice[key] = field.value;
+        else delete choice[key];
+      }
       if (reading.value.trim()) list[first].reading = reading.value.trim();
       else delete list[first].reading;
       const pair = vowels.value === "pair";
@@ -672,6 +914,7 @@ class DictionPanel {
           turn: Number(turn.value) / 100,
         };
       if (Object.keys(delivery).length) list[index].delivery = delivery;
+      working = list;
       const candidate = proposed(list);
       output.textContent = "Checking the notes…";
       output.removeAttribute("aria-invalid");
@@ -690,6 +933,20 @@ class DictionPanel {
         });
         if (id !== revision) return;
         if (!original) loadMap(result);
+        if (!mapping) {
+          acceptMarks(list, result.syllables);
+          if (
+            reading.value.trim() !== list[first].reading &&
+            list[first].reading
+          ) {
+            const caret = reading.selectionStart;
+            reading.value = list[first].reading;
+            reading.setSelectionRange(caret, caret);
+          }
+          stressField.value = list[index].stress ?? "";
+        }
+        showWord(result.syllables, list);
+        if (!operation.value) showSettings(id, result.syllables, list);
         const selected = result.syllables[index];
         if (!from.options.length) {
           for (const menu of [from, to]) {
@@ -774,13 +1031,18 @@ class DictionPanel {
         }
       }
     };
-    const select = () => {
+    const select = (unit = 0) => {
+      selectedUnit = unit;
       clearAccent();
       original = mapping = undefined;
       operation.disabled = true;
       operation.value = "";
       for (const el of [...fields, ...inputs, reading]) el.disabled = false;
       showMap();
+      if (piece.selectedIndex < first || piece.selectedIndex >= last) {
+        working = current;
+        wordView.replaceChildren();
+      }
       index = piece.selectedIndex;
       const items = edit?.syllables;
       const beat = line.notation.starts[index];
@@ -799,8 +1061,8 @@ class DictionPanel {
       )
         last++;
       reading.placeholder = line.syllables.slice(first, last).join("");
-      reading.value = current[first].reading ?? "";
-      const d = current[index].delivery ?? {};
+      reading.value = working[first].reading ?? "";
+      const d = working[index].delivery ?? {};
       gain.value = d.gain_db ?? "";
       offset.value =
         d.late_seconds == null ? "" : String(d.late_seconds * 1000);
@@ -812,7 +1074,10 @@ class DictionPanel {
       to.value = d.vowel_pair?.to ?? "PALM";
       turn.value = String((d.vowel_pair?.turn ?? 0.5) * 100);
       for (const field of fields)
-        field.value = current[index][field.dataset.choice] ?? "";
+        field.value =
+          working[field.dataset.choice === "word_emphasis" ? first : index][
+            field.dataset.choice
+          ] ?? "";
       reset.disabled = !current
         .slice(first, last)
         .some((c) => Object.keys(c).length);
@@ -839,6 +1104,8 @@ class DictionPanel {
       line = selected;
       edit = stored;
       current = edit?.articulation?.syllables ?? line.syllables.map(() => ({}));
+      working = current;
+      wordView.replaceChildren();
       piece.replaceChildren(
         ...line.syllables.map((s, i) => new Option(i + 1 + " · " + s, i)),
       );
@@ -860,7 +1127,7 @@ class DictionPanel {
         save(Object.keys(next).length ? next : null);
       });
     }
-    piece.addEventListener("change", select);
+    piece.addEventListener("change", () => select());
     reading.addEventListener("input", check);
 
     // A second check on blur would disable Apply between pointer down and click.

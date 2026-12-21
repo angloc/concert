@@ -39,11 +39,16 @@
           {% if voices is defined %}
           <fieldset data-diction>
             <legend>Pronunciation and performance</legend>
+            <div class="word-preview">
+              <div data-effective-word role="group" aria-label="Sung word" aria-live="polite"></div>
+              <small>Bold shows your selection. Underlining shows your own stress choices.</small>
+            </div>
             <div class="word-fields">
               <label>Syllable<select data-piece></select></label>
               <label>Word reading<input type="text" data-reading spellcheck="false" autocomplete="off"></label>
-              <label>Word stress<select data-choice="stress"></select></label>
-              <label>Emphasis<select data-choice="emphasis"></select></label>
+              <label>Syllable stress<select data-choice="stress"></select></label>
+              <label>Expressive emphasis<select data-choice="word_emphasis"></select></label>
+              <label>Syllable emphasis<select data-choice="emphasis"></select></label>
               <label>Vowel connection<select data-choice="connection"></select></label>
               <label>Vowel change<select data-choice="transition"></select></label>
             </div>
@@ -91,7 +96,7 @@
             <details><summary>How to mark a word</summary>
             <p>Use hyphens for sung syllables, as in Càl-i-fór-nia. An acute accent gives the main stress and a grave accent gives lighter stress. Keep one syllable per existing assignment. The lyric stays as written.</p>
             <p>For a contraction, choose the first of two short words, select Sing together and enter a word from the song’s lexicon. For two vowels, choose example words for the sounds and set the percentage of vowel time spent on the first. In Liverpool, “nia” moves from FLEECE to PALM at 43%.</p>
-            <p>Emphasis draws attention to a word. Use an earlier or later change for a vowel that moves, as in “bound”. Apply your choices, then preview the line.</p></details>
+            <p>Expressive emphasis follows the stressed syllable. Syllable emphasis overrides it here. A validated accent becomes a stress choice. Use Automatic to inherit again. Use an earlier or later change for a vowel that moves, as in “bound”. Apply your choices, then preview the line.</p></details>
           </fieldset>
           {% endif %}
           {% if audition is defined %}

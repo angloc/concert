@@ -324,3 +324,35 @@ button[data-timing][data-mapped] {
   border-color: #906522;
   color: #51380c;
 }
+
+.word-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin-bottom: 0.8rem;
+}
+[data-effective-word] {
+  color: light-dark(#155651, #96dbcf);
+  font-size: 1.35rem;
+}
+[data-effective-word] button {
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0.25rem;
+  cursor: pointer;
+  font-weight: 400;
+}
+[data-effective-word] [aria-pressed="true"] {
+  font-weight: 750;
+}
+[data-effective-word] [data-local] {
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+}
+[data-effective] {
+  display: block;
+  color: light-dark(#30565b, #b1d3d8);
+  overflow-wrap: anywhere;
+}

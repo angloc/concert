@@ -22,6 +22,7 @@ struct Choice {
     reading: Option<String>,
     stress: Option<Stress>,
     connection: Option<Connection>,
+    word_emphasis: Option<Emphasis>,
     emphasis: Option<Emphasis>,
     transition: Option<Transition>,
 }
@@ -47,6 +48,8 @@ pub struct Resolved {
     pub stress: Stress,
     pub stress_source: &'static str,
     pub emphasis: Emphasis,
+    pub emphasis_source: &'static str,
+    pub connection_source: &'static str,
     pub glide: bool,
     pub transition: Option<Transition>,
 }
@@ -245,6 +248,9 @@ impl Settings {
         if choices.iter().skip(1).any(|c| c.reading.is_some()) {
             return Err(format!("{word}: put the reading on the first syllable"));
         }
+        if choices.iter().skip(1).any(|c| c.word_emphasis.is_some()) {
+            return Err(format!("{word}: put word emphasis on the first syllable"));
+        }
         let mut sources = choices
             .iter()
             .map(|c| {
@@ -289,7 +295,11 @@ impl Settings {
                 } else {
                     mark.stress
                 };
-                sources[i] = "guide";
+                sources[i] = if local.stress == mark.stress {
+                    "guide"
+                } else {
+                    "moved primary"
+                };
             }
         }
         let primary = choices
@@ -302,17 +312,37 @@ impl Settings {
                 first + 1
             ));
         }
-        phones
+        let stresses: Vec<_> = phones
             .iter()
-            .enumerate()
-            .map(|(i, ph)| {
-                let choice = &choices[i];
-                let stress = choice.stress.unwrap_or(match ph.stress {
+            .zip(&choices)
+            .map(|(ph, choice)| {
+                choice.stress.unwrap_or(match ph.stress {
                     _ if self.stress == Some(false) => Stress::Unstressed,
                     1 if primary == 0 => Stress::Primary,
                     2 => Stress::Secondary,
                     _ => Stress::Unstressed,
-                });
+                })
+            })
+            .collect();
+        // Follow the effective primary, then the first secondary. A word with
+        // no stress can still be emphasised without inventing lexical stress.
+        let focus = stresses
+            .iter()
+            .position(|s| *s == Stress::Primary)
+            .or_else(|| stresses.iter().position(|s| *s == Stress::Secondary))
+            .unwrap_or(0);
+        phones
+            .iter()
+            .enumerate()
+            .map(|(i, ph)| {
+                let stress = stresses[i];
+                let choice = &choices[i];
+                let (emphasis, emphasis_source) = match (choice.emphasis, choices[0].word_emphasis)
+                {
+                    (Some(e), _) => (e, "syllable"),
+                    (None, Some(e)) if i == focus => (e, "word"),
+                    _ => (Emphasis::Normal, "default"),
+                };
                 let fail = |reason: &str| format!("{word} at syllable {}: {reason}", first + i + 1);
                 let sliding = matches!(ph.onset.last().map(String::as_str), Some("Y" | "W"));
                 let glide = match choice.connection {
@@ -344,7 +374,13 @@ impl Settings {
                     },
                     glide,
                     transition: choice.transition,
-                    emphasis: choice.emphasis.unwrap_or(Emphasis::Normal),
+                    emphasis,
+                    emphasis_source,
+                    connection_source: if marks.get(i).is_some_and(|m| m.connection.is_some()) {
+                        "guide"
+                    } else {
+                        "pronunciation"
+                    },
                 })
             })
             .collect()

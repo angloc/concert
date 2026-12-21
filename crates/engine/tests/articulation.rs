@@ -146,3 +146,30 @@ fn marked_readings_validate_the_written_word_and_move_stress() {
         .is_err()
     );
 }
+
+#[test]
+fn word_emphasis_follows_stress_and_respects_syllable_exceptions() {
+    let mut choices = vec![json!({}); 9];
+    choices[5] = json!({"word_emphasis":"strongly-emphasised"});
+    let inspect = |choices: &[Value]| {
+        let src = line(7, json!({"syllables":choices}));
+        serde_json::to_value(resolve(&src).unwrap()).unwrap()
+    };
+    let inherited = inspect(&choices);
+    assert_eq!(
+        inherited[7]["articulation"]["emphasis"],
+        "strongly-emphasised"
+    );
+    assert_eq!(inherited[5]["articulation"]["emphasis"], "normal");
+    choices[7] = json!({"emphasis":"subdued"});
+    let quiet = inspect(&choices);
+    assert_eq!(quiet[7]["articulation"]["stress"], "primary");
+    assert_eq!(quiet[7]["articulation"]["emphasis"], "subdued");
+    choices[5]["stress"] = json!("primary");
+    let moved = inspect(&choices);
+    assert_eq!(moved[5]["articulation"]["emphasis"], "strongly-emphasised");
+    assert_eq!(moved[7]["articulation"]["stress"], "unstressed");
+    choices[5]["emphasis"] = json!("normal");
+    assert_eq!(inspect(&choices)[5]["articulation"]["emphasis"], "normal");
+    assert!(resolve(&edited(6, json!({"word_emphasis":"emphasised"}))).is_err());
+}

@@ -21,24 +21,6 @@ Acceptance:
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
 
-## I32d.14: Show the effective reading and inherited settings
-
-Benefit: The songwriter can see what the singer will do, what the author changed and exactly what Reset will restore.
-
-Deliver:
-- Show each effective value, origin and applicability. Calculate the reset result from the current draft. Make the dropdown the single syllable stress control and render the accented word with clickable syllables, bold selection and underlined local stress choices.
-- Keep the accent picker for free text. Support word emphasis and local exceptions independently of stress and written accent.
-
-Docs: change docs/user/making-lyrics-sing.md, change docs/user/README.md, change docs/knowledge/performance/sung-words.md
-
-Publishes: none
-
-Acceptance:
-- Move the primary in “California”, suppress it, explicitly match the inherited value and reset. Check selection, provenance and accessible descriptions. Reopen and verify identical authored intent after a change of pronunciation defaults.
-- Change one draft setting while another is overridden. Verify the displayed reset prediction matches the actual result. Retain quiet stress, unrelated choices and deliberate zero values. Report conflicting marks.
-
-Read first: [stress and emphasis](docs/i33-specification.md#stress-and-emphasis), [shared controls](docs/knowledge/performance/performance-map.md#shared-controls)
-
 ## I32d.15: Edit onset, release and dynamics on the ruler
 
 Benefit: The songwriter can shorten a syllable, leave silence or move it as a unit while seeing its written position.

@@ -160,6 +160,19 @@ test("the source worker returns the score, stereo PCM and render diagnostics", a
   const guided = await send({ inspect: true, edits: { line, edit } });
   expect(guided.syllables[0].articulation.stress).toBe("secondary");
   expect(guided.syllables[0].articulation.emphasis).toBe("subdued");
+  edit.articulation.syllables[0].stress = "secondary";
+  const savedChoice = JSON.stringify(edit);
+  voice.guide[0].marks[0].stress = "primary";
+  await send({ code, open });
+  const reopened = await send({
+    inspect: true,
+    edits: { line, edit: JSON.parse(savedChoice) },
+  });
+  expect(reopened.syllables[0].articulation).toMatchObject({
+    stress: "secondary",
+    stress_source: "override",
+    emphasis: "subdued",
+  });
   expect((await send({ edits: { line: {} } })).error).toBeTruthy();
   expect((await send({ code, open: {} })).error).toBeTruthy();
   win.frameElement.remove();
@@ -198,7 +211,66 @@ test("checks pronunciation before committing and preserves portable choices", as
     .dispatchEvent(new win.Event("focusin", { bubbles: true }));
   expect(find("[data-piece]").selectedIndex).toBe(7);
   await expect.poll(summary).toContain("primary");
-  change("[data-piece]", "1");
+  const stress = "[data-choice=stress]";
+  const wordFocus = "[data-choice=word_emphasis]";
+  const syllable = "[data-choice=emphasis]";
+  const effective = () => find("[data-effective-word]").textContent;
+  const selectSound = (n) =>
+    find("[data-effective-word]").querySelectorAll("button")[n].click();
+  const hint = (key) => find('[data-effective="' + key + '"]').textContent;
+  expect(find("[data-effective-word]")).toBeTruthy();
+  expect(effective()).toBe("Cal-i-fór-nia");
+  change(wordFocus, "strongly-emphasised");
+  await expect.poll(() => hint("emphasis")).toContain("strongly-emphasised");
+  change(syllable, "subdued");
+  await expect
+    .poll(() => hint("emphasis"))
+    .toContain("Reset → strongly-emphasised");
+  expect(effective()).toBe("Cal-i-fór-nia");
+  change(wordFocus, "emphasised");
+  await expect.poll(() => hint("emphasis")).toContain("Reset → emphasised");
+  find("[data-inherit=emphasis]").click();
+  await expect.poll(() => hint("emphasis")).toContain("emphasised · word");
+  selectSound(0);
+  await expect.poll(() => find("[data-piece]").selectedIndex).toBe(5);
+  change(stress, "primary");
+  await expect.poll(effective).toBe("Cál-i-for-nia");
+  expect(
+    find("[data-effective-word] [aria-pressed=true]").getAttribute(
+      "aria-label",
+    ),
+  ).toContain("primary");
+  expect(find("[data-effective-word] [data-local]")).toBeTruthy();
+  await expect.poll(() => hint("stress")).toContain("Reset → unstressed");
+  selectSound(2);
+  await expect.poll(() => hint("stress")).toContain("moved primary");
+  change(stress, "primary");
+  await expect.poll(summary).toContain("conflicting primary");
+  expect(apply.disabled).toBe(true);
+  change(stress, "unstressed");
+  await expect.poll(() => apply.disabled).toBe(false);
+  selectSound(0);
+  await expect.poll(() => find(stress).value).toBe("primary");
+  find("[data-inherit=stress]").click();
+  await expect.poll(effective).toBe("Cal-i-for-nia");
+  selectSound(2);
+  await expect.poll(() => find(stress).value).toBe("unstressed");
+  change(stress, "primary");
+  await expect.poll(() => hint("stress")).toContain("Reset → primary");
+  expect(
+    find("[data-effective-word] [aria-pressed=true]").hasAttribute(
+      "data-local",
+    ),
+  ).toBe(true);
+  apply.click();
+  await expect.poll(() => find(stress).value).toBe("primary");
+  action("undo");
+  await expect.poll(() => find(stress).value).toBe("");
+  change("[data-piece]", "2");
+  await expect.poll(() => hint("stress")).toContain("joined");
+  expect(find(stress).disabled).toBe(true);
+  selectSound(0);
+  await expect.poll(() => find("[data-piece]").selectedIndex).toBe(1);
   await expect.poll(summary).toContain("i'm");
   change("[data-join]", "separate");
   await expect.poll(() => apply.disabled).toBe(false);
@@ -226,6 +298,8 @@ test("checks pronunciation before committing and preserves portable choices", as
   await expect.poll(summary).toContain("543 ms");
   change("[data-offset]", "0");
   change("[data-gain]", "0");
+  await expect.poll(() => hint("offset")).toContain("Reset → -490 ms");
+  await expect.poll(() => hint("gain")).toContain("Reset → 2.5 dB");
   await expect.poll(() => apply.disabled).toBe(false);
   apply.click();
   await expect.poll(summary).toContain("136 ms");
@@ -268,7 +342,8 @@ test("checks pronunciation before committing and preserves portable choices", as
   action("undo");
   expect(find("[data-reading]").value).toBe("");
   action("redo");
-  expect(find("[data-reading]").value).toBe("Càl-i-fór-nia");
+  expect(find("[data-reading]").value).toBe("Cal-i-for-nia");
+  await expect.poll(effective).toBe("Càl-i-fór-nia");
   const play = find("prosody-audition button");
   await expect.poll(() => play.disabled).toBe(false);
   play.click();
@@ -287,6 +362,8 @@ test("checks pronunciation before committing and preserves portable choices", as
   });
   action("copy");
   const saved = JSON.parse(docText());
+  expect(saved.lines["7:0"].articulation.syllables[5].stress).toBe("secondary");
+  expect(saved.lines["7:0"].articulation.syllables[7].stress).toBe("primary");
   expect(saved.lines["7:0"].articulation.syllables[7].emphasis).toBe("subdued");
   expect(
     saved.lines["7:0"].articulation.syllables[8].delivery.vowel_pair.turn,
@@ -299,7 +376,12 @@ test("checks pronunciation before committing and preserves portable choices", as
   action("copy");
   expect(JSON.parse(docText()).lines["7:0"].syllables).toBeUndefined();
   action("undo");
-  find("textarea").value = JSON.stringify(saved);
+  const legacy = JSON.parse(JSON.stringify(saved));
+  const oldChoices = legacy.lines["7:0"].articulation.syllables;
+  oldChoices[5].reading = "Càl-i-fór-nia";
+  delete oldChoices[5].stress;
+  delete oldChoices[7].stress;
+  find("textarea").value = JSON.stringify(legacy);
   action("reset");
   expect(find("[data-reading]").value).toBe("");
   action("paste");
@@ -308,7 +390,8 @@ test("checks pronunciation before committing and preserves portable choices", as
     .toBe("Opened JSON.");
   change("[name=anchor]", "7:0");
   change("[data-piece]", "7");
-  expect(find("[data-reading]").value).toBe("Càl-i-fór-nia");
+  expect(find("[data-reading]").value).toBe("Cal-i-for-nia");
+  await expect.poll(effective).toBe("Càl-i-fór-nia");
   change("[data-piece]", "8");
   await expect.poll(summary).toContain("365 + 243 ms");
   expect(find("[data-map]")).toBeTruthy();
@@ -341,6 +424,11 @@ test("checks pronunciation before committing and preserves portable choices", as
   change("[name=anchor]", "7:0");
   change("[data-piece]", "8");
   await expect.poll(() => find("[data-map]").value).toBe("split");
+  await expect.poll(effective).toBe("Càl-i-fór-ni-a");
+  selectSound(4);
+  await expect
+    .poll(() => find("[data-effective-word] [aria-pressed=true]")?.textContent)
+    .toBe("a");
   change("[data-division]", "55");
   await expect.poll(() => apply.disabled).toBe(false);
   apply.click();

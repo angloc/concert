@@ -57,6 +57,7 @@ fn readings(
             let mut art = Settings::default().word(key, 0, &reading.syllables)?[0];
             if let Some(original) = syllables[i].articulation {
                 art.emphasis = original.emphasis;
+                art.emphasis_source = original.emphasis_source;
                 if original.stress_source != "lexicon" {
                     art.stress = original.stress;
                     art.stress_source = original.stress_source;
