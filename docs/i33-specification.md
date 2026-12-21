@@ -22,6 +22,69 @@ Show the selected part, verse, word and syllable. Preview the resulting division
 
 The editor and native planner must agree on the effective reading and the source of each choice. Support audition, undo, redo, reset, save and reopen. Reset removes the local choice. Existing scores and portable edits remain readable. Preserve deliberate zero or neutral overrides. Use the [articulation design](knowledge/performance/sung-words.md) for timing, conflict handling and listening tests.
 
+## Editing a sung performance
+
+**Proposed design, not yet built.** This extends the [current editor](#editor-and-production-choices) before instrument work. It replaces the overlapping form controls described above. The [performance map](knowledge/performance/performance-map.md) defines how the editor and native planner share these decisions.
+
+### What the songwriter sees
+
+Keep the written lyric and faint written note boundaries visible throughout. Show the sung spelling on the ruler. Show phrase timing, tempo and dynamics above it. Hover highlights a syllable and gives a short summary without moving the page. Click, tap or use the keyboard to select it and open the articulation panel beneath the ruler. Keep the selection in view. Align the panel with the syllable where space permits. On a small screen enlarge the detail view and mark its extent on the ruler. Both views use the same performance clock. At phrase level, adjust tempo, phrasing and overall dynamics without losing local exceptions. Reserve the same time axis for possible later pitch, vibrato, portamento and breath controls.
+
+Show the effective value and its source below each automatic control, for example **Inherited · Primary · pronunciation guide**, **Automatic · Normal** or **Not applicable**. Give an override a **Reset to …** action showing the result of removing that choice alone, with the other draft choices still in force. Refresh this information before Apply. A deliberate zero, unity, normal or value equal to today's default remains explicit until reset. A disabled setting must explain why. For instance, an onset set to zero might show **Reset to −95 ms**.
+
+### Written and sung syllables
+
+Keep three things distinct. The written lyric supplies spelling and source syllables. The performance supplies sung words and syllables. Note assignments supply pitch and time. A change in any one count need not change the other two.
+
+| Operation | Sung result | What stays fixed |
+|---|---|---|
+| Join adjacent “I am” | One “I'm” lozenge spanning both pitches | Both written words and their notes |
+| Contract “Heav-en” | One sung “Heav'n” | Original spelling and pitch path |
+| Split a one-syllable “fire” | Two independently timed syllables, “fi-er” | One written note and its duration |
+| Move a shared boundary | Give time to one syllable at its neighbour's expense | Outer limits and later words |
+| Add a second vowel to “nia” | Two vowel targets under one stress and dynamics control | One sung syllable |
+| Split “nia” into “ni-a” | Two syllables with separate stress, emphasis, timing and dynamics | The original note span |
+
+Keep the original words above a joined lozenge. Offer **Join** at a boundary or on an adjacent selection, **Split** within a sung syllable and **Restore original** for an existing mapping. Distinguish reversing a join from inventing a new split. Suggest recognised contractions and divisions using the singer's accent. Allow a different sung spelling or a supplied pronunciation. Estimate the first division from the sounds, then let the author move it.
+
+Before applying, show both spellings, divisions and counts, retained notes, proposed boundaries and affected overrides. Audition the candidate. Identify any unclear assignment, lost instruction or infeasible sound by word and written position. Let the author revise, explicitly reassign or set aside conflicting choices, or cancel. Never silently drop a choice, move a later word or change the score. Restoring the original must recover the source assignments and their individual overrides even after export and re-import.
+
+### Stress and emphasis
+
+Make **Syllable stress** the single direct stress control with Automatic, Unstressed, Secondary and Primary. Show the complete effective sung word, for example **Càl-i-fór-nia**, with hyphens between sung syllables. Click any syllable to select it. Bold the selected syllable and underline every explicit local stress choice, including unstressed and an explicit match to the inherited value. Use both styles together where needed. Announce selection, status and stress to screen readers.
+
+An acute accent shows primary stress and a grave accent shows secondary stress. An unmarked syllable in this display sounds unstressed. In an input guide an absent mark still means inherit. Preserve the original orthography separately. Moving the primary stress displaces an inherited primary within the word. Show the result immediately and resolve conflicting explicit primaries before applying. Retain the letter and accent picker for free-text readings. Convert stress marks into the same structured choices once, without maintaining a second editable stress setting.
+
+Keep **Expressive emphasis** independent. Default to the sung word, concentrating the effect on its natural stress. Allow a local syllable exception. A quiet primary stress and a long, light syllable must remain possible without rewriting the metre.
+
+### Timing and dynamics on the ruler
+
+| Gesture | Effect |
+|---|---|
+| Drag the left edge | Move the performed onset while keeping the release |
+| Drag the right edge | Move the end of the whole sound, including closing consonants |
+| Drag the body | Move both edges by the same amount |
+| Drag a shared boundary | Adjust both adjoining syllables together |
+| Drag the vertical rod | Adjust loudness continuously against musical dynamic markings |
+
+The width represents sung duration. Leave genuine gaps visible. A gap can contain silence or a planned breath. A rest in the score remains visible. Show the onset deviation, release and duration in milliseconds and the local level adjustment in decibels. Editing a readout and dragging its control must produce the same result. Keep beat and bar snapping, Shift bypass, keyboard adjustments and independent resets. Preserve the effect of musical dynamics on vocal character when adjusting gain. Do not apply an onset shift or gain twice.
+
+### Shaping the vowel
+
+Show opening consonants, available vowel time and closing consonants. Let the engine budget consonants and show the resulting durations. In “bound once more”, keep room for the final **nd** and the following words. Warn if shortening the whole syllable would prevent a clear rendition.
+
+Place a vowel menu at each end of the vowel interval. Offer Automatic, plausible alternatives for the current sound and accent, then the singer's remaining supported targets, labelled with familiar example words. Let the author audition each at the note pitch. For a single vowel show **None** at the second end and disable the transition. Distinguish explicitly choosing None from returning to Automatic.
+
+Use two handles for the start and finish of the movement between sounds. Dragging the band moves both handles without changing its width. Show the midpoint and duration as percentages of available vowel time and in milliseconds. For a 600 ms vowel, a 50% midpoint and 30% transition give a 210 ms hold, 180 ms movement and 210 ms hold. Keep the handles ordered and inside the vowel. Explain physical limits rather than promising an instantaneous change.
+
+For “bound”, moving the band later sustains the first sound longer. For “nia”, distinguish a short approach into a vowel, movement between two sustained sounds and an actual split. Keep a diphthong's natural movement available. Leave any dip in energy or renewed attack automatic initially. Listen before deciding whether to expose separation independently.
+
+### Saving and recovery
+
+Give each named performance its own cast, edits, undo and redo history and last selected singer, line and syllable. Switching singer or song must preserve that state. **Duplicate performance** starts an independent interpretation. One completed drag or applied operation makes one undo step. Support Undo, Redo, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, preserving normal text editing inside inputs.
+
+Autosave locally after committed edits, undo and redo. Offer recovery on reopening. Show when storage is unavailable, full or incompatible, and keep editing and JSON export available. A moved or replaced offline HTML file may lose access to the browser's previous storage. Download or copy one versioned JSON document containing the score, all performers' authored choices and reversible mappings. Support opening and pasting it elsewhere. Keep selection, display formatting and history out of the portable musical document.
+
 ## What was lost and what survived
 
 | Stage | Evidence and scope |
@@ -33,7 +96,7 @@ The editor and native planner must agree on the effective reading and the source
 
 ## Inputs and ownership
 
-A production manifest identifies a song, arrangement and cast. Resolve the song’s ABC score, lexicon, performance directions and cues, the arrangement score and part assignments, and the named singer, accent and instrument resources. Preserve resource-relative paths. An ensemble singer can use a different ABC staff or sing only designated sections. A prosody edit belongs to the selected production, vocal part and line anchor.
+A production manifest identifies a song, arrangement and cast. Resolve the song’s ABC score, lexicon, performance directions and cues, the arrangement score and part assignments, and the named singer, accent and instrument resources. Preserve resource-relative paths. An ensemble singer can use a different ABC staff or sing only designated sections. In the current editor a prosody edit belongs to the selected production, vocal part and line anchor. The [proposed editor](#editing-a-sung-performance) adds named performances and sung assignments within that scope.
 
 Python can package releases, enumerate resources and run verification. The saved bundled page included a line catalogue with lyrics, syllable starts, bars and phrase arcs, plus a mapping from cast entries to source paths. Preserve that observable interface. The browser must be able to derive the actual synthesis controls from the sources and edits. Shipping pre-rendered audio, prepared phrase packets, per-frame pitch tracks or a prepared stereo mix would defeat the source-file requirement.
 

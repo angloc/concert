@@ -136,6 +136,8 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 The [offline editor](../../src/concert/prosody/) combines a beat and dynamics ruler with a pronunciation panel. The panel inserts marked vowels and checks draft readings through the worker. The song controller owns selection, history and portable documents. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
 
+The proposed [performance map and editor](performance/performance-map.md) are not yet built. The shared planner will resolve reversible written and sung assignments. The browser will own editing history and local recovery.
+
 ### Offline HTML assembly
 
 The film and editor have separate source templates, with a shared Jinja2 page shell and local asset inlining. The film template declares the playback scripts and receives base64 audio. The editor template declares its component, song controller, stylesheet and worker; it embeds score catalogues, authored resources, compiled voices and the compressed Wasm engine. Packaging writes one versioned HTML file for each. See [decision 0029](../decisions/0029-offline-html-assembly.md). Code: [src/concert/page/](../../src/concert/page/).

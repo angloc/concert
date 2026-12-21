@@ -21,6 +21,99 @@ Acceptance:
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
 
+## I32d.13: Map written lyrics to sung syllables
+
+Benefit: The songwriter can hear a contraction or a split without changing the score, and recover the original performance exactly.
+
+Deliver:
+- Introduce the shared assignment model, stable occurrence and sung identities, note spans, reversible source information and a versioned portable performance document.
+- Preview Join, Split, Restore original and a shared boundary move. Show original and proposed spellings, readings, counts, pitch assignments and affected choices. Suggest a reading and initial division. Accept an explicit alternative where feasible.
+- Check alignment, feasibility, permissions, timing and cue references before applying one transaction. Migrate existing prosody documents and preserve inherited choices.
+
+Docs: change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/performance/performance-map.md, change docs/knowledge/description/coordinates.md
+
+Publishes: none
+
+Acceptance:
+- Join “I am” across two pitches and split a single-note “fire”. Compare native and worker assignments, cue targets, diagnostics and auditions. Preserve all written text, ties, pitch changes, later occurrences and unaffected phrases.
+- Reopen a joined performance without history, restore the source and compare both original overrides and sound. Test a second edit on a mapped span. Reject stale references, crossings, impossible timings and unresolved conflicts without damaging the last playable document.
+- Import versions 1–3, including accented readings and explicit neutral values. Compare migrated playback and round-trip the new document.
+
+Read first: [assignment decision](docs/decisions/0039-sung-assignments.md), [mapping and identity](docs/knowledge/performance/performance-map.md#mapping-and-identity), [songwriter operations](docs/i33-specification.md#written-and-sung-syllables)
+
+## I32d.14: Show the effective reading and inherited settings
+
+Benefit: The songwriter can see what the singer will do, what the author changed and exactly what Reset will restore.
+
+Deliver:
+- Show each effective value, origin and applicability. Calculate the reset result from the current draft. Make the dropdown the single syllable stress control and render the accented word with clickable syllables, bold selection and underlined local stress choices.
+- Keep the accent picker for free text. Support word emphasis and local exceptions independently of stress and written accent.
+
+Docs: change docs/user/making-lyrics-sing.md, change docs/user/README.md, change docs/knowledge/performance/sung-words.md
+
+Publishes: none
+
+Acceptance:
+- Move the primary in “California”, suppress it, explicitly match the inherited value and reset. Check selection, provenance and accessible descriptions. Reopen and verify identical authored intent after a change of pronunciation defaults.
+- Change one draft setting while another is overridden. Verify the displayed reset prediction matches the actual result. Retain quiet stress, unrelated choices and deliberate zero values. Report conflicting marks.
+
+Read first: [stress and emphasis](docs/i33-specification.md#stress-and-emphasis), [shared controls](docs/knowledge/performance/performance-map.md#shared-controls)
+
+## I32d.15: Edit onset, release and dynamics on the ruler
+
+Benefit: The songwriter can shorten a syllable, leave silence or move it as a unit while seeing its written position.
+
+Deliver:
+- Edit phrase tempo, phrasing and overall dynamics on the same clock as syllable and articulation detail. Retain written boundaries. Add lozenge edge, body and shared boundary drags, the continuous dynamics rod, equivalent numeric readouts and accessible keyboard controls.
+- Open the contextual panel on selection. Keep hover stable. Show consonant budgets, rests, gaps and breaths. Reuse the mapping operations and independent resets.
+
+Docs: change docs/user/README.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/performance-map.md
+
+Publishes: none
+
+Acceptance:
+- Exercise pointer, touch and keyboard selection, snapping and bypass on narrow and wide screens. Compare numerical and graphical edits on the same clock, including a tempo change. Verify one drag makes one undo step and a phrase edit retains local exceptions.
+- Shorten “bound” without clipping the closing consonants or moving “once more”. Check a deliberate silence, a breath, a multi-note syllable and an infeasible release. Confirm gain applies once and preserves musical dynamics.
+
+Read first: [ruler](docs/i33-specification.md#timing-and-dynamics-on-the-ruler), [consonant timing](docs/knowledge/performance/consonant-timing.md), [performance map](docs/knowledge/performance/performance-map.md)
+
+## I32d.16: Shape vowel movement within the syllable
+
+Benefit: The songwriter can hear and control both the timing and smoothness of a vowel change without having to classify it.
+
+Deliver:
+- Replace the separate connection, vowel change and paired-vowel inputs with two accent-aware sound menus and a draggable transition interval. Offer examples, suggested alternatives, the supported inventory and audition at pitch.
+- Resolve natural glides, single vowels and two targets within the available vowel time. Display milliseconds and percentages. Keep separation automatic and evaluate whether a separate attack control is useful.
+
+Docs: change docs/user/making-lyrics-sing.md, change docs/user/formats-v1.md, change docs/knowledge/performance/sung-words.md, change docs/knowledge/performance/performance-map.md
+
+Publishes: none
+
+Acceptance:
+- Compare the glide, paired vowels and split “ni-a” in Liverpool. Only the split adds a sung syllable. Check early and late “bound”, a different accent and a single vowel with no second target.
+- Check the 600 ms example, both handles, moving a fixed-width band, a shortened vowel, physical limits, reset and re-import. Compare native and offline timing and sound. Review intelligibility and continuity by ear.
+
+Read first: [vowel controls](docs/i33-specification.md#shaping-the-vowel), [shared controls](docs/knowledge/performance/performance-map.md#shared-controls), [feasibility](docs/knowledge/performance/feasibility.md)
+
+## I32d.17: Recover and duplicate complete performances
+
+Benefit: The songwriter can work on several interpretations of one score, resume each at the last selection and transfer the whole cast in one document.
+
+Deliver:
+- Add named performances, duplication, independent undo and redo across performers, last selection and automatic browser-local recovery. Keep portable export independent of browser storage.
+- Integrate the complete editing workflow. Reuse short native and offline comparisons in routine CI and run the full [repertoire comparison](docs/knowledge/production-parity.md#repertoire-comparison) for listening review.
+
+Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/performance-map.md
+
+Publishes: none
+
+Acceptance:
+- Switch songs and singers, close and reopen, then undo and redo a join, split and drag with buttons and shortcuts. Keep text undo local. Confirm a new edit clears only its own redo path. Verify duplication isolates subsequent changes.
+- Round-trip all ensemble roles in a fresh browser without local state. Test unavailable or full storage, interrupted saves, incompatible data and an identity collision. Keep the last valid work exportable and explain recovery limits.
+- Compare the complete directed and automatic repertoire and check unchanged audio where no new choice is made. Record listening judgements before revising references.
+
+Read first: [saving and recovery](docs/i33-specification.md#saving-and-recovery), [portable edits](docs/knowledge/performance/performance-map.md#portable-edits-and-local-recovery)
+
 ## I32e: Render productions with reusable instrument models
 
 Benefit: An author can add an instrument within an existing physical model by supplying its profile alone.
