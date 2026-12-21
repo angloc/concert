@@ -155,9 +155,11 @@ impl Timeline {
                 let n = cue["occurrence"].as_u64().unwrap_or(1);
                 let edge = if cue["edge"] == "end" { "end" } else { "start" };
                 let word = normal(word);
-                let mut event = events
-                    .iter()
-                    .filter(|e| e["word"] == word && e["occurrence"] == n);
+                let mut event = events.iter().filter(|e| {
+                    [*e, &e["joined"]]
+                        .iter()
+                        .any(|source| source["word"] == word && source["occurrence"] == n)
+                });
                 let e = if edge == "end" {
                     event.next_back()
                 } else {
@@ -330,6 +332,6 @@ impl Singer<'_> {
                 }));
             }
         }
-        VocalPlan::new(events, sung, lines)
+        VocalPlan::new(events, sung, lines, phrases, lex, self.accent)
     }
 }

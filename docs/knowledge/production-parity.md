@@ -64,6 +64,8 @@ The [cast planner](../../crates/engine/src/performance.rs) resolves the [perform
 
 Each singer uses the shared clock and their own diction, section selection and phrasing. A held syllable keeps every assigned pitch. The [vocal plan](../../crates/engine/src/audition.rs) times the phones for each selected phrase in order. The native production planner reports both syllable and phone boundaries. The solo audition shifts the selected notes and phones together to allow for the breath, then applies the resolved expression and fitted singer. Pitch already includes transposition. The offline mix still takes prepared phrases.
 
+[Local readings](../user/formats-v1.md#sing-two-words-together-or-two-vowels-on-one-note) apply after cast selection. Joining words combines their notes before synthesis. Replacing a glide can move a consonant to the next onset within the word. The two vowel segments share a syllable index so the gesture renderer keeps voicing continuous. For a changed reading, the planner repeats the phrase’s timing draws from a copy of the incoming random state. Later phrases retain the original stream.
+
 ## Offline playback measurements
 
 Run `make prosody` and then `node baseline/tests/measure_editor.mjs build/production-prosody.html`. Set `CONCERT_CHROMIUM` to use a standalone browser. The script opens a fresh offline context, selects Row Home, plays the full mix twice, raises the second syllable by one dynamic step, plays it, resets the line and plays again. It then switches to another singer in the Wild Rover ensemble.

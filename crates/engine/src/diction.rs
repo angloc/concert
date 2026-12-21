@@ -51,6 +51,19 @@ pub struct Syllable {
     pub stress: u8,
 }
 
+impl Syllable {
+    // Dropping a glide can make the preceding consonant a legal onset.
+    pub(crate) fn redistribute(&mut self, next: &mut Self) {
+        while let Some(last) = self.coda.pop() {
+            next.onset.insert(0, last);
+            if !legal_onset(&next.onset) {
+                self.coda.push(next.onset.remove(0));
+                break;
+            }
+        }
+    }
+}
+
 /// A lexical decision made before timing, emphasis or musical accent.
 pub struct Pronunciation {
     pub syllables: Vec<Syllable>,
@@ -170,6 +183,15 @@ impl<'a> Lexicon<'a> {
     }
 }
 impl Accent {
+    pub(crate) fn target(&self, set: &str) -> Result<String, String> {
+        match self.vowels.get(set).map(Vec::as_slice) {
+            Some([phone]) if contains(VOWELS, phone) && !concert_voice::is_diphthong(phone) => {
+                Ok(phone.clone())
+            }
+            _ => Err(format!("expected a single vowel target for {set}")),
+        }
+    }
+
     pub fn r_phone(&self) -> &str {
         self.r_optional.as_deref().unwrap_or("R")
     }

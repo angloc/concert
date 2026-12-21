@@ -84,6 +84,37 @@ fn sparse_and_guided() {
         json!({"format_version":1,"phrases":[{"start":"2:0","verse":1}]}),
     );
     run(true);
+    let structure = |settings: Value, ok: bool| {
+        write(
+            "how.json",
+            json!({"format_version":1,"phrases":[{"start":"2:0","syllables":settings}]}),
+        );
+        let result = check()
+            .arg("--structure")
+            .arg(dir.join("production.json"))
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(result.status.success(), ok, "{report}");
+        report["structure"]["voices"]["a"]["events"].clone()
+    };
+    let original = structure(json!({}), true);
+    let changed = structure(
+        json!({"2:0":{"join_next_as":"home"},"2:2":{"vowel_pair":{"from":"FLEECE","to":"TRAP","turn":0.35}}}),
+        true,
+    );
+    assert_eq!(original[3], changed[2]);
+    assert_eq!(changed[0]["sung_as"], "home");
+    for bad in [
+        json!({"2:2":{"join_next_as":"row"}}),
+        json!({"2:0":{"join_next_as":"row"},"2:1":{"gain_db":2}}),
+        json!({"2:0":{"vowel_pair":{"from":"missing","to":"TRAP","turn":0.4}}}),
+        json!({"2:0":{"vowel_pair":{"from":"FLEECE","to":"TRAP","turn":0.01}}}),
+        json!({"2:0":{"join_next_as":"unknown"}}),
+        json!({"2:1":{"late_seconds":-1.0}}),
+    ] {
+        structure(bad, false);
+    }
     // A named interlude can end at the inferred return after a rest.
     write(
         "how.json",
@@ -600,5 +631,62 @@ fn written_structure() {
                 assert_eq!(voice["phrases"].as_array().unwrap().len(), 32);
             }
         }
+    }
+}
+
+#[test]
+fn sung_words_keep_the_score_and_share_vowel_time() {
+    let song = root().join("songs/leaving-of-liverpool/production.json");
+    let result = check().arg("--structure").arg(song).output().unwrap();
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert!(result.status.success(), "{}", report["diagnostics"]);
+    let events = report["structure"]["voices"]["lead"]["events"]
+        .as_array()
+        .unwrap();
+    let at = |key: &str| events.iter().find(|e| e["anchor"] == key).unwrap();
+    for pair in events.windows(2).filter(|w| w[0]["line"] == w[1]["line"]) {
+        assert!(
+            pair[0]["end"].as_f64().unwrap() <= pair[1]["start"].as_f64().unwrap() + 1e-8,
+            "{} overlaps {}",
+            pair[0]["anchor"],
+            pair[1]["anchor"]
+        );
+    }
+    let contracted = at("7:1/2");
+    assert_eq!(contracted["sung_as"], "i'm");
+    assert_eq!(contracted["notes"].as_array().unwrap().len(), 2);
+    assert_eq!(contracted["joined"]["word"], "am");
+    let length = |s: &Value| s["t1"].as_f64().unwrap() - s["t0"].as_f64().unwrap();
+    for (anchor, minimum) in [("7:5/2", 0.43), ("19:1/2", 0.12)] {
+        let segments = at(anchor)["segments"].as_array().unwrap();
+        assert_eq!(
+            segments
+                .iter()
+                .map(|s| s["ph"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["B", "AW", "N", "D"]
+        );
+        assert!(length(&segments[1]) > minimum, "{segments:?}");
+        assert!(segments.iter().all(|s| length(s) > 0.04));
+    }
+    for key in ["19:1", "19:5/2"] {
+        let e = at(key);
+        assert_eq!(e["start"], e["notes"][0]["start"]);
+    }
+    for bar in ["8", "20"] {
+        let nia = at(&format!("{bar}:3"));
+        assert_eq!(nia["notes"].as_array().unwrap().len(), 1);
+        let parts = nia["segments"].as_array().unwrap();
+        assert_eq!(
+            parts
+                .iter()
+                .map(|s| s["ph"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["N", "IY", "AA"]
+        );
+        assert_eq!(parts[1]["t1"], parts[2]["t0"]);
+        assert!(length(&parts[1]) > 0.16 && length(&parts[2]) > 0.20);
+        let stressed = at(&format!("{bar}:5/2"));
+        assert!(length(&stressed["segments"][1]) > 0.40);
     }
 }

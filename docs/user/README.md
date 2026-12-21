@@ -46,6 +46,8 @@ song=songs/leaving-of-liverpool/production.json
 ffplay -nodisp -autoexit -f f32le -ar 44100 -ac 1 california.f32
 ```
 
+For the second Liverpool occurrence, use line 8 and another output filename. Compare “For I’m bound” with “I’m bound once more”. The [performance settings](formats-v1.md#sing-two-words-together-or-two-vowels-on-one-note) make room for a longer “bound” in the first line and two vowels on the final note of “California” in both.
+
 The solo clip includes a lead-in for the breath and a short tail. To locate the line in the song, use the [performed clock](formats-v1.md#inspect-the-performed-clock). A singer assigned only to refrains keeps the original phrase numbers. Choose a line that appears in that singer’s events.
 
 ## Edit and play productions offline

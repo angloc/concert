@@ -489,7 +489,7 @@ impl Score {
         }
         if !rules.consonants {
             for &i in nuclei.iter().skip(1) {
-                if segments[i - 1].nucleus() {
+                if segments[i - 1].nucleus() && segments[i - 1].syllable != segments[i].syllable {
                     let t = segments[i].start;
                     tracks.bump(VOICING, [t - 0.075, t - 0.015, t - 0.012, t + 0.06], 0.62);
                 }

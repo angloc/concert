@@ -58,6 +58,27 @@ Open `structure.voices.<name>.events` to see what each singer sings. Each syllab
 
 Read `phones.stress` for the lexical value and `articulation.stress` for the effective stress. Guide fields inherit in order from word, accent, occurrence and accent-specific occurrence. Moving the primary stress clears the previous primary. In Liverpool, the third syllable of “California” belongs to the whole word and remains distinct from standalone “for”.
 
+### Sing two words together or two vowels on one note
+
+In a performance phrase, use the `syllables` entry at the written start of the sound. These controls apply to the native production plan and solo audition. The earlier Python renderer and offline editor do not yet reproduce the full reading.
+
+- `join_next_as` uses a one-syllable lexicon entry for two adjacent one-syllable words in the same phrase. The second must have no local settings. Both pitches remain. The event records `sung_as` and the `joined` source word. A cue for either word refers to the shared sound.
+- `late_seconds` can be negative. An early onset shortens the preceding pitch without deleting it. The score coordinates and written note spans remain available.
+- `gain_db` adds between −24 and +12 dB to that syllable’s melodic emphasis. A value of zero leaves it unchanged.
+- `vowel_pair` selects two single vowel targets in the singer’s accent. The `turn` fraction divides the available vowel time after consonants. Allow at least 40 ms for each target. Both follow one pitch contour.
+
+For example, [Liverpool](../../songs/leaving-of-liverpool/performance.json) uses these settings across bars 7 and 8.
+
+```json
+{
+  "7:1/2": {"join_next_as": "i'm", "late_seconds": -0.095},
+  "7:5/2": {"late_seconds": -0.49, "gain_db": 2.5},
+  "8:3": {"vowel_pair": {"from": "FLEECE", "to": "PALM", "turn": 0.43}}
+}
+```
+
+Inspect the event’s `segments` for the actual phone order and times. Each `t0` and `t1` is in seconds on the production clock. The `syl` index counts sung syllables within this phrase after any joins.
+
 ### Inspect the interpretation
 
 In the native `--structure` report, look under `structure.voices` for the singer and open `expression`. Each line gives its mood, voice colour, pitch-dependent gain and dynamic arc. The six arc entries are the starting level, peak level, ending level, position of the peak, scoop and fall. Each syllable records its written position and duration in quarter notes, stretch factor, melodic emphasis in dB and any local choices. A null delay or vibrato setting leaves the decision to the singer.

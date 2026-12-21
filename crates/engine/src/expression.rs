@@ -251,7 +251,8 @@ fn line(part: &Part, perf: &Value, p: &Value, entries: &[Entry]) -> Result<Line,
             None
         };
         let fifths = (s.pitch * 7).rem_euclid(12);
-        let charge = weight("melodic_charge", 0.12) * f64::from(fifths.min(12 - fifths));
+        let charge = weight("melodic_charge", 0.12) * f64::from(fifths.min(12 - fifths))
+            + local["gain_db"].as_f64().unwrap_or_default();
         let level = marks
             .iter()
             .rev()
