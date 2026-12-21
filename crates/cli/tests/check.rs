@@ -422,6 +422,14 @@ fn accent_and_occurrence_select_readings_without_respacing_notes() {
         .iter()
         .filter(|e| e["word"] == "california")
         .collect();
+    let guide = plan["structure"]["voices"]["solo"]["guide"]
+        .as_array()
+        .unwrap();
+    assert!(
+        guide
+            .iter()
+            .any(|choice| choice["marks"][2]["stress"] == "primary")
+    );
     assert_eq!(cal.len(), 8);
     assert_eq!(cal[0]["articulation"]["stress"], "secondary");
     assert_eq!(cal[4]["articulation"]["stress"], "primary");

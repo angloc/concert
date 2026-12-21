@@ -436,11 +436,12 @@ impl State {
         // Advance the mix's random streams with the written assignments above.
         // A local contraction must not move the next phrase.
         let performed;
-        let (segments, expression) = if phrase
-            .sources
-            .articulation
-            .as_ref()
-            .is_some_and(|a| a.has_delivery())
+        let (segments, expression) = if !phrase.guide.is_empty()
+            || phrase
+                .sources
+                .articulation
+                .as_ref()
+                .is_some_and(|a| a.has_delivery())
         {
             phrase.syllable_count = line.syllables.len();
             performed = crate::preview::performed::mix_phrase(phrase, performance, line)?;

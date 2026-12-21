@@ -8,7 +8,8 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Selection {
     pub key: Option<String>,
     marks: Vec<Reading>,
@@ -259,19 +260,15 @@ impl Singer<'_> {
             {
                 sounds[0].onset.push(self.accent.r_phone().into());
             }
-            let controls = if choice.marks.is_empty() {
-                Settings::default()
-            } else {
-                Settings::guided(&choice.marks)
-            };
-            controls.check_count(sounds.len())?;
-            let resolved =
+            let defaults = Settings::default();
+            let (controls, start) =
                 if let Some((_, editor)) = self.editor.filter(|(selected, _)| *selected == line) {
                     editor.check_count(lines[line].syllables.len())?;
-                    editor.word(&word, first_index, sounds)?
+                    (editor, first_index)
                 } else {
-                    controls.word(&word, 0, sounds)?
+                    (&defaults, 0)
                 };
+            let resolved = controls.guided_word(&word, start, sounds, &choice.marks)?;
             let permissions = &phrases[line]["words"][&anchor]["permissions"];
             for (index_in_word, ((s, phones), art)) in
                 w.syllables.iter().zip(sounds).zip(resolved).enumerate()

@@ -50,7 +50,7 @@ pub enum Connection {
 }
 
 /// Sparse guide for one sung syllable. Missing choices inherit independently.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Reading {
     pub pronunciation: Option<String>,
     pub stress: Option<Stress>,

@@ -297,3 +297,21 @@ prosody-audition {
   text-decoration: none;
   opacity: 0.72;
 }
+
+[data-accents] summary {
+  cursor: pointer;
+  width: fit-content;
+}
+[data-accents] button {
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  border: 1px solid #8889;
+  border-radius: 0.4rem;
+}
+[data-letters] {
+  margin-block: 0.5rem;
+}
+[data-letters] [aria-pressed="true"] {
+  color: white;
+  background: #155651;
+}

@@ -47,6 +47,13 @@
               <label>Vowel connection<select data-choice="connection"></select></label>
               <label>Vowel change<select data-choice="transition"></select></label>
             </div>
+            <details data-accents>
+              <summary>Insert an accented letter</summary>
+              <p>Place the cursor in Word reading or select a vowel. Choose a letter, then its stress.</p>
+              <div data-letters></div>
+              <button type="button" data-accent="acute" disabled>´ Main stress</button>
+              <button type="button" data-accent="grave" disabled>` Lighter stress</button>
+            </details>
             <div class="word-fields delivery">
               <label>Onset shift (ms)<input type="number" step="any" data-offset data-delivery></label>
               <label>Gain (dB)<input type="number" min="-24" max="12" step="any" data-gain data-delivery></label>

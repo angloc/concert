@@ -107,15 +107,17 @@ impl Context {
             }
         }
         let anchors = line.syllables.iter().map(|s| s.anchor.clone()).collect();
-        let choices = part
-            .words()?
-            .iter()
-            .map(|_| Selection::default())
-            .collect::<Vec<_>>();
+        let defaults;
+        let choices = if req.guide.is_empty() {
+            defaults = vec![Selection::default(); part.words()?.len()];
+            &defaults
+        } else {
+            &req.guide
+        };
         let singer = Singer {
             part,
             accent: &src.accent,
-            choices: &choices,
+            choices,
             shift: req.voice.transpose,
             offset: self.offset_ms / 1000.,
             editor: src.articulation.as_ref().map(|a| (index, a)),

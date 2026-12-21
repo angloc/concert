@@ -8,6 +8,10 @@ Which part of *California* do you lean on? How many separate sounds do you sing 
 
 **What you can try today.** In the [offline editor](README.md#edit-and-play-productions-offline), choose *The Leaving of Liverpool*, find the line and press **Preview singer line**. Select a syllable on the timing ruler or in the list. Type the whole word **Càl-i-fór-nia** in **Word reading**. Check the note counts and stress, choose **Apply changes**, then preview again. You can hear the production’s stress and vowel shaping before making any changes. **Undo** lets you compare the previous performance. **Reset word** clears the choices for this occurrence while keeping your timing and loudness edits.
 
+### Add accents without changing your keyboard
+
+Type **Cal-i-for-nia** in **Word reading**. Select the **a** in *Cal*, open **Insert an accented letter**, choose **a** and then **à Lighter stress**. Select the **o** in *for*, choose **o** and then **ó Main stress**. You should see **Càl-i-fór-nia**. You can also place the cursor between two letters to insert a vowel. The accent changes the reading only. The printed lyric keeps its spelling.
+
 ## Try two readings of Liverpool
 
 Choose the line beginning **For I am bound**. The singer already sings “I’m” across two pitches. Select **I**, set **Next word** to **Sing separately**, apply and listen. Undo to hear the contraction again.

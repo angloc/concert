@@ -71,6 +71,7 @@ self.onmessage = async ({ data }) => {
       engine = (await WebAssembly.instantiate(code)).instance.exports;
       const { voice, files, compiled } = data.open;
       selection = {
+        guide: voice.guide,
         abc: files[voice.score],
         voice: voice.part,
         lexicon: files[voice.lexicon],

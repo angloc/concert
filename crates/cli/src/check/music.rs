@@ -431,6 +431,9 @@ pub(super) fn check(
                 if k == lead {
                     plan["performed"] = time.report(part, &plan, &events).map_err(fail)?;
                 }
+                if resources.get("pronunciation_guide").is_some() {
+                    vocal["guide"] = json!(choices);
+                }
                 vocal["events"] = Value::Array(events);
                 vocal["expression"] = json!(lines);
                 plan["voices"][k] = vocal;

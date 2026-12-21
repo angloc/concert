@@ -62,6 +62,7 @@ def build(
                         f"{ref}: editor and performed phrase anchors differ"
                     )
                 voices[ref] = {
+                    "guide": plan.get("guide", []),
                     "part": member["part"],
                     "lead": production.cast[production.lead]["part"],
                     "performance": selected.path("performance")

@@ -284,12 +284,59 @@ class SourceAudition extends HTMLElement {
 
 customElements.define("prosody-audition", SourceAudition);
 
+// Keep the text selection while the author chooses a vowel and a stress.
+function accentPicker(panel, reading) {
+  const letters = panel.querySelector("[data-letters]");
+  const acute = panel.querySelector("[data-accent=acute]");
+  const grave = panel.querySelector("[data-accent=grave]");
+  const clear = () => {
+    for (const button of letters.children)
+      button.setAttribute("aria-pressed", "false");
+    acute.disabled = grave.disabled = true;
+    acute.textContent = "´ Main stress";
+    grave.textContent = "` Lighter stress";
+  };
+  for (const vowel of "aeiouyAEIOUY") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.letter = vowel;
+    button.textContent = vowel;
+    button.addEventListener("click", () => {
+      clear();
+      button.setAttribute("aria-pressed", "true");
+      for (const [key, mark] of [
+        [acute, "\u0301"],
+        [grave, "\u0300"],
+      ]) {
+        const glyph = (vowel + mark).normalize("NFC");
+        key.disabled = false;
+        key.textContent =
+          glyph + (key === acute ? " Main stress" : " Lighter stress");
+        key.onclick = () => {
+          reading.setRangeText(
+            glyph,
+            reading.selectionStart,
+            reading.selectionEnd,
+            "end",
+          );
+          reading.focus();
+          clear();
+          reading.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+      }
+    });
+    letters.append(button);
+  }
+  return clear;
+}
+
 // Keep proposed readings outside the undo history until the engine accepts them.
 class DictionPanel {
   constructor(panel, save) {
     const find = (selector) => panel.querySelector(selector);
     const piece = find("[data-piece]");
     const reading = find("[data-reading]");
+    const clearAccent = accentPicker(panel, reading);
     const fields = [...panel.querySelectorAll("[data-choice]")];
     const gain = find("[data-gain]");
     const offset = find("[data-offset]");
@@ -483,6 +530,7 @@ class DictionPanel {
       }
     };
     const select = () => {
+      clearAccent();
       index = piece.selectedIndex;
       const items = edit?.syllables;
       const beat = line.notation.starts[index];

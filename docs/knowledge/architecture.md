@@ -134,7 +134,7 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 ### Prosody editor
 
-The offline editor exposes timing, dynamics and pronunciation for each syllable. The line component draws the ruler and handles snapping and editing. The song component handles documents, selection and history. Version 2 records each edited start in quarter-note beats from the first displayed bar and its dynamic marking. Exported JSON also includes the score catalogue so it can travel with the edits. Older documents resolve against the bundled catalogues. The Python adapter matches a version 2 export to the lead score and applies edits on the existing cast clock. The offline editor previews the selected bundled singer through its embedded Rust engine and renders the full Row Home mix. For other portable scores it displays the native audition command. The unified builder packages the authored sources and compiled singer data into the versioned editor. Code: [src/concert/prosody/](../../src/concert/prosody/), [editor engine](../../crates/engine/).
+The [offline editor](../../src/concert/prosody/) combines a beat and dynamics ruler with a pronunciation panel. The panel inserts marked vowels and checks draft readings through the worker. The song controller owns selection, history and portable documents. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
 
 ### Offline HTML assembly
 

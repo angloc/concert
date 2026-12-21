@@ -20,6 +20,8 @@ pub struct Preview {
     pub voice: Voice,
     pub syllable_count: usize,
     pub production: Option<performed::Context>,
+    #[serde(default)]
+    pub guide: Vec<crate::performance::Selection>,
 }
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Voice {

@@ -144,22 +144,6 @@ impl Settings {
         Ok(())
     }
 
-    pub(crate) fn guided(marks: &[crate::score::Reading]) -> Self {
-        Self {
-            syllables: Some(
-                marks
-                    .iter()
-                    .map(|mark| Choice {
-                        stress: mark.stress,
-                        connection: mark.connection,
-                        ..Choice::default()
-                    })
-                    .collect(),
-            ),
-            ..Self::default()
-        }
-    }
-
     pub(crate) fn retain_phrase(
         &mut self,
         first: usize,
@@ -186,6 +170,19 @@ impl Settings {
         first: usize,
         phones: &[Syllable],
     ) -> Result<Vec<Resolved>, String> {
+        self.guided_word(word, first, phones, &[])
+    }
+
+    pub(crate) fn guided_word(
+        &self,
+        word: &str,
+        first: usize,
+        phones: &[Syllable],
+        marks: &[crate::score::Reading],
+    ) -> Result<Vec<Resolved>, String> {
+        if !marks.is_empty() && marks.len() != phones.len() {
+            return Err(format!("{word}: wrong number of guide marks"));
+        }
         let choices = self
             .syllables
             .as_ref()
@@ -231,6 +228,19 @@ impl Settings {
                     choices[i].stress = Some(stress);
                     sources[i] = "reading";
                 }
+            }
+        }
+        let moved = choices.iter().any(|c| c.stress == Some(Stress::Primary));
+        for (i, mark) in marks.iter().enumerate() {
+            let local = &mut choices[i];
+            local.connection = local.connection.or(mark.connection);
+            if local.stress.is_none() && mark.stress.is_some() {
+                local.stress = if moved && mark.stress == Some(Stress::Primary) {
+                    Some(Stress::Unstressed)
+                } else {
+                    mark.stress
+                };
+                sources[i] = "guide";
             }
         }
         let primary = choices
