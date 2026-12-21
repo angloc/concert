@@ -118,9 +118,10 @@ class ProsodyEditor extends HTMLElement {
   /** Display one line and its stored edit. */
   load(line, edit) {
     this.#line = line;
-    this.#items = edit
-      ? edit.syllables.map((item) => ({ ...item }))
-      : writtenDefaults(line);
+    this.#items = writtenDefaults(line).map((item, i) => ({
+      ...item,
+      ...edit?.syllables[i],
+    }));
     this.#drag = null;
     this.querySelector("h3").textContent = line.text;
     this.#track.replaceChildren();

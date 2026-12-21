@@ -208,6 +208,13 @@ test("checks pronunciation before committing and preserves portable choices", as
   await expect.poll(() => apply.disabled).toBe(false);
   apply.click();
   await expect.poll(summary).toContain("136 ms");
+  find("[data-inherit=gain]").click();
+  expect(find("[data-gain]").value).toBe("");
+  expect(find("[data-offset]").value).toBe("0");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  action("undo");
+  expect(find("[data-gain]").value).toBe("0");
   action("undo");
   change("[data-piece]", "8");
   await expect.poll(summary).toContain("262 + 347 ms");
@@ -253,6 +260,14 @@ test("checks pronunciation before committing and preserves portable choices", as
     saved.lines["7:0"].articulation.syllables[8].delivery.vowel_pair.turn,
   ).toBe(0.6);
   expect(saved.lines["7:0"].syllables[0].beat).toBeGreaterThan(0);
+  expect(saved.lines["7:0"].syllables[0]).not.toHaveProperty("level");
+  expect(saved.lines["7:0"].syllables[1]).toEqual({});
+  change("[data-piece]", "0");
+  find("[data-reset-beat]").click();
+  action("copy");
+  expect(JSON.parse(docText()).lines["7:0"].syllables).toBeUndefined();
+  action("undo");
+  find("textarea").value = JSON.stringify(saved);
   action("reset");
   expect(find("[data-reading]").value).toBe("");
   action("paste");

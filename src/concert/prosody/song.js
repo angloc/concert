@@ -144,8 +144,12 @@ function readDocument(source, catalogues) {
       lines[anchor] = { articulation: a };
       if (!("syllables" in edit)) continue;
     }
-    const syllables =
+    let syllables =
       data.version === 1 ? convertGuide(line, edit) : edit.syllables;
+    if (data.version === 3 && Array.isArray(syllables))
+      syllables = syllables.map((item, i) =>
+        isObject(item) ? { beat: line.notation.starts[i], ...item } : item,
+      );
     if (
       !Array.isArray(syllables) ||
       syllables.length !== line.syllables.length ||
@@ -156,7 +160,8 @@ function readDocument(source, catalogues) {
           item.beat >= 0 &&
           item.beat <= line.notation.beats &&
           (i === 0 || item.beat > syllables[i - 1].beat) &&
-          dynamics.includes(item.level),
+          ((data.version === 3 && !("level" in item)) ||
+            dynamics.includes(item.level)),
       )
     ) {
       throw new Error(
@@ -165,7 +170,9 @@ function readDocument(source, catalogues) {
     }
     lines[anchor] = {
       ...lines[anchor],
-      syllables: syllables.map(({ beat, level }) => ({ beat, level })),
+      syllables: syllables.map(({ beat, level }) =>
+        level ? { beat, level } : { beat },
+      ),
     };
   }
   return { version: 2, production: data.production, score: catalogue, lines };
@@ -208,7 +215,12 @@ class SongProsody extends HTMLElement {
     const paste = this.querySelector("textarea");
     const action = (name) => this.querySelector(`[data-action="${name}"]`);
     const panel = this.querySelector("[data-diction]");
-    const diction = panel && new DictionPanel(panel, (edit) => commit(edit));
+    const diction =
+      panel &&
+      new DictionPanel(panel, (edit) => {
+        commit(edit);
+        loadLine();
+      });
     const undo = [];
     const redo = [];
     let data;
@@ -346,12 +358,24 @@ class SongProsody extends HTMLElement {
       }
     };
     const json = () => {
-      const version = Object.values(data.lines).some(
-        (edit) => edit.articulation,
-      )
-        ? 3
-        : 2;
-      return JSON.stringify({ ...data, version }, null, 2) + "\n";
+      const lines = Object.create(null);
+      let version = 2;
+      for (const [anchor, edit] of Object.entries(data.lines)) {
+        lines[anchor] = { ...edit };
+        if (edit.articulation) version = 3;
+        if (edit.syllables?.some((item) => !item.level)) version = 3;
+      }
+      if (version === 3) {
+        for (const line of catalogue.lines) {
+          const edit = lines[line.anchor];
+          if (edit?.syllables)
+            edit.syllables = edit.syllables.map(({ beat, level }, i) => ({
+              ...(beat === line.notation.starts[i] ? {} : { beat }),
+              ...(level ? { level } : {}),
+            }));
+        }
+      }
+      return JSON.stringify({ ...data, version, lines }, null, 2) + "\n";
     };
     const goBack = () => restore(undo, redo, "before");
     const goForward = () => restore(redo, undo, "after");
@@ -391,8 +415,25 @@ class SongProsody extends HTMLElement {
           );
       });
     editor.addEventListener("input", (event) => {
-      if (event.target === editor)
-        commit({ ...data.lines[select.value], ...JSON.parse(editor.value) });
+      if (event.target !== editor) return;
+      const edit = { ...data.lines[select.value] };
+      const { syllables } = JSON.parse(editor.value);
+      if (diction) {
+        const defaults = writtenDefaults(catalogue.lines[select.selectedIndex]);
+        for (const [i, item] of syllables.entries())
+          if (item.level === defaults[i].level && !edit.syllables?.[i].level)
+            delete item.level;
+        if (
+          syllables.every(
+            (item, i) => !item.level && item.beat === defaults[i].beat,
+          )
+        ) {
+          delete edit.syllables;
+          commit(edit.articulation ? edit : null);
+          return;
+        }
+      }
+      commit({ ...edit, syllables });
     });
     form.addEventListener("submit", (event) => event.preventDefault());
     file.addEventListener("change", () => {

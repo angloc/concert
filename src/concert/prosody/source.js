@@ -319,6 +319,34 @@ class DictionPanel {
           ),
         );
     }
+    const resets = new Map();
+    for (const [key, control] of [
+      ["reading", reading],
+      ["gain", gain],
+      ["offset", offset],
+      ["join", join],
+      ["vowels", vowels],
+      ...fields.map((field) => [field.dataset.choice, field]),
+    ]) {
+      const label = control.parentElement;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.inherit = key;
+      button.textContent = "Reset";
+      button.setAttribute(
+        "aria-label",
+        "Reset " + label.firstChild.textContent.trim(),
+      );
+      const group = document.createElement("div");
+      label.replaceWith(group);
+      group.append(label, button);
+      button.addEventListener("click", () => {
+        control.value = "";
+        control.focus();
+        check();
+      });
+      resets.set(control, button);
+    }
     let line, edit, first, last, index, current, pendingEdit;
     let revision = 0;
     const choices = () => current.map((item) => ({ ...item }));
@@ -330,6 +358,10 @@ class DictionPanel {
       return Object.keys(next).length ? next : null;
     };
     const check = async () => {
+      for (const [control, button] of resets) {
+        button.disabled = !control.value;
+        button.textContent = control.value ? "Reset" : "Inherited";
+      }
       const id = ++revision;
       apply.disabled = true;
       const list = choices();
@@ -452,6 +484,14 @@ class DictionPanel {
     };
     const select = () => {
       index = piece.selectedIndex;
+      const items = edit?.syllables;
+      const beat = line.notation.starts[index];
+      find("[data-reset-beat]").disabled =
+        !items ||
+        items[index].beat === beat ||
+        items[index - 1]?.beat >= beat ||
+        items[index + 1]?.beat <= beat;
+      find("[data-reset-level]").disabled = !items?.[index].level;
       first = index;
       while (first > 0 && line.syllables[first - 1].endsWith("-")) first--;
       last = index + 1;
@@ -507,6 +547,21 @@ class DictionPanel {
       piece.selectedIndex = prior;
       select();
     };
+    for (const key of ["beat", "level"]) {
+      find("[data-reset-" + key + "]").addEventListener("click", () => {
+        const syllables = edit.syllables.map((item) => ({ ...item }));
+        if (key === "beat") syllables[index].beat = line.notation.starts[index];
+        else delete syllables[index].level;
+        const next = { ...edit, syllables };
+        if (
+          syllables.every(
+            (item, i) => !item.level && item.beat === line.notation.starts[i],
+          )
+        )
+          delete next.syllables;
+        save(Object.keys(next).length ? next : null);
+      });
+    }
     piece.addEventListener("change", select);
     reading.addEventListener("input", check);
 

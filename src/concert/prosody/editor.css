@@ -278,3 +278,22 @@ prosody-audition {
 .word-fields label[hidden] {
   display: none;
 }
+
+.word-fields > div {
+  min-width: 0;
+}
+[data-inherit] {
+  font-size: 0.85rem;
+  margin-top: 0.2rem;
+  background: none;
+  border: none;
+  padding: 0.25rem 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+[data-inherit]:disabled {
+  cursor: default;
+  text-decoration: none;
+  opacity: 0.72;
+}
