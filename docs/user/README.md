@@ -34,6 +34,20 @@ cd /path/to/my-song
 
 The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). It uses the same resource search order and report format as the Python command. When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`. The commands below use the Python application for the complete rendering workflow.
 
+### Audition a singer from a production
+
+Run these commands from the checkout. The first lists each singer’s events, including the zero-based line numbers. The second renders the part named `lead` on line 2 (the third phrase) through the fitted tenor and saves the sound. Use a fresh output filename. The singer folder needs the matching `compiled.voice` beside the profile.
+
+```bash
+native=build/editor-engine/release/concert-native
+song=songs/leaving-of-liverpool/production.json
+"$native" plan --production "$song" > plan.json
+"$native" audition "$song" lead 2 california.f32
+ffplay -nodisp -autoexit -f f32le -ar 44100 -ac 1 california.f32
+```
+
+The solo clip includes a lead-in for the breath and a short tail. To locate the line in the song, use the [performed clock](formats-v1.md#inspect-the-performed-clock). A singer assigned only to refrains keeps the original phrase numbers. Choose a line that appears in that singer’s events.
+
 ## Edit and play productions offline
 
 Open `prosody-editor_<version>.html` in a browser. Choose a bundled score and singer, select a line and move a syllable or change its dynamics. **Preview singer line** auditions the selected phrase. For Row Home, select **Render full production mix**, then **Render production** to hear the full ten-second stereo mix, including the harp and room, with edits from both lines. Save the edits as prosody JSON to reopen them later.

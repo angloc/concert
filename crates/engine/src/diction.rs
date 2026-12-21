@@ -43,7 +43,7 @@ pub struct Accent {
     word_final_after_vowel: BTreeMap<String, String>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Syllable {
     pub onset: Vec<String>,
     pub nucleus: String,

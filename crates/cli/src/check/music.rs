@@ -208,7 +208,8 @@ pub(super) fn check(
     docs: &Value,
     output: &mut Vec<Value>,
     structure: bool,
-) -> Checked<Value> {
+) -> Checked<(Value, BTreeMap<String, concert_engine::audition::VocalPlan>)> {
+    let mut cast_plans = BTreeMap::new();
     let resources = &report["resources"];
     let production = &docs["production"];
     let cast = &report["cast"];
@@ -421,9 +422,11 @@ pub(super) fn check(
                     shift,
                     offset,
                 };
-                let events = singer
-                    .events(time, &lex, &lines, phrases, &m["sections"])
+                let mut performance = singer
+                    .plan(time, &lex, &lines, phrases, &m["sections"])
                     .map_err(fail)?;
+                let events = std::mem::take(&mut performance.events);
+                cast_plans.insert(k.to_string(), performance);
                 if k == lead {
                     plan["performed"] = time.report(part, &plan, &events).map_err(fail)?;
                 }
@@ -433,5 +436,5 @@ pub(super) fn check(
             }
         }
     }
-    Ok(plan)
+    Ok((plan, cast_plans))
 }

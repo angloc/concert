@@ -1,5 +1,5 @@
 //! Assemble the maintained voice renderer's phoneme and stem packets in memory.
-use super::{Preview, Segment};
+use super::{Segment, Voice};
 use concert_fit::{LIMITS, SOUNDS, contour, tract::Geometry};
 use concert_voice::{Random, render_stem};
 use serde_json::Value;
@@ -77,7 +77,7 @@ fn openness(phone: &str) -> f64 {
 }
 
 pub(crate) fn phrase(
-    req: &Preview,
+    req: &Voice,
     segments: &[Segment],
     notes: &[super::Note],
     controls: &[[f64; 4]],
@@ -194,8 +194,8 @@ pub(crate) fn phrase(
     Ok(p)
 }
 
-pub(super) fn synthesise(
-    req: &Preview,
+pub(crate) fn synthesise(
+    req: &Voice,
     segments: &[Segment],
     notes: &[super::Note],
     controls: &[[f64; 4]],

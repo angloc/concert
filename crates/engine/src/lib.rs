@@ -1,5 +1,6 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
 pub mod articulation;
+pub mod audition;
 pub mod diction;
 pub mod expression;
 pub mod interpretation;
@@ -28,7 +29,7 @@ pub struct PhraseSources {
 
 #[derive(Serialize)]
 pub struct SungNote {
-    pub midi: i16,
+    pub midi: f64,
     pub start: f64,
     pub duration: f64,
 }
@@ -105,13 +106,13 @@ fn resolve_score<'a>(
         let (_, notes) = pieces.last_mut().ok_or("phrase begins inside a syllable")?;
         if tied {
             let note = notes.last_mut().ok_or("unexpected tie")?;
-            if note.midi != midi {
+            if note.midi != f64::from(midi) {
                 return Err("tie changes pitch".into());
             }
             note.duration += duration;
         } else {
             notes.push(SungNote {
-                midi,
+                midi: f64::from(midi),
                 start: *start,
                 duration: *duration,
             });

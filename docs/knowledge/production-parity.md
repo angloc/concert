@@ -62,7 +62,7 @@ For each row, capture a small input and its Python result, identify the referenc
 
 The [cast planner](../../crates/engine/src/performance.rs) resolves the [performed clock](../user/formats-v1.md#inspect-the-performed-clock) for native checks. It combines the lead’s written tempo changes with phrase and section stretches. Where the vocal rest is too short for an instrumental section, the clock adds only the missing quarters before the next onset. A release on that boundary stays before the insertion. A longer written rest retains its extra time. The original score coordinates stay available.
 
-Each singer uses the shared clock and their own diction, section selection and phrasing. A held syllable keeps every assigned pitch. The report describes planned vocal events before acoustic timing, singer variation and mixing. The offline mix still takes prepared phrases.
+Each singer uses the shared clock and their own diction, section selection and phrasing. A held syllable keeps every assigned pitch. The [vocal plan](../../crates/engine/src/audition.rs) times the phones for each selected phrase in order. The native production planner reports both syllable and phone boundaries. The solo audition shifts the selected notes and phones together to allow for the breath, then applies the resolved expression and fitted singer. Pitch already includes transposition. The offline mix still takes prepared phrases.
 
 ## Offline playback measurements
 

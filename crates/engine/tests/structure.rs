@@ -193,11 +193,11 @@ fn tempo_changes_inside_a_held_note_and_cues_use_the_same_clock() {
         .report(
             part,
             &written,
-            &[json!({"word":"hold","occurrence":1,"end":6.})],
+            &[json!({"word":"hold","occurrence":1,"end":6.,"acoustic_end":5.95})],
         )
         .unwrap();
     assert_eq!(
         report,
-        json!({"seconds":6.,"cues":{"beat":4.,"fixed":0.75,"end":6.}})
+        json!({"seconds":6.,"cues":{"beat":4.,"fixed":0.75,"end":6.},"acoustic_cues":{"beat":4.,"fixed":0.75,"end":5.95}})
     );
 }

@@ -15,13 +15,19 @@ pub(crate) mod tracks;
 pub struct Preview {
     #[serde(flatten)]
     pub sources: PhraseSources,
+    #[serde(flatten)]
+    pub voice: Voice,
+    pub syllable_count: usize,
+}
+#[derive(Clone, PartialEq, Deserialize)]
+pub struct Voice {
     pub profile: Value,
     pub compiled: Vec<u8>,
     pub transpose: f64,
     #[serde(default = "crate::expression::preview_arc")]
     pub arc: [f64; 4],
-    pub syllable_count: usize,
 }
+#[derive(Clone)]
 pub(crate) struct Note {
     pub(crate) midi: f64,
     pub(crate) time: f64,
@@ -32,6 +38,24 @@ pub(crate) struct Note {
     pub(crate) articulation: Option<crate::articulation::Resolved>,
     pub(crate) level_db: f64,
     pub(crate) level: Option<f64>,
+}
+
+impl Note {
+    pub(crate) fn sung(s: &crate::SungSyllable, level_db: f64, level: Option<f64>) -> Self {
+        let first = &s.notes[0];
+        let last = s.notes.last().unwrap();
+        Self {
+            midi: first.midi,
+            time: first.start,
+            duration: last.start + last.duration - first.start,
+            weak: s.weak,
+            word_start: s.word_start,
+            articulation: s.articulation,
+            level_db,
+            level,
+            continuations: s.notes.iter().skip(1).map(|n| (n.start, n.midi)).collect(),
+        }
+    }
 }
 
 struct Prepared {
@@ -85,7 +109,7 @@ fn prepare(request: &mut Preview) -> Result<Prepared, String> {
                     .position(|&v| v == level)
                     .ok_or("invalid dynamic")?;
                 let base = (7.
-                    * tracks::dynamic(request.arc, (s.notes[0].start - first) / duration))
+                    * tracks::dynamic(request.voice.arc, (s.notes[0].start - first) / duration))
                 .round();
                 gains[index] = 2. * (level as f64 - base);
             }
@@ -94,29 +118,11 @@ fn prepare(request: &mut Preview) -> Result<Prepared, String> {
     }
     let mut notes = Vec::new();
     for (i, syl) in syllables.iter_mut().enumerate() {
-        let continuations = syl
-            .notes
-            .iter()
-            .skip(1)
-            .map(|n| (0.55 + (n.start - first) * quarter, f64::from(n.midi)))
-            .collect();
         for n in &mut syl.notes {
             n.start = 0.55 + (n.start - first) * quarter;
             n.duration *= quarter;
         }
-        let start = &syl.notes[0];
-        let last = syl.notes.last().unwrap();
-        notes.push(Note {
-            midi: f64::from(start.midi),
-            time: start.start,
-            duration: last.start + last.duration - start.start,
-            continuations,
-            weak: syl.weak,
-            word_start: syl.word_start,
-            articulation: syl.articulation,
-            level_db: gains[i],
-            level: None,
-        });
+        notes.push(Note::sung(syl, gains[i], None));
     }
     let end = notes.last().unwrap().time + notes.last().unwrap().duration;
     if !end.is_finite() || !(0.1..=180.).contains(&end) {
@@ -157,6 +163,6 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
         segments,
         duration,
     } = prepare(&mut request)?;
-    let samples = tracks::Clock::new(duration).controls(&request, &notes, &segments, None);
-    packet::synthesise(&request, &segments, &notes, &samples, duration)
+    let samples = tracks::Clock::new(duration).controls(&request.voice, &notes, &segments, None);
+    packet::synthesise(&request.voice, &segments, &notes, &samples, duration)
 }

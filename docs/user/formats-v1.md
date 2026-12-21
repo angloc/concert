@@ -52,7 +52,7 @@ For uninterrupted singing Concert looks for a whole word after at least eight qu
 
 ### Inspect the performed clock
 
-In the same report, `structure.performed.seconds` gives the lead duration after expressive timing. The entries in `structure.performed.cues` give times in seconds. A word cue uses the planned first syllable onset or last syllable end. The eventual sound can differ as consonants are timed during synthesis.
+In the same report, `structure.performed.seconds` gives the lead duration after expressive timing. The entries in `structure.performed.cues` give times in seconds. A word cue uses the planned first syllable onset or last syllable end. Compare `structure.performed.acoustic_cues` for the first and last phone boundaries used in the audition. For example, the second “row” in Row Home starts its consonant at 2.5801 seconds and reaches the beat at about 2.667 seconds. Score, elapsed and section cues keep their original times. Each event also has `acoustic_start` and `acoustic_end` in seconds on the production clock. These exclude the preview padding, breath and decay.
 
 Open `structure.voices.<name>.events` to see what each singer sings. Each syllable refers to a zero-based phrase in `phrases` and `expression`. Its notes follow the lead clock, including tempo changes and the singer’s offset. A local delay changes the syllable onset independently. In the Wild Rover ensemble the three supporting voices retain the complete phrase list but have events only in the refrains.
 

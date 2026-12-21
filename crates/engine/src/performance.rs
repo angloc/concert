@@ -1,4 +1,5 @@
 //! Plan the vocal cast on the lead's performed clock before synthesis.
+use crate::{SungNote, SungSyllable, audition::VocalPlan};
 use crate::{
     articulation::Settings,
     diction::{Accent, Lexicon},
@@ -142,6 +143,7 @@ impl Timeline {
     }
     pub fn report(&self, part: &Part, clock: &Value, events: &[Value]) -> Result<Value, String> {
         let mut cues = json!({});
+        let mut acoustic = json!({});
         for (name, cue) in clock["cues"].as_object().into_iter().flatten() {
             let seconds = if let Some(at) = cue["at"].as_str() {
                 self.at(part.clock.time(part.clock.position(at)?)?.as_f64(), true)
@@ -161,8 +163,11 @@ impl Timeline {
                 } else {
                     event.next()
                 };
-                e.and_then(|e| e[edge].as_f64())
-                    .ok_or_else(|| format!("cue '{name}' has no sung word"))?
+                let event = e.ok_or_else(|| format!("cue '{name}' has no sung word"))?;
+                acoustic[name] = event[format!("acoustic_{edge}")].clone();
+                event[edge]
+                    .as_f64()
+                    .ok_or_else(|| format!("missing {edge} for cue '{name}'"))?
             } else {
                 cue["elapsed_seconds"]
                     .as_f64()
@@ -170,8 +175,13 @@ impl Timeline {
                     .ok_or_else(|| format!("unsupported cue '{name}'"))?
             };
             cues[name] = json!(seconds);
+            if acoustic[name].is_null() {
+                acoustic[name] = json!(seconds);
+            }
         }
-        Ok(json!({"seconds":self.at(part.clock.duration().as_f64(),true),"cues":cues}))
+        Ok(
+            json!({"seconds":self.at(part.clock.duration().as_f64(),true),"cues":cues,"acoustic_cues":acoustic}),
+        )
     }
 }
 
@@ -183,14 +193,15 @@ pub struct Singer<'a> {
     pub offset: f64,
 }
 impl Singer<'_> {
-    pub fn events(
+    pub fn plan(
         &self,
         timeline: &Timeline,
         lex: &Lexicon,
         lines: &[Line],
         phrases: &[Value],
         sections: &Value,
-    ) -> Result<Vec<Value>, String> {
+    ) -> Result<VocalPlan, String> {
+        let mut sung = std::collections::BTreeMap::<usize, Vec<SungSyllable>>::new();
         let mut events = vec![];
         let mut counts = std::collections::BTreeMap::new();
         let mut link = None;
@@ -253,7 +264,9 @@ impl Singer<'_> {
             controls.check_count(sounds.len())?;
             let resolved = controls.word(&word, 0, sounds)?;
             let permissions = &phrases[line]["words"][&anchor]["permissions"];
-            for ((s, phones), art) in w.syllables.iter().zip(sounds).zip(resolved) {
+            for (index_in_word, ((s, phones), art)) in
+                w.syllables.iter().zip(sounds).zip(resolved).enumerate()
+            {
                 let pos = part.notes[s.notes[0]].value.position;
                 let at = part.clock.anchor(pos)?;
                 let &(index, setting) = settings.get(&at).ok_or("word crosses cast selection")?;
@@ -261,6 +274,7 @@ impl Singer<'_> {
                     return Err(format!("phrase splits {word}"));
                 }
                 let mut notes = vec![];
+                let mut pitches = vec![];
                 let mut end = part.clock.time(pos)?;
                 for &i in &s.notes {
                     let note = &part.notes[i].value;
@@ -270,10 +284,16 @@ impl Singer<'_> {
                     let q = part.clock.time(note.position)?;
                     let to = q.add_checked(note.duration)?;
                     end = end.max(to);
+                    let midi = midi.as_f64() + self.shift;
+                    let start = timeline.at(q.as_f64(), true) + self.offset;
+                    let stop = timeline.at(to.as_f64(), false) + self.offset;
+                    pitches.push(SungNote {
+                        midi,
+                        start,
+                        duration: stop - start,
+                    });
                     notes.push(json!({
-                        "midi":midi.as_f64()+self.shift,
-                        "start":timeline.at(q.as_f64(),true)+self.offset,
-                        "end":timeline.at(to.as_f64(),false)+self.offset,
+                        "midi":midi,"start":start,"end":stop,
                         "tie":note.tie.is_some()
                     }));
                 }
@@ -290,6 +310,18 @@ impl Singer<'_> {
                 let weak = pronunciation.weak
                     && art.weight() == 0.
                     && permissions["weak-forms"] != "forbidden";
+                let first = &mut pitches[0];
+                first.duration += first.start - start;
+                first.start = start;
+                sung.entry(line).or_default().push(SungSyllable {
+                    text: &s.text,
+                    word: word.clone(),
+                    weak,
+                    word_start: index_in_word == 0,
+                    articulation: Some(art),
+                    phones: phones.clone(),
+                    notes: pitches,
+                });
                 events.push(json!({
                     "line":line,"anchor":at,"verse":w.verse,
                     "word":word,"occurrence":*occurrence,"text":s.text,
@@ -298,6 +330,6 @@ impl Singer<'_> {
                 }));
             }
         }
-        Ok(events)
+        VocalPlan::new(events, sung, lines)
     }
 }

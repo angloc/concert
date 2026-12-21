@@ -39,12 +39,15 @@ fn absolute(p: &Path) -> PathBuf {
         .unwrap_or_else(|_| std::path::absolute(p).unwrap_or_else(|_| p.into()))
 }
 
-pub fn run(args: &[OsString]) -> Result<ExitCode, Box<dyn std::error::Error>> {
+pub fn run(
+    args: &[OsString],
+    audition: Option<(&str, usize, &Path)>,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut args = args.iter();
     let mut roots = vec![];
     let mut production = None;
     let mut json = false;
-    let mut structure = false;
+    let mut structure = audition.is_some();
     while let Some(arg) = args.next() {
         if arg == "--structure" {
             structure = true;
@@ -79,9 +82,11 @@ pub fn run(args: &[OsString]) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut report =
         json!({"format_version":1,"production":file,"lead":null,"resources":{},"cast":{}});
     let mut findings = vec![];
+    let mut voices = std::collections::BTreeMap::new();
     if let Err(e) = resources::resolve(&file, &roots, &mut report)
         .and_then(|production| music::check(&report, &production, &mut findings, structure))
-        .map(|plan| {
+        .map(|(plan, cast)| {
+            voices = cast;
             if structure && !plan.is_null() {
                 report["structure"] = plan
             }
@@ -92,7 +97,15 @@ pub fn run(args: &[OsString]) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let ok = !findings.iter().any(|d| d["severity"] == "error");
     report["diagnostics"] = Value::Array(findings);
     report["ok"] = json!(ok);
-    if json {
+    if let Some((name, line, out)) = audition.filter(|_| ok) {
+        let plan = voices.get(name).ok_or("unknown vocal cast member")?;
+        let file = path(&report["cast"][name]["voice"]);
+        let profile = serde_json::from_slice(&fs::read(file)?)?;
+        let compiled = fs::read(file.with_file_name("compiled.voice"))?;
+        let samples = plan.audition(line, profile, compiled)?;
+        use std::io::Write;
+        fs::File::create_new(out)?.write_all(&super::pcm(&samples))?;
+    } else if json {
         println!("{}", serde_json::to_string_pretty(&report)?)
     } else {
         print_report(&report, ok)

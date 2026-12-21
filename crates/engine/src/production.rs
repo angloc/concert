@@ -289,7 +289,7 @@ impl Session {
             &harp_events(&request, &map)?,
             &request.instrument.sympathetic_strings,
             frames,
-            first.transpose,
+            first.voice.transpose,
             request.instrument.tuning_cents,
         );
         let mut stem = Packet(b"STEM".to_vec());
@@ -325,7 +325,7 @@ impl Session {
             events.push(cached.events.clone());
             stem.words(&[
                 cached.packet.0.len() as u32,
-                phrase.profile["mic"].as_u64().unwrap_or(0) as u32,
+                phrase.voice.profile["mic"].as_u64().unwrap_or(0) as u32,
             ]);
             stem.0.extend_from_slice(&cached.packet.0);
             next.push(cached);
@@ -366,7 +366,7 @@ impl State {
             &phrase.sources.abc,
             voice_id(&phrase.sources.abc, &phrase.sources.voice)?,
         )?;
-        phrase.arc.copy_from_slice(&line.arc[..4]);
+        phrase.voice.arc.copy_from_slice(&line.arc[..4]);
         let mut syllables = resolve_score(&phrase.sources, &score)?;
         if syllables.len() != line.syllables.len() {
             return Err("phrase differs from written assignments".into());
@@ -421,8 +421,6 @@ impl State {
         }
         let mut notes = Vec::new();
         for (index, s) in syllables.iter().enumerate() {
-            let n = &s.notes[0];
-            let last = s.notes.last().unwrap();
             let setting = &line.syllables[index];
             let level = phrase
                 .sources
@@ -431,26 +429,11 @@ impl State {
                 .and_then(|e| e.syllables[index].level.as_deref())
                 .and_then(expression::level)
                 .or(setting.level);
-            notes.push(Note {
-                midi: f64::from(n.midi),
-                time: n.start,
-                duration: last.start + last.duration - n.start,
-                weak: s.weak,
-                word_start: s.word_start,
-                articulation: s.articulation,
-                level_db: setting.charge,
-                level,
-                continuations: s
-                    .notes
-                    .iter()
-                    .skip(1)
-                    .map(|n| (n.start, f64::from(n.midi)))
-                    .collect(),
-            });
+            notes.push(Note::sung(s, setting.charge, level));
         }
         let segments = line_segments(&syllables, 1., timings, true)?;
-        let tracks = clock.controls(phrase, &notes, &segments, Some(line));
-        let packet = packet::phrase(phrase, &segments, &notes, &tracks, i)?;
+        let tracks = clock.controls(&phrase.voice, &notes, &segments, Some(line));
+        let packet = packet::phrase(&phrase.voice, &segments, &notes, &tracks, i)?;
         Ok(Cached {
             expression: line.clone(),
             input,

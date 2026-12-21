@@ -1,5 +1,5 @@
 //! The default 200 Hz pitch, level, tension and breath model in perform.tracks.
-use super::{Note, Preview, Random, Segment};
+use super::{Note, Random, Segment, Voice};
 
 fn smooth(x: f64) -> f64 {
     let x = x.clamp(0., 1.);
@@ -47,7 +47,7 @@ impl Clock {
     #[allow(clippy::approx_constant)] // The performance model specifies its phase coefficients to these precisions.
     pub(crate) fn controls(
         &mut self,
-        req: &Preview,
+        req: &Voice,
         notes: &[Note],
         segments: &[Segment],
         line: Option<&crate::expression::Line>,
