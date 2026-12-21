@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
+    #[serde(default)]
+    pub(crate) mappings: Vec<crate::assignment::Mapping>,
     stress: Option<bool>,
     glides: Option<bool>,
     syllables: Option<Vec<Choice>>,
@@ -86,11 +88,36 @@ impl Resolved {
 }
 
 impl Settings {
+    pub(crate) fn active(&self, line: &crate::expression::Line) -> Result<Self, String> {
+        self.check_count(line.syllables.len())?;
+        let mut active = self.clone();
+        let mut used = std::collections::BTreeSet::new();
+        for m in &self.mappings {
+            let span = m.range(line)?;
+            for i in span.clone() {
+                if !used.insert(i) {
+                    return Err("Overlapping sung assignments".into());
+                }
+                let choices = active.syllables.as_mut().ok_or("Missing source choices")?;
+                if choices[i] != Choice::default() && !m.set_aside {
+                    return Err(format!(
+                        "{}: confirm which choices to set aside",
+                        line.syllables[i].anchor
+                    ));
+                }
+                choices[i] = Choice::default();
+            }
+        }
+        Ok(active)
+    }
+
     pub(crate) fn has_delivery(&self) -> bool {
-        self.syllables
-            .iter()
-            .flatten()
-            .any(|c| c.delivery.is_some())
+        !self.mappings.is_empty()
+            || self
+                .syllables
+                .iter()
+                .flatten()
+                .any(|c| c.delivery.is_some())
     }
 
     pub(crate) fn overlay(
@@ -132,6 +159,28 @@ impl Settings {
                 && let Some(o) = local.as_object_mut()
             {
                 o.remove("vowel_pair");
+            }
+        }
+        for m in &self.mappings {
+            let span = m.range(line)?;
+            if span.start > 0
+                && phrase["syllables"][&line.syllables[span.start - 1].anchor]["join_next_as"]
+                    .is_string()
+            {
+                return Err("Sing the preceding pair separately first".into());
+            }
+            for at in &m.source {
+                let item = &mut phrase["syllables"][at];
+                if let Some(fields) = item.as_object_mut() {
+                    fields.remove("join_next_as");
+                    fields.remove("vowel_pair");
+                    if fields.is_empty() {
+                        *item = serde_json::Value::Null;
+                    }
+                }
+            }
+            if m.division.is_none() {
+                phrase["syllables"][&m.source[0]]["join_next_as"] = serde_json::json!(m.reading);
             }
         }
         for (i, pair) in line.syllables.windows(2).enumerate() {

@@ -264,6 +264,31 @@ for (const { production: entry, lines } of data("catalogues")) {
     await render(label, { line });
   }
   if (automatic) continue;
+  if (native && entry.includes("leaving-of-liverpool")) {
+    const line = lines.find((l) => l.anchor === "7:0");
+    const syllables = line.syllables.map(() => ({}));
+    const { syllables: base } = await request({
+      inspect: true,
+      edits: { line },
+    });
+    const positions = base[0].positions;
+    const mappings = [
+      { source: positions.slice(1, 3), reading: "i'm" },
+      {
+        source: positions.slice(-1),
+        reading: "ni-a",
+        division: [2, 5],
+        targets: ["FLEECE", "PALM"],
+      },
+    ];
+    const edits = { line, edit: { articulation: { syllables, mappings } } };
+    const { syllables: updated } = await request({ inspect: true, edits });
+    assert.equal(updated[1].notes, 2);
+    assert.equal(updated[1].joined, positions[2]);
+    assert.equal(updated.at(-1).units.length, 2);
+    const { channels } = await request({ edits });
+    await compare("preview", input, [channels[0]]);
+  }
   if (score.mix && options.includes("--compiler")) {
     const directory = await mkdtemp(join(tmpdir(), "concert-singer-"));
     try {

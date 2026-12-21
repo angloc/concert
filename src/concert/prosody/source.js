@@ -135,6 +135,19 @@ async function validateReadings(score, lines) {
         "The pronunciation choices need their original bundled score.",
       );
     for (const line of chosen) {
+      const stored = lines[line.anchor];
+      if (stored.articulation.mappings) {
+        await exchange(target, {
+          inspect: true,
+          edits: {
+            line,
+            edit: {
+              ...stored,
+              articulation: { syllables: stored.articulation.syllables },
+            },
+          },
+        });
+      }
       await exchange(target, {
         inspect: true,
         edits: { line, edit: lines[line.anchor] },
@@ -219,15 +232,20 @@ class SourceAudition extends HTMLElement {
     this.querySelector("button").disabled = this.#working || !this.#matched;
   }
 
-  async #play() {
+  preview(edit) {
+    return this.#play({ edit });
+  }
+
+  async #play(draft) {
     if (this.#node) {
       this.#node.stop();
       return;
     }
     this.#working = this.#button.disabled = true;
     const target = worker;
-    const full = openSources || this.#mix?.checked;
+    const full = !draft && (openSources || this.#mix?.checked);
     const edits = structuredClone(this.#edits);
+    if (draft) edits[this.#line.anchor] = draft.edit;
     const line = full ? undefined : this.#score.lines.indexOf(this.#line);
     const request = full
       ? edits
@@ -397,20 +415,236 @@ class DictionPanel {
     let line, edit, first, last, index, current, pendingEdit;
     let revision = 0;
     const choices = () => current.map((item) => ({ ...item }));
-    const proposed = (list) => {
+    const operation = find("[data-map]");
+    const spelling = find("[data-spelling]");
+    const division = find("[data-division]");
+    const displace = find("[data-displace]");
+    const sounds = [find("[data-left-sound]"), find("[data-right-sound]")];
+    const listen = find("[data-listen]");
+    let original, mapping, positions;
+    const mappings = () => edit?.articulation?.mappings ?? [];
+    const summary = (items) => {
+      const units = items.flatMap((item, i) =>
+        i && item.source === items[i - 1].source ? [] : item.units,
+      );
+      const labels = units
+        .map((u) => u.reading)
+        .join("-")
+        .replaceAll("--", "-");
+      const pitches = units
+        .map((u) => u.notes.map((n) => n.midi).join(" → "))
+        .join(" / ");
+      return labels + " · " + units.length + " sung · MIDI " + pitches;
+    };
+    const loadMap = (result) => {
+      original = result.syllables;
+      positions = original[0].positions;
+      mapping = mappings().find((m) => m.source.includes(positions[index]));
+      const item = original[index];
+      const buttons = panel
+        .closest("song-prosody")
+        .querySelectorAll("[data-timing]");
+      for (const [i, el] of buttons.entries()) {
+        const sung = original[i];
+        const continuation = i > 0 && sung.source === original[i - 1].source;
+        el.textContent = continuation
+          ? "↳"
+          : sung.sung_as
+            ? sung.units.map((u) => u.reading).join("-")
+            : line.syllables[i];
+        el.title = line.syllables[i] + " · " + summary([sung]);
+        el.toggleAttribute("data-mapped", !!sung.sung_as);
+      }
+      const pair = item.delivery?.vowel_pair;
+      operation.disabled = false;
+      operation.value = !mapping
+        ? ""
+        : !mapping.division
+          ? "join"
+          : mapping.reading
+            ? "split"
+            : "move";
+      operation.querySelector('[value="restore"]').disabled = !mapping;
+      const fraction = mapping?.division;
+      division.value = fraction
+        ? (100 * fraction[0]) / fraction[1]
+        : Math.round(100 * (pair?.turn ?? 0.5));
+      displace.checked = mapping?.set_aside ?? false;
+      for (const [i, menu] of sounds.entries()) {
+        menu.replaceChildren(
+          new Option("Automatic", ""),
+          ...original[0].targets.map((t) => new Option(t, t)),
+        );
+        menu.value = mapping?.targets?.[i] ?? (i ? pair?.to : pair?.from) ?? "";
+      }
+      spelling.value = mapping?.reading ?? "";
+      showMap();
+    };
+    const showMap = () => {
+      const mode = operation.value;
+      const split = mode === "split";
+      spelling.parentElement.hidden = !(split || mode === "join");
+      division.parentElement.hidden = !(split || mode === "move");
+      for (const menu of sounds) menu.parentElement.hidden = !split;
+      displace.parentElement.hidden = !mode || mode === "restore";
+      for (const el of [
+        ...fields,
+        ...inputs,
+        reading,
+        reset,
+        ...resets.values(),
+      ]) {
+        if (mode) el.disabled = true;
+      }
+    };
+    const draft = () => {
+      const mode = operation.value;
+      const at = mapping ? positions.indexOf(mapping.source[0]) : index;
+      const source = positions.slice(
+        at,
+        at +
+          (mode === "split"
+            ? 1
+            : mode === "restore"
+              ? mapping.source.length
+              : 2),
+      );
+      if (mode !== "split" && mode !== "restore" && source.length !== 2)
+        throw Error("Select a syllable with a neighbour in this phrase.");
+      const next = mappings().filter((m) => m !== mapping);
+      const displaced = current
+        .slice(at, at + source.length)
+        .flatMap((c) =>
+          Object.keys(c).flatMap((k) =>
+            k === "delivery" ? Object.keys(c.delivery) : [k],
+          ),
+        );
+      const before = original.slice(at, at + source.length);
+      const written = line.syllables.slice(at, at + source.length).join(" ");
+      displace.parentElement.hidden = !displaced.length || mode === "restore";
+      const changes = displaced.length
+        ? " · " +
+          (mode === "restore" ? "restore " : "set aside ") +
+          displaced.join(", ")
+        : "";
+      const description =
+        written +
+        " (" +
+        source.length +
+        " written) · " +
+        summary(before) +
+        changes;
+      find("[data-assignment]").textContent = description;
+      if (mode !== "restore") {
+        const m = { source };
+        if (displaced.length && displace.checked) m.set_aside = true;
+        if (mode !== "move")
+          m.reading = spelling.value.trim().replaceAll("’", "'");
+        if (mode !== "join") {
+          if (!division.value || !division.validity.valid)
+            throw Error("Choose a division from 1 to 99%.");
+          m.division = [Number(division.value), 100];
+        }
+        if (mode === "split" && sounds.some((menu) => menu.value)) {
+          if (!sounds.every((menu) => menu.value))
+            throw Error("Choose both vowel sounds or leave both automatic.");
+          m.targets = sounds.map((menu) => menu.value);
+        }
+        next.push(m);
+      }
+      return {
+        candidate: proposed(current, next),
+        at,
+        count: source.length,
+        description,
+      };
+    };
+    operation.addEventListener("change", () => {
+      if (!operation.value) {
+        select();
+        return;
+      }
+      const at = mapping ? positions.indexOf(mapping.source[0]) : index;
+      const word = line.syllables[at].replace(/[-,.!?]+$/, "");
+      if (operation.value === "split") {
+        const cut = Math.max(1, Math.ceil(word.length / 2));
+        spelling.value = word.slice(0, cut) + "-" + word.slice(cut);
+      }
+      if (operation.value === "move") {
+        const start = line.notation.starts;
+        division.value = Math.round(
+          (100 * (start[at + 1] - start[at])) /
+            ((start[at + 2] ?? line.notation.beats) - start[at]),
+        );
+      }
+      if (operation.value === "join") {
+        spelling.value =
+          original[at].sung_as ?? original[0].suggestions[at] ?? "";
+      }
+      showMap();
+      check();
+    });
+    for (const control of [spelling, division, displace, ...sounds])
+      control.addEventListener(
+        control.tagName === "INPUT" ? "input" : "change",
+        () => check(),
+      );
+    listen.addEventListener("click", () =>
+      panel
+        .closest("song-prosody")
+        .querySelector("prosody-audition")
+        .preview(pendingEdit),
+    );
+    const proposed = (list, maps = mappings()) => {
       const next = { ...edit };
-      if (list.some((c) => Object.keys(c).length))
-        next.articulation = { syllables: list };
+      if (maps.length || list.some((c) => Object.keys(c).length))
+        next.articulation = {
+          syllables: list,
+          ...(maps.length ? { mappings: maps } : {}),
+        };
       else delete next.articulation;
       return Object.keys(next).length ? next : null;
     };
     const check = async () => {
       for (const [control, button] of resets) {
-        button.disabled = !control.value;
+        button.disabled = !!operation.value || !control.value;
         button.textContent = control.value ? "Reset" : "Inherited";
       }
       const id = ++revision;
-      apply.disabled = true;
+      listen.disabled = apply.disabled = true;
+      if (operation.value) {
+        output.removeAttribute("aria-invalid");
+        output.textContent = "Checking the assignment…";
+        try {
+          const { candidate, at, count, description } = draft();
+          const result = await exchange(worker, {
+            inspect: true,
+            edits: { line, edit: candidate },
+          });
+          if (id !== revision) return;
+          const proposedUnits = result.syllables.slice(at, at + count);
+          const cues = Object.keys(result.syllables[0].cues ?? {}).filter(
+            (name) => result.syllables[0].cues[name] !== original[0].cues[name],
+          );
+          find("[data-assignment]").textContent =
+            description +
+            " → " +
+            summary(proposedUnits) +
+            (cues.length ? " · Moved cues " + cues.join(", ") : "");
+          output.textContent =
+            proposedUnits.map((item) => item.vowels.join(" + ")).join(" / ") +
+            " ms vowel";
+          pendingEdit = candidate;
+          listen.disabled = false;
+          apply.disabled = sameScore(candidate, edit);
+        } catch (error) {
+          if (id === revision) {
+            output.setAttribute("aria-invalid", "true");
+            output.textContent = line.anchor + " · " + error.message;
+          }
+        }
+        return;
+      }
       const list = choices();
       list[index] = {};
       for (const field of fields)
@@ -455,6 +689,7 @@ class DictionPanel {
           edits: { line, edit: candidate },
         });
         if (id !== revision) return;
+        if (!original) loadMap(result);
         const selected = result.syllables[index];
         if (!from.options.length) {
           for (const menu of [from, to]) {
@@ -521,7 +756,17 @@ class DictionPanel {
           (a?.glide ? " · glide" : "") +
           (a?.transition ? " · " + a.transition + " change" : "");
         pendingEdit = candidate;
+        listen.disabled = false;
         apply.disabled = sameScore(list, current);
+        if (mapping) {
+          find("[data-assignment]").textContent = summary(
+            result.syllables.slice(
+              positions.indexOf(mapping.source[0]),
+              positions.indexOf(mapping.source[0]) + mapping.source.length,
+            ),
+          );
+          apply.disabled = true;
+        }
       } catch (error) {
         if (id === revision) {
           output.setAttribute("aria-invalid", "true");
@@ -531,6 +776,11 @@ class DictionPanel {
     };
     const select = () => {
       clearAccent();
+      original = mapping = undefined;
+      operation.disabled = true;
+      operation.value = "";
+      for (const el of [...fields, ...inputs, reading]) el.disabled = false;
+      showMap();
       index = piece.selectedIndex;
       const items = edit?.syllables;
       const beat = line.notation.starts[index];

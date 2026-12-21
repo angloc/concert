@@ -203,7 +203,23 @@ test("checks pronunciation before committing and preserves portable choices", as
   change("[data-join]", "separate");
   await expect.poll(() => apply.disabled).toBe(false);
   apply.click();
-  await expect.poll(summary).not.toContain("i'm");
+  await expect.poll(summary).toContain("ms vowel");
+  change("[data-map]", "join");
+  change("[data-spelling]", "I'm");
+  await expect.poll(summary).toContain("set aside");
+  find("[data-displace]").click();
+  await expect.poll(() => apply.disabled).toBe(false);
+  expect(find("[data-assignment]").textContent).toContain("1 sung");
+  find("[data-listen]").click();
+  await expect
+    .poll(() => find("prosody-audition output").textContent, { timeout: 15000 })
+    .toBe("Playing singer line");
+  find("prosody-audition button").click();
+  apply.click();
+  await expect.poll(() => find("[data-map]").value).toBe("join");
+  action("undo");
+  await expect.poll(summary).toContain("ms vowel");
+  expect(summary()).not.toContain("i'm");
   action("undo");
   await expect.poll(summary).toContain("i'm");
   change("[data-piece]", "3");
@@ -288,19 +304,90 @@ test("checks pronunciation before committing and preserves portable choices", as
   expect(find("[data-reading]").value).toBe("");
   action("paste");
   await expect
-    .poll(() => find("song-prosody > output").textContent)
+    .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
     .toBe("Opened JSON.");
   change("[name=anchor]", "7:0");
   change("[data-piece]", "7");
   expect(find("[data-reading]").value).toBe("Càl-i-fór-nia");
+  change("[data-piece]", "8");
+  await expect.poll(summary).toContain("365 + 243 ms");
+  expect(find("[data-map]")).toBeTruthy();
+  change("[data-map]", "split");
+  await expect.poll(summary).toContain("set aside");
+  expect(apply.disabled).toBe(true);
+  find("[data-displace]").click();
+  await expect.poll(() => apply.disabled).toBe(false);
+  expect(find("[data-assignment]").textContent).toContain("ni-a");
+  change("[data-division]", "1");
+  await expect.poll(summary).toContain("40 ms");
+  expect(apply.disabled).toBe(true);
+  change("[data-division]", "45");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  action("copy");
+  const split = JSON.parse(docText());
+  expect(split.version).toBe(4);
+  expect(split.lines["7:0"].articulation.mappings[0].division).toEqual([
+    45, 100,
+  ]);
+  action("undo");
+  await expect.poll(summary).toContain("365 + 243 ms");
+  action("redo");
+  action("reset");
+  action("paste");
+  await expect
+    .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
+    .toBe("Opened JSON.");
+  change("[name=anchor]", "7:0");
+  change("[data-piece]", "8");
+  await expect.poll(() => find("[data-map]").value).toBe("split");
+  change("[data-division]", "55");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  await expect.poll(() => find("[data-map]").value).toBe("split");
+  change("[data-map]", "restore");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  await expect.poll(summary).toContain("365 + 243 ms");
+  action("copy");
+  expect(JSON.parse(docText())).toEqual(saved);
+  change("[data-piece]", "7");
   saved.lines["7:0"].articulation.syllables[7].transition = "later";
   find("textarea").value = JSON.stringify(saved);
   action("paste");
   await expect
-    .poll(() => find("song-prosody > output").textContent)
+    .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
     .toContain("Could not open");
   expect(find("[data-choice=emphasis]").value).toBe("subdued");
   find("[data-reset-word]").click();
   expect(find("[data-reading]").value).toBe("");
+  change("[data-production]", "songs/wild-rover/ensemble.json");
+  await expect.poll(() => find("[data-map]").disabled).toBe(false);
+  change("[data-map]", "move");
+  change("[data-division]", "46");
+  await expect.poll(() => apply.disabled).toBe(false);
+  apply.click();
+  action("copy");
+  const ensemble = JSON.parse(docText());
+  expect(Object.keys(ensemble.cast).length).toBeGreaterThan(1);
+  action("paste");
+  await expect
+    .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
+    .toBe("Opened JSON.");
+  for (const bad of [
+    { ...ensemble, cast: {} },
+    {
+      ...ensemble,
+      cast: { ...ensemble.cast, [ensemble.production]: { revision: "old" } },
+    },
+  ]) {
+    find("textarea").value = JSON.stringify(bad);
+    action("paste");
+    await expect
+      .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
+      .toContain("Could not open");
+    action("copy");
+    expect(JSON.parse(docText())).toEqual(ensemble);
+  }
   win.frameElement.remove();
 });

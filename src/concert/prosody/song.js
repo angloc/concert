@@ -111,14 +111,13 @@ function convertGuide(line, guide) {
   }));
 }
 
-function readDocument(source, catalogues) {
-  const data = JSON.parse(source);
+function readDocument(data, catalogues) {
   if (
     !isObject(data) ||
-    ![1, 2, 3].includes(data.version) ||
+    ![1, 2, 3, 4].includes(data.version) ||
     !isObject(data.lines)
   ) {
-    throw new Error("Expected a version 1, 2 or 3 prosody document.");
+    throw new Error("Expected a version 1, 2, 3 or 4 prosody document.");
   }
   const catalogue = data.score ?? catalogues.get(data.production);
   if (!validCatalogue(catalogue) || catalogue.production !== data.production) {
@@ -131,11 +130,19 @@ function readDocument(source, catalogues) {
     const line = catalogue.lines.find((item) => item.anchor === anchor);
     if (!line || !isObject(edit))
       throw new Error(`Invalid song line ${anchor}.`);
-    if (data.version === 3 && "articulation" in edit) {
+    if (data.version >= 3 && "articulation" in edit) {
       const a = edit.articulation;
       if (
         !isObject(a) ||
-        Object.keys(a).length !== 1 ||
+        Object.keys(a).some(
+          (key) =>
+            key !== "syllables" &&
+            !(
+              data.version === 4 &&
+              key === "mappings" &&
+              Array.isArray(a.mappings)
+            ),
+        ) ||
         !Array.isArray(a.syllables) ||
         a.syllables.length !== line.syllables.length ||
         !a.syllables.every(isObject)
@@ -146,7 +153,7 @@ function readDocument(source, catalogues) {
     }
     let syllables =
       data.version === 1 ? convertGuide(line, edit) : edit.syllables;
-    if (data.version === 3 && Array.isArray(syllables))
+    if (data.version >= 3 && Array.isArray(syllables))
       syllables = syllables.map((item, i) =>
         isObject(item) ? { beat: line.notation.starts[i], ...item } : item,
       );
@@ -160,7 +167,7 @@ function readDocument(source, catalogues) {
           item.beat >= 0 &&
           item.beat <= line.notation.beats &&
           (i === 0 || item.beat > syllables[i - 1].beat) &&
-          ((data.version === 3 && !("level" in item)) ||
+          ((data.version >= 3 && !("level" in item)) ||
             dynamics.includes(item.level)),
       )
     ) {
@@ -193,6 +200,14 @@ class SongProsody extends HTMLElement {
     const groups = JSON.parse(
       document.querySelector("#singers")?.textContent ?? "{}",
     );
+    const voices = JSON.parse(
+      document.querySelector("#voices")?.textContent ?? "{}",
+    );
+    const cast = (ref) =>
+      Object.keys(
+        Object.values(groups).find((roles) => Object.hasOwn(roles, ref)) ?? {},
+      );
+    const identities = new Map();
     const scores = [...catalogues.values()].filter(
       (score) => !singer || groups[score.production],
     );
@@ -299,6 +314,7 @@ class SongProsody extends HTMLElement {
       else delete data.lines[anchor];
     };
     const commit = (edit) => {
+      importId++;
       const anchor = select.value;
       undo.push({ anchor, before: data.lines[anchor], after: edit });
       redo.length = 0;
@@ -308,6 +324,7 @@ class SongProsody extends HTMLElement {
     const restore = (from, to, side) => {
       const entry = from.pop();
       if (!entry) return;
+      importId++;
       to.push(entry);
       set(entry.anchor, entry[side]);
       const active = document.activeElement;
@@ -328,7 +345,41 @@ class SongProsody extends HTMLElement {
       const id = ++importId;
       try {
         const source = await read();
-        const candidate = readDocument(source, catalogues);
+        const raw = JSON.parse(source);
+        const candidate = readDocument(raw, catalogues);
+        const others = [];
+        if (raw.version === 4) {
+          const refs = cast(candidate.production);
+          if (
+            !refs.length ||
+            typeof raw.performance !== "string" ||
+            !raw.performance ||
+            !isObject(raw.cast) ||
+            !sameScore(Object.keys(raw.cast).sort(), refs.slice().sort())
+          )
+            throw Error("Check the performance identity and cast.");
+          for (const ref of refs) {
+            const member = raw.cast[ref];
+            if (member?.revision !== voices[ref].revision)
+              throw Error("The score has changed.");
+            if (ref === candidate.production) continue;
+            const role = readDocument(
+              {
+                version: 4,
+                production: ref,
+                score: member.score,
+                lines: member.lines,
+              },
+              catalogues,
+            );
+            if (!sameScore(role.score, catalogues.get(ref)))
+              throw Error("Check the cast score.");
+            await validateReadings(role.score, role.lines);
+            others.push(role);
+          }
+          if (!sameScore(candidate.score, catalogues.get(candidate.production)))
+            throw Error("Check the performance score.");
+        }
         if (id !== importId) return;
         const score = candidate.score;
         if (Object.values(candidate.lines).some((edit) => edit.articulation)) {
@@ -349,6 +400,9 @@ class SongProsody extends HTMLElement {
           )
         )
           production.add(new Option(score.title, score.production));
+        for (const role of others) documents.set(role.production, role);
+        if (raw.version === 4)
+          identities.set(cast(score.production)[0], raw.performance);
         catalogues.set(score.production, score);
         show(score, candidate);
         status.textContent = "Opened JSON.";
@@ -374,6 +428,44 @@ class SongProsody extends HTMLElement {
               ...(level ? { level } : {}),
             }));
         }
+      }
+      const refs = cast(data.production);
+      if (
+        refs.some((ref) =>
+          Object.values(documents.get(ref)?.lines ?? {}).some(
+            (e) => e.articulation?.mappings?.length,
+          ),
+        )
+      ) {
+        const key = refs[0];
+        if (!identities.has(key)) identities.set(key, crypto.randomUUID());
+        const roles = Object.fromEntries(
+          refs.map((ref) => [
+            ref,
+            {
+              revision: voices[ref].revision,
+              ...(ref === data.production
+                ? {}
+                : {
+                    score: catalogues.get(ref),
+                    lines: documents.get(ref)?.lines ?? {},
+                  }),
+            },
+          ]),
+        );
+        return (
+          JSON.stringify(
+            {
+              ...data,
+              version: 4,
+              performance: identities.get(key),
+              cast: roles,
+              lines,
+            },
+            null,
+            2,
+          ) + "\n"
+        );
       }
       return JSON.stringify({ ...data, version, lines }, null, 2) + "\n";
     };
@@ -469,7 +561,7 @@ class SongProsody extends HTMLElement {
     });
     const example = this.querySelector("[data-prosody-example]");
     const initial = example
-      ? readDocument(example.textContent, catalogues)
+      ? readDocument(JSON.parse(example.textContent), catalogues)
       : undefined;
     show(catalogues.get(production.value), initial);
   }

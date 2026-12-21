@@ -337,6 +337,14 @@ impl Singer<'_> {
                 }));
             }
         }
-        VocalPlan::new(events, sung, lines, phrases, lex, self.accent)
+        VocalPlan::new(
+            events,
+            sung,
+            lines,
+            phrases,
+            lex,
+            self.accent,
+            self.editor.map(|(i, s)| (i, &s.mappings[..], timeline)),
+        )
     }
 }

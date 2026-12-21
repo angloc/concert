@@ -86,6 +86,21 @@ impl<'a> Lexicon<'a> {
         Ok(Self(words))
     }
     /// A weak form requires a complete, unstressed monosyllabic function word.
+    // Only suggest a contraction that this singer can actually pronounce.
+    pub(crate) fn contraction(&self, left: &str, right: &str, accent: &Accent) -> Option<String> {
+        let suffix = match right {
+            "am" => "m",
+            "are" => "re",
+            "is" | "has" => "s",
+            "have" => "ve",
+            "will" => "ll",
+            "would" | "had" => "d",
+            _ => return None,
+        };
+        let key = format!("{left}'{suffix}");
+        (self.resolve_word(&key, accent).ok()?.syllables.len() == 1).then_some(key)
+    }
+
     pub fn resolve_word(&self, word: &str, accent: &Accent) -> Result<Pronunciation, String> {
         let (syllables, links_next) = self.pronounce(word, accent)?;
         let weak = matches!(syllables.as_slice(), [Syllable { stress: 0, .. }])

@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 
 #[derive(Clone, PartialEq, Deserialize)]
 pub struct Context {
+    #[serde(default)]
+    cues: Value,
     lead: String,
     anchor: String,
     performance: Value,
@@ -28,6 +30,8 @@ pub(super) struct Planned {
     pub index: usize,
     anchors: Vec<String>,
     effective: Value,
+    suggestions: Vec<Option<String>>,
+    cues: Value,
 }
 
 pub(crate) fn mix_phrase(
@@ -36,6 +40,7 @@ pub(crate) fn mix_phrase(
     line: &expression::Line,
 ) -> Result<crate::audition::Phrase, String> {
     let context = Context {
+        cues: Value::Null,
         lead: req.sources.voice.clone(),
         anchor: line.start.clone(),
         performance: performance.clone(),
@@ -86,7 +91,12 @@ impl Context {
         if settings.len() != req.syllable_count || settings.is_empty() {
             return Err("preview does not match the written syllables".into());
         }
-        if let Some(editor) = &src.articulation {
+        let active = src
+            .articulation
+            .as_ref()
+            .map(|a| a.active(&lines[index]))
+            .transpose()?;
+        if let Some(editor) = &active {
             editor.overlay(&mut phrases[index], &lines[index])?;
             lines = expression::resolve(part, perf, phrases)?;
         }
@@ -106,7 +116,7 @@ impl Context {
                 }
             }
         }
-        let anchors = line.syllables.iter().map(|s| s.anchor.clone()).collect();
+        let anchors: Vec<_> = line.syllables.iter().map(|s| s.anchor.clone()).collect();
         let defaults;
         let choices = if req.guide.is_empty() {
             defaults = vec![Selection::default(); part.words()?.len()];
@@ -114,22 +124,39 @@ impl Context {
         } else {
             &req.guide
         };
+        let lex = Lexicon::parse(&src.lexicon)?;
         let singer = Singer {
             part,
             accent: &src.accent,
             choices,
             shift: req.voice.transpose,
             offset: self.offset_ms / 1000.,
-            editor: src.articulation.as_ref().map(|a| (index, a)),
+            editor: active.as_ref().map(|a| (index, a)),
         };
-        let vocal = singer.plan(
-            &time,
-            &Lexicon::parse(&src.lexicon)?,
-            &lines,
-            phrases,
-            &self.sections,
-        )?;
+        let vocal = singer.plan(&time, &lex, &lines, phrases, &self.sections)?;
+        let cues = if part.name == lead.name && self.cues.is_object() {
+            clock["cues"] = self.cues.clone();
+            time.report(part, &clock, &vocal.events)?["acoustic_cues"].take()
+        } else {
+            Value::Null
+        };
+        let suggestions = anchors
+            .windows(2)
+            .map(|pair: &[String]| {
+                let word = |at: &str| {
+                    vocal
+                        .events
+                        .iter()
+                        .find(|e| e["line"] == index && e["anchor"] == at)
+                        .and_then(|e| e["word"].as_str())
+                };
+                let words = [word(&pair[0])?, word(&pair[1])?];
+                lex.contraction(words[0], words[1], &src.accent)
+            })
+            .collect();
         Ok(Planned {
+            suggestions,
+            cues,
             vocal,
             index,
             anchors,
@@ -140,10 +167,15 @@ impl Context {
 
 impl Planned {
     pub(super) fn inspect(&self) -> Result<Vec<Value>, String> {
-        self.anchors
+        let mut result = self
+            .anchors
             .iter()
             .map(|anchor| self.assignment(anchor))
-            .collect()
+            .collect::<Result<Vec<_>, _>>()?;
+        result[0]["suggestions"] = json!(self.suggestions);
+        result[0]["positions"] = json!(self.anchors);
+        result[0]["cues"] = self.cues.clone();
+        Ok(result)
     }
 
     fn assignment(&self, anchor: &str) -> Result<Value, String> {
@@ -153,10 +185,24 @@ impl Planned {
             .iter()
             .find(|e| e["anchor"] == anchor || e["joined"]["anchor"] == anchor)
             .ok_or("line outside selected vocal part")?;
-        let vowels: Vec<u32> = event["segments"]
-            .as_array()
-            .unwrap()
-            .iter()
+        let matching = || {
+            self.vocal
+                .events
+                .iter()
+                .filter(|e| e["line"] == self.index && e["anchor"] == event["anchor"])
+        };
+        let units: Vec<_> = matching()
+            .enumerate()
+            .map(|(i, e)| {
+                json!({
+                    "id":[e["verse"],e["anchor"],i],
+                    "reading":e["sung_as"].as_str().or(e["text"].as_str()),
+                    "notes":e["notes"],"phones":e["phones"],"stress":e["articulation"]["stress"]
+                })
+            })
+            .collect();
+        let vowels: Vec<u32> = matching()
+            .flat_map(|e| e["segments"].as_array().unwrap())
             .filter(|g| g["role"] == "nuc")
             .map(|g| {
                 ((g["t1"].as_f64().unwrap() - g["t0"].as_f64().unwrap()) * 1000.).round() as u32
@@ -164,6 +210,7 @@ impl Planned {
             .collect();
         let start = event["anchor"].as_str().unwrap();
         Ok(json!({
+            "source":event["anchor"],"joined":event["joined"]["anchor"],"units":units,
             "articulation":event["articulation"], "notes":event["notes"].as_array().unwrap().len(),
             "sung_as":event["sung_as"], "delivery":self.effective[start],
             "vowels":vowels, "vowel_ms":vowels.iter().sum::<u32>()

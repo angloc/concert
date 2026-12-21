@@ -6,7 +6,7 @@ description: How the proposed editor maps lyrics to a performance, validates edi
 
 # Written and sung syllables
 
-**Proposed, not yet built.** [Decision 0039](../../decisions/0039-sung-assignments.md) supports the [songwriter specification](../../i33-specification.md#editing-a-sung-performance). The [current planner](sung-words.md) handles local changes on existing assignments, including two-word contractions. The model below generalises that limited case.
+**Current scope.** The bundled editor previews, applies and restores joins, splits and boundary moves. Named performances, contextual controls and local recovery are not yet built. [Decision 0039](../../decisions/0039-sung-assignments.md) supports the [songwriter specification](../../i33-specification.md#editing-a-sung-performance). The [planner](sung-words.md) resolves the original words before changing their sung assignments.
 
 ## Ownership
 
@@ -26,7 +26,7 @@ flowchart TD
 ```
 
 - The [score reader](../../../crates/engine/src/score/) owns spelling, punctuation, part, voice, verse, lyric occurrences, note identities, ties and [exact written time](../../decisions/0038-exact-score-time.md). Keep these immutable through performance edits.
-- The proposed assignment module, `crates/engine/src/assignment/` (not yet built), hides how written occurrences, sung identities and note spans correspond. Given a score, performance, singer role and candidate operation, it returns a validated mapping or diagnostics. It also returns the inverse change and the affected interval.
+- The [assignment module](../../../crates/engine/src/assignment/) hides how written occurrences, sung identities and note spans correspond. Given a score, performance, singer role and candidate operation, it returns a validated mapping or diagnostics. The editor retains the original choices below each mapping. Removing the mapping restores those choices. Inspection returns written positions, sung units, pitch spans and cue times.
 - The [performance planner](../../../crates/engine/src/) owns pronunciation, stress, emphasis, consonant and vowel budgets, clock conversion and [feasibility](feasibility.md). Extend its inspection result with the effective value, source, applicability and reset result for each editable field. Use the same resolution for [native](../../../crates/cli/) and [offline](../../../crates/wasm/) auditions.
 - The [editor](../../../src/concert/prosody/) owns selection, gestures, text entry, draft revision and history. Its recovery component, `src/concert/prosody/recovery.js` (not yet built), saves and restores the working document, history and view for a performance. The audio renderer reads only a validated plan.
 
@@ -72,7 +72,7 @@ stateDiagram-v2
 
 ## Shared controls
 
-Resolve each control using [performance precedence](../../decisions/0035-performance-defaults.md). For reset, omit just that field and recompute with all remaining draft inputs. Return the actual fallback or a conflict. Preserve an explicit choice equal to the fallback.
+The full contextual panel is not yet built. Resolve each control using [performance precedence](../../decisions/0035-performance-defaults.md). For reset, omit just that field and recompute with all remaining draft inputs. Return the actual fallback or a conflict. Preserve an explicit choice equal to the fallback.
 
 - **Stress.** Keep a sparse stress choice per sung syllable. An absent value inherits. Unstressed is an explicit value. Project effective stress onto the sung spelling. Derive the accent, underline, selection and accessible label at display time. Preserve lexical accents separately. Word emphasis acts chiefly on the stressed syllable, with explicit syllable exceptions. Keep musical accents independent.
 - **Time.** Resolve phrase tempo and phrasing on the shared clock before applying local deviations. Recompute inherited positions and check explicit constraints when the clock changes. Convert a drag or numerical edit to the same authored constraint. Keep the other edge fixed for a resize and the duration fixed for a move. Derive duration from the edges. Budget the whole onset, vowel and coda within them. Distinguish a planned breath from unused time. Check adjacent attacks and releases before accepting overlap or time borrowing.
@@ -81,8 +81,8 @@ Resolve each control using [performance precedence](../../decisions/0035-perform
 
 ## Portable edits and local recovery
 
-Version the portable format when adding mappings. Export the embedded score and its identity, performance identity, all cast roles, sparse choices and reversible source information. Keep generated defaults, rendered sound, selection and undo history out of the export. Revalidate before replacing an open performance. Reject missing roles, stale anchors, contradictory readings and unsupported formats without partial import. Offer an independent copy on an identity collision.
+The [portable document](../../user/formats-v1.md) carries mappings for all vocal roles. Export the embedded score and its identity, performance identity, all cast roles, sparse choices and reversible source information. Keep generated defaults, rendered sound, selection and undo history out of the export. Revalidate before replacing an open performance. Reject missing roles, stale anchors, contradictory readings and unsupported formats without partial import. Independent copies on identity collision are not yet built.
 
 Read existing prosody versions 1–3. Preserve legacy explicit timings, musical levels, offsets, gains, contractions and vowel pairs. Keep an old turn percentage as its original division unless the author changes it. Do not invent an authored transition width. Decode existing guide marks using the original accent rules. Merge agreeing explicit choices once and report discrepancies. Preserve an explicit unstressed choice. Verify equivalent playback before and after migration.
 
-Maintain an independent history per performance, spanning its cast. Undo across roles returns to the affected selection. A fresh commit clears only that performance's redo path. Keep text-field undo local. Save the last valid document, undo and redo state and last selection together after each transaction. Duplicating creates a new identity and independent history. Validate recovered data like an import. If storage is unavailable or a write fails, keep the in-memory document, show its unsaved status and offer export. User-initiated JSON transfer remains independent of the browser and HTML file location.
+Local recovery is not yet built. Maintain an independent history per performance, spanning its cast. Undo across roles returns to the affected selection. A fresh commit clears only that performance's redo path. Keep text-field undo local. Save the last valid document, undo and redo state and last selection together after each transaction. Duplicating creates a new identity and independent history. Validate recovered data like an import. If storage is unavailable or a write fails, keep the in-memory document, show its unsaved status and offer export. User-initiated JSON transfer remains independent of the browser and HTML file location.

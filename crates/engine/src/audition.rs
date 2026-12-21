@@ -38,7 +38,7 @@ fn readings(
         let choice = &local[anchor];
         if let Some(key) = choice["join_next_as"].as_str() {
             if !syllables[i].word_start
-                || !syllables.get(i + 1).is_some_and(|s| s.word_start)
+                || syllables.get(i + 1).is_none()
                 || syllables.get(i + 2).is_some_and(|s| !s.word_start)
                 || (line.syllables[i].quarter + line.syllables[i].duration
                     - line.syllables[i + 1].quarter)
@@ -47,7 +47,7 @@ fn readings(
                 || !local[&line.syllables[i + 1].anchor].is_null()
             {
                 return Err(format!(
-                    "{anchor}: join needs two adjacent single-syllable words and no override on the second"
+                    "{anchor}: join needs two adjacent syllables covering complete words and no override on the second"
                 ));
             }
             let reading = lex.resolve_word(key, accent)?;
@@ -67,8 +67,12 @@ fn readings(
             item.notes.extend(next.notes);
             item.phones = phones.clone();
             item.articulation = Some(art);
-            item.weak = reading.weak;
-            line.syllables.remove(i + 1);
+            item.weak = reading.weak
+                && current[i..=i + 1]
+                    .iter()
+                    .all(|e| e["permissions"]["weak-forms"] != "forbidden");
+            let removed = line.syllables.remove(i + 1);
+            line.syllables[i].duration += removed.duration;
             let mut joined = current.remove(i + 1);
             let event = &mut current[i];
             event["notes"]
@@ -148,6 +152,11 @@ impl VocalPlan {
         settings: &[Value],
         lex: &Lexicon,
         accent: &Accent,
+        editor: Option<(
+            usize,
+            &[crate::assignment::Mapping],
+            &crate::performance::Timeline,
+        )>,
     ) -> Result<Self, String> {
         let mut phrases = BTreeMap::new();
         let mut timings = Random::seeded(11);
@@ -180,14 +189,31 @@ impl VocalPlan {
             // removes consonants. Later phrases retain their original timing.
             let mut replay = timings.clone();
             let mut segments = line_segments(&syllables, 1., &mut timings, true)?;
-            if local.as_object().is_some_and(|fields| {
-                fields
-                    .values()
-                    .any(|v| v.get("join_next_as").is_some() || v.get("vowel_pair").is_some())
-            }) {
+            let mut mapped = false;
+            if let Some((_, mappings, time)) = editor.filter(|(i, _, _)| *i == index) {
+                for m in mappings {
+                    m.apply(&mut syllables, &mut line, &mut current, accent, time)?;
+                    mapped = true;
+                }
+            }
+            if mapped
+                || local.as_object().is_some_and(|fields| {
+                    fields
+                        .values()
+                        .any(|v| v.get("join_next_as").is_some() || v.get("vowel_pair").is_some())
+                })
+            {
                 let pairs = readings(&mut syllables, &mut line, &mut current, local, lex, accent)?;
                 segments = line_segments(&syllables, 1., &mut replay, true)?;
                 divide_vowels(&mut segments, pairs, &line)?;
+                for g in &segments {
+                    if current[g.syl]["unit"].is_array() && g.role == "nuc" && g.t1 - g.t0 < 0.04 {
+                        return Err(format!(
+                            "{}: move the division to leave at least 40 ms per vowel",
+                            line.syllables[g.syl].anchor
+                        ));
+                    }
+                }
             }
             for segment in &segments {
                 let event = &mut current[segment.syl];

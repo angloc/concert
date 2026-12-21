@@ -82,6 +82,7 @@ self.onmessage = async ({ data }) => {
       };
       context = {
         lead: voice.lead,
+        cues: voice.cues,
         performance: JSON.parse(files[voice.performance]),
         sections: voice.sections,
         selectors: voice.selectors,

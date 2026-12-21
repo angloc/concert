@@ -1,6 +1,7 @@
 """Bundle authored productions, a shared engine and calibrated voices for offline editing."""
 
 import gzip
+import hashlib
 import json
 import subprocess
 import sys
@@ -62,6 +63,10 @@ def build(
                         f"{ref}: editor and performed phrase anchors differ"
                     )
                 voices[ref] = {
+                    "revision": hashlib.sha256(
+                        selected.path("score").read_bytes()
+                    ).hexdigest(),
+                    "cues": report["structure"].get("cues", {}),
                     "guide": plan.get("guide", []),
                     "part": member["part"],
                     "lead": production.cast[production.lead]["part"],

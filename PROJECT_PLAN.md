@@ -21,26 +21,6 @@ Acceptance:
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
 
-## I32d.13: Map written lyrics to sung syllables
-
-Benefit: The songwriter can hear a contraction or a split without changing the score, and recover the original performance exactly.
-
-Deliver:
-- Introduce the shared assignment model, stable occurrence and sung identities, note spans, reversible source information and a versioned portable performance document.
-- Preview Join, Split, Restore original and a shared boundary move. Show original and proposed spellings, readings, counts, pitch assignments and affected choices. Suggest a reading and initial division. Accept an explicit alternative where feasible.
-- Check alignment, feasibility, permissions, timing and cue references before applying one transaction. Migrate existing prosody documents and preserve inherited choices.
-
-Docs: change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/performance/performance-map.md, change docs/knowledge/description/coordinates.md
-
-Publishes: none
-
-Acceptance:
-- Join “I am” across two pitches and split a single-note “fire”. Compare native and worker assignments, cue targets, diagnostics and auditions. Preserve all written text, ties, pitch changes, later occurrences and unaffected phrases.
-- Reopen a joined performance without history, restore the source and compare both original overrides and sound. Test a second edit on a mapped span. Reject stale references, crossings, impossible timings and unresolved conflicts without damaging the last playable document.
-- Import versions 1–3, including accented readings and explicit neutral values. Compare migrated playback and round-trip the new document.
-
-Read first: [assignment decision](docs/decisions/0039-sung-assignments.md), [mapping and identity](docs/knowledge/performance/performance-map.md#mapping-and-identity), [songwriter operations](docs/i33-specification.md#written-and-sung-syllables)
-
 ## I32d.14: Show the effective reading and inherited settings
 
 Benefit: The songwriter can see what the singer will do, what the author changed and exactly what Reset will restore.

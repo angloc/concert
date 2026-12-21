@@ -1,5 +1,6 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
 pub mod articulation;
+mod assignment;
 pub mod audition;
 pub mod diction;
 pub mod expression;
@@ -27,13 +28,13 @@ pub struct PhraseSources {
     pub end: Option<(usize, f64)>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct SungNote {
     pub midi: f64,
     pub start: f64,
     pub duration: f64,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct SungSyllable<'a> {
     pub text: &'a str,
     pub word: String,

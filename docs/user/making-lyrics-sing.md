@@ -46,7 +46,16 @@ Tap once for each part you sing. Try both versions.
 
 For four taps, slide through the end in one movement, roughly “nya”, with the **y** of *yes*. For five, let “nee” and “uh” each have a turn. The main stress stays on **FOR** both times.
 
-A hyphen in the guide divides two sung syllables. The bundled score gives *California* four places. Try **Càl-i-fór-ni-a** to see the warning. To sing *ni* and *a* separately, first give each a place in the score. The editor keeps your last playable version until the reading fits. You can also carry one syllable across several notes. Try singing *home* on three notes while keeping the **m** for the end.
+A hyphen in the guide divides two sung syllables. The bundled score gives *California* four places. Try **Càl-i-fór-ni-a** to see the warning. Keep the written score as it is. Use **Split** to give each sound its own place in the performance. The editor keeps your last playable version until the reading fits. You can also carry one syllable across several notes. Try singing *home* on three notes while keeping the **m** for the end.
+
+### Try a split without rewriting the lyric
+
+1. Select **nia**. Under **Sung syllables**, choose **Split**. The editor suggests **ni-a** and the two sounds from the performance. You can change the spelling, accent either half or choose a different pair of sounds. With both menus on **Automatic**, the singer keeps the first vowel and adds the weak final sound of *comma*.
+2. Set **First part** to **45**. The first syllable gets 45% of the written span. Both parts keep the pitch. The preview shows each pitch as a MIDI number. Check the original and proposed counts. If you already chose a vowel pair, confirm that the singer can set it aside.
+3. Press **Hear proposal**. Compare it with **Preview singer line**, which plays the saved reading. To cancel, return to **Follow original**. **Apply changes** makes the whole change in one step. Undo and redo it to compare.
+4. Download the JSON and open it again. Select **nia**, choose **Restore original**, listen and apply. Your earlier vowel pair and its exact division return.
+
+To join words, start with **I** and **Sing separately** in the Liverpool exercise. Apply that choice. Then choose **Join with next** and check the suggested **I'm**. Both pitches remain. A different joined spelling must have a one-syllable entry in the song’s lexicon. To give the first of two adjacent syllables more time while keeping both, choose **Move shared boundary** and increase **First part**. A warning means the singer cannot fit the proposed sounds or needs a choice from you. The last playable line remains available.
 
 ## Let a vowel change shape
 

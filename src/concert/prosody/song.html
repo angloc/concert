@@ -69,9 +69,24 @@
               <button type="button" data-reset-beat disabled>Reset timing</button>
               <button type="button" data-reset-level disabled>Reset loudness</button>
             </div>
+            <div class="word-fields delivery">
+              <label>Sung syllables<select data-map disabled>
+                <option value="">Follow original</option>
+                <option value="join">Join with next</option>
+                <option value="split">Split</option>
+                <option value="move">Move shared boundary</option>
+                <option value="restore">Restore original</option>
+              </select></label>
+              <label hidden>Sung spelling<input data-spelling autocomplete="off" spellcheck="false"></label>
+              <label hidden>First part (%)<input type="number" data-division min="1" max="99" step="1"></label>
+              <label hidden>First sound<select data-left-sound></select></label>
+              <label hidden>Second sound<select data-right-sound></select></label>
+            </div>
+            <label hidden><input type="checkbox" data-displace> Keep the original choices for restoration and set them aside for this reading</label>
             <p data-assignment></p>
             <output role="status"></output>
-            <div><button type="button" data-apply-word disabled>Apply changes</button>
+            <div><button type="button" data-listen disabled>Hear proposal</button>
+            <button type="button" data-apply-word disabled>Apply changes</button>
             <button type="button" data-reset-word disabled>Reset word</button></div>
             <details><summary>How to mark a word</summary>
             <p>Use hyphens for sung syllables, as in Càl-i-fór-nia. An acute accent gives the main stress and a grave accent gives lighter stress. Keep one syllable per existing assignment. The lyric stays as written.</p>

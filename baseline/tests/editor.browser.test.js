@@ -134,7 +134,7 @@ test("previews, reverses and imports edits to a prepared score", async () => {
   const invalidNotation = structuredClone(score);
   invalidNotation.lines[0].notation.starts = [];
   await importDoc({ ...legacy, score: invalidNotation }, "valid score");
-  await importDoc({ ...legacy, version: 4 }, "Expected a version 1, 2 or 3");
+  await importDoc({ ...legacy, version: 5 }, "Expected a version 1, 2, 3 or 4");
   await importDoc({ ...legacy, production: "missing" }, "valid score");
   await importDoc(
     { ...legacy, lines: { unknown: guide } },

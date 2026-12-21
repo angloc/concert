@@ -318,3 +318,9 @@ prosody-audition {
   color: white;
   background: #155651;
 }
+
+button[data-timing][data-mapped] {
+  background: #fff1cd;
+  border-color: #906522;
+  color: #51380c;
+}

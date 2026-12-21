@@ -297,3 +297,88 @@ fn performed_editor_readings_follow_the_native_clock() {
         assert!(inspect(&p).is_err());
     }
 }
+
+#[test]
+fn split_uses_one_written_note_and_keeps_the_next_occurrence() {
+    let mut p = phrase(2);
+    p["abc"] = json!(
+        p["abc"]
+            .as_str()
+            .unwrap()
+            .replace("Row row home", "Fire row home")
+    );
+    p["lexicon"] = json!("fire F PRICE1 R\nrow R GOAT1\nhome HH GOAT1 M");
+    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
+    let original = inspect(&p).unwrap();
+    assert_eq!(original[0]["source"], "2:0");
+    let split = json!({"source":["2:0"], "reading":"fi-er","division":[2,5]});
+    p["articulation"] = json!({"syllables":[{},{},{}],"mappings":[split]});
+    let changed = inspect(&p).unwrap();
+    let units = changed[0]["units"].as_array().unwrap();
+    assert_eq!(units.len(), 2);
+    assert_eq!(units[0]["notes"][0]["midi"], units[1]["notes"][0]["midi"]);
+    assert_eq!(units[0]["notes"][0]["end"], units[1]["notes"][0]["start"]);
+    assert_eq!(changed[1]["source"], original[1]["source"]);
+    assert_ne!(
+        preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap(),
+        {
+            let mut base = p.clone();
+            base["articulation"] = Value::Null;
+            preview::render(serde_json::from_value(base).unwrap()).unwrap()
+        }
+    );
+    for bad in [json!([0, 1]), json!([1, 100]), json!([1, 0])] {
+        p["articulation"]["mappings"][0]["division"] = bad;
+        assert!(inspect(&p).is_err());
+    }
+}
+
+#[test]
+fn assignment_checks_anchors_and_keeps_pitches() {
+    let mut p = phrase(2);
+    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
+    p["production"]["cues"] =
+        parsed(include_str!("../../../songs/row-home/cues.json"))["cues"].clone();
+    let base = inspect(&p).unwrap();
+    let join = json!({"source":["2:0","2:1"],"reading":"row"});
+    p["articulation"] = json!({"syllables":[{},{},{}],"mappings":[join]});
+    let joined = inspect(&p).unwrap();
+    assert_eq!(joined[0]["notes"], 2);
+    assert!(
+        joined[0]["cues"]["second-row"].as_f64().unwrap()
+            < base[0]["cues"]["second-row"].as_f64().unwrap()
+    );
+    assert_eq!(joined[0]["cues"]["interlude"], base[0]["cues"]["interlude"]);
+    p["production"]["cues"]["bad"] = json!({"word":"missing"});
+    assert!(inspect(&p).is_err());
+    p["production"]["cues"]
+        .as_object_mut()
+        .unwrap()
+        .remove("bad");
+    assert_eq!(joined[1]["joined"], "2:1");
+    assert_eq!(joined[2]["source"], "2:2");
+    p["articulation"]["syllables"][1] = json!({"delivery":{"gain_db":0}});
+    assert!(inspect(&p).is_err());
+    p["articulation"]["mappings"][0]["set_aside"] = json!(true);
+    assert_eq!(inspect(&p).unwrap(), joined);
+    p["articulation"]["syllables"][1] = json!({});
+    let boundary = json!({"source":["2:0","2:1"],"division":[1,3]});
+    p["articulation"]["mappings"] = json!([boundary]);
+    let moved = inspect(&p).unwrap();
+    assert_eq!(moved[1]["notes"], 2);
+    assert_eq!(
+        moved[0]["units"][0]["notes"][0]["end"],
+        moved[1]["units"][0]["notes"][0]["start"]
+    );
+    for bad in [
+        json!([join, boundary]),
+        json!([{"source":["2:0","2:2"],"reading":"row"}]),
+        json!([{"source":["4:0"],"reading":"ro-w","division":[1,2]}]),
+        json!([{"source":["2:0"],"reading":"row","division":[1,2]}]),
+    ] {
+        p["articulation"]["mappings"] = bad;
+        assert!(inspect(&p).is_err());
+    }
+}
