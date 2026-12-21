@@ -6,15 +6,13 @@ description: The approved design for describing productions, songs, arrangements
 
 # Description model
 
-Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the remaining audio and video work.
-
 ## Shared written score
 
 The [Rust score module](../../../crates/engine/src/score/) represents parts in document order. Each part owns a [clock](coordinates.md), notes, marks and chords. Pitched notes keep spelling and exact MIDI value. Rests, hidden notes and unpitched events remain distinguishable. Marks can carry an end position, staff, voice and pitch. Harmony keeps the symbol alongside root, bass and pitch classes.
 
 Callers retain the original document. Readers attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
 
-The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) come from the Python production and export path. The [native checker](../../../crates/cli/src/check/) resolves each reference where written, merges arrangement defaults by performer and checks the cast against those parts. The [input contract](../../user/formats-v1.md#native-production-input) distinguishes automatic interpretation from a complete explicit performance. A bundled voice carries its resolved pronunciation guide into preview. A portable edit stores the score and the local choices. Missing beats follow the written starts. Missing dynamics, pronunciation and timing adjustments follow the selected performance.
+The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) come from the Python production and export path. The [native checker](../../../crates/cli/src/check/) resolves each reference where written, merges arrangement defaults by performer and checks the cast against those parts. The [input contract](../../user/formats-v1.md#native-production-input) distinguishes automatic interpretation from a complete explicit performance. Bundled voices inherit guide choices. Portable edits carry the score and local overrides. Omitted beats follow the score. Other omissions inherit the performance.
 
 ## Aim
 
