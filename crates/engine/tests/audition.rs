@@ -71,6 +71,19 @@ fn editing_one_phrase_reuses_only_unaffected_plans() {
     };
     let original = plan(&mut session, &input);
     assert_eq!(original.reused, 0);
+    let mut remapped = input.clone();
+    for mapping in [
+        json!({"source":["2:0"],"reading":"ro-w","division":[1,2]}),
+        json!({"source":["2:0","2:1"],"reading":"row"}),
+        json!({"source":["2:0","2:1"],"division":[1,3]}),
+    ] {
+        remapped["phrases"][0]["articulation"] =
+            json!({"syllables":[{},{},{}],"mappings":[mapping]});
+        let mapped = plan(&mut session, &remapped);
+        assert_eq!(mapped.reused, 1);
+        assert_eq!(mapped.events[1], original.events[1]);
+    }
+    assert_eq!(plan(&mut session, &input).reused, 1);
     let mut paired = input.clone();
     paired["phrases"][0]["articulation"] = json!({"syllables":[{"delivery":{"vowel_pair":{"from":"FLEECE","to":"PALM","turn":0.5}}},{},{}]});
     let changed = plan(&mut production::Session::default(), &paired);

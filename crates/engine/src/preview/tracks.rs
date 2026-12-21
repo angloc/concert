@@ -44,27 +44,34 @@ impl Clock {
             wobble,
         }
     }
-    #[allow(clippy::approx_constant)] // The performance model specifies its phase coefficients to these precisions.
-    pub(crate) fn controls(
+    // Reserve the original draws for the next phrase, even if an edit adds
+    // a vibrato onset or changes which notes are long enough for vibrato.
+    pub(crate) fn mapped_controls(
+        &mut self,
+        req: &Voice,
+        written: &[Note],
+        notes: &[Note],
+        segments: &[Segment],
+        line: &crate::expression::Line,
+    ) -> Vec<[f64; 4]> {
+        let before = self.random.clone();
+        self.vibrato(req, written, None);
+        let after = std::mem::replace(&mut self.random, before);
+        let controls = self.controls(req, notes, segments, Some(line));
+        self.random = after;
+        controls
+    }
+
+    #[allow(clippy::approx_constant)]
+    fn vibrato(
         &mut self,
         req: &Voice,
         notes: &[Note],
-        segments: &[Segment],
         line: Option<&crate::expression::Line>,
-    ) -> Vec<[f64; 4]> {
-        let colour = line.map_or([0.5, 0.5], |l| l.colour);
-        let scoop = line.map_or(0.70, |l| l.arc[4]);
-        let fall = line.map_or(0.45, |l| l.arc[5]);
-        let high_loud = line.map_or(0.18, |l| l.high_loud);
-        let Self {
-            random,
-            drift,
-            wobble,
-        } = self;
-        let n = drift.len();
+    ) -> Vec<[f64; 5]> {
         let range =
             |key: &str, i: usize, default: f64| req.profile[key][i].as_f64().unwrap_or(default);
-        let mut uniform = |a: f64, b: f64| a + (b - a) * random.uniform();
+        let mut uniform = |a: f64, b: f64| a + (b - a) * self.random.uniform();
         let mut vibrato = Vec::new();
         for (k, nt) in notes.iter().enumerate() {
             let d = notes
@@ -87,8 +94,26 @@ impl Clock {
             let [ext, onset] = line
                 .and_then(|l| l.syllables[k].vibrato)
                 .unwrap_or([ext, onset]);
-            vibrato.push((d, phase, ext, onset, rate));
+            vibrato.push([d, phase, ext, onset, rate]);
         }
+        vibrato
+    }
+
+    #[allow(clippy::approx_constant)] // The performance model specifies its phase coefficients to these precisions.
+    pub(crate) fn controls(
+        &mut self,
+        req: &Voice,
+        notes: &[Note],
+        segments: &[Segment],
+        line: Option<&crate::expression::Line>,
+    ) -> Vec<[f64; 4]> {
+        let colour = line.map_or([0.5, 0.5], |l| l.colour);
+        let scoop = line.map_or(0.70, |l| l.arc[4]);
+        let fall = line.map_or(0.45, |l| l.arc[5]);
+        let high_loud = line.map_or(0.18, |l| l.high_loud);
+        let vibrato = self.vibrato(req, notes, line);
+        let Self { drift, wobble, .. } = self;
+        let n = drift.len();
         let start = segments[0].t0 - 0.02;
         let end = segments.last().unwrap().t1;
         let high = notes
@@ -104,7 +129,7 @@ impl Clock {
             }
             let nt = &notes[k];
             let x = t - nt.time;
-            let (d, phase, ext, onset, rate) = vibrato[k];
+            let [d, phase, ext, onset, rate] = vibrato[k];
             let before = &notes[k.saturating_sub(1)];
             let previous = if k == 0 {
                 nt.midi

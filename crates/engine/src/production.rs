@@ -436,6 +436,7 @@ impl State {
         // Advance the mix's random streams with the written assignments above.
         // A local contraction must not move the next phrase.
         let performed;
+        let mut written = None;
         let (segments, expression) = if !phrase.guide.is_empty()
             || phrase
                 .sources
@@ -446,12 +447,24 @@ impl State {
             phrase.syllable_count = line.syllables.len();
             performed = crate::preview::performed::mix_phrase(phrase, performance, line)?;
             phrase.voice.transpose = 0.;
+            if phrase
+                .sources
+                .articulation
+                .as_ref()
+                .is_some_and(|a| !a.mappings.is_empty())
+            {
+                written = Some(notes);
+            }
             notes = performed.notes;
             (performed.segments, &performed.expression)
         } else {
             (segments, line)
         };
-        let tracks = clock.controls(&phrase.voice, &notes, &segments, Some(expression));
+        let tracks = if let Some(source) = written {
+            clock.mapped_controls(&phrase.voice, &source, &notes, &segments, expression)
+        } else {
+            clock.controls(&phrase.voice, &notes, &segments, Some(expression))
+        };
         let packet = packet::phrase(&phrase.voice, &segments, &notes, &tracks, i)?;
         Ok(Cached {
             expression: line.clone(),

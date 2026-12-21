@@ -124,7 +124,10 @@ def test_legacy_prosody_opens_and_invalid_edits_preserve_it(playwright, prosody_
         assert syllables[2]["level"] == "ff"
 
         for bad, message in (
-            (legacy | {"version": 4}, "Expected a version 1, 2 or 3 prosody document."),
+            (
+                legacy | {"version": 5},
+                "Expected a version 1, 2, 3 or 4 prosody document.",
+            ),
             (
                 legacy | {"production": "missing"},
                 "The document must include a valid score",
