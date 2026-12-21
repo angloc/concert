@@ -151,6 +151,7 @@ if (native) {
 }
 
 const results = {};
+const automatic = options.includes("--automatic");
 for (const { production: entry, lines } of data("catalogues")) {
   const self = {};
   let input;
@@ -182,19 +183,34 @@ for (const { production: entry, lines } of data("catalogues")) {
     return reply;
   }
   const voice = voices[entry];
+  // Preserve the catalogue's phrase boundaries and section selectors.
+  const sources = { ...files };
+  if (automatic) {
+    const { phrases } = JSON.parse(files[voice.performance]);
+    sources[voice.performance] = JSON.stringify({
+      format_version: 1,
+      phrases: phrases.map(({ start, verse, mood }) => ({
+        start,
+        verse,
+        mood,
+      })),
+    });
+  }
   const { score } = await request({
     code,
     open: {
       entry,
       voice,
-      files,
+      files: sources,
       compiled: Array.from(Buffer.from(compiled[voice.voice], "base64")),
     },
   });
   async function render(label, edits) {
     const start = performance.now();
     const { channels, rate } = await request({ edits });
-    if (native && label.startsWith("line ")) {
+    if (native && automatic) {
+      await compare("preview", input, [channels[0]]);
+    } else if (native && label.startsWith("line ")) {
       const role = member ?? plan.lead;
       const phrases = plan.structure.voices[role].phrases;
       const index = phrases.findIndex((p) => p.start === edits.line.anchor);
@@ -203,7 +219,7 @@ for (const { production: entry, lines } of data("catalogues")) {
         channels[0],
       ]);
     }
-    if (score.mix && native && !label.startsWith("changed")) {
+    if (!automatic && score.mix && native && !label.startsWith("changed")) {
       console.error(label, (performance.now() - start).toFixed(1), "ms");
       if (label !== "replay" && label !== "reset") {
         await compare(
@@ -230,6 +246,7 @@ for (const { production: entry, lines } of data("catalogues")) {
   }
   const [file, member] = entry.split("#");
   const plan =
+    !automatic &&
     native &&
     JSON.parse(
       execFileSync(native, ["plan", "--production", file], {
@@ -246,6 +263,7 @@ for (const { production: entry, lines } of data("catalogues")) {
     const label = "line " + line.anchor + " " + i;
     await render(label, { line });
   }
+  if (automatic) continue;
   if (score.mix && options.includes("--compiler")) {
     const directory = await mkdtemp(join(tmpdir(), "concert-singer-"));
     try {

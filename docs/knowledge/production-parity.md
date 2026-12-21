@@ -30,6 +30,10 @@ Omitting `performance` and supplying only `format_version` both select automatic
 
 The [worker comparison](../../baseline/tests/verify_editor_engine.mjs) checks the directed Row Home mix against its audio reference. It also feeds both hosts one continuous vocal. Each of the two inferred phrase endings lasts an extra 0.055 quarter notes by default. At 90 beats per minute this adds 3,234 frames at 44.1 kHz, giving 444,234 frames. Setting the final slowing weight to zero restores the written 441,000 frames. The directed performance still places the interlude at four seconds.
 
+## Repertoire comparison
+
+After `make prosody`, run `node baseline/tests/verify_editor_engine.mjs build/production-prosody.html --native build/editor-engine/release/concert-native --all-lines` for every directed line and both short mixes. Repeat with `--automatic` to remove expressive settings from the vocal parts. The comparison retains starts, verse numbers and mood labels for the cast and uses the same written assignments. The native preview receives the worker’s exact input. This second pass checks individual singers only. Routine verification uses the shorter directed sample.
+
 ## Authored requests
 
 `concert-native OPERATION INPUT [OUTPUT]` reads one score or JSON request from a file or from standard input with `-`. Failures produce a diagnostic on standard error and a non-zero exit status. The [engine](../../crates/engine/) owns the request types. The [offline worker](../../src/concert/prosody/source-worker.js) shows how to assemble them from the bundled resources.

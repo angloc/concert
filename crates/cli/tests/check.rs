@@ -74,11 +74,40 @@ fn sparse_and_guided() {
     let mut doc = json!({"score":song.join("score.abc"),"lexicon":song.join("lexicon.txt")});
     write("song.json", doc.clone());
     assert!(run(true)["resources"].get("performance").is_none());
+    let take = || {
+        let file = dir.join("production.json");
+        let plan = check().arg("--structure").arg(&file).output().unwrap();
+        assert!(plan.status.success());
+        let report: Value = serde_json::from_slice(&plan.stdout).unwrap();
+        let path = dir.join("line.f32");
+        let result = Command::new(env!("CARGO_BIN_EXE_concert-native"))
+            .arg("audition")
+            .arg(file)
+            .args(["a", "0"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let audio = fs::read(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        assert!(audio.iter().any(|&v| v != 0));
+        (report["structure"].clone(), audio)
+    };
+    let automatic = take();
     doc["performance"] = json!("how.json");
     write("song.json", doc.clone());
     assert_eq!(run(false)["diagnostics"][0]["field"], "/performance");
     write("how.json", json!({"format_version":1}));
-    run(true);
+    assert_eq!(automatic, take());
+    write(
+        "how.json",
+        json!({"format_version":1,"rules":{"weights":{"phrase_arch":1.0,"final_ritard":0.055,"punctuation":0.012,"duration_contrast":0.008,"high_loud":0.18,"melodic_charge":0.12}}}),
+    );
+    assert_eq!(automatic, take());
     write(
         "how.json",
         json!({"format_version":1,"phrases":[{"start":"2:0","verse":1}]}),
