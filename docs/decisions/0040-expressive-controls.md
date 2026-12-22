@@ -10,7 +10,7 @@ The [listening reports and literature](../knowledge/expression/evidence.md) show
 
 ## Decision
 
-Derive the entire expressive control space from matched performances and musical tasks. Optimise the number and meaning of controls jointly. Preserve the meaning of previously authored edits through compatibility handling. Any current slider may be replaced, combined, split or removed. Use the current interface only for a subsequent comparison against independently designed candidates.
+Within the [independent research programme](../expressive-singing-research.md), derive the entire expressive control space from matched performances and musical tasks. Optimise the number and meaning of controls jointly. Preserve the meaning of previously authored edits through compatibility handling. Any current slider may be replaced, combined, split or removed. Use the current interface only for a subsequent comparison against independently designed candidates.
 
 ## Consequences
 

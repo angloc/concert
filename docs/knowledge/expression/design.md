@@ -8,7 +8,7 @@ description: Proposed separation between estimating audible changes, authoring m
 
 The extension below is **not yet built**. The [current implementation assessment](evidence.md) describes the working controls. [Decision 0040](../../decisions/0040-expressive-controls.md) proposes the boundary between research and the shared engine.
 
-The two paths meet only when a reviewed interpretation is adopted.
+The [research plan](../../expressive-singing-research.md) runs on its own schedule. The two paths meet only when a reviewed interpretation is adopted. The current editor and performance formats remain the delivery baseline.
 
 ```mermaid
 flowchart LR

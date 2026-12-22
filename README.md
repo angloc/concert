@@ -121,7 +121,7 @@ Build the dry [voice auditions](docs/knowledge/singer-profile.md#auditions) with
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.
 
-Start with [AGENTS.md](AGENTS.md) and [POLICY.md](POLICY.md), then the [knowledge base](docs/knowledge/index.md) and the [plan](PROJECT_PLAN.md).
+Start with [AGENTS.md](AGENTS.md) and [POLICY.md](POLICY.md), then the [knowledge base](docs/knowledge/index.md) and the [plan](PROJECT_PLAN.md). The [expressive singing research plan and findings](docs/expressive-singing-research.md) run independently of product delivery.
 
 ## Credits
 

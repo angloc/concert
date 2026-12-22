@@ -6,7 +6,7 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 
 Deliver:
 - Complete the listening review of [automatic and directed readings](docs/knowledge/production-parity.md#repertoire-comparison). Record any remaining changes against the word and written position.
-- Review the new ruler and sound controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. Check touch interaction on a physical device. Record where authors cannot reproduce a desired reading for the independent control study.
+- Review the new ruler and sound controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. Check touch interaction on a physical device. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Continue to recovery and duplication once the product checks pass.
 - Review the complete repertoire signatures against the accepted readings before replacing the historical reference. Keep routine CI on short examples.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
@@ -21,26 +21,6 @@ Acceptance:
 - Exercise cold planning, fitted voice reuse, saved plans, an edited line, stale inputs and protection of completed builds. Compare native and offline auditions, timings and diagnostics. Verify that unaffected phrases keep their original results.
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
-
-## I32d.16c: Validate expressive choices in complete phrases
-
-Benefit: A listener can identify the intended delivery without losing the words or the beat.
-
-Deliver:
-- Audit cleared same-singer takes and repeated lines using the [recording and calibration protocol](docs/knowledge/expression/access.md). Replicate the VocalSet spectral result on original audio. Compare any proposed model judge with published human ratings and unseen blind human trials before using it for screening.
-- Before selecting local candidates, secure cleared annotated takes or obtain informed consent for a small factorial recording study. Cross focus with connection at fixed pitch and tempo. Verify timing and pitch by ear, check different words and held-out songs and repeat the independent effort check. Stop if the contrasts remain unidentified.
-- Compare independent designs for the entire control set against one another, then benchmark the current editor under identical conditions. Report limitations of the synthesiser separately. Allow wholesale replacement and preserve authored readings through versioned import.
-- Adopt only supported changes for both hosts. Document any new musical control, its defaults, scope and compatibility. Keep corpus work and listening panels outside routine CI.
-
-Docs: change docs/knowledge/expression/design.md, change docs/knowledge/expression/evidence.md, change docs/user/making-lyrics-sing.md, change docs/user/formats-v1.md
-
-Publishes: none
-
-Acceptance:
-- Apply the registered blind phrase tests to “Oh”, both “bound” contexts and unseen words, singers and accents. Report discrimination, direction, naturalness, intelligibility and uncertainty. Compare dry and mixed examples. Measure songwriter target accuracy, editing time and unintended changes. Report the best supported total count and axes, trade-offs and uncertainty. Test alternative bases of the same rank and justify any retained controls.
-- For any adopted change check independent operation, score and cue preservation, feasible release, unaffected neighbours, cache invalidation, cross-host parity, reset, undo and portable re-import. Review changed references by ear.
-
-Read first: [word study](docs/knowledge/expression/words.md), [shared planner](docs/knowledge/expression/design.md), [listening](docs/knowledge/expression/dimensions.md#listen-before-choosing-controls), [specification](docs/i33-specification.md#choosing-expressive-controls)
 
 ## I32d.17: Recover and duplicate complete performances
 
