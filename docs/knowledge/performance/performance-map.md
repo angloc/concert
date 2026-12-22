@@ -6,7 +6,7 @@ description: How the proposed editor maps lyrics to a performance, validates edi
 
 # Written and sung syllables
 
-**Current scope.** The bundled editor previews, applies and restores joins, splits and boundary moves. The performed line projects acoustic durations. The enlarged ruler edits either edge or moves the sound as a unit. The vowel interval drives paired targets and natural diphthongs through the same singer. Named performances and local recovery remain planned. [Decision 0039](../../decisions/0039-sung-assignments.md) supports the [songwriter specification](../../i33-specification.md#editing-a-sung-performance). The [planner](sung-words.md) resolves the original words before changing their sung assignments.
+**Current scope.** The bundled editor previews, applies and restores joins, splits and boundary moves. One ruler projects onset and release onto the singer’s clock. It interpolates beat guides between written anchors and draws one span per source position. A split exposes an internal division. A drag previews geometry locally and submits one proposal on release. Inspection supplies the validated durations for display and audition. Cancellation restores the last inspected spans. The vowel interval drives paired targets and natural diphthongs through the same singer. Named performances and local recovery remain planned. [Decision 0039](../../decisions/0039-sung-assignments.md) supports the [songwriter specification](../../i33-specification.md#editing-a-sung-performance). The [planner](sung-words.md) resolves the original words before changing their sung assignments.
 
 ## Ownership
 

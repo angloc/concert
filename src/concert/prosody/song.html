@@ -28,8 +28,7 @@
           <prosody-editor name="line"></prosody-editor>
           {% if voices is defined %}
           <fieldset data-diction>
-            <legend>Performed line</legend>
-            <div data-sung-line role="group" aria-label="Performed durations"></div>
+            <legend>Articulation</legend>
             <div class="word-preview">
               <select hidden data-piece aria-label="Written syllable"></select>
               <div data-effective-word role="group" aria-label="Sung word" aria-live="polite"></div>
@@ -42,21 +41,16 @@
               </div>
             </div>
             <div data-detail>
-              <div class="sound-track">
-                <i data-written></i>
-                <div data-span>
-                  <button type="button" data-edge="start" aria-label="Move onset">‹</button>
-                  <button type="button" data-edge="body" aria-label="Move sound"></button>
-                  <button type="button" data-edge="end" aria-label="Move release">›</button>
-                </div>
-              </div>
               <small data-budget></small>
-              <div class="word-fields numbers">
-                <label>Start ± ms<input type="number" step="any" data-start data-delivery></label>
-                <label>End ± ms<input type="number" step="any" data-release data-delivery></label>
-                <label>Gain (dB)<input type="number" min="-24" max="12" step="any" data-gain data-delivery></label>
-                <label>Level adjustment<input type="range" min="-24" max="12" step="0.1" data-volume></label>
-              </div>
+              <details data-precision>
+                <summary>Timing and gain</summary>
+                <div class="word-fields numbers">
+                  <label>Start ± ms<input type="number" step="any" data-start data-delivery></label>
+                  <label>End ± ms<input type="number" step="any" data-release data-delivery></label>
+                  <label>Gain (dB)<input type="number" min="-24" max="12" step="any" data-gain data-delivery></label>
+                  <label>Level adjustment<input type="range" min="-24" max="12" step="0.1" data-volume></label>
+                </div>
+              </details>
               <div class="word-fields expression">
                 <label>Syllable stress<select data-choice="stress"></select></label><label>Expressive emphasis<select data-choice="word_emphasis"></select></label><label>Syllable emphasis<select data-choice="emphasis"></select></label>
               </div>
@@ -105,7 +99,7 @@
             <p data-assignment></p>
             </details>
             <details><summary>Reading the ruler and restoring defaults</summary>
-            <p>Click a syllable on the line, then drag either end of the coloured bar or move the whole sound. The outline marks the score. Start and end are measured from the written note boundaries in milliseconds. Hold Shift for unsnapped moves. Use the arrow keys for fine control.</p>
+            <p>Drag either edge of a lozenge or slide it into a gap. Dashed outlines show the score. Open Timing and gain to adjust the vowel start and sound end in milliseconds relative to the written note. Use arrows for 10 ms steps or Shift with an arrow for 1 ms. For a split, drag the divider to redistribute the time.</p>
             <p>Bold marks your selection. An underline shows an explicit stress. Choose Automatic to inherit. Word emphasis follows the main stress. A syllable exception replaces it. Compare the applied line with your proposal before applying changes.</p>
             <button type="button" data-reset-beat disabled>Reset timing</button>
             <button type="button" data-reset-level disabled>Reset loudness</button>
@@ -144,7 +138,7 @@
           <prosody-audition>
             {% if voices is defined %}
             <label hidden><input type="checkbox" data-full-mix> Render full production mix</label>
-            <p>Preview uses the singer’s performance and applied edits. The ruler shows written positions and your timing edits.</p>
+            <p>Preview uses the singer’s performance and applied edits. The ruler includes your proposed changes. Choose Hear proposal to listen before applying them.</p>
             {% endif %}
             <button type="button" data-play-production>{{ render_label | default("Play production") }}</button>
             <output role="status"></output>

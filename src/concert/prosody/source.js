@@ -477,74 +477,9 @@ function accentPicker(panel, reading) {
 }
 
 // Keep proposed readings outside the undo history until the engine accepts them.
-// The zoomed ruler uses the singer's seconds, including consonants.
-// Store deviations from written boundaries so a new phrase clock can reflow.
-function soundRuler(find, start, end, gain, check) {
-  const track = find(".sound-track"),
-    span = find("[data-span]"),
-    volume = find("[data-volume]");
-  let view, drag;
+function soundBudget(find, start, end, gain, check) {
+  const volume = find("[data-volume]");
   const ms = (t) => Math.round(t * 1000);
-  function place(el, left, right) {
-    el.style.left = (100 * (left - view.origin)) / view.width + "%";
-    el.style.width = (100 * (right - left)) / view.width + "%";
-  }
-  function move(key, delta, free) {
-    const { a, b, item } = view;
-    const origin = key === "end" ? b : a;
-    const grid = key === "end" ? item.written_end : item.written_start;
-    if (!free && Math.abs(origin + delta - grid) < 0.012) delta = grid - origin;
-    if (key !== "end") start.value = ms(a + delta - item.written_start);
-    if (key !== "start") end.value = ms(b + delta - item.written_end);
-    place(
-      span,
-      item.begin + (key === "end" ? 0 : delta),
-      b + (key === "start" ? 0 : delta),
-    );
-  }
-  for (const button of span.children) {
-    const key = button.dataset.edge;
-    button.onkeydown = (e) => {
-      if (!["ArrowLeft", "ArrowRight"].includes(e.key) || !view) return;
-      e.preventDefault();
-      move(
-        key,
-        (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 0.001 : 0.01),
-        true,
-      );
-      check();
-    };
-    button.onpointerdown = (e) => {
-      if (!view || drag || e.button !== 0) return;
-      button.setPointerCapture(e.pointerId);
-      drag = {
-        id: e.pointerId,
-        x: e.clientX,
-        start: start.value,
-        end: end.value,
-      };
-    };
-    button.onpointermove = (e) => {
-      if (e.pointerId !== drag?.id) return;
-      move(
-        key,
-        ((e.clientX - drag.x) * view.width) / track.clientWidth,
-        e.shiftKey,
-      );
-    };
-    button.onpointerup = (e) => {
-      if (e.pointerId !== drag?.id) return;
-      drag = null;
-      check();
-    };
-    button.onlostpointercapture = button.onpointercancel = (e) => {
-      if (e.pointerId !== drag?.id) return;
-      start.value = drag.start;
-      end.value = drag.end;
-      drag = null;
-      check();
-    };
-  }
   volume.oninput = () => {
     gain.value = volume.value;
     check();
@@ -553,18 +488,10 @@ function soundRuler(find, start, end, gain, check) {
     const item = items[index];
     const a = item.vowel_start,
       b = item.finish;
-    const left = Math.min(item.begin, item.written_start),
-      right = Math.max(item.written_end, b);
-    const pad = Math.max(0.08, (right - left) / 5);
-    view = { a, b, item, origin: left - pad, width: right - left + pad * 2 };
-    place(find("[data-written]"), item.written_start, item.written_end);
-    place(span, item.begin, b);
     const attack = ms(a - item.begin),
       length = ms(b - item.begin);
     const next = items.slice(index + 1).find((i) => i.source !== item.source);
     const gap = next ? ms(next.begin - b) : 0;
-    find("[data-edge=body]").textContent =
-      item.units.map((u) => u.reading).join("-") + " · " + length + " ms";
     find("[data-budget]").textContent =
       attack +
       " ms onset · " +
@@ -807,21 +734,6 @@ class DictionPanel {
       positions = original[0].positions;
       mapping = mappings().find((m) => m.source.includes(positions[index]));
       const item = original[index];
-      const buttons = panel
-        .closest("song-prosody")
-        .querySelectorAll("[data-timing]");
-      for (const [i, el] of buttons.entries()) {
-        el.toggleAttribute("data-selected", i === index);
-        const sung = original[i];
-        const continuation = i > 0 && sung.source === original[i - 1].source;
-        el.textContent = continuation
-          ? "↳"
-          : sung.sung_as
-            ? sung.units.map((u) => u.reading).join("-")
-            : line.syllables[i];
-        el.title = line.syllables[i] + " · " + summary([sung]);
-        el.toggleAttribute("data-mapped", !!sung.sung_as);
-      }
       const pair = item.delivery?.vowel_pair;
       operation.disabled = false;
       operation.value = !mapping
@@ -955,7 +867,7 @@ class DictionPanel {
         control.tagName === "INPUT" ? "input" : "change",
         () => check(),
       );
-    const drawRuler = soundRuler(find, offset, release, gain, () => check());
+    const drawBudget = soundBudget(find, offset, release, gain, () => check());
     find("[data-before]").onclick = () =>
       panel
         .closest("song-prosody")
@@ -999,43 +911,40 @@ class DictionPanel {
     const wordView = find("[data-effective-word]");
 
     let selectedUnit = 0;
-    const showWord = (items, list) => {
+    const showWord = (items, list, maps = mappings()) => {
       if (!items[index].units[selectedUnit]) selectedUnit = 0;
       const unit = items[index].units[selectedUnit];
       clip = [0.55 + unit.begin - items[0].begin, unit.finish - unit.begin];
-      const strip = find("[data-sung-line]");
-      strip.replaceChildren();
-      const origin = items[0].begin,
-        span = items.at(-1).finish - origin;
-      for (const [i, x] of items.entries()) {
-        if (i && x.source === items[i - 1].source) continue;
-        for (const [n, u] of x.units.entries()) {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.textContent = accented(u.reading.replace(/-$/, ""), u.stress);
-          b.style.left = (100 * (u.begin - origin)) / span + "%";
-          b.style.width = (100 * (u.finish - u.begin)) / span + "%";
-          b.title =
-            b.textContent +
-            " · " +
-            Math.round((u.finish - u.begin) * 1000) +
-            " ms";
-          b.setAttribute(
-            "aria-pressed",
-            String(x.source === items[index].source && n === selectedUnit),
-          );
-          b.onclick = () => {
-            if (i === index) {
-              selectedUnit = n;
-              showWord(items, list);
-            } else {
-              piece.selectedIndex = i;
-              select(n);
-            }
-          };
-          strip.append(b);
-        }
-      }
+      const ruler = panel
+        .closest("song-prosody")
+        .querySelector("prosody-editor");
+      ruler.performance(
+        items,
+        (i, value) => {
+          this.focus(i);
+          if (!gain.disabled) {
+            gain.value = value;
+            check();
+          }
+        },
+        (i, change) => {
+          this.focus(i);
+          if (change.ratio != null) {
+            division.value = change.ratio;
+          } else {
+            if (operation.value) return;
+            if (change.start != null) offset.value = change.start;
+            if (change.end != null) release.value = change.end;
+          }
+          check();
+        },
+        index,
+        selectedUnit,
+        items.map((x) =>
+          x.units.map((u) => accented(u.reading.replace(/-$/, ""), u.stress)),
+        ),
+        maps,
+      );
       const focus = wordView.contains(document.activeElement);
       wordView.replaceChildren();
 
@@ -1079,7 +988,7 @@ class DictionPanel {
           button.addEventListener("click", () => {
             if (owner === index) {
               selectedUnit = n;
-              showWord(items, list);
+              showWord(items, list, maps);
             } else {
               piece.selectedIndex = owner;
               select(n);
@@ -1172,7 +1081,11 @@ class DictionPanel {
             edits: { line, edit: candidate },
           });
           if (id !== revision) return;
-          showWord(result.syllables, current);
+          showWord(
+            result.syllables,
+            current,
+            candidate.articulation?.mappings ?? [],
+          );
           const proposedUnits = result.syllables.slice(at, at + count);
           const cues = Object.keys(result.syllables[0].cues ?? {}).filter(
             (name) => result.syllables[0].cues[name] !== original[0].cues[name],
@@ -1264,17 +1177,7 @@ class DictionPanel {
         }
         const a = selected.articulation;
         const effective = selected.delivery ?? {};
-        drawRuler(result.syllables, index);
-        const ruler = panel
-          .closest("song-prosody")
-          .querySelector("prosody-editor");
-        ruler.performance(result.syllables, (i, value) => {
-          this.focus(i);
-          if (!gain.disabled) {
-            gain.value = value;
-            check();
-          }
-        });
+        drawBudget(result.syllables, index);
         gain.placeholder = String(effective.gain_db ?? 0);
         const set = effective.vowel_pair;
         from.value = set?.from ?? effective.target ?? "";
@@ -1464,7 +1367,7 @@ class DictionPanel {
       current = edit?.articulation?.syllables ?? line.syllables.map(() => ({}));
       working = current;
       wordView.replaceChildren();
-      find("[data-sung-line]").replaceChildren();
+
       piece.replaceChildren(
         ...line.syllables.map((s, i) => new Option(i + 1 + " · " + s, i)),
       );
@@ -1500,10 +1403,20 @@ class DictionPanel {
       for (let i = first; i < last; i++) list[i] = {};
       save(proposed(list));
     });
-    this.focus = (i) => {
+    this.focus = (i, unit) => {
+      if (
+        !panel.disabled &&
+        piece.selectedIndex === i &&
+        unit != null &&
+        selectedUnit !== unit
+      ) {
+        selectedUnit = unit;
+        check();
+        return;
+      }
       if (!panel.disabled && piece.selectedIndex !== i) {
         piece.selectedIndex = i;
-        select();
+        select(unit);
       }
     };
   }

@@ -333,7 +333,10 @@ test("checks pronunciation before committing and preserves portable choices", as
     find("[data-effective-word]").querySelectorAll("button")[n].click();
   const hint = (key) => find('[data-effective="' + key + '"]').textContent;
   expect(find("[data-effective-word]")).toBeTruthy();
-  expect(find("[data-sung-line]").children.length).toBe(8);
+  expect(
+    find("[data-track]").querySelectorAll("[data-syllable]:not([hidden])")
+      .length,
+  ).toBe(8);
   expect(effective()).toBe("Cal-i-fór-nia");
   change(wordFocus, "strongly-emphasised");
   await expect.poll(() => hint("emphasis")).toContain("strongly-emphasised");
@@ -452,9 +455,9 @@ test("checks pronunciation before committing and preserves portable choices", as
   change("[data-volume]", "-1");
   await expect.poll(() => hint("gain")).toContain("-1 dB");
   find("[data-inherit=gain]").click();
-  gesture("[data-edge=body]", -2, 0, true);
+  gesture("[data-active] [data-edge=body]", -2, 0, true);
   await expect.poll(() => apply.disabled).toBe(true);
-  gesture("[data-edge=start]", 8, 0);
+  gesture("[data-active] [data-edge=start]", 8, 0);
   await expect.poll(() => hint("offset")).toContain("Reset");
   find("[data-inherit=offset]").click();
   await expect.poll(summary).toContain("543 ms");
@@ -507,7 +510,7 @@ test("checks pronunciation before committing and preserves portable choices", as
   await expect.poll(() => hint("vowels")).toContain("Reset");
   find("[data-inherit=vowels]").click();
   await expect.poll(() => apply.disabled).toBe(true);
-  find("[data-edge=end]").dispatchEvent(
+  find("[data-active] [data-edge=end]").dispatchEvent(
     new win.KeyboardEvent("keydown", { key: "ArrowLeft" }),
   );
   await expect.poll(summary).toContain("533 ms");
@@ -571,15 +574,22 @@ test("checks pronunciation before committing and preserves portable choices", as
     .poll(() => find("prosody-audition output").textContent, { timeout: 15000 })
     .toBe("Playing singer line");
   play.click();
-  const timing = find("[data-timing]");
-  timing.dispatchEvent(
-    new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-  );
   const docText = () => find("textarea").value;
   Object.defineProperty(win.navigator, "clipboard", {
     value: undefined,
     configurable: true,
   });
+  action("copy");
+  const prior = JSON.parse(docText());
+  prior.lines["7:0"].syllables = Array.from({ length: 9 }, (_, i) =>
+    i ? {} : { beat: 0.0625 },
+  );
+  find("textarea").value = JSON.stringify(prior);
+  action("paste");
+  await expect
+    .poll(() => find("song-prosody > output").textContent)
+    .toBe("Opened JSON.");
+  change("[name=anchor]", "7:0");
   action("copy");
   const saved = JSON.parse(docText());
   expect(saved.lines["7:0"].articulation.syllables[5].stress).toBe("secondary");
@@ -619,6 +629,18 @@ test("checks pronunciation before committing and preserves portable choices", as
   find("[data-displace]").click();
   await expect.poll(() => apply.disabled).toBe(false);
   expect(find("[data-assignment]").textContent).toContain("ni-a");
+  const divisionHandle = find("[data-active] [data-edge=divide]");
+  expect(divisionHandle.hidden).toBe(false);
+  const fraction = Number(find("[data-division]").value);
+  divisionHandle.dispatchEvent(
+    new win.KeyboardEvent("keydown", { key: "ArrowRight" }),
+  );
+  expect(Number(find("[data-division]").value)).toBeGreaterThan(fraction);
+  await expect.poll(() => apply.disabled).toBe(false);
+  find("[data-zoom=in]").click();
+  expect(find("[data-zoom=out]").disabled).toBe(false);
+  find("[data-zoom=fit]").click();
+  expect(find("[data-zoom=out]").disabled).toBe(true);
   const spelling = find("[data-spelling]");
   spelling.setSelectionRange(1, 2);
   find("[data-letter=i]").click();

@@ -26,23 +26,30 @@ def test_short_beat_ticks_snap_and_shift_bypasses_them(playwright, prosody_page)
         bar = ruler.locator('[data-bar="1"]')
         assert ticks.first.bounding_box()["height"] < bar.bounding_box()["height"]
 
-        timing = page.get_by_role("slider", name="Timing: I've")
+        timing = ruler.locator("[data-edge=start]:visible").first
         handle = timing.bounding_box()
         tick = ticks.nth(1).bounding_box()
         x = handle["x"] + handle["width"] / 2
         y = handle["y"] + handle["height"] / 2
         page.mouse.move(x, y)
         page.mouse.down()
-        page.mouse.move(tick["x"] + 4, y)
-        expect(timing).to_have_attribute("aria-valuenow", "2")
-        page.keyboard.down("Shift")
-        assert 2 < float(timing.get_attribute("aria-valuenow")) < 2.5
-        page.keyboard.up("Shift")
-        expect(timing).to_have_attribute("aria-valuenow", "2")
-        page.mouse.up()
+        page.mouse.move(tick["x"] + handle["width"] / 2 + 4, y)
 
+        def onset():
+            return timing.bounding_box()["x"]
+
+        assert onset() == pytest.approx(tick["x"], abs=1)
+        page.keyboard.down("Shift")
+        assert onset() > tick["x"] + 2
+        page.keyboard.up("Shift")
+        assert onset() == pytest.approx(tick["x"], abs=1)
+        page.mouse.up()
+        page.locator("[data-apply-word]").click(timeout=3000)
+        expect(timing).to_be_visible()
+        assert onset() == pytest.approx(tick["x"], abs=1)
         page.keyboard.press("Control+z")
-        expect(timing).to_have_attribute("aria-valuenow", "2.5")
+        expect(timing).to_be_visible()
+        assert onset() == pytest.approx(handle["x"], abs=1)
         page.set_viewport_size({"width": 320, "height": 850})
         expect(ticks).to_have_count(9)
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
@@ -170,10 +177,10 @@ def test_packaged_editor_renders_an_edited_mix_offline(playwright, prosody_page)
         mix = page.get_by_label("Render full production mix")
         expect(mix).to_be_visible(timeout=15000)
         expect(play).to_be_enabled()
-        timing = page.get_by_role("slider", name="Timing:", exact=False).nth(1)
-        before = timing.get_attribute("aria-valuenow")
-        timing.press("ArrowRight")
-        assert timing.get_attribute("aria-valuenow") != before
+        timing = page.locator("[data-edge=end]:visible").nth(1)
+        timing.press("ArrowLeft")
+        expect(page.locator("[data-budget]")).to_contain_text("ms gap")
+        page.locator("[data-apply-word]").click()
         mix.check()
         play.click()
         expect(status).to_have_text("Playing production", timeout=20000)
@@ -190,18 +197,18 @@ def test_edit_sung_span_and_shape_offline(playwright, prosody_page):
             "songs/leaving-of-liverpool/production.json"
         )
         page.locator("[name=anchor]").select_option("7:0")
-        page.locator("[data-sung-line] button").nth(2).click()
+        page.locator("[data-track] [data-edge=body]:visible").nth(2).click()
         expect(page.locator("[data-budget]")).to_contain_text("543 ms vowel")
         rod = page.locator("[data-level]").nth(3)
         rod.press("ArrowDown")
         expect(page.locator("[data-gain]")).to_have_value("2.4")
-        end = page.locator("[data-edge=end]")
+        end = page.locator("[data-active] [data-edge=end]")
         end.scroll_into_view_if_needed()
         box = end.bounding_box()
-        x, y = box["x"] + 10, box["y"] + 12
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         page.mouse.move(x, y)
         page.mouse.down()
-        page.mouse.move(x - 70, y)
+        page.mouse.move(x - 12, y)
         page.mouse.up()
         expect(page.locator("[data-budget]")).to_contain_text("ms gap")
         page.locator("[data-shape] summary").click()
@@ -221,3 +228,83 @@ def test_edit_sung_span_and_shape_offline(playwright, prosody_page):
         page.locator("[data-action=redo]").click()
         expect(page.locator("[data-phrase-key=tempo_percent]")).to_have_value("90")
         expect(page.locator("[data-gain]")).to_have_value("2.4")
+
+
+@pytest.mark.parametrize("width", [390, 980])
+def test_unified_duration_and_stable_gain(playwright, prosody_page, width):
+    """Time belongs to the ruler. A draft gain must leave later controls in place."""
+    with playwright.chromium.launch() as browser:
+        page = browser.new_page(offline=True, viewport={"width": width, "height": 850})
+        page.goto(prosody_page.as_uri())
+        page.locator("select[data-production]").select_option(
+            "songs/leaving-of-liverpool/production.json"
+        )
+        page.locator("[name=anchor]").select_option("7:0")
+        expect(page.locator("[data-budget]")).to_contain_text("ms vowel")
+        expect(page.locator("[data-sung-line],.sound-track")).to_have_count(0)
+        bodies = page.locator("[data-track] [data-edge=body]:visible")
+        expect(bodies).to_have_count(8)
+        bodies.nth(2).click()
+        expect(page.locator("[data-budget]")).to_contain_text("543 ms vowel")
+        spans = page.locator("[data-track] [data-syllable]:visible")
+        widths = spans.evaluate_all("els=>els.map(e=>e.getBoundingClientRect().width)")
+        assert widths[2] / widths[0] == pytest.approx(751 / 293, abs=0.03)
+        page.locator("[data-precision] summary").click()
+        below = page.locator("[data-shape]")
+        top = below.bounding_box()["y"] + page.evaluate("scrollY")
+        for level in ["-23.9", "0", "12"]:
+            page.locator("[data-volume]").fill(level)
+            expect(page.locator("[data-effective=gain]")).to_contain_text("Reset")
+            assert below.bounding_box()["y"] + page.evaluate(
+                "scrollY"
+            ) == pytest.approx(top, abs=1)
+        page.locator("[data-zoom=in]").click()
+        assert spans.nth(2).bounding_box()["width"] > widths[2]
+
+
+def test_gap_and_split_on_one_ruler(playwright, prosody_page):
+    """Stop a move at its neighbour and edit the internal split on a touch screen."""
+    with playwright.chromium.launch() as browser:
+        page = browser.new_page(
+            offline=True, has_touch=True, viewport={"width": 390, "height": 844}
+        )
+        page.goto(prosody_page.as_uri())
+        page.get_by_label("Score").select_option(
+            "songs/leaving-of-liverpool/production.json"
+        )
+        page.locator("[name=anchor]").select_option("7:0")
+        bodies = page.locator("[data-track] [data-edge=body]:visible")
+        bodies.nth(2).tap()
+        expect(page.locator("[data-budget]")).to_contain_text("543 ms vowel")
+        edge = page.locator("[data-active] [data-edge=end]")
+        edge.press("ArrowLeft")
+        expect(page.locator("[data-budget]")).to_contain_text("10 ms gap")
+        body = bodies.nth(2)
+        body.scroll_into_view_if_needed()
+        box = body.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 200, y)
+        moved = body.bounding_box()
+        assert moved["x"] > box["x"]
+        assert moved["width"] == pytest.approx(box["width"], abs=0.1)
+        assert moved["x"] + moved["width"] == pytest.approx(
+            bodies.nth(3).bounding_box()["x"], abs=0.1
+        )
+        page.mouse.up()
+        expect(page.locator("[data-effective=offset]")).to_contain_text("Reset")
+        bodies.last.tap()
+        page.locator("[data-mapping] > summary").click()
+        page.locator("[data-map]").select_option("split")
+        divide = page.locator("[data-edge=divide]:visible")
+        expect(divide).to_have_count(1)
+        second = page.locator("[data-edge=second]:visible")
+        second.tap()
+        expect(second).to_have_attribute("data-selected", "")
+        fraction = page.locator("[data-division]")
+        before = int(fraction.input_value())
+        divide.press("ArrowRight")
+        assert int(fraction.input_value()) > before
+        expect(page.locator("[data-apply-word]")).to_be_enabled()
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")

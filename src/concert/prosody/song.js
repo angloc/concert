@@ -264,6 +264,7 @@ class SongProsody extends HTMLElement {
         (select.selectedIndex + 1) +
         " --out line.wav";
       controls();
+      editor.querySelector("[data-track]").inert = !!panel && !panel.disabled;
     };
     const show = (score, edits) => {
       data = edits ?? {
@@ -505,6 +506,9 @@ class SongProsody extends HTMLElement {
         if (group)
           diction.focus(
             [...editor.querySelectorAll("[data-syllable]")].indexOf(group),
+            event.target.dataset.unit == null
+              ? undefined
+              : Number(event.target.dataset.unit),
           );
       });
     editor.addEventListener("input", (event) => {

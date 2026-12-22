@@ -10,11 +10,11 @@ In the [offline editor](README.md#edit-and-play-productions-offline), start with
 
 ### Mark a word by ear
 
-In *The Leaving of Liverpool*, choose the line beginning *For I am bound*. Click **Cal** on the performed line and set **Syllable stress** to **Secondary**. The word should read **Càl-i-fór-nia**. Click **fór** and try **Unstressed**. Bold shows the selection. An underline shows your choice, even if it matches the usual reading. Check the Reset prediction and try resetting. Concert keeps the printed lyric intact.
+In *The Leaving of Liverpool*, choose the line beginning *For I am bound*. Click **Cal** on the ruler and set **Syllable stress** to **Secondary**. The word should read **Càl-i-fór-nia**. Click **fór** and try **Unstressed**. Bold shows the selection. An underline shows your choice, even if it matches the usual reading. Check the Reset prediction and try resetting. Concert keeps the printed lyric intact.
 
 ## Try two readings of Liverpool
 
-Choose the line beginning **For I am bound**. The singer already sings “I’m” across two pitches. Select **I**, open **Join, split or move a boundary**, set **Next word** to **Sing separately**, apply and listen. Undo to hear the contraction again.
+Choose the line beginning **For I am bound**. The singer already sings “I’m” across two pitches. Select the single **I’m** lozenge, open **Join, split or move a boundary**, set **Next word** to **Sing separately**, apply and listen. Undo to hear the contraction again.
 
 Select **bound**. The dashed outline marks the written note. The singer starts the vowel 490 ms early. Drag the left edge towards the written start and listen for the shorter vowel. Drag the right edge left a little. Watch the gap appear before the next word. The singer still needs time to close the **nd**. Drag the middle to move both ends. Compare with “bound once more” later in the song.
 
@@ -53,9 +53,9 @@ The score gives *California* four sung places. Use **Split** to give the two sou
 ### Try a split without rewriting the lyric
 
 1. Select **nia**. Open **Join, split or move a boundary**. Under **Sung syllables**, choose **Split**. The editor suggests **ni-a** and the two sounds from the performance. You can change the spelling, accent either half or choose a different pair of sounds. With both menus on **Automatic**, the singer keeps the first vowel and adds the weak final sound of *comma*.
-2. Set **First part** to **45**. The first syllable gets 45% of the written span. Both parts keep the pitch. The preview shows each pitch as a MIDI number. Check the original and proposed counts. If you already chose a vowel pair, confirm that the singer can set it aside.
+2. Confirm that the singer can set the existing vowel pair aside if asked. Drag the divider between **ni** and **a** on the ruler or set **First part** to **45**. The first syllable gets 45% of the written span. Both parts keep the pitch. The preview shows each pitch as a MIDI number. Check the original and proposed counts.
 3. Press **Hear proposal**. Compare it with **Preview singer line**, which plays the saved reading. To cancel, return to **Follow original**. **Apply changes** makes the whole change in one step. Undo and redo it to compare.
-4. Download the JSON and open it again. Select **nia**, choose **Restore original**, listen and apply. Your earlier vowel pair and its exact division return.
+4. Download the JSON and open it again. Select **ni** or **a**, choose **Restore original**, listen and apply. Your earlier vowel pair and its exact division return.
 
 To join words, start with **I** and **Sing separately** in the Liverpool exercise. Apply that choice. Then choose **Join with next** and check the suggested **I'm**. Both pitches remain. A different joined spelling must have a one-syllable entry in the song’s lexicon. To give the first of two adjacent syllables more time while keeping both, choose **Move shared boundary** and increase **First part**. A warning means the singer cannot fit the proposed sounds or needs a choice from you. The last playable line remains available.
 
