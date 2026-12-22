@@ -55,7 +55,7 @@ check:
 	cargo fmt --all --check
 	$(UV) ruff format --check
 	$(UV) ruff check
-	$(UV) pip-audit --skip-editable --progress-spinner off
+	$(UV) python -m repochecks.audit
 	cd baseline && npm exec --no -- prettier --check .
 	cd baseline && npm exec --no -- eslint --max-warnings 0 eslint.config.js
 	npm audit --prefix baseline
