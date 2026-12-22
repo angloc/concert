@@ -22,23 +22,24 @@ Acceptance:
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
 
-## I32d.16b: Estimate the useful dimensions of articulation
+## I32d.16b.1: Replicate delivery contrasts on individual words
 
-Benefit: Songwriters can direct a performance with the fewest independently useful choices.
+Benefit: A songwriter can rely on evidence about local changes before any control is chosen.
 
 Deliver:
-- Audit licences, matched occurrences, recording conditions and annotation quality before acquiring or analysing each permitted subset. Separate effort, connected timing and transfer evidence. Record coverage gaps and obtain consent before collecting any missing contrasts.
-- Predefine contrast pairs, baselines, sample size, grouped splits, error limits and listening criteria. Measure mean changes, repeat variability and stable directions by SVD of the full matched contrasts. Exclude current slider definitions from study design. Compare rotations, combinations and total ranks. Produce a reproducible report or a documented insufficiency result.
+- Locate a cleared independent effort source and a connected English source with aligned, repeated takes. Exclude GTSinger pending clarification of its additional terms. Obtain informed consent before any new recording.
+- Audit timing and pitch matches by ear and against annotations. Vary focus and connected versus detached singing independently at fixed text, pitch and tempo. Include /nd/ before /f/ and a vowel, simple vowels and unfamiliar items. Preserve separate evidence if joint contrasts are missing.
+- Replicate the frozen phrase alternatives. Estimate local rank from the full local contrast space without importing the phrase rank, current slider definitions or parameter ranges.
 
 Docs: change docs/knowledge/expression/dimensions.md, change docs/knowledge/open-questions.md
 
 Publishes: none
 
 Acceptance:
-- Report eligible singers, songs and contexts, provenance, exclusions, feature scales, singular spectrum, loadings, grouped uncertainty and performance on unseen material. Explain which effects remain confounded. Keep restricted material out of the tree and builds.
-- Freeze candidate bases independently of the existing interface. Report sensitivity to scaling, missing cues and corpus coverage. Record an explicit stop decision if rights, coverage or stability fail. Do not infer a slider count from a variance threshold.
+- Record rights, matched counts, annotation errors, grouped uncertainty and sensitivity to alignment and feature choice. Compare held-out singers, songs and words. Assess control combinations including rotations before fixing candidates for listening.
+- Keep an explicit insufficiency result where a contrast is unidentifiable. Do not adopt controls or change synthesis on phrase evidence alone.
 
-Read first: [evidence](docs/knowledge/expression/evidence.md), [protocol](docs/knowledge/expression/dimensions.md), [decision](docs/decisions/0040-expressive-controls.md)
+Read first: [pilot](docs/knowledge/expression/pilot.md), [protocol](docs/knowledge/expression/dimensions.md), [decision](docs/decisions/0040-expressive-controls.md)
 
 ## I32d.16c: Validate expressive choices in complete phrases
 

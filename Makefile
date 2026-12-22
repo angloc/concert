@@ -60,6 +60,13 @@ check:
 	cd baseline && npm exec --no -- eslint --max-warnings 0 eslint.config.js
 	npm audit --prefix baseline
 
+# Offline study. The caller supplies a cleared copy of the research data.
+.PHONY: expression-study
+expression-study:
+	@test -n "$(RAVDESS)" || { echo "Set RAVDESS to the directory containing Actor_01 and its peers." >&2; exit 1; }
+	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_study.py
+	OPENBLAS_NUM_THREADS=1 $(UV) python benchmarks/expression/study.py "$(RAVDESS)"
+
 # Fast feedback for the tests that can run directly from a clean checkout.
 test-fast: check
 	$(UV) pytest -q --durations=10 tests/score tests/repochecks tests/concert/diction tests/concert/performance
