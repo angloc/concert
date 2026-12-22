@@ -67,6 +67,12 @@ expression-study:
 	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_study.py
 	OPENBLAS_NUM_THREADS=1 $(UV) python benchmarks/expression/study.py "$(RAVDESS)"
 
+.PHONY: effort-study
+effort-study:
+	@test -n "$(VOCALSET_TABLES)" || { echo "Set VOCALSET_TABLES to the directory containing both CSV files." >&2; exit 1; }
+	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_effort.py
+	$(UV) python benchmarks/expression/effort.py "$(VOCALSET_TABLES)"
+
 .PHONY: word-study
 word-study:
 	@test -n "$(RAVDESS)" && test -n "$(JAMENDO)" || { echo "Set RAVDESS and JAMENDO to the two study roots." >&2; exit 1; }

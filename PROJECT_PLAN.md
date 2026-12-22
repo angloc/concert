@@ -27,6 +27,7 @@ Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance
 Benefit: A listener can identify the intended delivery without losing the words or the beat.
 
 Deliver:
+- Audit cleared same-singer takes and repeated lines using the [recording and calibration protocol](docs/knowledge/expression/access.md). Replicate the VocalSet spectral result on original audio. Compare any proposed model judge with published human ratings and unseen blind human trials before using it for screening.
 - Before selecting local candidates, secure cleared annotated takes or obtain informed consent for a small factorial recording study. Cross focus with connection at fixed pitch and tempo. Verify timing and pitch by ear, check different words and held-out songs and repeat the independent effort check. Stop if the contrasts remain unidentified.
 - Compare independent designs for the entire control set against one another, then benchmark the current editor under identical conditions. Report limitations of the synthesiser separately. Allow wholesale replacement and preserve authored readings through versioned import.
 - Adopt only supported changes for both hosts. Document any new musical control, its defaults, scope and compatibility. Keep corpus work and listening panels outside routine CI.
