@@ -80,6 +80,11 @@ def test_one_editor_opens_portable_score_documents(playwright, prosody_page):
             page.get_by_role("heading", name="Danny Boy", exact=True)
         ).to_be_visible()
         portable = json.loads(exported.read_text())
+        assert portable["version"] == 4
+        with page.expect_download() as timing:
+            page.locator("[data-action=role]").click()
+        portable = json.loads(timing.value.path().read_text())
+        assert portable["version"] == 2
         portable["production"] = portable["score"]["production"] = "example/score"
         portable["score"]["title"] = "Portable example"
         portable["score"]["lines"][0]["text"] = "Portable first line"
@@ -124,7 +129,7 @@ def test_legacy_prosody_opens_and_invalid_edits_preserve_it(playwright, prosody_
         open_paste.click()
         expect(status).to_have_text("Opened JSON.")
         converted = download()
-        assert converted["version"] == 2
+        assert converted["version"] == 4
         syllables = converted["lines"][anchor]["syllables"]
         assert len(syllables) == count
         assert syllables[0]["level"] == "p"
@@ -308,3 +313,142 @@ def test_gap_and_split_on_one_ruler(playwright, prosody_page):
         assert int(fraction.input_value()) > before
         expect(page.locator("[data-apply-word]")).to_be_enabled()
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+
+
+def test_performance_recovery_and_portable_cast(playwright, prosody_page):
+    """Recover a cast, undo across roles and transfer a copy without local state."""
+    with playwright.chromium.launch() as browser:
+        page = browser.new_page(offline=True)
+        page.goto(prosody_page.as_uri())
+        ensemble = "songs/wild-rover/ensemble.json"
+        page.get_by_label("Score").select_option(ensemble)
+        names = page.locator("[data-performance-list]")
+        expect(names).to_be_visible(timeout=1500)
+        original = names.input_value()
+        singer = page.locator("select[data-singer]")
+
+        def edit(level):
+            page.locator("[data-edge=body]:visible").nth(1).click()
+            if not page.locator("[data-precision]").evaluate("e=>e.open"):
+                page.locator("[data-precision] summary").click()
+            page.locator("[data-volume]").fill(level)
+            page.locator("[data-apply-word]").click()
+
+        edit("3")
+        singer.select_option(ensemble + "#low")
+        page.get_by_label("Song line").select_option(index=1)
+        anchor = page.get_by_label("Song line").input_value()
+        edit("-4")
+        page.locator("[data-action=duplicate]").click()
+        copy = names.input_value()
+        assert copy != original
+        name = page.locator("[data-performance-name]")
+        name.fill("Vienna")
+        name.press("Enter")
+        edit("6")
+        names.select_option(original)
+        page.keyboard.press("Control+z")
+        expect(page.locator("[data-gain]")).to_have_value("")
+        page.get_by_label("Score").select_option(index=0)
+        page.reload()
+        page.get_by_role("button", name="Resume saved work").click()
+        expect(page.locator("[data-storage]")).to_contain_text("Resumed", timeout=10000)
+        page.get_by_label("Score").select_option(ensemble)
+        expect(names).to_have_value(original)
+        expect(singer).to_have_value(ensemble + "#low")
+        expect(page.get_by_label("Song line")).to_have_value(anchor)
+        expect(page.locator("[data-piece]")).to_have_js_property("selectedIndex", 1)
+        page.keyboard.press("Control+Shift+z")
+        expect(page.locator("[data-gain]")).to_have_value("-4")
+        page.keyboard.press("Control+z")
+        page.keyboard.press("Control+z")
+        expect(singer).to_have_value(ensemble)
+        page.keyboard.press("Control+y")
+        expect(page.locator("[data-gain]")).to_have_value("3")
+        names.select_option(copy)
+        expect(name).to_have_value("Vienna")
+        expect(page.locator("[data-gain]")).to_have_value("6")
+        with page.expect_download() as pending:
+            page.locator("[data-action=download]").click()
+        path = pending.value.path()
+        doc = json.loads(path.read_text())
+        assert doc["performance"] == copy and doc["name"] == "Vienna"
+        assert doc["production"] == ensemble and len(doc["cast"]) == 4
+        assert (
+            doc["cast"][ensemble + "#low"]["lines"][anchor]["articulation"][
+                "syllables"
+            ][1]["delivery"]["gain_db"]
+            == 6
+        )
+        assert not {"undo", "redo", "positions", "selection"} & doc.keys()
+        other = browser.new_page(offline=True)
+        other.goto(prosody_page.as_uri())
+        other.get_by_label("Open JSON file").set_input_files(path)
+        expect(other.locator("[data-performance-list]")).to_have_value(copy)
+        expect(other.locator("[data-action=undo]")).to_be_disabled()
+        expect(other.locator("[data-gain]")).to_have_value("")
+        other.locator("select[data-singer]").select_option(ensemble + "#low")
+        other.get_by_label("Song line").select_option(anchor)
+        other.locator("[data-edge=body]:visible").nth(1).click()
+        expect(other.locator("[data-gain]")).to_have_value("6")
+
+
+def test_reopen_mapped_history(playwright, prosody_page):
+    """Restore joined and split sounds, the selected half and one release drag."""
+    with playwright.chromium.launch() as browser:
+        context = browser.new_context(offline=True)
+        page = context.new_page()
+        page.set_default_timeout(6000)
+        page.goto(prosody_page.as_uri())
+        page.get_by_label("Score").select_option(
+            "songs/leaving-of-liverpool/production.json"
+        )
+        page.locator("[name=anchor]").select_option("7:0")
+        bodies = page.locator("[data-edge=body]:visible")
+        apply = page.locator("[data-apply-word]")
+        bodies.nth(1).click()
+        page.locator("[data-mapping] > summary").click()
+        page.locator("[data-join]").select_option("separate")
+        apply.click()
+        expect(bodies).to_have_count(9)
+        page.locator("[data-map]").select_option("join")
+        page.locator("[data-spelling]").fill("I'm")
+        page.locator("[data-displace]").check()
+        apply.click()
+        expect(bodies).to_have_count(8)
+        bodies.nth(2).click()
+        expect(page.locator("[data-budget]")).to_contain_text("543 ms vowel")
+        edge = page.locator("[data-active] [data-edge=end]")
+        edge.scroll_into_view_if_needed()
+        box = edge.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x - 12, y, steps=4)
+        page.mouse.up()
+        expect(page.locator("[data-budget]")).to_contain_text("ms gap")
+        apply.click()
+        bodies.last.click()
+        page.locator("[data-map]").select_option("split")
+        apply.click()
+        page.locator("[data-edge=second]:visible").click()
+        expect(page.locator("[data-edge=second][data-selected]")).to_have_count(1)
+        page.close()
+        page = context.new_page()
+        page.goto(prosody_page.as_uri())
+        page.locator("[data-resume]").click()
+        expect(page.locator("[data-edge=second][data-selected]")).to_have_count(
+            1, timeout=15000
+        )
+        page.locator("[data-action=undo]").click()
+        expect(page.locator("[data-edge=second]:visible")).to_have_count(0)
+        page.keyboard.press("Control+z")
+        expect(page.locator("[data-budget]")).to_contain_text("543 ms vowel")
+        page.keyboard.press("Control+z")
+        expect(page.locator("[data-edge=body]:visible")).to_have_count(9)
+        page.locator("[data-action=redo]").click()
+        expect(page.locator("[data-map]")).to_have_value("join")
+        page.keyboard.press("Control+y")
+        expect(page.locator("[data-budget]")).to_contain_text("ms gap")
+        page.keyboard.press("Control+Shift+z")
+        expect(page.locator("[data-map]")).to_have_value("split")

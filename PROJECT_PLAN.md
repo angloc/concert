@@ -6,7 +6,7 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 
 Deliver:
 - Complete the listening review of [automatic and directed readings](docs/knowledge/production-parity.md#repertoire-comparison). Record any remaining changes against the word and written position.
-- Review the I32d.16d unified ruler and articulation controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. On a physical touch screen resize a lozenge, move it into a gap, drag the split divider and vowel band, then sweep gain with Timing and gain open. Check that neighbours never overlap and setting comments leave the controls below in place. Check that a second finger cannot take over a drag, that cancellation restores the proposal and that Apply and Undo return the expected sound. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Continue to recovery and duplication once the product checks pass.
+- Review the I32d.16d unified ruler and articulation controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. On a physical touch screen resize a lozenge, move it into a gap, drag the split divider and vowel band, then sweep gain with Timing and gain open. Check that neighbours never overlap and setting comments leave the controls below in place. Check that a second finger cannot take over a drag, that cancellation restores the proposal and that Apply and Undo return the expected sound. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Review the same gestures after resuming a named performance. Check the independent copy and the full-cast JSON transfer before closing I32d.
 - Resolve the [solo differences](docs/knowledge/production-parity.md#repertoire-comparison) by ear before replacing the historical reference. Preserve both Row Home mix signatures. Keep routine CI on short examples.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
@@ -21,25 +21,6 @@ Acceptance:
 - Exercise cold planning, fitted voice reuse, saved plans, an edited line, stale inputs and protection of completed builds. Compare native and offline auditions, timings and diagnostics. Verify that unaffected phrases keep their original results.
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
-
-## I32d.17: Recover and duplicate complete performances
-
-Benefit: The songwriter can work on several interpretations of one score, resume each at the last selection and transfer the whole cast in one document.
-
-Deliver:
-- Add named performances, duplication, independent undo and redo across performers, last selection and automatic browser-local recovery. Keep portable export independent of browser storage.
-- Integrate the complete editing workflow. Reuse short native and offline comparisons in routine CI and run the full [repertoire comparison](docs/knowledge/production-parity.md#repertoire-comparison) for listening review.
-
-Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/performance-map.md
-
-Publishes: none
-
-Acceptance:
-- Switch songs and singers, close and reopen, then undo and redo a join, split and drag with buttons and shortcuts. Keep text undo local. Confirm a new edit clears only its own redo path. Verify duplication isolates subsequent changes.
-- Round-trip all ensemble roles in a fresh browser without local state. Test unavailable or full storage, interrupted saves, incompatible data and an identity collision. Keep the last valid work exportable and explain recovery limits.
-- Compare the complete directed and automatic repertoire and check unchanged audio where no new choice is made. Record listening judgements before revising references.
-
-Read first: [saving and recovery](docs/i33-specification.md#saving-and-recovery), [portable edits](docs/knowledge/performance/performance-map.md#portable-edits-and-local-recovery)
 
 ## I32e: Render productions with reusable instrument models
 

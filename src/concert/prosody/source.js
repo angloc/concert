@@ -244,7 +244,11 @@ function describeChoice(key, items, list, first, last, index, line) {
 }
 
 async function validateReadings(score, lines) {
-  const chosen = score.lines.filter((line) => lines[line.anchor]?.articulation);
+  const chosen = (Array.isArray(lines) ? lines : [lines]).flatMap((batch) =>
+    score.lines
+      .filter((line) => batch[line.anchor]?.articulation)
+      .map((line) => [line, batch[line.anchor]]),
+  );
   if (!chosen.length) return;
   const target = sourceWorker();
   try {
@@ -253,8 +257,7 @@ async function validateReadings(score, lines) {
       throw Error(
         "The pronunciation choices need their original bundled score.",
       );
-    for (const line of chosen) {
-      const stored = lines[line.anchor];
+    for (const [line, stored] of chosen) {
       let source;
       if (stored.articulation.mappings) {
         source = await exchange(target, {
@@ -511,7 +514,7 @@ function soundBudget(find, start, end, gain, check) {
 }
 
 class DictionPanel {
-  constructor(panel, save) {
+  constructor(panel, save, remember) {
     const find = (selector) => panel.querySelector(selector);
     const piece = find("[data-piece]");
     const clearAccent = accentPicker(panel, find("[data-spelling]"));
@@ -914,6 +917,7 @@ class DictionPanel {
     const showWord = (items, list, maps = mappings()) => {
       if (!items[index].units[selectedUnit]) selectedUnit = 0;
       const unit = items[index].units[selectedUnit];
+      remember(index, selectedUnit);
       clip = [0.55 + unit.begin - items[0].begin, unit.finish - unit.begin];
       const ruler = panel
         .closest("song-prosody")
@@ -1292,6 +1296,7 @@ class DictionPanel {
         wordView.replaceChildren();
       }
       index = piece.selectedIndex;
+      remember(index, unit);
       const items = edit?.syllables;
       const beat = line.notation.starts[index];
       find("[data-reset-beat]").disabled =
@@ -1343,8 +1348,7 @@ class DictionPanel {
         .join("");
       check();
     };
-    this.load = (score, selected, stored) => {
-      const prior = line === selected ? piece.selectedIndex : 0;
+    this.load = (score, selected, stored, position) => {
       ++revision;
       panel.disabled = !sameScore(
         score,
@@ -1371,8 +1375,8 @@ class DictionPanel {
       piece.replaceChildren(
         ...line.syllables.map((s, i) => new Option(i + 1 + " · " + s, i)),
       );
-      piece.selectedIndex = prior;
-      select();
+      piece.selectedIndex = position.index;
+      select(position.unit);
     };
     for (const key of ["beat", "level"]) {
       find("[data-reset-" + key + "]").addEventListener("click", () => {

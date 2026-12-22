@@ -2,17 +2,159 @@ import { expect, test } from "vitest";
 import { commands } from "vitest/browser";
 import { frame, script } from "./frame.js";
 
-test("edits a bundled production and plays the selected singer and mix", async () => {
+function storage() {
+  return {
+    value: null,
+    getItem() {
+      return this.value;
+    },
+    setItem(key, text) {
+      this.value = text;
+    },
+  };
+}
+
+async function bundled(store = storage()) {
   const win = await frame();
-  const html = await commands.bundledEditor();
+  Object.defineProperty(win, "localStorage", {
+    get: () => {
+      if (!store) throw new Error("Disabled");
+      return store;
+    },
+  });
   const doc = win.document;
-  const main = new DOMParser()
-    .parseFromString(html, "text/html")
-    .querySelector("main");
-  doc.body.append(main);
-  for (const name of ["editor", "source", "song"]) {
+  doc.body.append(
+    new DOMParser()
+      .parseFromString(await commands.bundledEditor(), "text/html")
+      .querySelector("main"),
+  );
+  for (const name of ["editor", "source", "performances", "song"])
     await script(win, "src/concert/prosody/" + name + ".js");
+  return win;
+}
+
+test("saves across singers and preserves the last good snapshot when storage fails", async () => {
+  const store = storage();
+  const win = await bundled(store);
+  const find = (s) => win.document.querySelector(s);
+  const change = (s, value) => {
+    find(s).value = value;
+    find(s).dispatchEvent(new win.Event("change"));
+  };
+  const ensemble = "songs/wild-rover/ensemble.json";
+  change("[data-production]", ensemble);
+  const first = find("[data-performance-list]").value;
+  const gain = async (value) => {
+    const input = find("[data-gain]");
+    await expect.poll(() => find("[data-map]").disabled).toBe(false);
+    input.value = value;
+    input.dispatchEvent(new win.Event("input"));
+    const apply = find("[data-apply-word]");
+    await expect.poll(() => apply.disabled).toBe(false);
+    apply.click();
+  };
+  await gain("4");
+  change("select[data-singer]", ensemble + "#low");
+  await gain("-2");
+  find("[data-action=undo]").click();
+  find("[data-action=duplicate]").click();
+  const name = find("[data-performance-name]");
+  name.value = "Cantabile";
+  name.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter" }));
+  change("[data-performance-name]", "Cantabile");
+  await gain("1");
+  expect(find("[data-action=redo]").disabled).toBe(true);
+  change("[data-performance-list]", first);
+  expect(find("[data-action=redo]").disabled).toBe(false);
+  const key = (node, k) =>
+    node.dispatchEvent(
+      new win.KeyboardEvent("keydown", {
+        key: k,
+        bubbles: true,
+        ctrlKey: true,
+      }),
+    );
+  key(name, "y");
+  expect(find("[data-action=redo]").disabled).toBe(false);
+  key(win.document.body, "y");
+  expect(find("[data-gain]").value).toBe("-2");
+  key(win.document.body, "z");
+  key(win.document.body, "z");
+  expect(find("[data-singer]").value).toBe(ensemble);
+  key(win.document.body, "y");
+  expect(find("[data-gain]").value).toBe("4");
+  const good = store.value;
+  const write = store.setItem;
+  store.setItem = () => {
+    throw new DOMException("Full", "QuotaExceededError");
+  };
+  find("[data-action=reset]").click();
+  expect(find("[data-storage]").textContent).toContain("storage full");
+  expect(store.value).toBe(good);
+  expect(find("[data-gain]").value).toBe("");
+  store.setItem = write;
+  win.frameElement.remove();
+  const recovered = await bundled(store);
+  const get = (s) => recovered.document.querySelector(s);
+  get("[data-resume]").click();
+  await expect
+    .poll(() => get("[data-storage]").textContent, { timeout: 15000 })
+    .toContain("Resumed");
+  expect(get("[data-gain]").value).toBe("4");
+  expect(get("[data-performance-list]").options[1].textContent).toBe(
+    "Cantabile",
+  );
+  get("[data-action=redo]").click();
+  expect(get("[data-singer]").value).toBe(ensemble + "#low");
+  expect(get("[data-gain]").value).toBe("-2");
+  get("[data-action=undo]").click();
+  get("[data-singer]").value = ensemble;
+  get("[data-singer]").dispatchEvent(new recovered.Event("change"));
+  get("[data-action=reset]").click();
+  expect(get("[data-action=redo]").disabled).toBe(true);
+  store.value = good + " ";
+  get("[data-action=duplicate]").click();
+  expect(get("[data-storage]").textContent).toContain("Another window");
+  expect(store.value).toBe(good + " ");
+  recovered.frameElement.remove();
+  const bad = JSON.parse(good);
+  bad.records.find((r) => r.document.performance === first).undo[0].after =
+    null;
+  store.value = JSON.stringify(bad);
+  const invalid = await bundled(store);
+  invalid.document.querySelector("[data-resume]").click();
+  await expect
+    .poll(() => invalid.document.querySelector("[data-storage]").textContent)
+    .toContain("incompatible");
+  expect(store.value).toBe(JSON.stringify(bad));
+  invalid.frameElement.remove();
+});
+
+test("works without storage and leaves declined recovery untouched", async () => {
+  const store = storage();
+  store.value = "interrupted";
+  for (const mode of ["unavailable", "skip", "resume"]) {
+    const win = await bundled(mode === "unavailable" ? null : store);
+    const find = (s) => win.document.querySelector(s);
+    if (mode !== "unavailable") find("[data-" + mode + "]").click();
+    await expect
+      .poll(() => find("[data-storage]").textContent)
+      .toContain("memory only");
+    find("[data-action=duplicate]").click();
+    Object.defineProperty(win.navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    });
+    find("[data-action=copy]").click();
+    expect(JSON.parse(find("textarea").value).name).toContain("copy");
+    expect(store.value).toBe("interrupted");
+    win.frameElement.remove();
   }
+});
+
+test("edits a bundled production and plays the selected singer and mix", async () => {
+  const win = await bundled();
+  const doc = win.document;
   const play = doc.querySelector("prosody-audition button");
   const status = doc.querySelector("prosody-audition output");
   const mix = doc.querySelector("[data-full-mix]");
@@ -291,15 +433,8 @@ test("the source worker returns the score, stereo PCM and render diagnostics", a
 });
 
 test("checks pronunciation before committing and preserves portable choices", async () => {
-  const win = await frame();
+  const win = await bundled();
   const doc = win.document;
-  doc.body.append(
-    new DOMParser()
-      .parseFromString(await commands.bundledEditor(), "text/html")
-      .querySelector("main"),
-  );
-  for (const name of ["editor", "source", "song"])
-    await script(win, "src/concert/prosody/" + name + ".js");
   const find = (s) => doc.querySelector(s);
   const change = (s, value) => {
     const el = find(s);
@@ -581,6 +716,8 @@ test("checks pronunciation before committing and preserves portable choices", as
   });
   action("copy");
   const prior = JSON.parse(docText());
+  prior.version = 3;
+  for (const key of ["cast", "performance", "name"]) delete prior[key];
   prior.lines["7:0"].syllables = Array.from({ length: 9 }, (_, i) =>
     i ? {} : { beat: 0.0625 },
   );
@@ -607,6 +744,8 @@ test("checks pronunciation before committing and preserves portable choices", as
   expect(JSON.parse(docText()).lines["7:0"].syllables).toBeUndefined();
   action("undo");
   const legacy = JSON.parse(JSON.stringify(saved));
+  legacy.version = 3;
+  for (const key of ["cast", "performance", "name"]) delete legacy[key];
   const oldChoices = legacy.lines["7:0"].articulation.syllables;
   oldChoices[5].reading = "Càl-i-fór-nia";
   delete oldChoices[5].stress;
@@ -666,7 +805,7 @@ test("checks pronunciation before committing and preserves portable choices", as
   action("paste");
   await expect
     .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
-    .toBe("Opened JSON.");
+    .toBe("Opened JSON as an independent copy.");
   change("[name=anchor]", "7:0");
   change("[data-piece]", "8");
   await expect.poll(() => find("[data-map]").value).toBe("split");
@@ -684,7 +823,7 @@ test("checks pronunciation before committing and preserves portable choices", as
   apply.click();
   await expect.poll(summary).toContain("365 + 243 ms");
   action("copy");
-  expect(JSON.parse(docText())).toEqual(saved);
+  expect(JSON.parse(docText()).lines).toEqual(saved.lines);
   change("[data-piece]", "7");
   saved.lines["7:0"].articulation.syllables[7].transition = "later";
   find("textarea").value = JSON.stringify(saved);
@@ -706,9 +845,32 @@ test("checks pronunciation before committing and preserves portable choices", as
   action("paste");
   await expect
     .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
-    .toBe("Opened JSON.");
+    .toBe("Opened JSON as an independent copy.");
+  action("copy");
+  const imported = JSON.parse(docText());
+  expect(imported.performance).not.toBe(ensemble.performance);
   for (const bad of [
     { ...ensemble, cast: {} },
+    {
+      ...ensemble,
+      cast: {
+        ...ensemble.cast,
+        [ensemble.production]: {
+          ...ensemble.cast[ensemble.production],
+          lines: {},
+        },
+      },
+    },
+    {
+      ...ensemble,
+      cast: {
+        ...ensemble.cast,
+        [ensemble.production + "#low"]: {
+          ...ensemble.cast[ensemble.production + "#low"],
+          lines: { stale: {} },
+        },
+      },
+    },
     {
       ...ensemble,
       cast: { ...ensemble.cast, [ensemble.production]: { revision: "old" } },
@@ -720,7 +882,7 @@ test("checks pronunciation before committing and preserves portable choices", as
       .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
       .toContain("Could not open");
     action("copy");
-    expect(JSON.parse(docText())).toEqual(ensemble);
+    expect(JSON.parse(docText())).toEqual(imported);
   }
   win.frameElement.remove();
 });

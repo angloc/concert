@@ -136,7 +136,7 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 The [offline editor](../../src/concert/prosody/) owns selection, history and portable edits. The worker plans both comparisons and reports boundaries, vowel budgets and stress. The [research programme](../expressive-singing-research.md) is independent of builds and releases. Its [proposed mapping](expression/design.md) is not yet built and requires product review. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
 
-The [assignment module](../../crates/engine/src/assignment/) partitions written spans for the shared planner. The [performance map](performance/performance-map.md) describes its interface, editor history and [decision](../decisions/0039-sung-assignments.md). Local recovery is not yet built.
+The [assignment module](../../crates/engine/src/assignment/) partitions written spans for the shared planner. The [performance map](performance/performance-map.md) describes its interface, editor history and [decision](../decisions/0039-sung-assignments.md). Version 4 carries the cast. Local saves add history and selection.
 
 ### Offline HTML assembly
 

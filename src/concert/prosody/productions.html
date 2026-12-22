@@ -17,6 +17,6 @@
 <script id="sources" type="application/json">{{ sources | tojson }}</script>
 <script id="engine" type="application/octet-stream">{{ engine }}</script>
 <script id="source-worker" type="application/json">{{ worker | tojson }}</script>
-{{ script("src/concert/prosody/editor.js", "src/concert/prosody/source.js", "src/concert/prosody/song.js", module=true) }}
+{{ script("src/concert/prosody/editor.js", "src/concert/prosody/source.js", "src/concert/prosody/performances.js", "src/concert/prosody/song.js", module=true) }}
 </main>
 {% endblock %}

@@ -62,6 +62,18 @@ Open **Timing and gain** for precise values. The start readout measures the vowe
 
 Click a syllable in the accented word. Bold shows the selection and underlining identifies your stress choices, even when they match the singer’s usual reading. **Syllable stress** changes the accent. **Expressive emphasis** applies to the word and **Syllable emphasis** takes priority for one syllable. Each field shows the effective choice and where it came from. **Inherited** follows the available defaults. A Reset prediction takes account of the other changes you have yet to apply. Use **Reset** below a field and apply the change to remove that override. **Reset timing** and **Reset loudness** act immediately on the selected ruler position. If a neighbour blocks the written start, move the neighbour first.
 
+### Keep two interpretations
+
+In *The Wild Rover (ensemble)*, enter a name such as **Quiet verse** and press Enter. Select a singer, change a syllable and choose **Apply changes**. Choose **Duplicate performance**, name the copy **Stronger chorus** and edit another singer. Switch between the two with **Performance**. Each remembers its last singer and each singer’s last line and syllable.
+
+Undo and Redo follow the edits across the cast, returning to the affected singer. Use Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z outside text fields. A duplicate starts with the committed music and an empty history. Apply a proposal before switching away or duplicating.
+
+The bundled editor saves locally after changes. Reopen the same file in the same browser profile and choose **Resume saved work**. **Work without saving** preserves the previous save. If storage is blocked, full or incompatible, or another window changed the save, download the current performance before closing. Browser storage can disappear when you clear site data, move the file or replace the editor.
+
+**Download JSON** and **Copy JSON** include every vocal part of one performance. Open the file or paste the JSON in another copy of the matching editor. It opens on the lead, without local history. Reopening an existing identity creates a separate copy. For the Python timing workflow, use **Download singer timing JSON** under **Audition the edited line**. This leaves out articulation and other singers.
+
+### Build the offline editor
+
 From a configured checkout, `make prosody` builds the unified page at `build/production-prosody.html`. For the native reference workflow, `make production-editor` builds an internal parity fixture at `build/row-home-editor.html` and a prepared production packet at `build/production-editor/production.bin`. The same packet can be rendered to a stereo WAV by the native binary from the build. You can copy the binary and packet to a machine without Python.
 
 ```bash

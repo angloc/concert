@@ -625,3 +625,57 @@ prosody-audition {
     min-height: 4.35em;
   }
 }
+
+.score-cast {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.score-cast label {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.performances {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.score-cast select,
+.performances input,
+.performances select,
+.performances button,
+[data-recover] button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #789e98;
+  border-radius: 0.45rem;
+}
+[data-storage] {
+  display: block;
+  margin-top: 0.35rem;
+}
+[data-recover] {
+  width: min(26rem, 80%);
+  border: 1px solid #789e98;
+  border-radius: 0.6rem;
+  padding: 1.35rem;
+}
+[data-recover]::backdrop {
+  background: #142c3380;
+}
+[data-recover] [data-resume],
+.performances button {
+  background: #155651;
+  color: white;
+}
+[data-recover] button + button {
+  margin-top: 0.5rem;
+}
+@media (max-width: 650px) {
+  .performances {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

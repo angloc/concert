@@ -24,7 +24,7 @@ The editor and native planner must agree on the effective reading and the source
 
 ## Editing a sung performance
 
-**Implementation in progress.** The offline editor now has phrase controls, one performance ruler and vowel handles. Named performances and recovery remain planned. This extends the [current editor](#editor-and-production-choices) before instrument work. It replaces the overlapping form controls described above. The [performance map](knowledge/performance/performance-map.md) defines how the editor and native planner share these decisions.
+**Implementation in progress.** The offline editor now has phrase controls, one performance ruler and vowel handles. The bundled editor supports named performances, duplication and local recovery. This extends the [current editor](#editor-and-production-choices) before instrument work. It replaces the overlapping form controls described above. The [performance map](knowledge/performance/performance-map.md) defines how the editor and native planner share these decisions.
 
 ### What the songwriter sees
 

@@ -186,7 +186,24 @@ function readDocument(data, catalogues) {
   return { version: 2, production: data.production, score: catalogue, lines };
 }
 
-/** Own the song document, line selection and undo history. */
+function sparseLines(role) {
+  const lines = Object.create(null);
+  for (const line of role.score.lines) {
+    const edit = role.lines[line.anchor];
+    if (!edit) continue;
+    lines[line.anchor] = { ...edit };
+    if (edit.syllables)
+      lines[line.anchor].syllables = edit.syllables.map(
+        ({ beat, level }, i) => ({
+          ...(beat === line.notation.starts[i] ? {} : { beat }),
+          ...(level ? { level } : {}),
+        }),
+      );
+  }
+  return lines;
+}
+
+/** Own the active performance and the legacy single-score editor. */
 class SongProsody extends HTMLElement {
   connectedCallback() {
     if (this.querySelector("[data-production] option")) return;
@@ -204,11 +221,47 @@ class SongProsody extends HTMLElement {
     const voices = JSON.parse(
       document.querySelector("#voices")?.textContent ?? "{}",
     );
-    const cast = (ref) =>
-      Object.keys(
-        Object.values(groups).find((roles) => Object.hasOwn(roles, ref)) ?? {},
+    const library = this.querySelector("[data-library]");
+    const list = this.querySelector("[data-performance-list]");
+    const name = this.querySelector("[data-performance-name]");
+    let takes = new Map(),
+      last = new Map(),
+      active,
+      saveLocal;
+    const persist = () => {
+      if (active) saveLocal(takes, last, active);
+    };
+    const title = (root, label) => {
+      const used = new Set(
+        [...takes.values()].filter((t) => t.root === root).map((t) => t.name),
       );
-    const identities = new Map();
+      let value = label;
+      for (let i = 2; used.has(value); i++) value = label + " " + i;
+      return value;
+    };
+    const fresh = (root) => {
+      const roles = Object.fromEntries(
+        Object.keys(groups[root]).map((ref) => [
+          ref,
+          {
+            version: 2,
+            production: ref,
+            score: catalogues.get(ref),
+            lines: Object.create(null),
+          },
+        ]),
+      );
+      return {
+        id: crypto.randomUUID(),
+        root,
+        roles,
+        name: "Original",
+        ref: root,
+        positions: {},
+        undo: [],
+        redo: [],
+      };
+    };
     const scores = [...catalogues.values()].filter(
       (score) => !singer || groups[score.production],
     );
@@ -231,14 +284,25 @@ class SongProsody extends HTMLElement {
     const paste = this.querySelector("textarea");
     const action = (name) => this.querySelector(`[data-action="${name}"]`);
     const panel = this.querySelector("[data-diction]");
+    let position;
+    const remember = (index, unit) => {
+      if (position.index === index && position.unit === unit) return;
+      position.index = index;
+      position.unit = unit;
+      persist();
+    };
     const diction =
       panel &&
-      new DictionPanel(panel, (edit) => {
-        commit(edit);
-        loadLine();
-      });
-    const undo = [];
-    const redo = [];
+      new DictionPanel(
+        panel,
+        (edit) => {
+          commit(edit);
+          loadLine();
+        },
+        remember,
+      );
+    let undo = [],
+      redo = [];
     let data;
     let catalogue;
     let importId = 0;
@@ -249,11 +313,14 @@ class SongProsody extends HTMLElement {
       if (audition) {
         const line = catalogue.lines[select.selectedIndex];
         audition.load(catalogue, line, data.lines[line.anchor], data.lines);
-        diction?.load(catalogue, line, data.lines[line.anchor]);
+        diction?.load(catalogue, line, data.lines[line.anchor], position);
       }
     };
     const loadLine = () => {
       const line = catalogue.lines[select.selectedIndex];
+      if (position?.anchor !== line.anchor)
+        position = { anchor: line.anchor, index: 0, unit: 0 };
+      if (active) active.positions[data.production] = position;
       editor.load(
         line,
         data.lines[line.anchor]?.syllables ? data.lines[line.anchor] : null,
@@ -273,7 +340,7 @@ class SongProsody extends HTMLElement {
         score,
         lines: Object.create(null),
       };
-      documents.set(score.production, data);
+      if (!active) documents.set(score.production, data);
       catalogue = data.score;
       const group = Object.keys(groups).find((key) =>
         Object.hasOwn(groups[key], catalogue.production),
@@ -287,8 +354,10 @@ class SongProsody extends HTMLElement {
         singer.value = catalogue.production;
         singer.parentElement.hidden = roles.length < 2;
       }
-      undo.length = 0;
-      redo.length = 0;
+      undo = active?.undo ?? [];
+      redo = active?.redo ?? [];
+      position = active?.positions[data.production];
+      if (library) library.hidden = !active;
       this.querySelector("h2").textContent = catalogue.title;
       editor.querySelector("[data-tempo]").textContent =
         "Written tempo " + catalogue.bpm + " quarter notes per minute";
@@ -304,12 +373,59 @@ class SongProsody extends HTMLElement {
           line.text;
         select.add(new Option(label, line.anchor));
       });
+      if (position) select.value = position.anchor;
       loadLine();
     };
-    singer?.addEventListener("change", () => {
-      importId += 1;
-      show(catalogues.get(singer.value), documents.get(singer.value));
+    const updateList = () => {
+      list.replaceChildren(
+        ...[...takes.values()]
+          .filter((t) => t.root === active.root)
+          .map((t) => new Option(t.name, t.id)),
+      );
+      list.value = active.id;
+      name.value = active.name;
+    };
+    const activate = (take, save = true) => {
+      importId++;
+      active = take;
+      takes.set(take.id, take);
+      last.set(take.root, take.id);
+      updateList();
+      show(catalogues.get(take.ref), take.roles[take.ref]);
       status.textContent = "";
+      if (save) persist();
+    };
+    if (library) {
+      saveLocal = localPerformances(this, voices, async (text) => {
+        const saved = await readLibrary(text, catalogues, groups, voices);
+        takes = saved.takes;
+        last = saved.last;
+        activate(saved.active, false);
+      });
+      list.onchange = () => activate(takes.get(list.value));
+      name.onkeydown = (event) => {
+        if (event.key === "Enter") name.blur();
+      };
+      name.onchange = () => {
+        const label = name.value.trim();
+        if (label && label !== active.name) {
+          importId++;
+          active.name = title(active.root, label);
+          persist();
+        }
+        updateList();
+      };
+      action("duplicate").onclick = () => {
+        const copy = structuredClone({ ...active, undo: [], redo: [] });
+        copy.id = crypto.randomUUID();
+        copy.name = title(copy.root, copy.name + " copy");
+        activate(copy);
+        name.select();
+      };
+    }
+    singer?.addEventListener("change", () => {
+      active.ref = singer.value;
+      activate(active);
     });
     const set = (anchor, edit) => {
       if (edit) data.lines[anchor] = edit;
@@ -318,71 +434,67 @@ class SongProsody extends HTMLElement {
     const commit = (edit) => {
       importId++;
       const anchor = select.value;
-      undo.push({ anchor, before: data.lines[anchor], after: edit });
+      undo.push({
+        ...position,
+        ref: data.production,
+        before: data.lines[anchor] ?? null,
+        after: edit,
+      });
       redo.length = 0;
       set(anchor, edit);
-      controls();
+      persist();
+      if (!active) controls();
     };
     const restore = (from, to, side) => {
       const entry = from.pop();
       if (!entry) return;
       importId++;
       to.push(entry);
+      position = { anchor: entry.anchor, index: entry.index, unit: entry.unit };
+      if (active) {
+        active.ref = entry.ref;
+        active.positions[entry.ref] = position;
+        data = active.roles[entry.ref];
+        set(entry.anchor, entry[side]);
+        activate(active);
+        return;
+      }
       set(entry.anchor, entry[side]);
-      const active = document.activeElement;
       const controlIndex = [...editor.querySelectorAll("button")].indexOf(
-        active,
+        document.activeElement,
       );
       const sameLine = select.value === entry.anchor;
       select.value = entry.anchor;
       loadLine();
-      if (controlIndex >= 0) {
-        const control = sameLine
+      if (controlIndex >= 0)
+        (sameLine
           ? editor.querySelectorAll("button")[controlIndex]
-          : select;
-        control.focus();
-      }
+          : select
+        ).focus();
     };
     const open = async (read) => {
       const id = ++importId;
       try {
         const source = await read();
         const raw = JSON.parse(source);
-        const candidate = readDocument(raw, catalogues);
-        const others = [];
-        if (raw.version === 4) {
-          const refs = cast(candidate.production);
-          if (
-            !refs.length ||
-            typeof raw.performance !== "string" ||
-            !raw.performance ||
-            !isObject(raw.cast) ||
-            !sameScore(Object.keys(raw.cast).sort(), refs.slice().sort())
-          )
-            throw Error("Check the performance identity and cast.");
-          for (const ref of refs) {
-            const member = raw.cast[ref];
-            if (member?.revision !== voices[ref].revision)
-              throw Error("The score has changed.");
-            if (ref === candidate.production) continue;
-            const role = readDocument(
-              {
-                version: 4,
-                production: ref,
-                score: member.score,
-                lines: member.lines,
-              },
-              catalogues,
-            );
-            if (!sameScore(role.score, catalogues.get(ref)))
-              throw Error("Check the cast score.");
-            await validateReadings(role.score, role.lines);
-            others.push(role);
-          }
-          if (!sameScore(candidate.score, catalogues.get(candidate.production)))
-            throw Error("Check the performance score.");
+        if (raw?.version === 4) {
+          if (!library)
+            throw Error("Open this performance in the bundled editor.");
+          const take = await readPerformance(raw, catalogues, groups, voices);
+          if (id !== importId) return;
+          const collision = takes.has(take.id);
+          if (collision) take.id = crypto.randomUUID();
+          take.name = title(
+            take.root,
+            take.name + (collision ? " imported" : ""),
+          );
+          activate(take);
+          status.textContent = collision
+            ? "Opened JSON as an independent copy."
+            : "Opened JSON.";
+          return;
         }
-        if (id !== importId) return;
+        const candidate = readDocument(raw, catalogues);
         const score = candidate.score;
         if (Object.values(candidate.lines).some((edit) => edit.articulation)) {
           if (!diction)
@@ -390,87 +502,53 @@ class SongProsody extends HTMLElement {
               "Open this document in the bundled pronunciation editor.",
             );
           await validateReadings(score, candidate.lines);
-          if (id !== importId) return;
         }
-        const option = [...production.options].find(
-          (item) => item.value === score.production,
+        if (id !== importId) return;
+        const root = Object.keys(groups).find((key) =>
+          Object.hasOwn(groups[key], score.production),
         );
-        if (
-          !option &&
-          !Object.values(groups).some((roles) =>
-            Object.hasOwn(roles, score.production),
-          )
-        )
-          production.add(new Option(score.title, score.production));
-        for (const role of others) documents.set(role.production, role);
-        if (raw.version === 4)
-          identities.set(cast(score.production)[0], raw.performance);
-        catalogues.set(score.production, score);
-        show(score, candidate);
+        if (root) {
+          if (!sameScore(score, catalogues.get(score.production)))
+            throw Error("The score has changed.");
+          const take = fresh(root);
+          take.name = title(root, "Imported");
+          take.ref = score.production;
+          take.roles[take.ref] = candidate;
+          activate(take);
+        } else {
+          if (!catalogues.has(score.production))
+            production.add(new Option(score.title, score.production));
+          active = null;
+          catalogues.set(score.production, score);
+          show(score, candidate);
+        }
         status.textContent = "Opened JSON.";
       } catch (error) {
         if (id === importId)
-          status.textContent = `Could not open JSON. ${error.message}`;
+          status.textContent = "Could not open JSON. " + error.message;
       }
     };
-    const json = () => {
-      const lines = Object.create(null);
-      let version = 2;
-      for (const [anchor, edit] of Object.entries(data.lines)) {
-        lines[anchor] = { ...edit };
-        if (edit.articulation) version = 3;
-        if (edit.syllables?.some((item) => !item.level)) version = 3;
-      }
-      if (version === 3) {
-        for (const line of catalogue.lines) {
-          const edit = lines[line.anchor];
-          if (edit?.syllables)
-            edit.syllables = edit.syllables.map(({ beat, level }, i) => ({
-              ...(beat === line.notation.starts[i] ? {} : { beat }),
-              ...(level ? { level } : {}),
-            }));
-        }
-      }
-      const refs = cast(data.production);
-      if (
-        refs.some((ref) =>
-          Object.values(documents.get(ref)?.lines ?? {}).some(
-            (e) => e.articulation?.mappings?.length,
-          ),
-        )
-      ) {
-        const key = refs[0];
-        if (!identities.has(key)) identities.set(key, crypto.randomUUID());
-        const roles = Object.fromEntries(
-          refs.map((ref) => [
-            ref,
-            {
-              revision: voices[ref].revision,
-              ...(ref === data.production
-                ? {}
-                : {
-                    score: catalogues.get(ref),
-                    lines: documents.get(ref)?.lines ?? {},
-                  }),
-            },
-          ]),
-        );
-        return (
-          JSON.stringify(
-            {
-              ...data,
-              version: 4,
-              performance: identities.get(key),
-              cast: roles,
-              lines,
-            },
-            null,
-            2,
-          ) + "\n"
-        );
-      }
-      return JSON.stringify({ ...data, version, lines }, null, 2) + "\n";
+    const timing = () => {
+      const lines = Object.fromEntries(
+        Object.entries(data.lines)
+          .filter(([, e]) => e.syllables)
+          .map(([k, e]) => [k, { syllables: e.syllables }]),
+      );
+      const sparse = Object.values(lines).some((e) =>
+        e.syllables.some((item) => !item.level),
+      );
+      return {
+        ...data,
+        version: sparse ? 3 : 2,
+        lines: sparse ? sparseLines({ ...data, lines }) : lines,
+      };
     };
+    const json = (single = false) =>
+      JSON.stringify(
+        active && !single ? portablePerformance(active, voices) : timing(),
+        null,
+        2,
+      ) + "\n";
     const goBack = () => restore(undo, redo, "before");
     const goForward = () => restore(redo, undo, "after");
     action("undo").addEventListener("click", goBack);
@@ -485,7 +563,9 @@ class SongProsody extends HTMLElement {
         !this.isConnected ||
         !(event.ctrlKey || event.metaKey) ||
         event.altKey ||
-        event.target.matches("input, textarea, [contenteditable]")
+        event.target.matches(
+          "input:not([type=range]):not([type=checkbox]), textarea, [contenteditable]",
+        )
       )
         return;
       const key = event.key.toLowerCase();
@@ -496,10 +576,20 @@ class SongProsody extends HTMLElement {
     });
     production.addEventListener("change", () => {
       importId += 1;
-      show(catalogues.get(production.value), documents.get(production.value));
+      const root = production.value;
+      if (Object.hasOwn(groups, root))
+        activate(takes.get(last.get(root)) ?? fresh(root));
+      else {
+        active = null;
+        show(catalogues.get(root), documents.get(root));
+      }
       status.textContent = "";
     });
-    select.addEventListener("change", loadLine);
+    select.addEventListener("change", () => {
+      importId++;
+      loadLine();
+      persist();
+    });
     if (diction)
       editor.addEventListener("focusin", (event) => {
         const group = event.target.closest("[data-syllable]");
@@ -539,19 +629,26 @@ class SongProsody extends HTMLElement {
       file.value = "";
     });
     action("paste").addEventListener("click", () => open(() => paste.value));
-    action("download").addEventListener("click", () => {
+    const download = (single) => {
       const link = document.createElement("a");
       link.href = URL.createObjectURL(
-        new Blob([json()], { type: "application/json" }),
+        new Blob([json(single)], { type: "application/json" }),
       );
-      const path = catalogue.production.split("/");
+      const path = (
+        active && !single ? active.root : catalogue.production
+      ).split("/");
       const stem =
         path.at(-1) === "production.json" ? path.at(-2) : path.at(-1);
-      link.download = (stem || "score") + "-prosody.json";
+      link.download =
+        (stem || "score") +
+        (single ? "-timing" : active ? "-" + active.name : "") +
+        "-prosody.json";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       status.textContent = "Downloaded JSON.";
-    });
+    };
+    action("download").onclick = () => download(false);
+    if (library) action("role").onclick = () => download(true);
     action("copy").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(json());
@@ -568,7 +665,8 @@ class SongProsody extends HTMLElement {
     const initial = example
       ? readDocument(JSON.parse(example.textContent), catalogues)
       : undefined;
-    show(catalogues.get(production.value), initial);
+    if (library) activate(fresh(production.value), false);
+    else show(catalogues.get(production.value), initial);
   }
 }
 

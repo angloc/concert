@@ -1,7 +1,25 @@
       <song-prosody>
-        <label>Score <select data-production></select></label>
-        {% if singers is defined %}<label hidden>Singer <select data-singer></select></label>
-        {% endif %}<h2></h2>
+        <div class="score-cast">
+          <label>Score <select data-production></select></label>
+          {% if singers is defined %}<label hidden>Singer <select data-singer></select></label>{% endif %}
+        </div>
+        {% if singers is defined %}
+        <section data-library>
+          <div class="performances">
+            <label>Performance<select data-performance-list></select></label>
+            <label>Name<input data-performance-name type="text" autocomplete="off"></label>
+            <button type="button" data-action="duplicate">Duplicate performance</button>
+          </div>
+          <small data-storage role="status">Download JSON to take your work to another browser or file.</small>
+          <dialog data-recover aria-labelledby="recover-title">
+            <h3 id="recover-title">Resume your performances?</h3>
+            <p>Restore all saved scores, selections and undo history for this editor. Starting without recovery leaves your saved work untouched and turns off saving for this session.</p>
+            <button type="button" data-resume>Resume saved work</button>
+            <button type="button" data-skip>Work without saving</button>
+          </dialog>
+        </section>
+        {% endif %}
+        <h2></h2>
         <output role="status"></output>
         <form>
           <label
@@ -154,7 +172,8 @@
           <button type="button" data-action="copy">Copy JSON</button>
           <details>
             <summary>Audition the edited line</summary>
-            <p>For timing and loudness edits, download the JSON as edit.json and run this command beside your production file. Audition pronunciation edits in this editor.</p>
+            {% if singers is defined %}<button type="button" data-action="role">Download singer timing JSON</button>{% endif %}
+            <p>For timing and loudness edits, download the {% if singers is defined %}singer timing {% endif %}JSON as edit.json and run this command beside your production file. Audition pronunciation edits in this editor.</p>
             <p><code data-audition-command></code></p>
           </details>
           <details>
