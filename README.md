@@ -55,6 +55,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 |---|---|
 | `make install` | installs uv and the locked Python environment, Playwright's Chromium, Firefox and WebKit, PulseAudio, and the pinned Node toolchain of the Baseline check; refuses to run outside CI, a container or a dedicated machine |
 | `make expression-study RAVDESS=/path/to/archive` | runs the [matched singing study](docs/knowledge/expression/pilot.md) on separately supplied research audio and prints aggregate results |
+| `make word-study RAVDESS=/path/to/archive JAMENDO=/path/to/jamendolyrics` | runs the [word timing audit and local study](docs/knowledge/expression/words.md) on separately supplied research material |
 | `make check` | checks formatting, lint and dependency advisories |
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check, separate Python, Rust and JavaScript coverage gates, and the documentation check |

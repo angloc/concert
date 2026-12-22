@@ -22,30 +22,12 @@ Acceptance:
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
 
-## I32d.16b.1: Replicate delivery contrasts on individual words
-
-Benefit: A songwriter can rely on evidence about local changes before any control is chosen.
-
-Deliver:
-- Locate a cleared independent effort source and a connected English source with aligned, repeated takes. Exclude GTSinger pending clarification of its additional terms. Obtain informed consent before any new recording.
-- Audit timing and pitch matches by ear and against annotations. Vary focus and connected versus detached singing independently at fixed text, pitch and tempo. Include /nd/ before /f/ and a vowel, simple vowels and unfamiliar items. Preserve separate evidence if joint contrasts are missing.
-- Replicate the frozen phrase alternatives. Estimate local rank from the full local contrast space without importing the phrase rank, current slider definitions or parameter ranges.
-
-Docs: change docs/knowledge/expression/dimensions.md, change docs/knowledge/open-questions.md
-
-Publishes: none
-
-Acceptance:
-- Record rights, matched counts, annotation errors, grouped uncertainty and sensitivity to alignment and feature choice. Compare held-out singers, songs and words. Assess control combinations including rotations before fixing candidates for listening.
-- Keep an explicit insufficiency result where a contrast is unidentifiable. Do not adopt controls or change synthesis on phrase evidence alone.
-
-Read first: [pilot](docs/knowledge/expression/pilot.md), [protocol](docs/knowledge/expression/dimensions.md), [decision](docs/decisions/0040-expressive-controls.md)
-
 ## I32d.16c: Validate expressive choices in complete phrases
 
 Benefit: A listener can identify the intended delivery without losing the words or the beat.
 
 Deliver:
+- Before selecting local candidates, secure cleared annotated takes or obtain informed consent for a small factorial recording study. Cross focus with connection at fixed pitch and tempo. Verify timing and pitch by ear, check different words and held-out songs and repeat the independent effort check. Stop if the contrasts remain unidentified.
 - Compare independent designs for the entire control set against one another, then benchmark the current editor under identical conditions. Report limitations of the synthesiser separately. Allow wholesale replacement and preserve authored readings through versioned import.
 - Adopt only supported changes for both hosts. Document any new musical control, its defaults, scope and compatibility. Keep corpus work and listening panels outside routine CI.
 
@@ -57,7 +39,7 @@ Acceptance:
 - Apply the registered blind phrase tests to “Oh”, both “bound” contexts and unseen words, singers and accents. Report discrimination, direction, naturalness, intelligibility and uncertainty. Compare dry and mixed examples. Measure songwriter target accuracy, editing time and unintended changes. Report the best supported total count and axes, trade-offs and uncertainty. Test alternative bases of the same rank and justify any retained controls.
 - For any adopted change check independent operation, score and cue preservation, feasible release, unaffected neighbours, cache invalidation, cross-host parity, reset, undo and portable re-import. Review changed references by ear.
 
-Read first: [shared planner](docs/knowledge/expression/design.md), [listening](docs/knowledge/expression/dimensions.md#listen-before-choosing-controls), [specification](docs/i33-specification.md#choosing-expressive-controls)
+Read first: [word study](docs/knowledge/expression/words.md), [shared planner](docs/knowledge/expression/design.md), [listening](docs/knowledge/expression/dimensions.md#listen-before-choosing-controls), [specification](docs/i33-specification.md#choosing-expressive-controls)
 
 ## I32d.17: Recover and duplicate complete performances
 

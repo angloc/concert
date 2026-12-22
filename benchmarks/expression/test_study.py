@@ -58,3 +58,38 @@ def test_single_direction():
     assert loss[:, 0].min() > 0
     np.testing.assert_allclose(loss[:, 1], 0, atol=1e-10)
     np.testing.assert_allclose(overlap(np.eye(3), np.eye(3)[[1, 0, 2]]), [0, 1, 1])
+
+
+def test_endpoint_windows():
+    """A sustained note between silences has detectable endpoints at both shifts."""
+    from local import endpoints
+
+    t = np.arange(48000) / 48000
+    wave = (
+        5000 * np.sin(2 * np.pi * 200 * t)
+        + np.random.default_rng(1).normal(0, 15, len(t))
+    ).astype(np.int16)
+    clip = np.pad(wave, 4800)
+    x, span = endpoints(clip)
+    assert x.shape == (3, 2, 11)
+    assert span == 980
+    assert np.isfinite(x).all()
+    np.testing.assert_allclose(x[:, :, 8], 1200 * np.log2(200 / 440), atol=1)
+    assert np.isnan(endpoints(wave)[0][1, 0]).all()
+
+
+def test_line_annotations(tmp_path):
+    """A shared timestamp is distinct from a positive gap in the source."""
+    from boundaries import lines, similarity
+
+    for d in ["lyrics", "annotations/words"]:
+        (tmp_path / d).mkdir(parents=True)
+    (tmp_path / "lyrics" / "sample.words.txt").write_text("one\ntwo\nthree\n")
+    (tmp_path / "annotations" / "words" / "sample.csv").write_text(
+        "word_start,word_end,line_end\n0,.4,nan\n.4,.6,nan\n.7,1,1\n"
+    )
+    [(words, timing)] = lines(tmp_path, "sample")
+    assert len(words) == 3
+    np.testing.assert_allclose(timing[1:, 0] - timing[:-1, 1], [0, 0.1])
+    env = np.tile(np.random.default_rng(7).uniform(size=100), 2)
+    assert similarity(env, timing, timing + 1) > 0.999

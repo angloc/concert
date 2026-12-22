@@ -67,6 +67,13 @@ expression-study:
 	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_study.py
 	OPENBLAS_NUM_THREADS=1 $(UV) python benchmarks/expression/study.py "$(RAVDESS)"
 
+.PHONY: word-study
+word-study:
+	@test -n "$(RAVDESS)" && test -n "$(JAMENDO)" || { echo "Set RAVDESS and JAMENDO to the two study roots." >&2; exit 1; }
+	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_study.py
+	$(UV) python benchmarks/expression/boundaries.py "$(JAMENDO)"
+	OPENBLAS_NUM_THREADS=1 $(UV) python benchmarks/expression/local.py "$(RAVDESS)"
+
 # Fast feedback for the tests that can run directly from a clean checkout.
 test-fast: check
 	$(UV) pytest -q --durations=10 tests/score tests/repochecks tests/concert/diction tests/concert/performance

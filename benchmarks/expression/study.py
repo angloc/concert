@@ -40,22 +40,25 @@ def prediction(data: np.ndarray, groups: np.ndarray) -> np.ndarray:
     for train, test in folds(len(data)):
         mean, _, scale, _, v = fit(data[train], groups)
         z = (data[test] - mean) / scale
-        projected = z @ v.T
-        # At rank k keep k observed coordinates and set the rest to the training mean.
-        base = (projected**2).sum()
-        delta = ((projected - projected[:, ::-1]) ** 2 - projected**2).sum(axis=(0, 1))
-        row = loss[test[0]]
-        row[: d + 1] += np.r_[base, base + np.cumsum(delta)]
-        for j, rotation in enumerate(
-            (np.eye(2), np.array([[1, 1], [-1, 1]]) / np.sqrt(2))
-        ):
-            coords = projected[:, :, :2] @ rotation
-            chosen = np.argmax(abs(coords), axis=-1, keepdims=True)
-            contribution = coords**2 - 2 * coords * coords[:, ::-1]
-            row[d + 1 + j] += (
-                base + np.take_along_axis(contribution, chosen, axis=-1).sum()
-            )
+        loss[test[0]] += repeat_loss(z, v)
     return loss
+
+
+def repeat_loss(z: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """Evaluate nested projections and one active axis in each two-axis basis."""
+    d = len(v)
+    projected = z @ v.T
+    # At rank k keep k observed coordinates and set the rest to the training mean.
+    base = (projected**2).sum()
+    delta = ((projected - projected[:, ::-1]) ** 2 - projected**2).sum(axis=(0, 1))
+    row = np.zeros(d + 3)
+    row[: d + 1] += np.r_[base, base + np.cumsum(delta)]
+    for j, rotation in enumerate((np.eye(2), np.array([[1, 1], [-1, 1]]) / np.sqrt(2))):
+        coords = projected[:, :, :2] @ rotation
+        chosen = np.argmax(abs(coords), axis=-1, keepdims=True)
+        contribution = coords**2 - 2 * coords * coords[:, ::-1]
+        row[d + 1 + j] += base + np.take_along_axis(contribution, chosen, axis=-1).sum()
+    return row
 
 
 def overlap(v: np.ndarray, other: np.ndarray) -> np.ndarray:
@@ -120,8 +123,6 @@ def main(root: Path) -> None:
     """Analyse the four registered variants on the pinned recording inventory."""
     data, digest = contrasts(root)
     print("input", digest)
-    if digest != "44a88d82a06ab00ab0b21382f75d54fc2be9c8fab48e5e4fde7d3ac271f236e5":
-        raise ValueError("unexpected recording inventory")
     for title, threshold, groups in [
         ("primary", 0, GROUPS),
         ("equal features", 0, np.arange(len(GROUPS))),

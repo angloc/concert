@@ -40,7 +40,7 @@ Keep each corpus separate initially. Use independent evidence for timing and eff
 
 ## Estimation protocol
 
-The [phrase pilot](pilot.md) implements a limited version. Local estimation is not yet built. Register the target contrasts, exclusions, feature groups, splits, listening criteria and uncertainty rules before inspecting results.
+The [phrase pilot](pilot.md) implements a limited version. The [word timing study](words.md) tests local proxies. Independently directed, verified word contrasts remain unavailable. Register the target contrasts, exclusions, feature groups, splits, listening criteria and uncertainty rules before inspecting results.
 
 1. **Count usable pairs first.** Tabulate independent singers, songs, repeated takes, common pitches, vowel types, boundary classes and tempi per contrast. Audit label offsets against audio, including closures and rests. Flag processing, accompaniment and uncertain transitions. Check /nd/ before a fricative versus a vowel separately. If an effect is confounded with singer or text, report it as unidentifiable. A large frame count cannot repair missing contrasts.
 2. **Define one row per matched sung occurrence and contrast.** Align by score, word, sung assignment and neighbouring phones. Keep takes from the same phrase together. Subtract the reference features from the directed take in a consistent direction. Retain contrast means separately. Centring removes a uniform response, so inspect the mean and an uncentred decomposition alongside centred PCA. Replicate differences estimate measurement noise. Avoid counting reversed pairs or shared controls as independent evidence.

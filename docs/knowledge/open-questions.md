@@ -32,7 +32,7 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 ## Performance
 
-- **Useful expressive directions.** Which combinations of delivery cues and how many independent controls best transfer across singers, words and styles? Are matched /nd/ endings and within-word changes sufficiently represented and cleared for reuse? The [matched pilot](expression/pilot.md) found a repeatable phrase contrast. Independent effort and local timing remain untested. Can a cleared source supply annotated takes without an indemnity or employer declaration?
+- **Useful expressive directions.** Which combinations of delivery cues and how many independent controls best transfer across singers, words and styles? Are matched /nd/ endings and within-word changes sufficiently represented and cleared for reuse? The [matched pilot](expression/pilot.md) found a repeatable phrase contrast. The [word study](expression/words.md) found that short windows and shared word boundaries cannot establish independent effort and connection effects. Can a cleared source supply repeated, locally directed and independently aligned English singing?
 
 - **Order of repairs.** When a syllable is infeasible, a candidate order of repairs, cheapest first: vowel modification within tolerance; a per-note tract adjustment within range; a phonation or level change; stronger consonants; a mix change; last, a melody change, which would need the user's consent. The mix and melody changes are not in the [compromise inventory](performance/compromise-inventory.md), and consent for a melody change is not covered by [decision 0004](../decisions/0004-shortfall-default.md).
 

@@ -4,3 +4,4 @@
 * [Estimating useful controls](dimensions.md) - public data, paired contrasts, rank selection and listening criteria
 * [Expression in the shared planner](design.md) - proposed boundary between offline analysis, authored intent and deterministic synthesis
 * [Matched singing pilot](pilot.md) - whole-phrase results, uncertainty, source rights and limits on selecting local controls
+* [Word timing and delivery](words.md) - English word labels, alternative sources, repeat tests and the unresolved local contrasts
