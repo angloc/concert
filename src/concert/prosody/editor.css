@@ -108,7 +108,8 @@ figcaption p {
 
 [data-track] {
   position: absolute;
-  inset: 0 clamp(12px, 4%, 36px);
+  --gutter: clamp(12px, 4%, 36px);
+  inset: 0 var(--gutter);
 }
 
 [data-track]::before {
@@ -498,7 +499,6 @@ prosody-audition {
 [data-performance] [data-track] {
   bottom: auto;
   height: 252px;
-  min-width: var(--minimum);
 }
 [data-performance] [data-syllable] {
   bottom: 15px;

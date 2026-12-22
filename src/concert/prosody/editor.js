@@ -97,7 +97,6 @@ class ProsodyEditor extends HTMLElement {
   #sung;
   #clock;
   #zoom = 1;
-  #minimum;
   #pending;
   #changeSpan;
   #showZoom() {
@@ -107,13 +106,11 @@ class ProsodyEditor extends HTMLElement {
     const centre = () =>
       anchor ? anchor.offsetLeft + anchor.offsetWidth / 2 : 0;
     const was = centre();
-    this.#track.style.setProperty(
-      "--minimum",
-      this.#minimum * this.#zoom + "px",
-    );
-    this.#track.style.width =
-      this.#zoom === 1 ? "" : "calc(" + 100 * this.#zoom + "% - 72px)";
-    paper.scrollLeft = before + centre() - was;
+    const fit = this.#zoom === 1;
+    this.#track.style.width = fit
+      ? ""
+      : `calc(${100 * this.#zoom}% - 2 * var(--gutter))`;
+    paper.scrollLeft = fit ? 0 : before + centre() - was;
     this.querySelector("[data-zoom=out]").disabled = this.#zoom === 1;
     this.querySelector("[data-zoom=in]").disabled = this.#zoom === 8;
   }
@@ -308,14 +305,6 @@ class ProsodyEditor extends HTMLElement {
     this.#sung = items;
     this.#track.inert = false;
     this.#clock = sungScale(items, this.#line.notation);
-    this.#minimum ??= Math.min(
-      2400,
-      Math.max(
-        ...items.map(
-          (s) => (this.#clock.span * 48) / (s.written_end - s.written_start),
-        ),
-      ),
-    );
     this.#changeSpan = onSpan;
     this.#lanes.toggleAttribute("data-performance", true);
     this.#lanes.removeAttribute("data-compact");
@@ -436,10 +425,8 @@ class ProsodyEditor extends HTMLElement {
     this.#line = line;
     this.#sung = null;
     this.#pending = null;
-    this.#minimum = null;
 
     this.#track.style.width = "";
-    this.#track.style.removeProperty("--minimum");
     this.#lanes.removeAttribute("data-performance");
     for (const el of this.querySelectorAll(
       "[data-zoom-controls],[data-instructions]",

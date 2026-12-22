@@ -40,7 +40,7 @@
               <label>Final stretch (%)<input type="number" data-phrase-key="end_percent" min="50" max="200" step="any" placeholder="100"></label>
               <label>Phrase gain (dB)<input type="number" data-phrase-key="gain_db" min="-24" max="12" step="any" placeholder="0"></label>
             </div>
-            <small>Clear a value to inherit. Compare and apply on the ruler below.</small>
+            <small>Final stretch changes the last syllable after the tempo adjustment. 100% keeps its duration and 120% makes it 20% longer. Phrase gain adds the same dB adjustment to every syllable in this singer’s line. 0 dB keeps the existing levels. Clear a value to inherit.</small>
           </details>
           {% endif %}
           <prosody-editor name="line"></prosody-editor>

@@ -265,6 +265,19 @@ def test_unified_duration_and_stable_gain(playwright, prosody_page, width):
             ) == pytest.approx(top, abs=1)
         page.locator("[data-zoom=in]").click()
         assert spans.nth(2).bounding_box()["width"] > widths[2]
+        paper = page.locator("[data-paper]")
+        for size in (width, 320):
+            page.set_viewport_size({"width": size, "height": 850})
+            page.locator("[data-zoom=in]").click()
+            paper.evaluate("e => e.scrollLeft = e.scrollWidth")
+            assert paper.evaluate("e => e.scrollLeft") > 0
+            page.locator("[data-zoom=fit]").click()
+            assert paper.evaluate("e => e.scrollWidth - e.clientWidth") == 0
+            assert paper.evaluate("e => e.scrollLeft") == 0
+            frame = paper.bounding_box()
+            assert spans.first.bounding_box()["x"] >= frame["x"]
+            end = spans.last.bounding_box()
+            assert end["x"] + end["width"] <= frame["x"] + frame["width"]
 
 
 def test_gap_and_split_on_one_ruler(playwright, prosody_page):
