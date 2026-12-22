@@ -6,7 +6,7 @@ description: Read before changing sung emphasis or articulation to distinguish p
 
 # Evidence for sung expression
 
-**Keep the author's musical choices small.** A single direction to sing a word more strongly may change several acoustic properties. A release time can also be precise without dictating how to sing the final consonants. The [dimensionality assessment](dimensions.md) asks how many further choices a listener could reliably distinguish.
+**Keep the author's musical choices small.** A single direction to sing a word more strongly may change several acoustic properties. A release time can also be precise without dictating how to sing the final consonants. The [dimensionality assessment](dimensions.md) asks which combinations of choices a listener could reliably distinguish.
 
 This targeted review covers sung English, controlled singing synthesis, timing and perceptual studies. It includes relevant work in other languages and nonspeech perception where the limits matter. It is not a systematic review. No corpus was fitted. The implementation assessment refers to the bundled Rust editor at `43ef072`. The [proposed design](design.md) is not yet built.
 

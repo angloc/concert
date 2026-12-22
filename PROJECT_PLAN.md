@@ -6,7 +6,7 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 
 Deliver:
 - Complete the listening review of [automatic and directed readings](docs/knowledge/production-parity.md#repertoire-comparison). Record any remaining changes against the word and written position.
-- Review the new ruler and sound controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. Check touch interaction on a physical device. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help.
+- Review the new ruler and sound controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. Check touch interaction on a physical device. Record where authors cannot reproduce a desired reading for the independent control study.
 - Review the complete repertoire signatures against the accepted readings before replacing the historical reference. Keep routine CI on short examples.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
@@ -28,7 +28,7 @@ Benefit: Songwriters can direct a performance with the fewest independently usef
 
 Deliver:
 - Audit licences, matched occurrences, recording conditions and annotation quality before acquiring or analysing each permitted subset. Separate effort, connected timing and transfer evidence. Record coverage gaps and obtain consent before collecting any missing contrasts.
-- Predefine contrast pairs, baselines, sample size, grouped splits, error limits and listening criteria. Measure mean changes, repeat variability and the stable directions found by SVD before and after accounting for current controls. Produce a reproducible report or a documented insufficiency result.
+- Predefine contrast pairs, baselines, sample size, grouped splits, error limits and listening criteria. Measure mean changes, repeat variability and stable directions by SVD of the full matched contrasts. Exclude current slider definitions from study design. Compare rotations, combinations and total ranks. Produce a reproducible report or a documented insufficiency result.
 
 Docs: change docs/knowledge/expression/dimensions.md, change docs/knowledge/open-questions.md
 
@@ -36,7 +36,7 @@ Publishes: none
 
 Acceptance:
 - Report eligible singers, songs and contexts, provenance, exclusions, feature scales, singular spectrum, loadings, grouped uncertainty and performance on unseen material. Explain which effects remain confounded. Keep restricted material out of the tree and builds.
-- Compare candidate rank with the current controls and simpler rules. Record an explicit stop decision if rights, coverage or stability fail. Do not infer a slider count from a variance threshold.
+- Freeze candidate bases independently of the existing interface. Report sensitivity to scaling, missing cues and corpus coverage. Record an explicit stop decision if rights, coverage or stability fail. Do not infer a slider count from a variance threshold.
 
 Read first: [evidence](docs/knowledge/expression/evidence.md), [protocol](docs/knowledge/expression/dimensions.md), [decision](docs/decisions/0040-expressive-controls.md)
 
@@ -45,7 +45,7 @@ Read first: [evidence](docs/knowledge/expression/evidence.md), [protocol](docs/k
 Benefit: A listener can identify the intended delivery without losing the words or the beat.
 
 Deliver:
-- Subject to the preceding evidence, compare bounded candidate interpretations with the present planner and gain-only or timing-only alternatives. Test before adopting a mapping. Retain existing choices if none improves the result.
+- Compare independent designs for the entire control set against one another, then benchmark the current editor under identical conditions. Report limitations of the synthesiser separately. Allow wholesale replacement and preserve authored readings through versioned import.
 - Adopt only supported changes for both hosts. Document any new musical control, its defaults, scope and compatibility. Keep corpus work and listening panels outside routine CI.
 
 Docs: change docs/knowledge/expression/design.md, change docs/knowledge/expression/evidence.md, change docs/user/making-lyrics-sing.md, change docs/user/formats-v1.md
@@ -53,7 +53,7 @@ Docs: change docs/knowledge/expression/design.md, change docs/knowledge/expressi
 Publishes: none
 
 Acceptance:
-- Apply the registered blind phrase tests to “Oh”, both “bound” contexts and unseen words, singers and accents. Report discrimination, direction, naturalness, intelligibility and uncertainty. Compare dry and mixed examples. Record the smallest defensible set, including zero additions, and the limits of the evidence.
+- Apply the registered blind phrase tests to “Oh”, both “bound” contexts and unseen words, singers and accents. Report discrimination, direction, naturalness, intelligibility and uncertainty. Compare dry and mixed examples. Measure songwriter target accuracy, editing time and unintended changes. Report the best supported total count and axes, trade-offs and uncertainty. Test alternative bases of the same rank and justify any retained controls.
 - For any adopted change check independent operation, score and cue preservation, feasible release, unaffected neighbours, cache invalidation, cross-host parity, reset, undo and portable re-import. Review changed references by ear.
 
 Read first: [shared planner](docs/knowledge/expression/design.md), [listening](docs/knowledge/expression/dimensions.md#listen-before-choosing-controls), [specification](docs/i33-specification.md#choosing-expressive-controls)
