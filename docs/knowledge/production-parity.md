@@ -32,7 +32,11 @@ The [worker comparison](../../baseline/tests/verify_editor_engine.mjs) checks th
 
 ## Repertoire comparison
 
-After `make prosody`, run `node baseline/tests/verify_editor_engine.mjs build/production-prosody.html --native build/editor-engine/release/concert-native --all-lines` for every directed line and both short mixes. Repeat with `--automatic` to remove expressive settings from the vocal parts. The comparison retains starts, verse numbers and mood labels for the cast and uses the same written assignments. The native preview receives the worker’s exact input. This second pass checks individual singers only. Routine verification uses the shorter directed sample.
+After `make prosody`, run `node baseline/tests/verify_editor_engine.mjs build/production-prosody.html --native build/editor-engine/release/concert-native --all-lines` for every directed line and both short mixes. Repeat with `--automatic` to remove expressive settings from the vocal parts. The automatic pass retains phrase starts, verse numbers and mood labels for the cast. It keeps instrumental section names, positions and written lengths so that section cues resolve, while omitting performed lengths and cadence stretches. The native preview receives the worker’s exact input. This second pass checks individual singers only. Routine verification uses the shorter directed sample.
+
+The full directed pass also checks both Liverpool lines at `7:0` and `19:0`. It checks weak standalone “for” and primary stress on the third syllable of “California”. It compares four edits against the native preview at each position. The shorter release must preserve the next onset. The early and late vowel changes must give distinct samples. Splitting “nia” must produce two units with the original endpoint. These extra checks run only with `--all-lines`.
+
+The [historical signatures](../../benchmarks/fixtures/editor-pcm-all.json) cover 162 solo lines and two Row Home mixes. Both mixes still match exactly. All 162 solo lengths and hashes differ from this earlier renderer. Compare hosts on the same inputs before judging the changes by ear. Preserve the historical file until the listening review accepts a replacement. The short [CI reference](../../benchmarks/fixtures/editor-pcm.json) is a separate check.
 
 ## Authored requests
 

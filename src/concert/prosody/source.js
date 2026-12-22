@@ -537,7 +537,7 @@ function soundRuler(find, start, end, gain, check) {
       drag = null;
       check();
     };
-    button.onpointercancel = (e) => {
+    button.onlostpointercapture = button.onpointercancel = (e) => {
       if (e.pointerId !== drag?.id) return;
       start.value = drag.start;
       end.value = drag.end;
@@ -646,11 +646,17 @@ class DictionPanel {
     const band = find("[data-window]");
     let slide;
     band.onpointerdown = (e) => {
+      if (slide || e.button !== 0) return;
       band.setPointerCapture(e.pointerId);
-      slide = { x: e.clientX, a: +left.value, b: +right.value };
+      slide = {
+        id: e.pointerId,
+        x: e.clientX,
+        a: +left.value,
+        b: +right.value,
+      };
     };
     band.onpointermove = (e) => {
-      if (!slide) return;
+      if (e.pointerId !== slide?.id) return;
       const d = Math.max(
         -slide.a,
         Math.min(
@@ -662,11 +668,16 @@ class DictionPanel {
       right.value = slide.b + d;
       band.style.left = left.value + "%";
     };
-    band.onpointerup = () => {
+    band.onpointerup = (e) => {
+      if (e.pointerId !== slide?.id) return;
       slide = null;
       left.dispatchEvent(new Event("input"));
     };
-    band.onpointercancel = () => {
+    band.onlostpointercapture = band.onpointercancel = (e) => {
+      if (e.pointerId !== slide?.id) return;
+      left.value = slide.a;
+      right.value = slide.b;
+      band.style.left = left.value + "%";
       slide = null;
       check();
     };

@@ -186,9 +186,19 @@ for (const { production: entry, lines } of data("catalogues")) {
   // Preserve the catalogue's phrase boundaries and section selectors.
   const sources = { ...files };
   if (automatic) {
-    const { phrases } = JSON.parse(files[voice.performance]);
+    const { phrases, instrumental_sections } = JSON.parse(
+      files[voice.performance],
+    );
     sources[voice.performance] = JSON.stringify({
       format_version: 1,
+      // Cues still refer to written instrumental spans without tempo overrides.
+      instrumental_sections: instrumental_sections?.map(
+        ({ name, before, duration_quarters }) => ({
+          name,
+          before,
+          duration_quarters,
+        }),
+      ),
       phrases: phrases.map(({ start, verse, mood }) => ({
         start,
         verse,
@@ -288,6 +298,46 @@ for (const { production: entry, lines } of data("catalogues")) {
     assert.equal(updated.at(-1).units.length, 2);
     const { channels } = await request({ edits });
     await compare("preview", input, [channels[0]]);
+    if (options.includes("--all-lines")) {
+      for (const anchor of ["7:0", "19:0"]) {
+        const phrase = lines.find((item) => item.anchor === anchor);
+        const bound = phrase.syllables.indexOf("bound");
+        assert.ok(bound > 0);
+        const inspect = async (edit) =>
+          (await request({ inspect: true, edits: { line: phrase, edit } }))
+            .syllables;
+        const original = await inspect();
+        assert.equal(original.at(-2).articulation.stress, "primary");
+        assert.equal(original.at(-5).articulation.stress, "unstressed");
+        const variants = new Set();
+        for (const delivery of [
+          { release_seconds: -0.16 },
+          { movement: [0.15, 0.4] },
+          { movement: [0.6, 0.85] },
+          null,
+        ]) {
+          const articulation = { syllables: phrase.syllables.map(() => ({})) };
+          if (delivery) articulation.syllables[bound] = { delivery };
+          else
+            articulation.mappings = [
+              { ...mappings[1], source: original[0].positions.slice(-1) },
+            ];
+          const edit = { articulation };
+          const proposed = await inspect(edit);
+          assert.equal(proposed[bound + 1].begin, original[bound + 1].begin);
+          if (delivery?.release_seconds)
+            assert.ok(proposed[bound].finish < original[bound].finish);
+          if (!delivery) {
+            assert.equal(proposed.at(-1).units.length, 2);
+            assert.equal(proposed.at(-1).finish, original.at(-1).finish);
+          }
+          const { channels } = await request({ edits: { line: phrase, edit } });
+          await compare("preview", input, [channels[0]]);
+          variants.add(createHash("sha256").update(channels[0]).digest("hex"));
+        }
+        assert.equal(variants.size, 4);
+      }
+    }
   }
   if (score.mix && options.includes("--compiler")) {
     const directory = await mkdtemp(join(tmpdir(), "concert-singer-"));

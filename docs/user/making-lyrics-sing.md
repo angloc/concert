@@ -18,6 +18,8 @@ Choose the line beginning **For I am bound**. The singer already sings “I’m�
 
 Select **bound**. The dashed outline marks the written note. The singer starts the vowel 490 ms early. Drag the left edge towards the written start and listen for the shorter vowel. Drag the right edge left a little. Watch the gap appear before the next word. The singer still needs time to close the **nd**. Drag the middle to move both ends. Compare with “bound once more” later in the song.
 
+On a touch screen, use one finger to drag the band between the two vowel handles. A second finger cannot take over that drag. If the browser interrupts the gesture, the band returns to its previous position. Compare the same line before and after the edit before pressing **Apply changes**.
+
 Select **nia** and open **Vowel sounds and movement**. The singer moves from the vowel in *fleece* to the vowel in *palm*, giving “ne-ah” on one note. Drag the band towards the right to hold the first sound longer. Spread the handles apart for a slower change. Listen before applying. **Reset word** restores the whole of *California*.
 
 ## Find the heart of a word

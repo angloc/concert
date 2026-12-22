@@ -6,8 +6,8 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 
 Deliver:
 - Complete the listening review of [automatic and directed readings](docs/knowledge/production-parity.md#repertoire-comparison). Record any remaining changes against the word and written position.
-- Review the new ruler and sound controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. Check touch interaction on a physical device. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Continue to recovery and duplication once the product checks pass.
-- Review the complete repertoire signatures against the accepted readings before replacing the historical reference. Keep routine CI on short examples.
+- Review the new ruler and sound controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. On a physical touch screen drag the vowel band, then the release edge. Check that a second finger cannot take over a drag, that cancellation restores the proposal and that Apply and Undo return the expected sound. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Continue to recovery and duplication once the product checks pass.
+- Resolve the [solo differences](docs/knowledge/production-parity.md#repertoire-comparison) by ear before replacing the historical reference. Preserve both Row Home mix signatures. Keep routine CI on short examples.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
 

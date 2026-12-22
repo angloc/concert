@@ -45,6 +45,8 @@ Keep three things distinct. The written lyric supplies spelling and source sylla
 | Add a second vowel to “nia” | Two vowel targets under one stress and dynamics control | One sung syllable |
 | Split “nia” into “ni-a” | Two syllables with separate stress, emphasis, timing and dynamics | The original note span |
 
+The table describes the target design. The present editor offers a movable division and individual sound previews. Independent timing and gain for each half of a split are **not yet built**. Check whether the author can achieve the intended reading with a movable division and shared outer boundaries before adding more controls. Keep the existing onset gesture distinct from any future change to the shape of the attack.
+
 Keep the original words above a joined lozenge. Offer **Join** at a boundary or on an adjacent selection, **Split** within a sung syllable and **Restore original** for an existing mapping. Distinguish reversing a join from inventing a new split. Suggest recognised contractions and divisions using the singer's accent. Allow a different sung spelling or a supplied pronunciation. Estimate the first division from the sounds, then let the author move it.
 
 Before applying, show both spellings, divisions and counts, retained notes, proposed boundaries and affected overrides. Audition the candidate. Identify any unclear assignment, lost instruction or infeasible sound by word and written position. Let the author revise, explicitly reassign or set aside conflicting choices, or cancel. Never silently drop a choice, move a later word or change the score. Restoring the original must recover the source assignments and their individual overrides even after export and re-import.
