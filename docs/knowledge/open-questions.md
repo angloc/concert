@@ -32,6 +32,8 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 ## Performance
 
+- **Useful expressive directions.** Which cues transfer across singers, words and styles after the present controls are accounted for? Are matched /nd/ endings and within-word changes sufficiently represented and cleared for reuse? The [data assessment](expression/dimensions.md) defines the evidence needed before choosing a control count.
+
 - **Order of repairs.** When a syllable is infeasible, a candidate order of repairs, cheapest first: vowel modification within tolerance; a per-note tract adjustment within range; a phonation or level change; stronger consonants; a mix change; last, a melody change, which would need the user's consent. The mix and melody changes are not in the [compromise inventory](performance/compromise-inventory.md), and consent for a melody change is not covered by [decision 0004](../decisions/0004-shortfall-default.md).
 
 ## Description model

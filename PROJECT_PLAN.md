@@ -22,6 +22,42 @@ Acceptance:
 
 Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
 
+## I32d.16b: Estimate the useful dimensions of articulation
+
+Benefit: Songwriters can direct a performance with the fewest independently useful choices.
+
+Deliver:
+- Audit licences, matched occurrences, recording conditions and annotation quality before acquiring or analysing each permitted subset. Separate effort, connected timing and transfer evidence. Record coverage gaps and obtain consent before collecting any missing contrasts.
+- Predefine contrast pairs, baselines, sample size, grouped splits, error limits and listening criteria. Measure mean changes, repeat variability and the stable directions found by SVD before and after accounting for current controls. Produce a reproducible report or a documented insufficiency result.
+
+Docs: change docs/knowledge/expression/dimensions.md, change docs/knowledge/open-questions.md
+
+Publishes: none
+
+Acceptance:
+- Report eligible singers, songs and contexts, provenance, exclusions, feature scales, singular spectrum, loadings, grouped uncertainty and performance on unseen material. Explain which effects remain confounded. Keep restricted material out of the tree and builds.
+- Compare candidate rank with the current controls and simpler rules. Record an explicit stop decision if rights, coverage or stability fail. Do not infer a slider count from a variance threshold.
+
+Read first: [evidence](docs/knowledge/expression/evidence.md), [protocol](docs/knowledge/expression/dimensions.md), [decision](docs/decisions/0040-expressive-controls.md)
+
+## I32d.16c: Validate expressive choices in complete phrases
+
+Benefit: A listener can identify the intended delivery without losing the words or the beat.
+
+Deliver:
+- Subject to the preceding evidence, compare bounded candidate interpretations with the present planner and gain-only or timing-only alternatives. Test before adopting a mapping. Retain existing choices if none improves the result.
+- Adopt only supported changes for both hosts. Document any new musical control, its defaults, scope and compatibility. Keep corpus work and listening panels outside routine CI.
+
+Docs: change docs/knowledge/expression/design.md, change docs/knowledge/expression/evidence.md, change docs/user/making-lyrics-sing.md, change docs/user/formats-v1.md
+
+Publishes: none
+
+Acceptance:
+- Apply the registered blind phrase tests to “Oh”, both “bound” contexts and unseen words, singers and accents. Report discrimination, direction, naturalness, intelligibility and uncertainty. Compare dry and mixed examples. Record the smallest defensible set, including zero additions, and the limits of the evidence.
+- For any adopted change check independent operation, score and cue preservation, feasible release, unaffected neighbours, cache invalidation, cross-host parity, reset, undo and portable re-import. Review changed references by ear.
+
+Read first: [shared planner](docs/knowledge/expression/design.md), [listening](docs/knowledge/expression/dimensions.md#listen-before-choosing-controls), [specification](docs/i33-specification.md#choosing-expressive-controls)
+
 ## I32d.17: Recover and duplicate complete performances
 
 Benefit: The songwriter can work on several interpretations of one score, resume each at the last selection and transfer the whole cast in one document.

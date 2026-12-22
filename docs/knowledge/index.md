@@ -16,6 +16,7 @@ Provenance: refactored from the repository's own documents on the `legato-experi
 * [Singer profile](singer-profile.md) - who is singing, independent of any song: the profile fields that exist, capacity today, personas as overlays
 * [Description](description/index.md) - the approved design for describing songs, arrangements, performances, singers and instruments as data, and the score format evidence; not yet built
 * [Performance](performance/index.md) - feasibility of a sung performance, compromises, timing, model corrections and listening verdicts
+* [Expressive singing](expression/index.md) - evidence, public recordings, dimensionality and proposed interpretation of musical intent
 * [Film](film/index.md) - the drawing APIs for people, places, weather and the red thread
 * [Room processor parity](room-parity.md) - audio-parity limits, the Python fixtures and the native and browser benchmark results
 * [Rust production parity](production-parity.md) - the complete Row Home render, offline editing and end-to-end measurements

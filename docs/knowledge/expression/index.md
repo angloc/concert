@@ -1,0 +1,5 @@
+# Expressive singing
+
+* [Evidence for sung expression](evidence.md) - research findings, their limits, current synthesis and comparisons that would distinguish alternatives
+* [Estimating useful controls](dimensions.md) - public data, paired contrasts, rank selection and listening criteria
+* [Expression in the shared planner](design.md) - proposed boundary between offline analysis, authored intent and deterministic synthesis

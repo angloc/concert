@@ -57,6 +57,14 @@ An acute accent shows primary stress and a grave accent shows secondary stress. 
 
 Keep **Expressive emphasis** independent. Default to the sung word, concentrating the effect on its natural stress. Allow a local syllable exception. A quiet primary stress and a long, light syllable must remain possible without rewriting the metre.
 
+### Choosing expressive controls
+
+The research-based interpretation is **not yet built**. The songwriter should be able to direct a change in a complete line and recognise it without seeing the settings. A gain adjustment changes level. Emphasis may coordinate vocal effort, attack, colour, level and timing within the room left by the score and explicit edits. Preserve the ability to sing a word quietly with clear focus. Changing emphasis must not reassign lexical stress, move a locked neighbour or change the number of syllables.
+
+Use the [dimensionality and listening protocol](knowledge/expression/dimensions.md) to identify the smallest useful set of continuous choices. Begin with the existing controls. Give a new slider only to a stable, audible direction with a musical name that authors can use independently. Combine correlated gestures behind one choice where that suffices. Keep automatic responses contextual. Retain direct timing, gain, pronunciation, join and split choices regardless of their frequency in recordings. Never ask authors to edit principal components.
+
+Use short, ordinary and sustained readings of “bound” within feasible limits. Keep the following word fixed and hear the entire line. Compare “bound for” and “bound once more” separately. Listeners should recognise the change, the ending and the next word. For “Oh”, compare focus at the same score dynamic and distinguish it from gain alone. Confirm transfer on unfamiliar phrases, singers and accents. A waveform difference, an isolated syllable or a large explained variance cannot by itself pass acceptance. If evidence is inconclusive, retain the existing controls and record the uncertainty.
+
 ### Timing and dynamics on the ruler
 
 | Gesture | Effect |
