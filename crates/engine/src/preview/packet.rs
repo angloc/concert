@@ -23,44 +23,105 @@ impl Packet {
     }
 }
 
-fn voice(packet: &mut Packet, design: &Value, compiled: &[u8]) -> Result<(), String> {
-    if compiled.len() != 444 || &compiled[..4] != b"CSV1" {
-        return Err("invalid compiled singer".into());
-    }
-    packet.words(&[20]);
-    for (sound, record) in SOUNDS.iter().zip(compiled[4..].chunks_exact(22)) {
-        packet.name(sound);
-        let value = |i: usize| u16::from_le_bytes([record[2 * i], record[2 * i + 1]]) as f64;
-        for i in [7, 8, 0, 1, 2, 3, 4, 5, 6, 9] {
-            packet.numbers(&[(value(i) + (LIMITS[i].0 * 10000.).round()) / 10000.]);
+struct Calibration {
+    geometry: Geometry,
+    postures: Vec<([f64; 10], f64)>,
+}
+impl Calibration {
+    fn new(design: &Value, compiled: &[u8]) -> Result<Self, String> {
+        if compiled.len() != 4 + SOUNDS.len() * 22 || &compiled[..4] != b"CSV1" {
+            return Err("invalid compiled singer".into());
         }
-        packet.numbers(&[value(10)]);
+        let geometry = Geometry::new(&contour(design)?);
+        let postures = compiled[4..]
+            .chunks_exact(22)
+            .map(|record| {
+                let value =
+                    |i: usize| u16::from_le_bytes([record[2 * i], record[2 * i + 1]]) as f64;
+                (
+                    std::array::from_fn(|i| (value(i) + (LIMITS[i].0 * 10000.).round()) / 10000.),
+                    value(10),
+                )
+            })
+            .collect();
+        Ok(Self { geometry, postures })
     }
-    let nasal = [
-        (0, 0.9),
-        (2, 1.7),
-        (4, 2.8),
-        (8, 4.0),
-        (12, 4.8),
-        (16, 5.0),
-        (20, 4.2),
-        (24, 2.4),
-        (26, 1.3),
-        (27, 0.95),
-        (29, 1.0),
-    ];
-    for i in 0..30 {
-        let pair = nasal.windows(2).find(|p| i <= p[1].0).unwrap();
-        let [(a, x), (b, y)] = [pair[0], pair[1]];
-        packet.numbers(&[x + (y - x) * f64::from(i - a) / f64::from(b - a)]);
+    // Match concert.voice.tuning.table on the actual fitted posture.
+    fn tuning(&self, phone: &str) -> [f64; 3] {
+        let shape = |name: &str| self.postures[SOUNDS.iter().position(|s| *s == name).unwrap()].0;
+        let blend = |a: &str, b: &str, t: f64| {
+            let (x, y) = (shape(a), shape(b));
+            std::array::from_fn(|i| x[i] + t * (y[i] - x[i]))
+        };
+        let mut art = match phone {
+            "LOT_ROUNDED" => blend("AA", "AO", 0.5),
+            "GOOSE_CENTRAL" => {
+                let mut a = blend("UW", "IY", 0.4);
+                a[6..8].copy_from_slice(&shape("UW")[6..8]);
+                a
+            }
+            "GOAT_CENTRAL" => shape("AX"),
+            "NEAR_GLIDE" => shape("IH"),
+            "SQUARE_GLIDE" => shape("EH"),
+            "CURE_GLIDE" => shape("UH"),
+            "E_MONO" => shape("EY"),
+            "AY" => shape("A"),
+            "OW" | "OH" => shape("O"),
+            "OY" => shape("AO"),
+            "AW" => shape("A"),
+            _ => match SOUNDS.iter().position(|&s| s == phone) {
+                Some(i) => self.postures[i].0,
+                None => return [0.; 3],
+            },
+        };
+        let first = |a: &[f64; 10]| self.geometry.peaks(a, 25., 5200.).first().map(|p| p[0]);
+        let Some(f1) = first(&art) else {
+            return [0.; 3];
+        };
+        let jaw = art[0];
+        let step = if jaw + 0.12 <= 1. { 0.12 } else { -0.12 };
+        art[0] += step;
+        let slope = (first(&art).unwrap_or(f1) - f1) / step;
+        if slope < 80. {
+            [0.; 3]
+        } else {
+            [f1, slope, (1. - jaw).clamp(0., 0.5)]
+        }
     }
-    for table in Geometry::new(&contour(design)?).tables() {
-        packet.numbers(&table);
+    fn write(&self, packet: &mut Packet) {
+        packet.words(&[SOUNDS.len() as u32]);
+        for (sound, (posture, level)) in SOUNDS.iter().zip(&self.postures) {
+            packet.name(sound);
+            for i in [7, 8, 0, 1, 2, 3, 4, 5, 6, 9] {
+                packet.numbers(&[posture[i]])
+            }
+            packet.numbers(&[*level]);
+        }
+        let nasal = [
+            (0, 0.9),
+            (2, 1.7),
+            (4, 2.8),
+            (8, 4.0),
+            (12, 4.8),
+            (16, 5.0),
+            (20, 4.2),
+            (24, 2.4),
+            (26, 1.3),
+            (27, 0.95),
+            (29, 1.0),
+        ];
+        for i in 0..30 {
+            let pair = nasal.windows(2).find(|p| i <= p[1].0).unwrap();
+            let [(a, x), (b, y)] = [pair[0], pair[1]];
+            packet.numbers(&[x + (y - x) * f64::from(i - a) / f64::from(b - a)]);
+        }
+        for table in self.geometry.tables() {
+            packet.numbers(&table);
+        }
+        for row in super::glottis::table() {
+            packet.numbers(row);
+        }
     }
-    for row in super::glottis::table() {
-        packet.numbers(row);
-    }
-    Ok(())
 }
 fn openness(phone: &str) -> f64 {
     match phone {
@@ -82,16 +143,28 @@ pub(crate) fn phrase(
     notes: &[super::Note],
     controls: &[[f64; 4]],
     line_index: usize,
+    persona: &Value,
 ) -> Result<Packet, String> {
     let mut p = Packet::default();
     let source = &req.profile;
-    let cfg = |key: &str, d: f64| source["model_defaults"][key].as_f64().unwrap_or(d);
+    let singer = super::singer::Singer::resolve(source, persona, line_index)?;
+    let calibration = Calibration::new(source, &req.compiled)?;
+    let mut tuning = std::collections::BTreeMap::new();
+    let cfg = |key: &str, d: f64| singer.settings[key].as_f64().unwrap_or(d);
     let onset = segments[0].t0;
     let end = segments.last().unwrap().t1;
     let stop = end + 0.42;
     let nuclei = segments.iter().filter(|s| s.role == "nuc").count();
-    p.words(&[4, 0, nuclei as u32, 624, 0, 0, 0]);
-    p.words(&Random::seed_state(7000 + 13 * line_index as u32));
+    p.words(&[
+        4,
+        0,
+        nuclei as u32,
+        624,
+        0,
+        u32::from(singer.register[2] != 0.),
+        0,
+    ]);
+    p.words(&Random::seed_state(singer.seed));
     p.numbers(&[
         cfg("jit", 1.1),
         cfg("jhi", 1.3),
@@ -110,19 +183,13 @@ pub(crate) fn phrase(
         onset,
         end,
         stop,
-        0.,
-        0.,
-        0.,
+        singer.register[0],
+        singer.register[1],
+        singer.register[2],
         0.,
     ]);
     p.numbers(&[
-        ((source["tract_length_cm"]
-            .as_f64()
-            .ok_or("missing tract length")?
-            / 16.3)
-            * 1e12)
-            .round()
-            / 1e12,
+        cfg("K", 1.),
         cfg("ep", 0.),
         cfg("Kf", 1.),
         cfg("wr", 0.022),
@@ -139,11 +206,11 @@ pub(crate) fn phrase(
         start,
         200.,
         req.transpose,
-        0.,
+        cfg("xvib", 0.),
         cfg("flut", 11.),
-        0.,
-        0.,
-        0.,
+        cfg("aflut", 0.),
+        cfg("xam", 0.),
+        cfg("ftune", 0.),
         0.,
         0.,
         0.,
@@ -157,7 +224,7 @@ pub(crate) fn phrase(
     let points = controls.get(first..last).ok_or("invalid phrase clock")?;
     p.words(&[first as u32, points.len() as u32, 1]);
     for point in points {
-        p.numbers(point);
+        p.numbers(&singer.shape(*point));
     }
     p.numbers(&[
         breath_start,
@@ -213,12 +280,17 @@ pub(crate) fn phrase(
             movement.map_or(0., |m| m[0]),
             movement.map_or(width.unwrap_or(0.), |m| m[1]),
             openness(&g.ph),
-            0.,
-            0.,
-            0.,
         ]);
+        let acoustic = if g.role == "nuc" && cfg("ftune", 0.) != 0. {
+            *tuning
+                .entry(&g.ph)
+                .or_insert_with(|| calibration.tuning(&g.ph))
+        } else {
+            [0.; 3]
+        };
+        p.numbers(&acoustic);
     }
-    voice(&mut p, source, &req.compiled)?;
+    calibration.write(&mut p);
     Ok(p)
 }
 
@@ -228,8 +300,10 @@ pub(crate) fn synthesise(
     notes: &[super::Note],
     controls: &[[f64; 4]],
     duration: f64,
+    index: usize,
+    persona: &Value,
 ) -> Result<Vec<f64>, String> {
-    let p = phrase(req, segments, notes, controls, 0)?;
+    let p = phrase(req, segments, notes, controls, index, persona)?;
     let source = &req.profile;
     let mut stem = Packet(b"STEM".to_vec());
     stem.words(&[

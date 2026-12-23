@@ -134,7 +134,7 @@ The owner heard little or no difference across six RMS-matched samples. Each rea
 
 ### Tenor range and register
 
-The owner described the tenor as weak on “Row”. The [tenor](../../../singers/tenor/profile.json) has a comfortable range of E3–C5 and a declared transition from E4 to G♯4. The written phrase falls inside that transition. The [editor packet](../../../crates/engine/src/preview/packet.rs) disables the register adjustment, so it cannot explain the original impression.
+The owner described the tenor as weak on “Row”. The [tenor](../../../singers/tenor/profile.json) has a comfortable range of E3–C5 and a declared transition from E4 to G♯4. The written phrase falls inside that transition. The editor used for this comparison disabled the register adjustment, so it could not explain the original impression. The [current resolver](../singer-profile.md) applies the adjustment.
 
 Use the automatic reading at `2:0`, the Irish accent, tenor, first dynamic p, mp or f and transposition −5, 0 or +5 semitones. Keep the same gain across clips. Each editor solo has 139,885 samples at 44.1 kHz. Setting `register_rd_delta` to zero in the input instead of 0.19 produced identical samples in all nine cases. Changing the base `model_defaults.rd` by 0.19 at written mp did change the samples.
 

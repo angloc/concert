@@ -326,7 +326,15 @@ impl VocalPlan {
             transpose: 0.,
             arc: line.arc[..4].try_into().unwrap(),
         };
-        let controls = Clock::new(duration).controls(&voice, &notes, &segments, Some(line));
-        packet::synthesise(&voice, &segments, &notes, &controls, duration)
+        let controls = Clock::new(duration).controls(&voice, &notes, &segments, Some(line))?;
+        packet::synthesise(
+            &voice,
+            &segments,
+            &notes,
+            &controls,
+            duration,
+            index,
+            &line.persona,
+        )
     }
 }

@@ -423,3 +423,44 @@ fn assignment_checks_anchors_and_keeps_pitches() {
         assert!(inspect(&p).is_err());
     }
 }
+
+#[test]
+fn singer_parameters_reach_the_voice() {
+    let render = |p: Value| preview::render(serde_json::from_value(p).unwrap()).unwrap();
+    let mut p = phrase(2);
+    p["profile"] = parsed(include_str!("../../../singers/tenor/profile.json"));
+    p["compiled"] = json!(include_bytes!("../../../singers/tenor/compiled.voice").as_slice());
+    p["lexicon"] = json!("row R FLEECE1\nhome HH FLEECE1 M");
+    p["transpose"] = json!(6);
+    let original = render(p.clone());
+    let mut missing = Vec::new();
+    for (key, value) in [
+        ("/register_rd_delta", 0.),
+        ("/variation_seed", 0.),
+        ("/breath_noise_ratio", 0.3),
+        ("/model_defaults/ftune", 0.),
+    ] {
+        let mut changed = p.clone();
+        *changed["profile"].pointer_mut(key).unwrap() = json!(value);
+        if render(changed) == original {
+            missing.push(key)
+        }
+    }
+    assert!(missing.is_empty(), "ignored settings {missing:?}");
+}
+
+#[test]
+fn persona_and_slide_follow_the_written_anchor() {
+    let mut p = phrase(2);
+    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let render = |v: &Value| preview::render(serde_json::from_value(v.clone()).unwrap());
+    let plain = render(&p).unwrap();
+    p["production"]["performance"]["personas"] = json!({"2:0":{"controls":{"age":1}}});
+    assert!(plain != render(&p).unwrap());
+    p["production"]["performance"]["personas"] = json!({});
+    p["production"]["performance"]["phrases"][0]["syllables"] =
+        json!({"2:0":{"pitch_slide_semitones":4}});
+    assert!(plain != render(&p).unwrap());
+    p["profile"]["agility_semitones_per_second"] = json!(1);
+    assert!(render(&p).unwrap_err().contains("agility"));
+}

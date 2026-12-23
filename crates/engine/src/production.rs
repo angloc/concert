@@ -482,8 +482,15 @@ impl State {
             clock.mapped_controls(&phrase.voice, &source, &notes, &segments, expression)
         } else {
             clock.controls(&phrase.voice, &notes, &segments, Some(expression))
-        };
-        let packet = packet::phrase(&phrase.voice, &segments, &notes, &tracks, i)?;
+        }?;
+        let packet = packet::phrase(
+            &phrase.voice,
+            &segments,
+            &notes,
+            &tracks,
+            i,
+            &expression.persona,
+        )?;
         Ok(Cached {
             expression: line.clone(),
             input,

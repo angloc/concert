@@ -53,7 +53,7 @@ impl Clock {
         notes: &[Note],
         segments: &[Segment],
         line: &crate::expression::Line,
-    ) -> Vec<[f64; 4]> {
+    ) -> Result<Vec<[f64; 4]>, String> {
         let before = self.random.clone();
         self.vibrato(req, written, None);
         let after = std::mem::replace(&mut self.random, before);
@@ -106,7 +106,26 @@ impl Clock {
         notes: &[Note],
         segments: &[Segment],
         line: Option<&crate::expression::Line>,
-    ) -> Vec<[f64; 4]> {
+    ) -> Result<Vec<[f64; 4]>, String> {
+        const EDGE: f64 = 0.15;
+        const SPAN: f64 = 1. - 2. * EDGE;
+        if let Some(line) = line {
+            for (note, setting) in notes.iter().zip(&line.syllables) {
+                if setting.slide != 0.
+                    && setting.slide.abs() * 1.5
+                        > SPAN
+                            * note.duration
+                            * req.profile["agility_semitones_per_second"]
+                                .as_f64()
+                                .ok_or("missing singer agility")?
+                {
+                    return Err(format!(
+                        "{}: pitch slide exceeds singer agility",
+                        setting.anchor
+                    ));
+                }
+            }
+        }
         let colour = line.map_or([0.5, 0.5], |l| l.colour);
         let scoop = line.map_or(0.70, |l| l.arc[4]);
         let fall = line.map_or(0.45, |l| l.arc[5]);
@@ -158,6 +177,11 @@ impl Clock {
             let r = rate * (1. - 0.06 * smooth((x - d * 0.6) / (d * 0.4 + 0.01)));
             m += e * (phase + 6.2832 * r * x).sin() - fall * smooth((t - (end - 0.16)) / 0.18)
                 + drift[i];
+            if let Some(setting) = line.map(|l| &l.syllables[k])
+                && setting.slide != 0.
+            {
+                m += setting.slide * smooth((x / nt.duration - EDGE) / SPAN);
+            }
             let dy = nt.level.unwrap_or_else(|| {
                 dynamic(
                     req.arc,
@@ -246,6 +270,6 @@ impl Clock {
                 *v = rounded(*v, d);
             }
         }
-        rows
+        Ok(rows)
     }
 }

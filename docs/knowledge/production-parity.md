@@ -30,6 +30,16 @@ Omitting `performance` and supplying only `format_version` both select automatic
 
 The [worker comparison](../../baseline/tests/verify_editor_engine.mjs) checks the directed Row Home mix against its audio reference. It also feeds both hosts one continuous vocal. Each of the two inferred phrase endings lasts an extra 0.055 quarter notes by default. At 90 beats per minute this adds 3,234 frames at 44.1 kHz, giving 444,234 frames. Setting the final slowing weight to zero restores the written 441,000 frames. The directed performance still places the interlude at four seconds.
 
+## Singer checks
+
+The editor, native audition and short mix share the [singer resolver](../../crates/engine/src/preview/singer.rs). Agreement between these hosts alone cannot detect an omitted setting. The [audition tests](../../crates/engine/tests/audition.rs) vary the register adjustment, breath noise, variation seed and formant tuning individually. They also check an anchored persona and an allowed and excessive slide. The [diction check](../../benchmarks/verify_diction.py) compares a persona with its source and track settings calculated independently by Python. Both sets of instructions use the same native renderer. The permitted peak sample difference is 0.000001. This tests interpretation of the controls. Full Python production audio has a separate comparison boundary.
+
+Routine verification uses a short tenor example. After `make prosody`, run the expanded comparison for the ageing and ghost personas on all eight profiles with the existing diction suite.
+
+```sh
+CONCERT_NATIVE=build/editor-engine/release/concert-native uv run --locked python benchmarks/verify_diction.py build/editor-engine/wasm32-unknown-unknown/release/concert_wasm.wasm --all
+```
+
 ## Repertoire comparison
 
 After `make prosody`, run `node baseline/tests/verify_editor_engine.mjs build/production-prosody.html --native build/editor-engine/release/concert-native --all-lines` for every directed line and both short mixes. Repeat with `--automatic` to remove expressive settings from the vocal parts. The automatic pass retains phrase starts, verse numbers and mood labels for the cast. It keeps instrumental section names, positions and written lengths so that section cues resolve, while omitting performed lengths and cadence stretches. The native preview receives the worker’s exact input. This second pass checks individual singers only. Routine verification uses the shorter directed sample.

@@ -68,6 +68,8 @@ In *The Wild Rover (ensemble)*, enter a name such as **Quiet verse** and press E
 
 Undo and Redo follow the edits across the cast, returning to the affected singer. Use Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z outside text fields. A duplicate starts with the committed music and an empty history. Apply a proposal before switching away or duplicating.
 
+The preview follows the singer’s register and high-note vowel settings. It also applies the phrase’s persona. Try the last eight lines of Danny Boy to hear the ageing and ghost voices. A written pitch slide must fit the singer’s agility at the performed duration.
+
 The bundled editor saves locally after changes. Reopen the same file in the same browser profile and choose **Resume saved work**. **Work without saving** preserves the previous save. If storage is blocked, full or incompatible, or another window changed the save, download the current performance before closing. Browser storage can disappear when you clear site data, move the file or replace the editor.
 
 **Download JSON** and **Copy JSON** include every vocal part of one performance. Open the file or paste the JSON in another copy of the matching editor. It opens on the lead, without local history. Reopening an existing identity creates a separate copy. For the Python timing workflow, use **Download singer timing JSON** under **Audition the edited line**. This leaves out articulation and other singers.

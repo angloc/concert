@@ -25,6 +25,8 @@ pub(crate) fn level(name: &str) -> Option<f64> {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Line {
     pub start: String,
+    #[serde(skip)]
+    pub(crate) persona: Value,
     pub mood: String,
     pub colour: [f64; 2],
     pub arc: [f64; 6],
@@ -34,6 +36,8 @@ pub struct Line {
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Setting {
+    #[serde(skip)]
+    pub(crate) slide: f64,
     pub anchor: String,
     pub quarter: f64,
     pub duration: f64,
@@ -267,6 +271,7 @@ fn line(part: &Part, perf: &Value, p: &Value, entries: &[Entry]) -> Result<Line,
             .find(|(at, _)| *at <= quarter)
             .map(|(_, d)| *d);
         syllables.push(Setting {
+            slide: local["pitch_slide_semitones"].as_f64().unwrap_or_default(),
             anchor,
             quarter,
             duration: s.length,
@@ -277,8 +282,10 @@ fn line(part: &Part, perf: &Value, p: &Value, entries: &[Entry]) -> Result<Line,
             level,
         });
     }
+    let start = part.clock.anchor(entries[0].pos)?;
     Ok(Line {
-        start: part.clock.anchor(entries[0].pos)?,
+        persona: perf["personas"][&start].clone(),
+        start,
         mood: mood.into(),
         colour,
         arc,

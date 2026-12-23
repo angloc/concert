@@ -10,6 +10,7 @@ use serde_json::Value;
 mod glottis;
 pub(crate) mod packet;
 pub(crate) mod performed;
+mod singer;
 pub(crate) mod tracks;
 
 #[derive(Clone, PartialEq, Deserialize)]
@@ -194,6 +195,14 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
         segments,
         duration,
     } = prepare(&mut request)?;
-    let samples = tracks::Clock::new(duration).controls(&request.voice, &notes, &segments, None);
-    packet::synthesise(&request.voice, &segments, &notes, &samples, duration)
+    let samples = tracks::Clock::new(duration).controls(&request.voice, &notes, &segments, None)?;
+    packet::synthesise(
+        &request.voice,
+        &segments,
+        &notes,
+        &samples,
+        duration,
+        0,
+        &Value::Null,
+    )
 }

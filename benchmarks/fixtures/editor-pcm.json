@@ -1,19 +1,19 @@
 {
   "songs/danny-boy/production.json line 3:5/2 0": {
     "frames": 341585,
-    "hash": "d496578834734f049d2934d4152956ec25d93ea2ed5955ea911d04a3bf0f61b0"
+    "hash": "7a47d57d81b52bd70d68d809da23d04cacd146245a3ea20a13265250a8baff6e"
   },
   "songs/leaving-of-liverpool/production.json line 3:0 0": {
     "frames": 256071,
-    "hash": "32eac80aa03beedbb3ef88c17b741a5e0c13a94ae91add8220212fd64226cebc"
+    "hash": "d928407eff9c9f8424afe41300457c9c4d0005e30316fb9de6ea389ab05d4c5c"
   },
   "songs/leaving-of-liverpool/production.json line 7:0 2": {
     "frames": 255705,
-    "hash": "dc2096656ed3c69ecc79803f27de28c238e3a497332237fb5a1c93f5b64c0850"
+    "hash": "5c1ee6ade90f008d85f53547c5cfe9d76f41f2e470b3940e36e8073b055ef0fb"
   },
   "songs/leaving-of-liverpool/production.json line 19:0 8": {
     "frames": 256265,
-    "hash": "4c68319b3b705017cbb124dfc3f17034cd91564e1a02709ad83d805e2b1775c4"
+    "hash": "feeae06c2b7119539603613f8d56496d747628ae539a4d87fa6b069d0e129e80"
   },
   "songs/row-home/production.json line 2:0 0": {
     "frames": 138266,
@@ -29,19 +29,19 @@
   },
   "songs/wild-rover/ensemble.json line 1:5/2 0": {
     "frames": 277896,
-    "hash": "b41ea117d59b7c85f7e3ae1a5853fe6804d6b9f9e87c3fcfe4564bfc86d7dad3"
+    "hash": "00a43e637dc17b36cdbe8de57a2e52350715446896436c9001bb3b548a929396"
   },
   "songs/wild-rover/ensemble.json#second line 17:3/2 0": {
     "frames": 229972,
-    "hash": "cdcfe0fd030c0284950dfdd73d2b5bcdec0859f1b155d1fbb3e48c81b2fe8561"
+    "hash": "505a5bf03451ff553d1a7451369530940e42f22b35e68ad866f278e2c9768b98"
   },
   "songs/wild-rover/ensemble.json#middle line 17:3/2 0": {
     "frames": 229972,
-    "hash": "e51a5ea82ebb64483f1a29e46cea901643bcc7aae0fc3919577a4395dd9fc8e1"
+    "hash": "37b5298a5ee876ade86049a6806077dae83c84c0d0dd78e1c85c74e40fb38ef9"
   },
   "songs/wild-rover/ensemble.json#low line 17:3/2 0": {
     "frames": 229972,
-    "hash": "00f4ecca9d1e818d4f62dce867d052800b64d1dbf18eac015e0cd308db61bab0"
+    "hash": "e0c82e130d37a21f27b08132a0be002dcdd77f79419032f1257f8c5863dfbcea"
   },
   "songs/wild-rover/production.json line 1:5/2 0": {
     "frames": 277896,

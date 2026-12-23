@@ -102,7 +102,7 @@ A song supplies written melody, lyrics and harmony, a lexicon in lexical-set not
 
 ### Singers
 
-Hides who is singing. A [singer profile](singer-profile.md) supplies measurable targets, model defaults and permissions to the vowel fitter, score checker and planner. A performance persona layers perceptual controls on the cast voice ([decision 0020](../decisions/0020-measurable-singer-profiles.md)). Decision: [0007](../decisions/0007-songs-and-singers-in-folders.md). Code: [singers/](../../singers/), loader [src/concert/diction/singer.py](../../src/concert/diction/singer.py).
+[Profiles](singer-profile.md) in [singers/](../../singers/) define cast voices. [Python](../../src/concert/diction/singer.py) and the [shared Rust resolver](../../crates/engine/src/preview/singer.rs) apply the profile and phrase persona before synthesis ([0020](../decisions/0020-measurable-singer-profiles.md), [0007](../decisions/0007-songs-and-singers-in-folders.md)).
 
 ### Accents
 
