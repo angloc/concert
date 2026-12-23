@@ -131,3 +131,19 @@ The balance depends strongly on vowel and register. A strong second harmonic can
 Removing only the [plain colour](../../../songs/row-home/performance.json) kept the directed timing and changed the second “row” ratio from +2.0 to +1.4 dB. Removing only the explicit final stretch restored 36.7 ms to “home” and changed that earlier ratio to −0.4 dB. The first two syllable boundaries stayed fixed. The [voice curves](../../../crates/voice/src/curves.rs) draw seeded variation in blocks whose lengths depend on phrase duration. Compare the earlier vowels as well as the ending when judging a stretch change.
 
 The owner heard little or no difference across six RMS-matched samples. Each reading paired the original with two separate treatments, a 10 dB cut across 585–850 Hz and a tenor at the written pitch. Measuring the first “Row” in the finished WAV confirmed that the cut reduced the second harmonic relative to the fundamental by 10 dB in both readings. Neither treatment gave a clear audible improvement. The cause of the roughness remains open.
+
+### Tenor range and register
+
+The owner described the tenor as weak on “Row”. The [tenor](../../../singers/tenor/profile.json) has a comfortable range of E3–C5 and a declared transition from E4 to G♯4. The written phrase falls inside that transition. The [editor packet](../../../crates/engine/src/preview/packet.rs) disables the register adjustment, so it cannot explain the original impression.
+
+Use the automatic reading at `2:0`, the Irish accent, tenor, first dynamic p, mp or f and transposition −5, 0 or +5 semitones. Keep the same gain across clips. Each editor solo has 139,885 samples at 44.1 kHz. Setting `register_rd_delta` to zero in the input instead of 0.19 produced identical samples in all nine cases. Changing the base `model_defaults.rd` by 0.19 at written mp did change the samples.
+
+| Notes | p | mp | f |
+| --- | ---: | ---: | ---: |
+| B3 C4 D4 | −25.89 | −24.99 | −22.70 |
+| E4 F4 G4 | −26.02 | −25.16 | −22.97 |
+| A4 B♭4 C5 | −24.46 | −23.63 | −21.49 |
+
+Levels are whole-clip RMS in dB relative to unit amplitude before WAV gain. From p to f the level rose by about 3 dB in every key.
+
+In a separate experimental build, pass the first profile transition’s bounds and delta to the existing [glottal source](../../../crates/voice/src/source.rs) in the packet’s low, high and delta fields. Set the register flag for non-zero delta. With zero delta all nine results matched the original editor samples exactly. With 0.19 the low phrase still matched at all dynamics. At mp the RMS rose by 0.12 dB at written pitch and 0.40 dB above the transition. The fraction of spectral power between 2 and 5 kHz fell by 0.58 and 2.42 dB respectively, measured over each whole clip using the one-sided Fourier transform. These changes do not establish perceived strength. The trial used no external filtering and left the singer profile intact.

@@ -31,7 +31,7 @@ Each cast voice has a [profile](../../singers/) and a table of vowel and approxi
 
 The fitter converts the targets to the reference tract and records the fitted postures and resonances in `build/<singer>/shapes.json`. The renderer uses the postures with the cast scale. The [audition](../../songs/voice-audition/) reports the fit after applying that scale. The [feasibility report](performance/feasibility.md) measures vowel transitions against a separate normalised posture error threshold of 0.35.
 
-The profile’s `model_defaults` hold source shape, source and tract voicing gains, flutter, jitter, shimmer, air and wall parameters, constriction settings, high-note formant tuning and level compensation. The register zones are provisional casting and audition targets. The engine shares a single glottal flow model across registers and uses common articulation timing constants.
+The profile’s `model_defaults` hold source shape, source and tract voicing gains, flutter, jitter, shimmer, air and wall parameters, constriction settings, high-note formant tuning and level compensation. The register zones are provisional casting and audition targets. The [Python singer settings](../../src/concert/diction/singer.py) pass a non-zero register adjustment to the voice model. The [editor preview](../../crates/engine/src/preview/packet.rs) disables that adjustment. See the [tenor comparison](performance/listening-verdicts.md#tenor-range-and-register). The engine shares a single glottal flow model across registers and uses common articulation timing constants.
 
 ## Persona and performance
 
