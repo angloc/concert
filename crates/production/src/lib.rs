@@ -182,6 +182,18 @@ impl Request {
     }
 
     pub fn try_render(&self) -> Result<Stereo, &'static str> {
+        self.render_seated([0., 0.])
+    }
+
+    /// Voice and harp angles in degrees. Room returns retain their original positions.
+    pub fn render_seated(&self, angles: [f64; 2]) -> Result<Stereo, &'static str> {
+        if angles.iter().any(|v| !(-90.0..=90.).contains(v)) {
+            return Err("invalid stage angle");
+        }
+        let [vocal, [gl, gr]] = angles.map(|a| {
+            let pan = a.to_radians().sin();
+            [(1. - pan).sqrt(), (1. + pan).sqrt()]
+        });
         let edits: Vec<_> = self
             .edits
             .iter()
@@ -253,7 +265,7 @@ impl Request {
         lead_early.resize(self.frames + 4800, 0.0);
         let reflections = early(&lead_early, &reflection(self.voice_position, 0.014));
         for (i, channel) in mix.iter_mut().enumerate() {
-            add(channel, &lead, CENTRE_GAIN);
+            add(channel, &lead, CENTRE_GAIN * vocal[i]);
             add(channel, &reflections[i], self.voice_send[0] * CENTRE_GAIN);
             add(&mut sends[i], &lead, self.voice_send[1] * CENTRE_GAIN);
         }
@@ -263,6 +275,16 @@ impl Request {
             .map(|(p, q)| 0.5 * (p + q))
             .collect();
         mono.resize(self.frames + 4800, 0.0);
+        if angles[1] != 0. {
+            let side = gl.min(gr);
+            let [l, r] = &mut harp;
+            for (p, q) in l.iter_mut().zip(r) {
+                let mid = *p + *q;
+                let difference = side * (*p - *q);
+                *p = 0.5 * (gl * mid + difference);
+                *q = 0.5 * (gr * mid - difference);
+            }
+        }
         let reflections = early(&mono, &reflection(self.harp_position, 0.0));
         for (i, channel) in mix.iter_mut().enumerate() {
             add(channel, &harp[i], 1.0);

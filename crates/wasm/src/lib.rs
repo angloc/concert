@@ -17,6 +17,14 @@ pub extern "C" fn reserve(bytes: usize) -> *mut u8 {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn inspect_preview() -> bool {
+    process(|request: &concert_engine::preview::Preview| {
+        serde_json::to_vec(&concert_engine::preview::inspect(request.clone())?)
+            .map_err(|e| e.to_string())
+    })
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn resolve_phrase() -> bool {
     process(|source| {
         serde_json::to_vec(&concert_engine::resolve(source)?).map_err(|e| e.to_string())

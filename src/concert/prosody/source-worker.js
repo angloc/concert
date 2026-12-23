@@ -2,6 +2,7 @@
 let engine;
 let selection;
 let production;
+let context;
 function relative(file, path) {
   const parts = file.split("/").slice(0, -1);
   for (const part of path.split("/")) {
@@ -48,6 +49,13 @@ function coordinate(anchor) {
   return [Number(bar), whole / divisor];
 }
 
+function performanceEdit(edit) {
+  return {
+    edit: edit?.syllables ? { syllables: edit.syllables } : undefined,
+    articulation: edit?.articulation,
+  };
+}
+
 self.onmessage = async ({ data }) => {
   try {
     if (data.open) {
@@ -63,6 +71,7 @@ self.onmessage = async ({ data }) => {
       engine = (await WebAssembly.instantiate(code)).instance.exports;
       const { voice, files, compiled } = data.open;
       selection = {
+        guide: voice.guide,
         abc: files[voice.score],
         voice: voice.part,
         lexicon: files[voice.lexicon],
@@ -70,6 +79,14 @@ self.onmessage = async ({ data }) => {
         profile: JSON.parse(files["singers/" + voice.voice + "/profile.json"]),
         compiled,
         transpose: voice.transpose,
+      };
+      context = {
+        lead: voice.lead,
+        cues: voice.cues,
+        performance: JSON.parse(files[voice.performance]),
+        sections: voice.sections,
+        selectors: voice.selectors,
+        offset_ms: voice.offset_ms,
       };
       production = backing(data.open);
       self.postMessage({ score: { mix: !!production } });
@@ -79,7 +96,9 @@ self.onmessage = async ({ data }) => {
     const request = line
       ? {
           ...selection,
-          edit,
+          production: { ...context, anchor: line.anchor },
+          compiled: data.inspect ? [] : selection.compiled,
+          ...performanceEdit(edit),
           start: coordinate(line.anchor),
           arc: line.arc,
           syllable_count: line.syllables.length,
@@ -88,7 +107,7 @@ self.onmessage = async ({ data }) => {
           ...production,
           phrases: production.performance.phrases.map((phrase, i, phrases) => ({
             ...selection,
-            edit: data.edits[phrase.start],
+            ...performanceEdit(data.edits[phrase.start]),
             start: coordinate(phrase.start),
             end: phrases[i + 1] ? coordinate(phrases[i + 1].start) : null,
             arc: [0, 0, 0, 0],
@@ -98,6 +117,19 @@ self.onmessage = async ({ data }) => {
     const input = encoder.encode(JSON.stringify(request));
     const pointer = engine.reserve(input.length);
     new Uint8Array(engine.memory.buffer, pointer, input.length).set(input);
+    if (data.inspect) {
+      const ok = engine.inspect_preview();
+      const text = decoder.decode(
+        new Uint8Array(
+          engine.memory.buffer,
+          engine.phrase_ptr(),
+          engine.phrase_len(),
+        ),
+      );
+      if (!ok) throw Error(text);
+      self.postMessage({ syllables: JSON.parse(text) });
+      return;
+    }
     const start = performance.now();
     const frames = line ? engine.render_preview() : engine.render_mix();
     if (!frames)

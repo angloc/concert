@@ -113,7 +113,13 @@ pub fn line_segments(
         let cluster = [1., 1., 0.80, 0.70][onset.len().min(3)];
         let mut durations = Vec::with_capacity(onset.len());
         for ph in onset {
-            durations.push(lengths(ph)?.0 * draw(random) * cluster);
+            let mut duration = lengths(ph)?.0 * draw(random) * cluster;
+            if syllable.articulation.is_some_and(|a| a.glide) && durations.len() + 1 == onset.len()
+            {
+                // A short approach to the vowel, with no new attack or pitch.
+                duration = duration.min(0.032);
+            }
+            durations.push(duration);
         }
         attacks.push(durations);
     }
@@ -165,6 +171,18 @@ pub fn line_segments(
                 *d *= scale;
             }
         }
+        // Give a short stressed vowel more of its own coda time. Never
+        // shrink a consonant below the existing 35% duration floor.
+        if let Some(a) = syllable.articulation {
+            let tail: f64 = tails.iter().sum();
+            let need = (0.20 - (available - tail)).max(0.) * 0.55 * a.weight();
+            if need > 0. && tail > 0. {
+                let scale = (1. - need / tail).max(0.35 * total / tail).min(1.);
+                for d in &mut tails {
+                    *d *= scale;
+                }
+            }
+        }
         t = end - tails.iter().sum::<f64>();
         result.push(Segment {
             ph: syllable.phones.nucleus.clone(),
@@ -191,6 +209,36 @@ pub fn line_segments(
     for segment in &mut result {
         segment.t0 = rounded(segment.t0);
         segment.t1 = rounded(segment.t1);
+        let syllable = &syllables[segment.syl];
+        if segment.role == "nuc"
+            && let Some(a) = syllable.articulation
+        {
+            let duration = segment.t1 - segment.t0;
+            // A manual turn spans at most 38% of the vowel. The gesture
+            // renderer needs at least four milliseconds for a move.
+            if a.transition.is_some() && 0.38 * duration < 0.004 {
+                return Err(format!(
+                    "{} at syllable {}: too short for a diphthong transition",
+                    syllable.word,
+                    segment.syl + 1
+                ));
+            }
+            if a.movement.is_some_and(|[l, r]| (r - l) * duration < 0.004)
+                || a.width.is_some_and(|w| w * duration < 0.004)
+            {
+                return Err(format!(
+                    "{}: allow at least 4 ms for vowel movement",
+                    syllable.word
+                ));
+            }
+            if duration <= 0. {
+                return Err(format!(
+                    "{} at syllable {}: no time for the vowel",
+                    syllable.word,
+                    segment.syl + 1
+                ));
+            }
+        }
     }
     Ok(result)
 }

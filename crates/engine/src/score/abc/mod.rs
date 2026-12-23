@@ -12,6 +12,7 @@ impl Input<'_> {
     fn span(&self, s: &str) -> Span {
         let start = s.as_ptr() as usize - self.text.as_ptr() as usize;
         Span {
+            starts_lyric_line: false,
             source: self.name.into(),
             bytes: start..start + s.len(),
         }

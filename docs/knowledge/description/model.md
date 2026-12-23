@@ -6,15 +6,13 @@ description: The approved design for describing productions, songs, arrangements
 
 # Description model
 
-Score interchange and the audio production path are implemented. The [project plan](../../../PROJECT_PLAN.md) tracks the remaining audio and video work.
-
 ## Shared written score
 
 The [Rust score module](../../../crates/engine/src/score/) represents parts in document order. Each part owns a [clock](coordinates.md), notes, marks and chords. Pitched notes keep spelling and exact MIDI value. Rests, hidden notes and unpitched events remain distinguishable. Marks can carry an end position, staff, voice and pitch. Harmony keeps the symbol alongside root, bass and pitch classes.
 
 Callers retain the original document. Readers attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
 
-The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) come from the Python production and export path. The [native checker](../../../crates/cli/src/check/) resolves each reference where written, merges arrangement defaults by performer and checks the cast against those parts. The [input contract](../../user/formats-v1.md#native-production-input) distinguishes automatic interpretation from a complete explicit performance. Preview synthesis still uses the selected vocal part reader.
+The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) come from the Python production and export path. The [native checker](../../../crates/cli/src/check/) resolves each reference where written, merges arrangement defaults by performer and checks the cast against those parts. The [input contract](../../user/formats-v1.md#native-production-input) distinguishes automatic interpretation from a complete explicit performance. Bundled voices inherit guide choices. Portable edits carry the score and local overrides. Omitted beats follow the score. Other omissions inherit the performance.
 
 ## Aim
 
@@ -51,7 +49,7 @@ Named resources are looked up in the order of repeatable `--resource-path` optio
 
 Section names belong to the song. For example, `refrain` can select every contiguous group of phrases labelled `{"mood": "chorus"}`, while `refrain-2` can additionally filter on `verse`. A span can also name a pair of phrase anchors in bar-and-beat notation, with `@end` selecting the end of a phrase. A performer without `sections` follows their whole written part. See the [Wild Rover ensemble](../../../songs/wild-rover/ensemble.json). `make audio` uses it to write a mix and a resolved timeline. The Danny Boy package uses these files and the performance controls through its film adapter. A future video script can describe shots, cast, action and transitions. A video-only production can use elapsed time. [Decision 0024](../../decisions/0024-production-timeline.md)
 
-The score uses metric time. The performance supplies the tempo map from metric positions to seconds for the voice, band and mix ([decision 0018](../../decisions/0018-metric-clock.md)). The resolved production timeline gives consumers a common origin, duration and named cues. A musical cue uses the tempo map. A cue for a particular occurrence of a word uses its performed onset or end. A cue specified in elapsed time keeps that time.
+The [written clock](../../user/formats-v1.md#inspect-the-written-clock) includes silent bars and precedes expressive timing. The performance supplies the tempo map from metric positions to seconds for the voice, band and mix ([decision 0018](../../decisions/0018-metric-clock.md)). The resolved production timeline gives consumers a common origin, duration and named cues. A musical cue uses the tempo map. A cue for a particular occurrence of a word uses its performed onset or end. A cue specified in elapsed time keeps that time.
 
 The [coordinate reference](coordinates.md#cues) gives the cue selectors and version rules. An arrangement can select its own cue sheet when it supplies a different lead score.
 
@@ -112,7 +110,7 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Performance inputs
 
-The [pronunciation and emphasis design](../performance/sung-words.md) is not yet built. Preserve the displayed lyric and its note assignments. The lexicon supplies the usual reading. A pronunciation guide records exceptions, and the performance can emphasise particular words independently of their lexical stress and written dynamics.
+[Offline pronunciation edits](../../user/formats-v1.md#offline-pronunciation-edits) apply to one occurrence. The [phrase planner](../performance/sung-words.md) preserves lyrics and assignments. Reset word restores the production’s stress, emphasis, onset shift, gain, joins and vowel choices. Separate ruler edits survive.
 
 `performance.json` declares vocal phrase starts as a written bar and zero-based quarter-note offset, for example `3:5/2`. Syllable overrides use the same position syntax. Each phrase selects a mood and can set explicit tempo stretches, colour and interpretation. Named instrumental sections supply the introductory, interlude and ending timing. Persona overlays are keyed by phrase start. See [authored units](coordinates.md#performance-and-instrumental-units) for timing and pitch fields.
 

@@ -4,7 +4,15 @@
           <figure>
             <figcaption>
               <span data-tempo></span>
-              <p>
+              {% if voices is defined %}
+              <span data-zoom-controls hidden>
+                <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+                <button type="button" data-zoom="fit">Fit</button>
+                <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+              </span>
+              <p data-instructions hidden>Drag a sound into a gap or resize its edges. Move the left edge to share time with the preceding sound. Drag the dot for gain. Hold Shift to bypass snapping.</p>
+              {% endif %}
+              <p data-written-help>
                 Drag a syllable to move its start. Hold Shift to bypass snapping
                 to bar lines and beat ticks. Drag the top of its rod to set
                 loudness. The arrow keys also work on either control.

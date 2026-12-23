@@ -2,15 +2,12 @@ use super::*;
 use concert_engine::{
     diction::{Accent, Lexicon},
     interpretation::{matches_spelling, reading},
+    performance::Selection,
     score::Word,
 };
 use std::collections::HashMap;
 
-pub(super) fn normal(text: &str) -> String {
-    text.trim_matches(|c: char| " ,.;:!?\"“”".contains(c))
-        .to_lowercase()
-        .replace('’', "'")
-}
+pub(super) use concert_engine::performance::normal;
 
 #[derive(Default)]
 pub(super) struct Guide {
@@ -48,16 +45,16 @@ impl Guide {
         accent_name: &str,
         lex: &Lexicon,
         accent: &Accent,
-    ) -> Checked<Vec<Option<String>>> {
+    ) -> Checked<Vec<Selection>> {
         let mut counts = HashMap::new();
         let mut selected = vec![];
         for word in words {
             let name = normal(&word.text);
             let count = counts.entry(name.clone()).or_insert(0u64);
             *count += 1;
-            let mut choice = None;
+            let mut layers = Vec::new();
             let mut priorities = [false; 5];
-            let mut priority = 0;
+
             for (i, item) in self.entries.iter().enumerate() {
                 if normal(string(&item["word"])) != name
                     || item["accent"].as_str().is_some_and(|s| s != accent_name)
@@ -119,10 +116,12 @@ impl Guide {
                         format!("Multiple readings for '{name}'"),
                     ));
                 }
-                if rank > priority {
-                    choice = Some(key.to_owned());
-                    priority = rank
-                }
+                layers.push((rank, item["pronunciation"].as_str(), guide));
+            }
+            layers.sort_by_key(|layer| layer.0);
+            let mut choice = Selection::default();
+            for (_, key, marks) in layers {
+                choice.overlay(key, marks);
             }
             selected.push(choice)
         }

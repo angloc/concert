@@ -102,13 +102,15 @@ A song supplies written melody, lyrics and harmony, a lexicon in lexical-set not
 
 ### Singers
 
-Hides who is singing. A [singer profile](singer-profile.md) supplies measurable targets, model defaults and permissions to the vowel fitter, score checker and planner. A performance persona layers perceptual controls on the cast voice ([decision 0020](../decisions/0020-measurable-singer-profiles.md)). Decision: [0007](../decisions/0007-songs-and-singers-in-folders.md). Code: [singers/](../../singers/), loader [src/concert/diction/singer.py](../../src/concert/diction/singer.py).
+[Profiles](singer-profile.md) in [singers/](../../singers/) define cast voices. [Python](../../src/concert/diction/singer.py) and the [shared Rust resolver](../../crates/engine/src/preview/singer.rs) apply the profile and phrase persona before synthesis ([0020](../decisions/0020-measurable-singer-profiles.md), [0007](../decisions/0007-songs-and-singers-in-folders.md)).
 
 ### Accents
 
 An accent maps English lexical sets and consonants to renderable phones in `accents/<name>.json`. Complete profiles can declare the English inventory so the loader rejects omitted categories. Liverpool and supraregional southern Irish English use this inventory. Song lexicons map individual words to those categories. Decisions: [0008](../decisions/0008-accent-plug-in.md), [0009](../decisions/0009-goat-monophthong.md). Code: [accents/](../../accents/).
 
 ### Score
+
+The [structure planner](../../crates/engine/src/structure.rs) derives phrases and the lead clock. The [cast planner](../../crates/engine/src/performance.rs) times selected words and cues.
 
 Native [production checking](production-parity.md#authored-requests) and the editor catalogue share the Rust score reader. Python uses abc2xml and music21. Both expose parts, bars, notes, lyric syllables, marks, chord symbols and exact `bar:offset` coordinates for diagnostics. The project interprets chord spellings and degrees. `write_musicxml(score, path)` exports the underlying notation, including details outside the metric interface. The [score check](description/model.md#score) reports findings before rendering. The audio build checks the production score before rendering. Decisions: [0016](../decisions/0016-score-format.md), [0017](../decisions/0017-chord-symbols.md), [0026](../decisions/0026-abc2xml-distribution.md). Code: [src/concert/score/](../../src/concert/score/).
 
@@ -122,7 +124,7 @@ Hides how metric time becomes seconds. The performance builds a piecewise-linear
 
 ### Diction
 
-The [sung-word design](performance/sung-words.md) is not yet built. Both hosts will pass word and note assignments to the shared engine. Diction resolves pronunciation and stress. Performance combines them with emphasis and musical accent before planning gestures. A deferred MCP server would use the same engine interface.
+The [shared engine](performance/sung-words.md) resolves words and stress before emphasis and musical accent. Native cast events select the catalogue. The offline worker uses one vocal plan for inspection and playback. A separate worker validates imports.
 
 Hides the song-neutral language rules: turning lexicon words into sung syllables through an accent (`lexicon`), the connected-speech catalogue and its rule functions (`connected`, `connected_speech.json`), the experiment switches read from `BIDE_LEGATO` (`opts`) and singer loading (`singer`). Interface: functions called by the performance and the voice. Code: [src/concert/diction/](../../src/concert/diction/).
 
@@ -132,7 +134,9 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 ### Prosody editor
 
-The offline editor exposes timing and dynamics for each syllable. The line component draws the ruler and handles snapping and editing. The song component handles documents, selection and history. Version 2 records each edited start in quarter-note beats from the first displayed bar and its dynamic marking. Exported JSON also includes the score catalogue so it can travel with the edits. Older documents resolve against the bundled catalogues. The Python adapter matches an editor export to the lead score and applies edits on the existing cast clock. The offline editor previews the selected bundled singer through its embedded Rust engine and renders the full Row Home mix. For other portable scores it displays the native audition command. The unified builder packages the authored sources and compiled singer data into the versioned editor. Code: [src/concert/prosody/](../../src/concert/prosody/), [editor engine](../../crates/engine/).
+The [offline editor](../../src/concert/prosody/) owns selection, history and portable edits. The worker plans both comparisons and reports boundaries, vowel budgets and stress. The [research programme](../expressive-singing-research.md) is independent of builds and releases. Its [proposed mapping](expression/design.md) is not yet built and requires product review. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
+
+The [assignment module](../../crates/engine/src/assignment/) partitions written spans for the shared planner. The [performance map](performance/performance-map.md) describes its interface, editor history and [decision](../decisions/0039-sung-assignments.md). Version 4 carries the cast. Local saves add history and selection.
 
 ### Offline HTML assembly
 

@@ -1,7 +1,9 @@
 use super::*;
 use concert_engine::{
     diction::{Accent, Lexicon},
+    performance::{Singer, Timeline},
     score::{self, Fraction, Pitch, Position},
+    structure,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -201,7 +203,13 @@ impl Findings<'_> {
     }
 }
 
-pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Checked<()> {
+pub(super) fn check(
+    report: &Value,
+    docs: &Value,
+    output: &mut Vec<Value>,
+    structure: bool,
+) -> Checked<(Value, BTreeMap<String, concert_engine::audition::VocalPlan>)> {
+    let mut cast_plans = BTreeMap::new();
     let resources = &report["resources"];
     let production = &docs["production"];
     let cast = &report["cast"];
@@ -229,6 +237,7 @@ pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Ch
     let text = fs::read_to_string(lex_file).map_err(|e| invalid(e.to_string()))?;
     let lex = Lexicon::parse(&text).map_err(invalid)?;
     let mut guide = guide::Guide::load(&resources["pronunciation_guide"])?;
+    let mut readings = BTreeMap::new();
     let mut scores = BTreeMap::new();
     let mut findings = vec![];
     let mut voices: Vec<_> = fields(cast)
@@ -283,13 +292,13 @@ pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Ch
             &accent,
         )?;
         let mut assigned = vec![false; part.notes.len()];
-        for (word, choice) in words.iter().zip(choices) {
+        for (word, choice) in words.iter().zip(&choices) {
             for i in word.syllables.iter().flat_map(|s| &s.notes) {
                 assigned[*i] = true
             }
             let pos = part.notes[word.syllables[0].notes[0]].value.position;
             let text = guide::normal(&word.text);
-            let key = choice.as_ref().unwrap_or(&text);
+            let key = choice.key.as_ref().unwrap_or(&text);
             let prefix = format!("verse {}: '{text}'", word.verse);
             let written = word.syllables.len();
             match lex.pronounce(key, &accent).or_else(|e| {
@@ -328,6 +337,7 @@ pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Ch
                 )
             }
         }
+        readings.insert(k, (accent, choices));
         f.finish(&mut findings)
     }
     let band = resources.get("instrumental_score").map(path);
@@ -366,6 +376,9 @@ pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Ch
     }
     let mut seen = std::collections::HashSet::new();
     output.extend(findings.into_iter().filter(|d| seen.insert(d.to_string())));
+    let mut plan = Value::Null;
+    let mut clock = None;
+    let mut timeline = None;
     if !output.iter().any(|d| d["severity"] == "error") {
         guide.finish()?;
         for (k, m) in voices {
@@ -376,9 +389,56 @@ pub(super) fn check(report: &Value, docs: &Value, output: &mut Vec<Value>) -> Ch
                 .unwrap_or(&Value::Null);
             references::phrases(score, part, m, perf)?;
             if k == lead {
-                references::lead(part, resources, docs, perf, &cues)?
+                clock = Some(&part.clock);
+            }
+            let fail = |msg: String| error(path(&m["score"]), "", "invalid-structure", msg);
+            let mut vocal = structure::voice(clock.unwrap(), part, perf).map_err(fail)?;
+            let phrases = list(&vocal["phrases"]);
+            references::sections(m, perf, phrases)?;
+            if k == lead {
+                references::lead(part, resources, docs, perf, &cues, phrases)?;
+            }
+            if structure {
+                if k == lead {
+                    plan = structure::lead(score, part, perf).map_err(fail)?;
+                    plan["cues"] = cues.get("cues").unwrap_or(&cues).clone();
+                    plan["selectors"] = docs["song"]["sections"].clone();
+                }
+                let lines =
+                    concert_engine::expression::resolve(part, perf, phrases).map_err(fail)?;
+                if k == lead {
+                    timeline = Some(Timeline::new(&plan, &lines, perf).map_err(fail)?);
+                }
+                let time = timeline.as_ref().unwrap();
+                let (accent, choices) = &readings[k];
+                let offset = production["cast"][k]["offset_ms"]
+                    .as_f64()
+                    .unwrap_or_default()
+                    / 1000.;
+                let singer = Singer {
+                    editor: None,
+                    part,
+                    accent,
+                    choices,
+                    shift,
+                    offset,
+                };
+                let mut performance = singer
+                    .plan(time, &lex, &lines, phrases, &m["sections"])
+                    .map_err(fail)?;
+                let events = std::mem::take(&mut performance.events);
+                cast_plans.insert(k.to_string(), performance);
+                if k == lead {
+                    plan["performed"] = time.report(part, &plan, &events).map_err(fail)?;
+                }
+                if resources.get("pronunciation_guide").is_some() {
+                    vocal["guide"] = json!(choices);
+                }
+                vocal["events"] = Value::Array(events);
+                vocal["expression"] = json!(lines);
+                plan["voices"][k] = vocal;
             }
         }
     }
-    Ok(())
+    Ok((plan, cast_plans))
 }

@@ -12,6 +12,7 @@ impl Voice {
         self.verse += 1;
         let line = self.lines.entry(self.verse).or_default();
         let mut cursor: usize = 0;
+        let mut first = true;
         while !s.trim_start().is_empty() {
             s = s.trim_start();
             if let Some(tail) = s.strip_prefix('|') {
@@ -87,7 +88,14 @@ impl Voice {
             }
             let lyrics = &mut self.notes[i].value.lyrics;
             line.last = Some((i, lyrics.len()));
-            lyrics.push(input.located(&start[..start.len() - s.len()], lyric));
+            let mut token = input.located(&start[..start.len() - s.len()], lyric);
+            token.span.starts_lyric_line = first
+                && matches!(
+                    token.value.syllabic,
+                    Some(Syllabic::Begin | Syllabic::Single)
+                );
+            first = false;
+            lyrics.push(token);
         }
         Ok(())
     }

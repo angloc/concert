@@ -32,7 +32,9 @@ async function compare(operation, input, channels, engine) {
   const directory = await mkdtemp(join(tmpdir(), "concert-native-"));
   try {
     const output = join(directory, "audio.f32");
-    const events = execFileSync(native, [operation, "-", output], { input });
+    const events = Array.isArray(operation)
+      ? execFileSync(native, [...operation, output])
+      : execFileSync(native, [operation, "-", output], { input });
     if (operation === "mix") {
       const bytes = new Uint8Array(
         engine.memory.buffer,
@@ -60,6 +62,61 @@ async function compare(operation, input, channels, engine) {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+// Give both hosts the same continuous vocal part, without authored cuts.
+async function compareInferredMix(input, engine, writtenFrames) {
+  const request = JSON.parse(new TextDecoder().decode(input));
+  const count = request.phrases.length;
+  request.phrases = [{ ...request.phrases[0], end: null }];
+  function render(performance, expected) {
+    const raw = new TextEncoder().encode(
+      JSON.stringify({ ...request, performance }),
+    );
+    const ptr = engine.reserve(raw.length);
+    new Uint8Array(engine.memory.buffer, ptr, raw.length).set(raw);
+    const frames = engine.render_mix();
+    const events = Buffer.from(
+      engine.memory.buffer,
+      engine.phrase_ptr(),
+      engine.phrase_len(),
+    );
+    assert.equal(frames, expected, frames ? undefined : events.toString());
+    assert.equal(JSON.parse(events.toString()).length, count);
+    const channels = [engine.audio_ptr(), engine.right_ptr()].map((address) =>
+      Float32Array.from(
+        new Float64Array(engine.memory.buffer, address, frames),
+      ),
+    );
+    const digest = createHash("sha256").update(events);
+    for (const channel of channels) digest.update(Buffer.from(channel.buffer));
+    return { raw, channels, hash: digest.digest("hex") };
+  }
+  // Row Home has one quarter-note ending per phrase at 90 bpm.
+  const defaults = {
+    format_version: 1,
+    rules: {
+      weights: {
+        final_ritard: 0.055,
+        phrase_arch: 1,
+        punctuation: 0.012,
+        duration_contrast: 0.008,
+        high_loud: 0.18,
+        melodic_charge: 0.12,
+      },
+    },
+  };
+  const expressiveFrames =
+    writtenFrames + Math.round((count * 0.055 * 44100 * 60) / 90);
+  const automatic = render(undefined, expressiveFrames);
+  assert.equal(render(defaults, expressiveFrames).hash, automatic.hash);
+  const versionOnly = render({ format_version: 1 }, expressiveFrames);
+  assert.equal(versionOnly.hash, automatic.hash);
+  await compare("mix", versionOnly.raw, versionOnly.channels, engine);
+  render(
+    { format_version: 1, rules: { weights: { final_ritard: 0 } } },
+    writtenFrames,
+  );
 }
 
 // Use the installed reference corpus only to supply bytes to the offline hosts.
@@ -94,6 +151,7 @@ if (native) {
 }
 
 const results = {};
+const automatic = options.includes("--automatic");
 for (const { production: entry, lines } of data("catalogues")) {
   const self = {};
   let input;
@@ -125,19 +183,53 @@ for (const { production: entry, lines } of data("catalogues")) {
     return reply;
   }
   const voice = voices[entry];
+  // Preserve the catalogue's phrase boundaries and section selectors.
+  const sources = { ...files };
+  if (automatic) {
+    const { phrases, instrumental_sections } = JSON.parse(
+      files[voice.performance],
+    );
+    sources[voice.performance] = JSON.stringify({
+      format_version: 1,
+      // Cues still refer to written instrumental spans without tempo overrides.
+      instrumental_sections: instrumental_sections?.map(
+        ({ name, before, duration_quarters }) => ({
+          name,
+          before,
+          duration_quarters,
+        }),
+      ),
+      phrases: phrases.map(({ start, verse, mood }) => ({
+        start,
+        verse,
+        mood,
+      })),
+    });
+  }
   const { score } = await request({
     code,
     open: {
       entry,
       voice,
-      files,
+      files: sources,
       compiled: Array.from(Buffer.from(compiled[voice.voice], "base64")),
     },
   });
   async function render(label, edits) {
     const start = performance.now();
     const { channels, rate } = await request({ edits });
-    if (score.mix && native && !label.startsWith("changed")) {
+    if (native && automatic) {
+      await compare("preview", input, [channels[0]]);
+    } else if (native && label.startsWith("line ")) {
+      const role = member ?? plan.lead;
+      const phrases = plan.structure.voices[role].phrases;
+      const index = phrases.findIndex((p) => p.start === edits.line.anchor);
+      assert.ok(index >= 0);
+      await compare(["audition", file, role, String(index)], undefined, [
+        channels[0],
+      ]);
+    }
+    if (!automatic && score.mix && native && !label.startsWith("changed")) {
       console.error(label, (performance.now() - start).toFixed(1), "ms");
       if (label !== "replay" && label !== "reset") {
         await compare(
@@ -162,9 +254,90 @@ for (const { production: entry, lines } of data("catalogues")) {
     results[entry + " " + label] = { frames: channels[0].length, hash };
     return hash;
   }
+  const [file, member] = entry.split("#");
+  const plan =
+    !automatic &&
+    native &&
+    JSON.parse(
+      execFileSync(native, ["plan", "--production", file], {
+        maxBuffer: 10_000_000,
+      }),
+    );
   for (const [i, line] of lines.entries()) {
-    if (i && !options.includes("--all-lines")) break;
-    await render("line " + line.anchor + " " + i, { line });
+    if (
+      i &&
+      !options.includes("--all-lines") &&
+      !(entry.includes("leaving-of-liverpool") && [2, 8].includes(i))
+    )
+      continue;
+    const label = "line " + line.anchor + " " + i;
+    await render(label, { line });
+  }
+  if (automatic) continue;
+  if (native && entry.includes("leaving-of-liverpool")) {
+    const line = lines.find((l) => l.anchor === "7:0");
+    const syllables = line.syllables.map(() => ({}));
+    const { syllables: base } = await request({
+      inspect: true,
+      edits: { line },
+    });
+    const positions = base[0].positions;
+    const mappings = [
+      { source: positions.slice(1, 3), reading: "i'm" },
+      {
+        source: positions.slice(-1),
+        reading: "ni-a",
+        division: [2, 5],
+        targets: ["FLEECE", "PALM"],
+      },
+    ];
+    const edits = { line, edit: { articulation: { syllables, mappings } } };
+    const { syllables: updated } = await request({ inspect: true, edits });
+    assert.equal(updated[1].notes, 2);
+    assert.equal(updated[1].joined, positions[2]);
+    assert.equal(updated.at(-1).units.length, 2);
+    const { channels } = await request({ edits });
+    await compare("preview", input, [channels[0]]);
+    if (options.includes("--all-lines")) {
+      for (const anchor of ["7:0", "19:0"]) {
+        const phrase = lines.find((item) => item.anchor === anchor);
+        const bound = phrase.syllables.indexOf("bound");
+        assert.ok(bound > 0);
+        const inspect = async (edit) =>
+          (await request({ inspect: true, edits: { line: phrase, edit } }))
+            .syllables;
+        const original = await inspect();
+        assert.equal(original.at(-2).articulation.stress, "primary");
+        assert.equal(original.at(-5).articulation.stress, "unstressed");
+        const variants = new Set();
+        for (const delivery of [
+          { release_seconds: -0.16 },
+          { movement: [0.15, 0.4] },
+          { movement: [0.6, 0.85] },
+          null,
+        ]) {
+          const articulation = { syllables: phrase.syllables.map(() => ({})) };
+          if (delivery) articulation.syllables[bound] = { delivery };
+          else
+            articulation.mappings = [
+              { ...mappings[1], source: original[0].positions.slice(-1) },
+            ];
+          const edit = { articulation };
+          const proposed = await inspect(edit);
+          assert.equal(proposed[bound + 1].begin, original[bound + 1].begin);
+          if (delivery?.release_seconds)
+            assert.ok(proposed[bound].finish < original[bound].finish);
+          if (!delivery) {
+            assert.equal(proposed.at(-1).units.length, 2);
+            assert.equal(proposed.at(-1).finish, original.at(-1).finish);
+          }
+          const { channels } = await request({ edits: { line: phrase, edit } });
+          await compare("preview", input, [channels[0]]);
+          variants.add(createHash("sha256").update(channels[0]).digest("hex"));
+        }
+        assert.equal(variants.size, 4);
+      }
+    }
   }
   if (score.mix && options.includes("--compiler")) {
     const directory = await mkdtemp(join(tmpdir(), "concert-singer-"));
@@ -230,6 +403,11 @@ for (const { production: entry, lines } of data("catalogues")) {
     if (native) {
       assert.equal(await render("reset", {}), normal);
       delete results[entry + " reset"];
+      await compareInferredMix(
+        input,
+        runInNewContext("engine", context),
+        results[entry + " mix"].frames,
+      );
     }
   }
 }

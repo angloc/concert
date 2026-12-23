@@ -34,21 +34,23 @@ pub struct Word {
     pub syllables: Vec<Syllable>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Stress {
     Unstressed,
     Secondary,
     Primary,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Connection {
     Glide,
     Separate,
 }
 
 /// Sparse guide for one sung syllable. Missing choices inherit independently.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Reading {
     pub pronunciation: Option<String>,
     pub stress: Option<Stress>,

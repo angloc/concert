@@ -6,6 +6,10 @@ description: How the plan shares a short note between consonants and vowel, the 
 
 # Consonant timing
 
+## Release across a word boundary
+
+The shared singer marks the first segment of a word from the note packet's word-onset flag (bit 6). When a final /d/ immediately precedes the next word's /f/, closure takes 55% of the stop. Tongue relaxation lasts 24 ms and lip preparation begins 6 ms before /f/. This leaves room to hear the release without moving either note. A rest, an internal syllable boundary or a different following sound keeps the usual gestures. The [audition tests](../../../crates/engine/tests/audition.rs) compare matching sounds with different word boundaries.
+
 People sing at speed by shrinking vowels while their consonants stay close to speech durations. The model must do the same before compromises are judged.
 
 By default the plan does the opposite on short notes: it guarantees the vowel 42% of the syllable and squeezes codas to as little as 35% of their table length. The `cons` switch shrinks them further.

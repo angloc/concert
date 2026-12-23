@@ -43,12 +43,32 @@ pub struct Accent {
     word_final_after_vowel: BTreeMap<String, String>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Syllable {
     pub onset: Vec<String>,
     pub nucleus: String,
     pub coda: Vec<String>,
     pub stress: u8,
+}
+
+impl Syllable {
+    // Dropping a glide can make the preceding consonant a legal onset.
+    pub(crate) fn redistribute(&mut self, next: &mut Self) {
+        while let Some(last) = self.coda.pop() {
+            next.onset.insert(0, last);
+            if !legal_onset(&next.onset) {
+                self.coda.push(next.onset.remove(0));
+                break;
+            }
+        }
+    }
+}
+
+/// A lexical decision made before timing, emphasis or musical accent.
+pub struct Pronunciation {
+    pub syllables: Vec<Syllable>,
+    pub links_next: bool,
+    pub weak: bool,
 }
 
 pub struct Lexicon<'a>(BTreeMap<&'a str, Vec<&'a str>>);
@@ -65,6 +85,36 @@ impl<'a> Lexicon<'a> {
         }
         Ok(Self(words))
     }
+    /// A weak form requires a complete, unstressed monosyllabic function word.
+    // Only suggest a contraction that this singer can actually pronounce.
+    pub(crate) fn contraction(&self, left: &str, right: &str, accent: &Accent) -> Option<String> {
+        let suffix = match right {
+            "am" => "m",
+            "are" => "re",
+            "is" | "has" => "s",
+            "have" => "ve",
+            "will" => "ll",
+            "would" | "had" => "d",
+            _ => return None,
+        };
+        let key = format!("{left}'{suffix}");
+        (self.resolve_word(&key, accent).ok()?.syllables.len() == 1).then_some(key)
+    }
+
+    pub fn resolve_word(&self, word: &str, accent: &Accent) -> Result<Pronunciation, String> {
+        let (syllables, links_next) = self.pronounce(word, accent)?;
+        let weak = matches!(syllables.as_slice(), [Syllable { stress: 0, .. }])
+            && contains(
+                "the and are in or as to am an at for that it's with",
+                &word.to_lowercase(),
+            );
+        Ok(Pronunciation {
+            syllables,
+            links_next,
+            weak,
+        })
+    }
+
     pub fn pronounce(&self, word: &str, accent: &Accent) -> Result<(Vec<Syllable>, bool), String> {
         let tokens = self
             .0
@@ -148,6 +198,26 @@ impl<'a> Lexicon<'a> {
     }
 }
 impl Accent {
+    pub(crate) fn targets(&self) -> Vec<&str> {
+        let mut names: Vec<_> = self
+            .vowels
+            .keys()
+            .map(String::as_str)
+            .filter(|name| self.target(name).is_ok())
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
+    pub(crate) fn target(&self, set: &str) -> Result<String, String> {
+        match self.vowels.get(set).map(Vec::as_slice) {
+            Some([phone]) if contains(VOWELS, phone) && !concert_voice::is_diphthong(phone) => {
+                Ok(phone.clone())
+            }
+            _ => Err(format!("expected a single vowel target for {set}")),
+        }
+    }
+
     pub fn r_phone(&self) -> &str {
         self.r_optional.as_deref().unwrap_or("R")
     }

@@ -54,6 +54,9 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | Target | What it does |
 |---|---|
 | `make install` | installs uv and the locked Python environment, Playwright's Chromium, Firefox and WebKit, PulseAudio, and the pinned Node toolchain of the Baseline check; refuses to run outside CI, a container or a dedicated machine |
+| `make expression-study RAVDESS=/path/to/archive` | runs the [matched singing study](docs/knowledge/expression/pilot.md) on separately supplied research audio and prints aggregate results |
+| `make word-study RAVDESS=/path/to/archive JAMENDO=/path/to/jamendolyrics` | runs the [word timing audit and local study](docs/knowledge/expression/words.md) on separately supplied research material |
+| `make effort-study VOCALSET_TABLES=/path/to/data` | checks [paired VocalSet measurements](docs/knowledge/expression/access.md) using two separately supplied tables |
 | `make check` | checks formatting, lint and dependency advisories |
 | `make test-fast` | runs `make check` and selected score, diction, performance and repository tests without rendering. Set up with `make install INSTALL_BROWSERS=0` for this target alone |
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check, separate Python, Rust and JavaScript coverage gates, and the documentation check |
@@ -100,7 +103,7 @@ The bundled [Leaving of Liverpool production](songs/leaving-of-liverpool/product
 
 Build [Wild Rover](songs/wild-rover/production.json) with `make audio PRODUCTION=songs/wild-rover/production.json`. The arrangement has four verses, each followed by the chorus, for baritone, fiddle, acoustic guitar, bodhrán and whistle. The build writes separate guitar and bodhrán stems. Use `make audio PRODUCTION=songs/wild-rover/ensemble.json` for the spatial tenor and choir arrangement.
 
-Download `prosody-editor_<version>.html` from the release or run `make prosody` to build `build/production-prosody.html`. The editor opens five bundled productions, offers eight vocal selections, and accepts portable JSON documents that include their score. Preview a bundled singer's edited line or select the full production mix for Row Home. The ruler fits its container and shows bar lines, time signatures and short beat ticks. Drag a syllable along the ruler to set its start. Hold Shift to bypass snapping to bar lines and beats. Drag the top of a rod to set the syllable’s dynamics. The arrow keys adjust the focused control. Ctrl+Z and Ctrl+Y undo and redo edits. Reset line restores the selected line’s initial timing and dynamics. Open, paste, download or copy the prosody as JSON. Downloads include the score, and earlier documents for bundled songs still open. Use [plan and audition](docs/user/README.md#plan-and-audition-a-line) to check the cast and hear an edited line.
+Download `prosody-editor_<version>.html` from the release or run `make prosody` to build `build/production-prosody.html`. The editor opens five bundled productions, offers eight vocal selections, and accepts portable JSON documents that include their score. Use the [Liverpool exercise](docs/user/making-lyrics-sing.md) to try a contraction, move an onset or sing two vowels on one note. Preview a bundled singer's edited line or select the full production mix for Row Home. Use **Sung syllables** to join or split a reading, move a shared boundary or restore the original after reopening. Click a syllable in the accented word to adjust stress. Set emphasis for the word or give one syllable its own emphasis. Each local setting shows what Reset would restore. **Hear proposal** plays the pending change before you apply it. Each sung syllable occupies its actual duration on one ruler. Drag an edge to resize it or move the whole syllable into a gap. Hold Shift to bypass beat and bar snapping. Drag the dot above a syllable to change gain. Zoom in for short sounds. Compare **Hear applied** and **Hear proposal**. Use the two vowel handles to shape the movement between sounds. The arrow keys adjust the focused control. Ctrl+Z and Ctrl+Y undo and redo edits. Reset line restores the selected line’s initial timing and dynamics. Name or duplicate a performance and resume saved work in the same browser. Download or copy the whole vocal cast as JSON to move it elsewhere. Downloads include the score, and earlier documents for bundled songs still open. Use [plan and audition](docs/user/README.md#plan-and-audition-a-line) to check the cast and hear an edited line.
 
 The Wild Rover mix places the performers on a semicircle with the singer straight ahead. The chapel room is enabled and the band gain is raised by 3 dB. See [mix settings](docs/knowledge/description/model.md#mix-settings).
 
@@ -118,7 +121,7 @@ Build the dry [voice auditions](docs/knowledge/singer-profile.md#auditions) with
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.
 
-Start with [AGENTS.md](AGENTS.md) and [POLICY.md](POLICY.md), then the [knowledge base](docs/knowledge/index.md) and the [plan](PROJECT_PLAN.md).
+Start with [AGENTS.md](AGENTS.md) and [POLICY.md](POLICY.md), then the [knowledge base](docs/knowledge/index.md) and the [plan](PROJECT_PLAN.md). The [expressive singing research plan and findings](docs/expressive-singing-research.md) run independently of product delivery.
 
 ## Credits
 

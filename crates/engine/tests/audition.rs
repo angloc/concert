@@ -71,6 +71,47 @@ fn editing_one_phrase_reuses_only_unaffected_plans() {
     };
     let original = plan(&mut session, &input);
     assert_eq!(original.reused, 0);
+    let mut remapped = input.clone();
+    for mapping in [
+        json!({"source":["2:0"],"reading":"ro-w","division":[1,2]}),
+        json!({"source":["2:0","2:1"],"reading":"row"}),
+        json!({"source":["2:0","2:1"],"division":[1,3]}),
+    ] {
+        remapped["phrases"][0]["articulation"] =
+            json!({"syllables":[{},{},{}],"mappings":[mapping]});
+        let mapped = plan(&mut session, &remapped);
+        assert_eq!(mapped.reused, 1);
+        assert_eq!(mapped.events[1], original.events[1]);
+    }
+    assert_eq!(plan(&mut session, &input).reused, 1);
+    let mut paired = input.clone();
+    paired["phrases"][0]["articulation"] = json!({"syllables":[{"delivery":{"vowel_pair":{"from":"FLEECE","to":"PALM","turn":0.5}}},{},{}]});
+    let changed = plan(&mut production::Session::default(), &paired);
+    assert_eq!(
+        changed.events[0]
+            .iter()
+            .filter(|g| g.syl == 0 && g.role == "nuc")
+            .count(),
+        2
+    );
+    assert_eq!(changed.events[1], original.events[1]);
+    paired["phrases"][0]["articulation"]["phrase"] = json!({"tempo_percent":80,"gain_db":-2});
+    paired["phrases"][0]["articulation"]["syllables"][0]["delivery"]["vowel_pair"]["width"] =
+        json!(0.2);
+    let slower = plan(&mut production::Session::default(), &paired);
+    assert!(slower.events[1][0].t0 > original.events[1][0].t0);
+    let mut whole = input.clone();
+    whole["performance"] = json!({"format_version":1});
+    whole["phrases"] = json!([phrase(2)]);
+    whole["phrases"][0]["end"] = Value::Null;
+    whole["phrases"][0]["syllable_count"] = json!(6);
+    whole["phrases"][0]["articulation"] = json!({"syllables":[{},{},{},{},{},{}]});
+    assert_eq!(
+        plan(&mut production::Session::default(), &whole)
+            .events
+            .len(),
+        2
+    );
     assert_eq!(plan(&mut session, &input).reused, 2);
     input["phrases"][0]["edit"] = edit();
     let edited = plan(&mut session, &input);
@@ -87,4 +128,339 @@ fn editing_one_phrase_reuses_only_unaffected_plans() {
             .plan(serde_json::from_value(input).unwrap())
             .is_err()
     );
+}
+
+#[test]
+fn lyric_division_does_not_turn_part_of_a_word_into_a_weak_form() {
+    let mut p = phrase(7);
+    p["lexicon"] = json!(include_str!(
+        "../../../songs/leaving-of-liverpool/lexicon.txt"
+    ));
+    p["syllable_count"] = json!(9);
+    let score = include_str!("../../../songs/leaving-of-liverpool/score.abc");
+    let mut sing = |abc: &str| {
+        p["abc"] = json!(abc);
+        preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap()
+    };
+    let original = sing(score);
+    let respaced = sing(&score.replace("Cal-i-for-nia", "Cal-i-fo-rnia"));
+    assert!(
+        original == respaced,
+        "same word and notes sounded different"
+    );
+}
+
+#[test]
+fn diphthong_turn_and_emphasis_change_the_sound_on_the_same_clock() {
+    let mut p = phrase(2);
+    p["lexicon"] = json!("row R PRICE1\nhome HH GOAT1 M");
+    let mut sing = |choice: Value| {
+        p["articulation"] = json!({"syllables":[choice,{},{}]});
+        preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap()
+    };
+    let early = sing(json!({"transition":"earlier"}));
+    let late = sing(json!({"transition":"later"}));
+    let quiet = sing(json!({"transition":"later","emphasis":"subdued"}));
+    let first = sing(json!({"delivery":{"movement":[0.1,0.4]}}));
+    let last = sing(json!({"delivery":{"movement":[0.6,0.9]}}));
+    assert_eq!(first.len(), last.len());
+    assert!(first.iter().zip(&last).any(|(a, b)| (a - b).abs() > 0.001));
+    assert_eq!(early.len(), late.len());
+    assert_eq!(quiet.len(), late.len());
+    assert!(early != late && quiet != late);
+}
+
+#[test]
+fn release_a_word_final_d_before_f_but_preserve_the_transition_to_v() {
+    let sing = |second: &str, phone: &str, join: &str| {
+        let mut p = phrase(2);
+        p["voice"] = json!("V");
+        p["abc"] = json!(format!(
+            "Q:1/4=90\nL:1/4\nK:C\n[V:V] z3 | C D E |\nw: bound{join}{second} home"
+        ));
+        p["lexicon"] = json!(format!(
+            "bound B MOUTH1 N D\n{second} {phone} KIT1 T\nbound{second} B MOUTH1 N D {phone} KIT1 T\nhome HH GOAT1 M"
+        ));
+        preview::render(serde_json::from_value(p).unwrap()).unwrap()
+    };
+    let separate = sing("fit", "F", " ");
+    let joined = sing("fit", "F", "-");
+    assert_eq!(separate.len(), joined.len());
+    assert!(separate != joined);
+    assert!(sing("vit", "V", " ") == sing("vit", "V", "-"));
+}
+
+#[test]
+fn inspect_uses_the_edited_clock_without_a_compiled_singer() {
+    let inspect = |value| preview::inspect(serde_json::from_value(value).unwrap());
+    let mut input = phrase(2);
+    input["compiled"] = json!([]);
+    let original = inspect(input.clone()).unwrap();
+    assert_eq!(original.len(), 3);
+    assert_eq!(original[0]["notes"], 1);
+    assert!(original[0]["articulation"].is_null());
+    input["edit"] = edit();
+    input["articulation"] = json!({"syllables":[{"emphasis":"subdued"},{},{}]});
+    let edited = inspect(input.clone()).unwrap();
+    assert_eq!(edited[0]["articulation"]["emphasis"], "subdued");
+    assert_ne!(original[0]["vowel_ms"], edited[0]["vowel_ms"]);
+    input["syllable_count"] = json!(7);
+    assert!(inspect(input).is_err());
+}
+
+#[test]
+fn automatic_performance_and_sparse_overrides() {
+    let mut input = json!({
+        "phrases":[phrase(2),phrase(4)],
+        "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
+        "harp_part":"Harp",
+        "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json"))
+    });
+    let plan = |input: &Value| {
+        production::Session::default()
+            .plan(serde_json::from_value(input.clone()).unwrap())
+            .unwrap()
+    };
+    for line in input["phrases"].as_array_mut().unwrap() {
+        line.as_object_mut().unwrap().remove("arc");
+    }
+    let automatic = plan(&input);
+    input["performance"] = json!({"format_version":1});
+    assert_eq!(automatic.events, plan(&input).events);
+    input["performance"] = json!({"format_version":1,"rules":{"weights":{"phrase_arch":1.0,"final_ritard":0.055,"punctuation":0.012,"duration_contrast":0.008,"high_loud":0.18,"melodic_charge":0.12}}});
+    assert_eq!(automatic.events, plan(&input).events);
+    input["performance"]["phrases"] =
+        json!([{"start":"4:0","tempo":{"final_stretch":1},"syllables":{"4:1":{"late_seconds":0}}}]);
+    let changed = plan(&input);
+    assert_eq!(automatic.events[0], changed.events[0]);
+    assert_ne!(automatic.events[1], changed.events[1]);
+    assert!(
+        changed.events[1]
+            .iter()
+            .any(|s| s.syl == 1 && s.role == "nuc" && (s.t0 - 6.7033).abs() < 0.0001)
+    );
+}
+
+#[test]
+fn invalid_seat_is_rejected_before_render() {
+    let input = json!({
+        "phrases":[phrase(2),phrase(4)],
+        "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
+        "harp_part":"Harp",
+        "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
+        "mix":{"stage_degrees":{"voice":100}}
+    });
+    assert!(
+        production::Session::default()
+            .plan(serde_json::from_value(input).unwrap())
+            .is_err()
+    );
+}
+
+#[test]
+fn shared_clock_accounts_for_a_stretched_interlude() {
+    let mut input = json!({
+        "phrases":[phrase(2),phrase(4)],
+        "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
+        "harp_part":"Harp",
+        "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
+        "performance":parsed(include_str!("../../../songs/row-home/performance.json"))
+    });
+    let plan = |v: Value| {
+        production::Session::default()
+            .plan(serde_json::from_value(v).unwrap())
+            .unwrap()
+    };
+    let normal = plan(input.clone());
+    input["performance"]["instrumental_sections"][1]["performed_quarters"] = json!("9/2");
+    let longer = plan(input);
+    assert_eq!(normal.events[0], longer.events[0]);
+    assert!((longer.events[1][0].t0 - normal.events[1][0].t0 - 1.).abs() < 1e-8);
+}
+
+#[test]
+fn performed_editor_readings_follow_the_native_clock() {
+    let mut p = phrase(7);
+    p["abc"] = json!(include_str!(
+        "../../../songs/leaving-of-liverpool/score.abc"
+    ));
+    p["lexicon"] = json!(include_str!(
+        "../../../songs/leaving-of-liverpool/lexicon.txt"
+    ));
+    p["accent"] = parsed(include_str!("../../../accents/scouse.json"));
+    p["syllable_count"] = json!(9);
+    p["production"] = json!({"lead":"Voice","anchor":"7:0","performance":parsed(include_str!("../../../songs/leaving-of-liverpool/performance.json"))});
+    let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
+    let inherited = inspect(&p).unwrap();
+    assert_eq!(inherited[1]["sung_as"], "i'm");
+    assert_eq!(inherited[1], inherited[2]);
+    assert_eq!(inherited[3]["vowel_ms"], 543);
+    assert_eq!(inherited[8]["vowels"], json!([262, 347]));
+    let mut edits = vec![json!({}); 9];
+    let end = inherited[3]["finish"].as_f64().unwrap();
+    let trim = end - inherited[3]["written_end"].as_f64().unwrap() - 0.1;
+    edits[3] = json!({"delivery":{"release_seconds":trim}});
+    p["articulation"] = json!({"syllables":edits});
+    let shorter = inspect(&p).unwrap();
+    assert_eq!(shorter[3]["vowel_ms"], 443);
+    assert!((end - shorter[3]["finish"].as_f64().unwrap() - 0.1).abs() < 1e-6);
+    assert_eq!(shorter[4], inherited[4]);
+    let pcm = preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap();
+    let middle = 0.55 + end - inherited[0]["begin"].as_f64().unwrap() - 0.05;
+    let pos = (middle * 44100.) as usize;
+    let rms = (pcm[pos - 441..pos + 441].iter().map(|v| v * v).sum::<f64>() / 882.).sqrt();
+    assert!(rms < 0.0005, "gap still sounds at RMS {rms}");
+    for bad in [trim - 0.43, trim + 0.3] {
+        p["articulation"]["syllables"][3]["delivery"]["release_seconds"] = json!(bad);
+        assert!(inspect(&p).is_err());
+    }
+    p["articulation"]["phrase"] = json!({"tempo_percent":20});
+    assert!(inspect(&p).unwrap_err().contains("Phrase timing"));
+    edits[1] = json!({"delivery":{"join_next_as":""}});
+    edits[3] = json!({"delivery":{"late_seconds":0,"gain_db":0}});
+    edits[8] = json!({"delivery":{"vowel_pair":{"from":"FLEECE","to":"PALM","turn":0.60}}});
+    p["articulation"] = json!({"syllables":edits});
+    let revised = inspect(&p).unwrap();
+    assert_eq!(revised[1]["notes"], 1);
+    assert!(revised[3]["vowel_ms"].as_u64().unwrap() < 200);
+    assert_eq!(revised[8]["vowels"], json!([365, 243]));
+    p["articulation"]["syllables"][8]["delivery"] = json!({"single_vowel":true});
+    assert_eq!(
+        inspect(&p).unwrap()[8]["vowels"].as_array().unwrap().len(),
+        1
+    );
+    for bad in [
+        json!({"gain_db":13}),
+        json!({"late_seconds":1}),
+        json!({"vowel_pair":{"from":"TRAP","to":"PALM","turn":1.2}}),
+    ] {
+        p["articulation"]["syllables"][8]["delivery"] = bad;
+        assert!(inspect(&p).is_err());
+    }
+}
+
+#[test]
+fn split_uses_one_written_note_and_keeps_the_next_occurrence() {
+    let mut p = phrase(2);
+    p["abc"] = json!(
+        p["abc"]
+            .as_str()
+            .unwrap()
+            .replace("Row row home", "Fire row home")
+    );
+    p["lexicon"] = json!("fire F PRICE1 R\nrow R GOAT1\nhome HH GOAT1 M");
+    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
+    let original = inspect(&p).unwrap();
+    assert_eq!(original[0]["source"], "2:0");
+    let split = json!({"source":["2:0"], "reading":"fi-er","division":[2,5]});
+    p["articulation"] = json!({"syllables":[{},{},{}],"mappings":[split]});
+    let changed = inspect(&p).unwrap();
+    let units = changed[0]["units"].as_array().unwrap();
+    assert_eq!(units.len(), 2);
+    assert_eq!(units[0]["notes"][0]["midi"], units[1]["notes"][0]["midi"]);
+    assert_eq!(units[0]["notes"][0]["end"], units[1]["notes"][0]["start"]);
+    assert_eq!(changed[1]["source"], original[1]["source"]);
+    assert_ne!(
+        preview::render(serde_json::from_value(p.clone()).unwrap()).unwrap(),
+        {
+            let mut base = p.clone();
+            base["articulation"] = Value::Null;
+            preview::render(serde_json::from_value(base).unwrap()).unwrap()
+        }
+    );
+    for bad in [json!([0, 1]), json!([1, 100]), json!([1, 0])] {
+        p["articulation"]["mappings"][0]["division"] = bad;
+        assert!(inspect(&p).is_err());
+    }
+}
+
+#[test]
+fn assignment_checks_anchors_and_keeps_pitches() {
+    let mut p = phrase(2);
+    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
+    p["production"]["cues"] =
+        parsed(include_str!("../../../songs/row-home/cues.json"))["cues"].clone();
+    let base = inspect(&p).unwrap();
+    let join = json!({"source":["2:0","2:1"],"reading":"row"});
+    p["articulation"] = json!({"syllables":[{},{},{}],"mappings":[join]});
+    let joined = inspect(&p).unwrap();
+    assert_eq!(joined[0]["notes"], 2);
+    assert!(
+        joined[0]["cues"]["second-row"].as_f64().unwrap()
+            < base[0]["cues"]["second-row"].as_f64().unwrap()
+    );
+    assert_eq!(joined[0]["cues"]["interlude"], base[0]["cues"]["interlude"]);
+    p["production"]["cues"]["bad"] = json!({"word":"missing"});
+    assert!(inspect(&p).is_err());
+    p["production"]["cues"]
+        .as_object_mut()
+        .unwrap()
+        .remove("bad");
+    assert_eq!(joined[1]["joined"], "2:1");
+    assert_eq!(joined[2]["source"], "2:2");
+    p["articulation"]["syllables"][1] = json!({"delivery":{"gain_db":0}});
+    assert!(inspect(&p).is_err());
+    p["articulation"]["mappings"][0]["set_aside"] = json!(true);
+    assert_eq!(inspect(&p).unwrap(), joined);
+    p["articulation"]["syllables"][1] = json!({});
+    let boundary = json!({"source":["2:0","2:1"],"division":[1,3]});
+    p["articulation"]["mappings"] = json!([boundary]);
+    let moved = inspect(&p).unwrap();
+    assert_eq!(moved[1]["notes"], 2);
+    assert_eq!(
+        moved[0]["units"][0]["notes"][0]["end"],
+        moved[1]["units"][0]["notes"][0]["start"]
+    );
+    for bad in [
+        json!([join, boundary]),
+        json!([{"source":["2:0","2:2"],"reading":"row"}]),
+        json!([{"source":["4:0"],"reading":"ro-w","division":[1,2]}]),
+        json!([{"source":["2:0"],"reading":"row","division":[1,2]}]),
+    ] {
+        p["articulation"]["mappings"] = bad;
+        assert!(inspect(&p).is_err());
+    }
+}
+
+#[test]
+fn singer_parameters_reach_the_voice() {
+    let render = |p: Value| preview::render(serde_json::from_value(p).unwrap()).unwrap();
+    let mut p = phrase(2);
+    p["profile"] = parsed(include_str!("../../../singers/tenor/profile.json"));
+    p["compiled"] = json!(include_bytes!("../../../singers/tenor/compiled.voice").as_slice());
+    p["lexicon"] = json!("row R FLEECE1\nhome HH FLEECE1 M");
+    p["transpose"] = json!(6);
+    let original = render(p.clone());
+    let mut missing = Vec::new();
+    for (key, value) in [
+        ("/register_rd_delta", 0.),
+        ("/variation_seed", 0.),
+        ("/breath_noise_ratio", 0.3),
+        ("/model_defaults/ftune", 0.),
+    ] {
+        let mut changed = p.clone();
+        *changed["profile"].pointer_mut(key).unwrap() = json!(value);
+        if render(changed) == original {
+            missing.push(key)
+        }
+    }
+    assert!(missing.is_empty(), "ignored settings {missing:?}");
+}
+
+#[test]
+fn persona_and_slide_follow_the_written_anchor() {
+    let mut p = phrase(2);
+    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let render = |v: &Value| preview::render(serde_json::from_value(v.clone()).unwrap());
+    let plain = render(&p).unwrap();
+    p["production"]["performance"]["personas"] = json!({"2:0":{"controls":{"age":1}}});
+    assert!(plain != render(&p).unwrap());
+    p["production"]["performance"]["personas"] = json!({});
+    p["production"]["performance"]["phrases"][0]["syllables"] =
+        json!({"2:0":{"pitch_slide_semitones":4}});
+    assert!(plain != render(&p).unwrap());
+    p["profile"]["agility_semitones_per_second"] = json!(1);
+    assert!(render(&p).unwrap_err().contains("agility"));
 }

@@ -55,10 +55,30 @@ check:
 	cargo fmt --all --check
 	$(UV) ruff format --check
 	$(UV) ruff check
-	$(UV) pip-audit --skip-editable --progress-spinner off
+	$(UV) python -m repochecks.audit
 	cd baseline && npm exec --no -- prettier --check .
 	cd baseline && npm exec --no -- eslint --max-warnings 0 eslint.config.js
 	npm audit --prefix baseline
+
+# Offline study. The caller supplies a cleared copy of the research data.
+.PHONY: expression-study
+expression-study:
+	@test -n "$(RAVDESS)" || { echo "Set RAVDESS to the directory containing Actor_01 and its peers." >&2; exit 1; }
+	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_study.py
+	OPENBLAS_NUM_THREADS=1 $(UV) python benchmarks/expression/study.py "$(RAVDESS)"
+
+.PHONY: effort-study
+effort-study:
+	@test -n "$(VOCALSET_TABLES)" || { echo "Set VOCALSET_TABLES to the directory containing both CSV files." >&2; exit 1; }
+	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_effort.py
+	$(UV) python benchmarks/expression/effort.py "$(VOCALSET_TABLES)"
+
+.PHONY: word-study
+word-study:
+	@test -n "$(RAVDESS)" && test -n "$(JAMENDO)" || { echo "Set RAVDESS and JAMENDO to the two study roots." >&2; exit 1; }
+	$(UV) python -m pytest -q --import-mode=prepend benchmarks/expression/test_study.py
+	$(UV) python benchmarks/expression/boundaries.py "$(JAMENDO)"
+	OPENBLAS_NUM_THREADS=1 $(UV) python benchmarks/expression/local.py "$(RAVDESS)"
 
 # Fast feedback for the tests that can run directly from a clean checkout.
 test-fast: check
@@ -264,9 +284,9 @@ rust-verify: editor-diction-verify
 .PHONY: bundled-editor
 bundled-editor: prosody
 
-prosody: compiled-singers
+prosody: compiled-singers native-engine
 	cd crates/wasm && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
-	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_wasm.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)"
+	$(UV) python benchmarks/production_editor.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_wasm.wasm" "$(PROSODY_PAGE)" "$(BUILD)/voices" "$(VERSION)" "$(NATIVE_ENGINE)"
 
 .PHONY: verify-editor
 verify-editor: verify-singers native-engine

@@ -106,6 +106,16 @@ fn is_tip_fricative(phone: &str) -> bool {
     matches!(phone, "S" | "Z" | "SH" | "ZH" | "TH" | "DH")
 }
 
+// The tongue must release the stop before the lower lip closes for the
+// fricative. Only coordinate adjacent gestures across a real word boundary.
+fn release_before_f(stop: &Segment, fricative: &Segment) -> bool {
+    stop.role == Role::Coda
+        && stop.phone == "D"
+        && fricative.word_onset
+        && fricative.phone == "F"
+        && (stop.end - fricative.start).abs() < 0.0001
+}
+
 pub(super) fn build(
     segments: &[Segment],
     i: usize,
@@ -156,6 +166,8 @@ pub(super) fn build(
         t1,
         duration: d,
     };
+    let before_f = next.is_some_and(|n| release_before_f(g, n));
+    let after_d = previous.is_some_and(|n| release_before_f(n, g));
     let mut closure = d;
 
     match p {
@@ -192,7 +204,7 @@ pub(super) fn build(
                 "T" | "T_DENTAL" if onset => d * 0.50,
                 "T" | "T_DENTAL" if next_voiced => d * 0.75,
                 "T" | "T_DENTAL" => d * 0.9,
-                "D" | "D_DENTAL" => d * if release { 0.55 } else { 0.86 },
+                "D" | "D_DENTAL" => d * if release || before_f { 0.55 } else { 0.86 },
                 _ => d * 0.95,
             };
             let place = if matches!(p, "T_DENTAL" | "D_DENTAL") {
@@ -207,7 +219,7 @@ pub(super) fn build(
                     t0 - 0.080,
                     t0 + 0.012,
                     t0 + closure - 0.003,
-                    t0 + closure + 0.070,
+                    t0 + closure + if before_f { 0.024 } else { 0.070 },
                 ],
                 -0.18,
             );
@@ -430,14 +442,24 @@ pub(super) fn build(
         "F" | "V" => {
             c.bump(
                 LIP_TEETH,
-                [t0 - 0.075, t0 + 0.016, t1 - 0.012, t1 + 0.10],
+                [
+                    t0 - if after_d { 0.006 } else { 0.075 },
+                    t0 + 0.016,
+                    t1 - 0.012,
+                    t1 + 0.10,
+                ],
                 if p == "F" { 0.27 } else { 0.40 },
             );
             c.body(&[(J, 0.12)], 0.05, 0.3);
             if p == "F" {
                 c.bump(
                     OPENING,
-                    [t0 - 0.035, t0 + 0.35 * d, t1 - 0.05, t1 + 0.018],
+                    [
+                        t0 - if after_d { 0.0 } else { 0.035 },
+                        t0 + 0.35 * d,
+                        t1 - 0.05,
+                        t1 + 0.018,
+                    ],
                     0.22,
                 );
             } else {

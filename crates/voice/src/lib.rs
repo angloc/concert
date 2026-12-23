@@ -4,6 +4,9 @@ mod acoustics;
 mod curves;
 mod edit;
 mod gestures;
+pub use gestures::{
+    EARLY_TURN, GLIDE_WINDOW, LATE_TURN, VOWEL_WINDOW, WORD_ONSET, diphthong, is_diphthong,
+};
 mod output;
 pub mod score;
 mod source;
