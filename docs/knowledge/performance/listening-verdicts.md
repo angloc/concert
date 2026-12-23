@@ -1,7 +1,7 @@
 ---
 type: evidence
 title: Listening verdicts
-description: The owner's listening judgements on Danny Boy builds and experiments, used to calibrate feasibility thresholds and compromise costs.
+description: The owner's listening judgements on repertoire auditions, Danny Boy builds and experiments, used to calibrate feasibility thresholds and compromise costs.
 ---
 
 # Listening verdicts
@@ -106,3 +106,26 @@ Build this mix from revision [6303e5d](https://github.com/angloc/concert/commit/
 The owner accepted the first verse and chorus with the chapel room enabled and the band gain raised by 3 dB. The audition compared room on and off at both band gains, with a fixed semicircle and matched playback loudness. The accepted 44.27-second WAV has SHA-256 `bf23498a8a5ddb20008fe72197adc8631e7cc50de332fb33d6dfbc58b5034339`.
 
 The [production](../../../songs/wild-rover/production.json) uses the audition settings throughout the full song. The 173.66-second render measured −16.0 LUFS with a true peak of −4.56 dBTP and no clipped samples. Its `build/mix.wav` SHA-256 is `9688e5cec86cd2d60c2aa2edaf2dc2facd3bcc52471e17adb478b0244a955fb2`.
+
+## Automatic and directed solo readings
+
+In the [repertoire comparison](../production-parity.md#repertoire-comparison), the owner preferred automatic Liverpool and Wild Rover and heard no difference in Danny Boy. Both readings of “Row, row, home” at `2:0` sounded poor, with apparent harmonic distortion worse in the directed reading. The judgement covers the line as a whole. No individual word was singled out.
+
+### Row Home controls
+
+The offline editor reproduced both excerpts exactly after the listening reel’s common gain and rounding to 16-bit PCM. Peaks were −5.16 dBFS automatic and −5.55 dBFS directed. The WAV did not clip. This leaves the synthesis and playback chain open to investigation.
+
+The [score](../../../songs/row-home/score.abc) sets E4, F4 and G4. All three nuclei use the [Irish GOAT vowel](../../../accents/irish-performance.json), a sustained OH. Only G4 lies above the [baritone’s comfortable range](../../../singers/baritone/profile.json), still inside the full range.
+
+The table gives second harmonic power relative to the fundamental in dB. Each cell gives automatic then directed. Use the first solo line, a 240 ms Hann window centred at 0.86, 1.53 and 2.20 seconds from each 44.1 kHz preview start, and a 44,100-point Fourier transform. Sum squared magnitudes within 6% of each harmonic of 330, 349 and 392 Hz respectively. Scale those frequencies by the transposition for the lower key. Vary one input at a time.
+
+| Input | Row | row | home |
+| --- | ---: | ---: | ---: |
+| Original | +3.3 / +3.8 | −1.0 / +2.0 | −1.6 / −2.5 |
+| Tenor at written pitch | +2.8 / +5.5 | +4.3 / +2.8 | −1.3 / −2.1 |
+| Baritone five semitones lower | +6.7 / +7.5 | +7.6 / +10.8 | +6.7 / +5.4 |
+| Baritone with GOOSE replacing GOAT in the lexicon | −10.1 / −11.1 | −12.9 / −15.1 | −15.7 / −13.2 |
+
+The balance depends strongly on vowel and register. A strong second harmonic can be part of a sung vowel. This measure alone cannot establish distortion or explain the listener’s preference.
+
+Removing only the [plain colour](../../../songs/row-home/performance.json) kept the directed timing and changed the second “row” ratio from +2.0 to +1.4 dB. Removing only the explicit final stretch restored 36.7 ms to “home” and changed that earlier ratio to −0.4 dB. The first two syllable boundaries stayed fixed. The [voice curves](../../../crates/voice/src/curves.rs) draw seeded variation in blocks whose lengths depend on phrase duration. Compare the earlier vowels as well as the ending when judging a stretch change.
