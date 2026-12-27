@@ -52,7 +52,7 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar or [bowed strings](#bowed-strings). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, variation, per-player offsets and levels require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar or [bowed strings](#bowed-strings). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
 
 Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar` or `strings`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
@@ -83,7 +83,32 @@ v(C D) uE .F | "^pizz."G A "^arco."vG2 |]
 
 The first two notes share a downstroke. E takes an upstroke and F is short. The player plucks G and A, then bows the final G. The technique persists until the next change. Use `!open!` to suppress vibrato on an open string. Both techniques use the same [body and scale](README.md#author-and-audition-a-bowed-string-instrument).
 
-The native renderer uses one player per cast entry. In the performance file, `players` uses the written part name. A bowed player can specify a repeatable `seed`, a linear `gain` and a section `seat` (`B`, `T`, `A` or `S`). An omitted seat centres the dry stem. Use `stage_degrees` for placement in the mix. Use the Python workflow for multi-player sections and detailed phrase controls.
+To play the example as a section, name the written part `Strings` and add this to the performance file. Three musicians start together. One plays the two plucks and the full section returns on the last G.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Strings": {
+      "players": 3,
+      "seed": 17,
+      "phrases": {
+        "2:0": {"players": 1, "gain": 0.8},
+        "2:2": {"order": 2}
+      },
+      "overrides": {
+        "1:0:60": {"controls": {"dyn": [0.25, 0.55, 0.4], "att": 0.04}}
+      }
+    }
+  }
+}
+```
+
+Each phrase begins on a written attack at `bar:quarter` and starts a fresh bow. Set `players` from 1 to 16 (default 1) and linear `gain` from zero upwards (default 1). Omitted values revert to the part settings. Use `order` to fix the phrase’s random sequence when editing earlier phrases. It defaults to the phrase index, counting from zero.
+
+Each musician varies timing, intonation and bow motion independently. Reusing the same `seed` repeats the take. A section defaults to 12 ms onset spread and 18 ms duration spread. Set `timing_spread_seconds` to zero to align attacks and durations. A solo has no timing spread by default. The musicians spread around the part’s `seat` (`B`, `T`, `A` or `S`, centred if omitted) on one dry stem. Use `stage_degrees` to place it in the mix.
+
+Key note overrides by `bar:quarter:MIDI`. In `controls`, `dyn` gives starting, middle and ending levels. Set `att` and `rel` in seconds, `vib` in cents and `port` for the minimum pitch transition in seconds under a slur. Use `bow` −1 for down or 1 for up. The switches `slur`, `open_string` and `pizzicato` apply to that attack only.
 
 ### Plucked strings
 

@@ -144,7 +144,7 @@ The rehearsal outputs include `audition.json` with the excerpt bounds and reused
 
 Create `instruments/<name>/model.json` under a resource root. Assign the name to an instrumental cast member's `instrument` field. Start with the [fiddle](../../instruments/fiddle/model.json), [viola](../../instruments/viola/model.json), [cello](../../instruments/cello/model.json) or versioned [double bass](../../instruments/double-bass/model.json) profile.
 
-For a short native recording, follow the [bowing and plucking example](formats-v1.md#bowed-strings). The longer range auditions below use the Python player.
+For a short native recording, follow the [bowing, plucking and section examples](formats-v1.md#bowed-strings). The longer range auditions below use the Python player.
 
 New bowed-string profiles declare `"format_version": 1` and `"family": "bowed"`. Concert checks versioned profiles when checking or rendering the instrument. Existing unversioned profiles still load.
 

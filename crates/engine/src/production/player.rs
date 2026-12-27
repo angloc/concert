@@ -19,6 +19,7 @@ struct Player {
     seat: Option<String>,
     gain: Option<f64>,
     players: Option<usize>,
+    phrases: BTreeMap<String, Phrase>,
     lay_back_seconds: f64,
     timing_spread_seconds: Option<f64>,
     velocity_spread: Option<f64>,
@@ -59,6 +60,30 @@ struct Direction {
     final_velocity: Option<f64>,
     kind: Option<String>,
     order: Option<usize>,
+    controls: Option<Controls>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Phrase {
+    players: Option<usize>,
+    gain: Option<f64>,
+    order: Option<u32>,
+}
+
+#[derive(Default, Deserialize, Clone, Copy)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct Controls {
+    #[serde(rename = "dyn")]
+    pub dynamics: Option<[f64; 3]>,
+    pub att: Option<f64>,
+    pub rel: Option<f64>,
+    pub port: Option<f64>,
+    pub vib: Option<f64>,
+    slur: Option<bool>,
+    open_string: Option<bool>,
+    pizzicato: Option<bool>,
+    bow: Option<i8>,
 }
 
 fn dynamic(mark: &str) -> Option<f64> {
@@ -99,6 +124,7 @@ pub(super) struct Playing {
     pub seed: u32,
     pub pan: f64,
     pub gain: f64,
+    pub section: bool,
 }
 
 pub(super) fn events(
@@ -106,7 +132,7 @@ pub(super) fn events(
     score: &crate::score::Score,
     performance: &Value,
     map: &Map,
-) -> Result<Playing, String> {
+) -> Result<Vec<Playing>, String> {
     let part = score
         .parts
         .iter()
@@ -123,13 +149,7 @@ pub(super) fn events(
         None => Player::default(),
     };
     let automatic = !bowed && !guitar && !crate::interpretation::complete_phrases(performance);
-    let timing = player
-        .timing_spread_seconds
-        .unwrap_or(if automatic { 0.006 } else { 0. });
-    let velocity_spread = player
-        .velocity_spread
-        .unwrap_or(if automatic { 0.012 } else { 0. });
-    let mut pending = Vec::new();
+    let mut phrases = vec![(Phrase::default(), Vec::new())];
     let mut level = 0.42;
     let mut pizz = false;
     let mut slur_end = None;
@@ -203,6 +223,17 @@ pub(super) fn events(
         if bowed && !pizz && pitches.len() > 1 {
             return Err(format!("{anchor}: use one arco line per player"));
         }
+        if bowed
+            && !pitches.is_empty()
+            && let Some(settings) = player.phrases.remove(&anchor)
+        {
+            if phrases.last().unwrap().1.is_empty() {
+                phrases.last_mut().unwrap().0 = settings;
+            } else {
+                phrases.push((settings, Vec::new()));
+            }
+        }
+        let pending = &mut phrases.last_mut().unwrap().1;
         if guitar {
             pitches.sort_by_key(|&(pitch, _)| if up { -pitch } else { pitch });
         }
@@ -258,11 +289,34 @@ pub(super) fn events(
                 Some("pluck") => false,
                 _ => return Err(format!("{key}: invalid kind")),
             };
+            let mut stroke = stroke;
+            if let Some(c) = spec.controls {
+                if !bowed
+                    || c.att.is_some_and(|v| v <= 0.)
+                    || c.rel.is_some_and(|v| v <= 0.)
+                    || c.port.is_some_and(|v| v < 0.)
+                    || c.vib.is_some_and(|v| v < 0.)
+                    || c.dynamics.is_some_and(|d| d.iter().any(|v| *v < 0.))
+                    || c.bow.is_some_and(|v| !matches!(v, -1 | 1))
+                {
+                    return Err(format!("{key}: invalid bow controls"));
+                }
+                stroke.slur = c.slur.unwrap_or(stroke.slur);
+                stroke.open = c.open_string.unwrap_or(stroke.open);
+                if let Some(sign) = c.bow {
+                    stroke.direction = f64::from(sign);
+                }
+                stroke.controls = c;
+            }
+            let pluck = stroke.controls.pizzicato.unwrap_or(pizz) || spec.kind.is_some();
             let event = Event {
-                stroke: (bowed && !pizz && spec.kind.is_none()).then_some(stroke),
+                stroke: (bowed && !pluck).then_some(stroke),
                 time: start + player.lay_back_seconds + delay,
                 midi,
-                velocity: spec.velocity.unwrap_or(level),
+                velocity: spec
+                    .velocity
+                    .or_else(|| stroke.controls.dynamics.map(|d| d[1]))
+                    .unwrap_or(level),
                 harmonic,
                 duration,
             };
@@ -279,50 +333,139 @@ pub(super) fn events(
             request.instrument_part
         ));
     }
-    pending.sort_by_key(|p| p.0);
-    let mut random = Random::seeded(player.seed.unwrap_or_default());
-    let mut events = Vec::with_capacity(pending.len());
-    for (_, mut event, final_velocity) in pending {
-        event.time += random.normal() * timing;
-        let velocity = if guitar && velocity_spread == 0. {
-            event.velocity
-        } else {
-            event.velocity + random.normal() * velocity_spread
-        };
-        event.velocity = final_velocity
-            .unwrap_or(velocity)
-            .clamp(0.08, if guitar { 1. } else { 0.95 });
-        events.push(event);
+    if bowed && let Some(anchor) = player.phrases.keys().next() {
+        return Err(format!("phrase without written attack {anchor}"));
     }
-    let mut pan = 0.;
-    let mut gain = 1.;
-    if bowed {
-        if player.players.is_some_and(|n| n != 1) {
-            return Err("use a separate cast member for each bowed player".into());
-        }
-        pan = match player.seat.as_deref() {
-            None => 0.,
-            Some("B") => 0.42,
-            Some("T") => 0.16,
-            Some("A") => -0.20,
-            Some("S") => -0.46,
-            _ => return Err("invalid bowed player seat".into()),
+    perform(phrases, player, request, automatic)
+}
+
+type Attack = (usize, Event, Option<f64>);
+
+fn perform(
+    phrases: Vec<(Phrase, Vec<Attack>)>,
+    player: Player,
+    request: &PlayerPart,
+    automatic: bool,
+) -> Result<Vec<Playing>, String> {
+    let guitar = matches!(request.instrument.family, Family::Guitar { .. });
+    let bowed = matches!(request.instrument.family, Family::Bowed(_));
+    let pan = match player.seat.as_deref().filter(|_| bowed) {
+        None => 0.,
+        Some("B") => 0.42,
+        Some("T") => 0.16,
+        Some("A") => -0.20,
+        Some("S") => -0.46,
+        _ => return Err("invalid bowed player seat".into()),
+    };
+    let mut parts = Vec::new();
+    for (index, (phrase, mut pending)) in phrases.into_iter().enumerate() {
+        pending.sort_by_key(|p| p.0);
+        let count = if bowed {
+            phrase.players.or(player.players).unwrap_or(1)
+        } else {
+            1
         };
-        gain = player.gain.unwrap_or(1.);
-        if gain < 0. {
+        if !(1..=16).contains(&count) {
+            return Err("bowed players must be between 1 and 16".into());
+        }
+        let gain = phrase.gain.or(player.gain).unwrap_or(1.);
+        if bowed && gain < 0. {
             return Err("invalid bowed player gain".into());
         }
-        events.sort_by(|a, b| a.time.total_cmp(&b.time));
+        let order = phrase.order.unwrap_or(index as u32);
+        let section = count > 1;
+        let spread = player.timing_spread_seconds.unwrap_or(if section {
+            0.012
+        } else if automatic {
+            0.006
+        } else {
+            0.
+        });
+        let velocity_spread = player
+            .velocity_spread
+            .unwrap_or(if automatic { 0.012 } else { 0. });
+        for desk in 0..count {
+            // Keep each stream local to one musician and one phrase. A change
+            // in section size must never consume the next phrase's draws.
+            let offset = order.wrapping_mul(37).wrapping_add(7 * desk as u32);
+            let seed = player.seed.unwrap_or(1000).wrapping_add(offset);
+            let mut random = Random::seeded(if section {
+                seed
+            } else {
+                player.seed.unwrap_or_default().wrapping_add(offset)
+            });
+            let mut notes = Vec::with_capacity(pending.len());
+            let mut timing = Vec::new();
+            for &(_, mut event, final_velocity) in &pending {
+                let shift = random.normal() * spread;
+                let velocity = if guitar && velocity_spread == 0. {
+                    event.velocity
+                } else {
+                    event.velocity + random.normal() * velocity_spread
+                };
+                event.velocity = final_velocity
+                    .unwrap_or(velocity)
+                    .clamp(0.08, if guitar { 1. } else { 0.95 });
+                if section {
+                    timing.push((event, shift, random.normal() * spread * 1.5));
+                    continue;
+                }
+                event.time += shift;
+                notes.push(event);
+            }
+            if section {
+                section_timing(&mut timing, &mut notes);
+            } else if bowed {
+                notes.sort_by(|a, b| a.time.total_cmp(&b.time));
+            } else if !guitar {
+                damp_harp(&mut notes, request, &player);
+            }
+            let seat = pan + (desk as f64 - (count - 1) as f64 * 0.5) * 0.13;
+            parts.push(Playing {
+                notes,
+                seed,
+                section,
+                pan: seat.clamp(-1., 1.),
+                gain: gain
+                    * match count {
+                        1 => 1.,
+                        2 => 0.8,
+                        _ => 0.66,
+                    },
+            });
+        }
     }
-    if !guitar && !bowed {
-        damp_harp(&mut events, request, &player);
+    Ok(parts)
+}
+
+// Keep attacks in order even in fast passages. A shared bow changes pitch
+// at the next performed onset, regardless of the two independent offsets.
+fn section_timing(timing: &mut [(Event, f64, f64)], notes: &mut Vec<Event>) {
+    timing.sort_by(|a, b| a.0.time.total_cmp(&b.0.time));
+    for (i, &(mut event, shift, release)) in timing.iter().enumerate() {
+        let before = if i == 0 {
+            f64::INFINITY
+        } else {
+            event.time - timing[i - 1].0.time
+        };
+        let after = timing
+            .get(i + 1)
+            .map_or(f64::INFINITY, |n| n.0.time - event.time);
+        let limit = 0.45 * before.min(after);
+        event.time += shift.clamp(-limit, limit);
+        event.duration = (event.duration + release).max(0.02);
+        if let Some(prev) = notes.last_mut()
+            && prev.stroke.is_some()
+        {
+            let gap = event.time - prev.time;
+            prev.duration = if timing[i - 1].0.joins(&timing[i].0) {
+                gap
+            } else {
+                prev.duration.min(gap)
+            };
+        }
+        notes.push(event);
     }
-    Ok(Playing {
-        notes: events,
-        seed: player.seed.unwrap_or(1000),
-        pan,
-        gain,
-    })
 }
 
 fn damp_harp(events: &mut [Event], request: &PlayerPart, player: &Player) {
@@ -384,4 +527,31 @@ fn damp_harp(events: &mut [Event], request: &PlayerPart, player: &Player) {
         }
         events[i].duration = d.max(0.10);
     }
+}
+
+#[test]
+fn section_keeps_fast_slurs_connected() {
+    let attack = |time, slur| Event {
+        time,
+        duration: 0.04,
+        stroke: Some(Stroke {
+            slur,
+            ..Default::default()
+        }),
+        midi: 60,
+        velocity: 0.5,
+        harmonic: false,
+    };
+    let mut notes = Vec::new();
+    section_timing(
+        &mut [
+            (attack(0., false), 0.03, -0.03),
+            (attack(0.04, true), -0.03, -0.01),
+            (attack(0.16, true), 0.01, 0.),
+        ],
+        &mut notes,
+    );
+    assert!(notes[0].time > 0. && notes[0].time < notes[1].time);
+    assert!(notes[1].time < 0.04 && notes[0].joins(&notes[1]));
+    assert!(!notes[1].joins(&notes[2]));
 }

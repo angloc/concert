@@ -94,7 +94,7 @@ struct Stage {
 }
 
 struct Player {
-    instrument: concert_instruments::Request,
+    parts: Vec<(usize, concert_instruments::Request)>,
     stage: Stage,
     angle: f64,
 }
@@ -209,7 +209,23 @@ impl Request {
         if !(-90.0..=90.).contains(&angle) {
             return Err("invalid stage angle");
         }
-        let instrument = concert_instruments::Request::decode(bytes)?;
+        let parts = if let Some(section) = bytes.strip_prefix(b"SEC1") {
+            let mut reader = Reader(section);
+            let mut parts = Vec::new();
+            while !reader.0.is_empty() {
+                let start = reader.word()? as usize;
+                let len = reader.word()? as usize;
+                let part = concert_instruments::Request::decode(reader.read(len)?)?;
+                if !part.is_bowed() || start >= self.frames {
+                    return Err("invalid string section");
+                }
+                parts.push((start, part));
+            }
+            parts
+        } else {
+            vec![(0, concert_instruments::Request::decode(bytes)?)]
+        };
+        let (_, instrument) = parts.first().ok_or("empty string section")?;
         let stage = if instrument.is_bowed() {
             Stage {
                 position: [5., 9.6, 1.2],
@@ -230,7 +246,7 @@ impl Request {
             self.harp
         };
         self.players.push(Player {
-            instrument,
+            parts,
             stage,
             angle,
         });
@@ -302,7 +318,17 @@ impl Request {
             .collect();
         let mut band = Vec::with_capacity(self.players.len());
         for player in &self.players {
-            let mut stem = player.instrument.render();
+            let mut stem = if let [(0, part)] = player.parts.as_slice() {
+                part.render()
+            } else {
+                let mut sum: Stereo = std::array::from_fn(|_| vec![0.; self.frames]);
+                for (start, part) in &player.parts {
+                    for (channel, samples) in sum.iter_mut().zip(part.render()) {
+                        add(&mut channel[*start..], &samples, 1.);
+                    }
+                }
+                sum
+            };
             if stem[0].len() != self.frames {
                 return Err("stem does not match the production clock");
             }

@@ -294,6 +294,16 @@ fn invalid_seat_and_bowed_profile_are_rejected_before_render() {
         "../../../songs/bowed-string-audition/double-bass-range.abc"
     ));
     input["harp_part"] = json!("Bowed string");
+    for (phrases, field) in [
+        (json!({"2:0":{"players":0}}), "players"),
+        (json!({"1:0":{"players":2}}), "1:0"),
+        (json!({"2:0":{"gain":-1}}), "gain"),
+    ] {
+        input["performance"] =
+            json!({"format_version":1,"players":{"Bowed string":{"phrases":phrases}}});
+        reject(&input, field);
+    }
+    input["performance"] = json!({"format_version":1});
     input["instrument"]["body_scale"] = json!(0.);
     reject(&input, "body_scale");
     input["instrument"]["body_scale"] = json!(0.62);

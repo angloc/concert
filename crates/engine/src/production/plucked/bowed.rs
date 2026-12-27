@@ -98,7 +98,9 @@ impl Profile {
             }
         }
         let bow = &self.bow;
-        let noise = bow.friction_noise.unwrap_or(0.03);
+        let noise = bow
+            .friction_noise
+            .unwrap_or(if playing.section { 0.052 } else { 0.03 });
         let hiss = bow.filter.hiss.unwrap_or(0.15);
         if noise < 0. || hiss < 0. {
             return Err("invalid bow noise".into());
@@ -178,6 +180,14 @@ impl Bow {
         let mut random = Random::seeded(playing.seed);
         let rate = TAU * (4.7 + 0.8 * random.uniform()) / 441.;
         let mut phase = TAU * random.uniform();
+        let (detune, arm) = if playing.section {
+            (
+                2f64.powf((random.normal() * 4.).clamp(-12., 12.) / 1200.),
+                1. + 0.12 * random.normal().clamp(-2., 2.),
+            )
+        } else {
+            (1., 1.)
+        };
         let mut current = 0;
         let mut sign = 1.;
         let mut last = 0.;
@@ -203,12 +213,7 @@ impl Bow {
                     } else {
                         from = frequency(&events[current - 1], shift);
                     }
-                    join_next = !bow.short
-                        && events.get(current + 1).is_some_and(|n| {
-                            n.time <= note.time + note.duration + 1e-6
-                                && n.stroke
-                                    .is_some_and(|s| s.slur && s.direction == 0. && !s.short)
-                        });
+                    join_next = events.get(current + 1).is_some_and(|n| note.joins(n));
                 }
                 current += 1;
             }
@@ -226,6 +231,8 @@ impl Bow {
                     } else {
                         (0.17, 0.22)
                     };
+                    let attack = bow.controls.att.unwrap_or(attack * arm);
+                    let release = bow.controls.rel.unwrap_or(release * arm);
                     env = if joined {
                         1.
                     } else {
@@ -236,15 +243,31 @@ impl Bow {
                     }
                     f = frequency(note, shift);
                     if joined {
-                        f = from + (f - from) * smooth(x / transition);
+                        f = from
+                            + (f - from)
+                                * smooth(x / transition.max(bow.controls.port.unwrap_or_default()));
                     }
                     if !bow.open {
-                        f *= 2f64.powf(32. * phase.sin() * smooth((x - 0.28) / 0.6) / 1200.);
+                        f *= detune
+                            * 2f64.powf(
+                                bow.controls.vib.unwrap_or(32.)
+                                    * phase.sin()
+                                    * smooth((x - 0.28) / 0.6)
+                                    / 1200.,
+                            );
                     }
                     wobble += 0.03 * (random.normal() - wobble);
-                    level = note.velocity
-                        * (0.8 + 0.2 * smooth(1. - (2. * x / d - 1.).abs()))
-                        * (1. + 0.16 * wobble);
+                    let u = x / d;
+                    let dynamic = if let Some([a, b, c]) = bow.controls.dynamics {
+                        if u < 0.5 {
+                            a + (b - a) * smooth(2. * u)
+                        } else {
+                            b + (c - b) * smooth(2. * u - 1.)
+                        }
+                    } else {
+                        note.velocity * (0.8 + 0.2 * smooth(1. - (2. * u - 1.).abs()))
+                    };
+                    level = dynamic * (1. + 0.16 * wobble);
                     if env > 0. {
                         speed = sign * (0.016 + 0.125 * level.powf(1.25)) * (0.25 + 0.75 * env);
                     }

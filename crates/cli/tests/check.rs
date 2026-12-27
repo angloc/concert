@@ -429,7 +429,7 @@ fn sources_and_errors() {
     let bare = json!({"score":"score.abc","lexicon":"lexicon.txt"});
     let mut directed = bare.clone();
     directed["performance"] = json!("player.json");
-    write("song.json", directed);
+    write("song.json", directed.clone());
     write(
         "player.json",
         json!({"format_version":1,"players":{"Harp":{
@@ -524,10 +524,11 @@ fn sources_and_errors() {
     let voice = read("voice.wav");
     fs::write(
         dir.join("band.abc"),
-        concat!(
-            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nK:C\n",
+        format!(concat!(
+            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nK:C\n",
             "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n",
-            "[V:S] \"^pizz.\"E/8 F/8 \"^arco.\"v(C/4D/4) uF/4 |]\n"
+            "[V:S] {0}\n[V:F] {0}\n"
+        ), r#""^pizz."E/8 F/8 "^arco."v(C/4D/4) uF/4 |]"#
         ),
     )
     .unwrap();
@@ -581,9 +582,17 @@ fn sources_and_errors() {
     pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
     pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
     pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
-    for role in ["fiddle", "cello"] {
-        pair["cast"][role] = json!({"part":"Strings","instrument":role});
-    }
+    pair["cast"]["cello"] = json!({"part":"Strings","instrument":"cello"});
+    pair["cast"]["fiddle"] = json!({"part":"Section","instrument":"fiddle"});
+    write("song.json", directed);
+    write(
+        "player.json",
+        json!({"format_version":1,"players":{"Section":{
+            "players":2,"seed":17,
+            "phrases":{"1:1/4":{"players":1,"gain":0.8,"order":3},"1:3/4":{"players":3}},
+            "overrides":{"1:1/4:60":{"controls":{"dyn":[0.2,0.5,0.4],"att":0.03}}}
+        }}}),
+    );
     pair["mix"]["stage_degrees"]["harp"] = json!(-90);
     pair["mix"]["stage_degrees"]["strings"] = json!(-90);
     write("production.json", pair.clone());
@@ -627,6 +636,19 @@ fn sources_and_errors() {
             assert!(stem[samples.clone()].iter().any(|&v| v != 0));
         }
     }
+    // The section widens on either side of the centred solo phrase.
+    let width = |start: usize, end: usize| {
+        fiddle[44 + start * 4..44 + end * 4]
+            .chunks_exact(4)
+            .map(|f| {
+                i16::from_le_bytes([f[0], f[1]]).abs_diff(i16::from_le_bytes([f[2], f[3]])) as usize
+            })
+            .sum::<usize>()
+            / (end - start)
+    };
+    assert!(width(1000, 6000) > 10);
+    assert!(width(19500, 22000) < 5);
+    assert!(width(25500, 29500) > 10);
     let master = read("mix.wav");
     assert!(master[44..].chunks_exact(4).any(|f| f[2..] != [0, 0]));
     fs::remove_dir_all(&build).unwrap();

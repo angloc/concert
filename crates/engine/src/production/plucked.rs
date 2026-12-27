@@ -266,7 +266,9 @@ pub(super) struct Stroke {
     pub direction: f64,
     pub open: bool,
     pub short: bool,
+    pub controls: super::player::Controls,
 }
+#[derive(Clone, Copy)]
 pub(super) struct Event {
     pub stroke: Option<Stroke>,
     pub time: f64,
@@ -275,7 +277,17 @@ pub(super) struct Event {
     pub harmonic: bool,
     pub duration: f64,
 }
+const PICK_LEAD: f64 = 0.016;
+const DECAY_TAIL: f64 = 0.55;
 impl Event {
+    pub(super) fn joins(&self, next: &Self) -> bool {
+        self.stroke.is_some_and(|s| !s.short)
+            && next.time <= self.time + self.duration + 1e-6
+            && next
+                .stroke
+                .is_some_and(|s| s.slur && s.direction == 0. && !s.short)
+    }
+
     fn write(
         &self,
         packet: &mut Packet,
@@ -322,7 +334,7 @@ impl Event {
             + r.damper_seconds[1] * ((split - midi) / (split - reference)).max(0.);
         let gain =
             (10f64.powf(-3. / (freq * release)) / 10f64.powf(-3. / (freq * t0))).clamp(0.45, 1.);
-        let pre = (0.016 * SR) as u32;
+        let pre = (PICK_LEAD * SR) as u32;
         let pan = ((f64::from(self.midi) - r.hand_range[0]) / (r.hand_range[1] - r.hand_range[0]))
             .clamp(0., 1.)
             * PI
@@ -330,7 +342,7 @@ impl Event {
         packet.words(&[((self.time * SR) as i32).saturating_sub(pre as i32) as u32]);
         packet.numbers(&[pan.cos(), pan.sin()]);
         packet.words(&[
-            ((self.duration + 0.55) * SR) as u32,
+            ((self.duration + DECAY_TAIL) * SR) as u32,
             (self.duration * SR) as u32,
             pre,
         ]);
@@ -379,6 +391,40 @@ impl Event {
     }
 }
 pub(super) fn packet(
+    mut parts: Vec<super::player::Playing>,
+    instrument: &Instrument,
+    frames: u32,
+    shift: f64,
+) -> Result<Packet, String> {
+    if let [one] = parts.as_slice() {
+        return single(one, instrument, frames, shift);
+    }
+    // Bound synthesis to each phrase plus the pick lead and decay. The
+    // mixer sums overlapping tails before the section is quantised.
+    let mut packet = Packet(b"SEC1".to_vec());
+    for part in &mut parts {
+        let start = ((part.notes.first().map_or(0., |e| e.time) - PICK_LEAD) * SR)
+            .floor()
+            .clamp(0., f64::from(frames - 1)) as u32;
+        let end = part
+            .notes
+            .iter()
+            .map(|e| e.time + e.duration)
+            .fold(0., f64::max);
+        let stop = ((end + DECAY_TAIL) * SR)
+            .ceil()
+            .clamp(f64::from(start + 1), f64::from(frames)) as u32;
+        for e in &mut part.notes {
+            e.time -= f64::from(start) / SR;
+        }
+        let layer = single(part, instrument, stop - start, shift)?;
+        packet.words(&[start, layer.0.len() as u32]);
+        packet.0.extend(layer.0);
+    }
+    Ok(packet)
+}
+
+fn single(
     playing: &super::player::Playing,
     instrument: &Instrument,
     frames: u32,

@@ -218,7 +218,7 @@ impl Session {
             let angle = seat(key)?;
             let events = player::events(player, &arrangement, &request.performance, &map)?;
             let packet =
-                plucked::packet(&events, &player.instrument, frames, first.voice.transpose)?;
+                plucked::packet(events, &player.instrument, frames, first.voice.transpose)?;
             Ok((packet, angle))
         };
         let (band, angle) = prepare(&request.first_player)?;
