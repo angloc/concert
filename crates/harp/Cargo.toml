@@ -10,3 +10,6 @@ worker = []
 
 [lib]
 crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+concert-instruments = { path = "../instruments" }

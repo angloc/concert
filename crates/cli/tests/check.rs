@@ -412,7 +412,7 @@ fn sources_and_errors() {
     pair["arrangement"] = json!("band.json");
     pair["cast"]["player"] = json!({"instrument":"lever-harp"});
     pair["mix"] = json!({"room":false,"stage_degrees":{"voice":-90}});
-    write("production.json", pair);
+    write("production.json", pair.clone());
     write(
         "song.json",
         json!({"score":"score.abc","lexicon":"lexicon.txt"}),
@@ -421,16 +421,15 @@ fn sources_and_errors() {
         "band.json",
         json!({"score":"band.abc","cast":{"player":{"part":"Harp","stage_degrees":-90}}}),
     );
-    for (file, part, note) in [
-        ("score.abc", "Voice", "E |]\nw: Row"),
-        ("band.abc", "Harp", "C, |]"),
-    ] {
+    let part = |file: &str, name: &str, notes: &str| {
         fs::write(
             dir.join(file),
-            format!("X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"{part}\"\nK:C\n[V:V] {note}\n"),
+            format!("X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"{name}\"\nK:C\n[V:V] {notes}\n"),
         )
         .unwrap();
-    }
+    };
+    part("score.abc", "Voice", "E |]\nw: Row");
+    part("band.abc", "Harp", "C, |]");
     let build = dir.join("take");
     let render = || {
         native()
@@ -481,6 +480,58 @@ fn sources_and_errors() {
     );
     assert!(!render().status.success());
     assert_eq!(original, read("mix.wav"));
+
+    let voice = read("voice.wav");
+    fs::remove_dir_all(&build).unwrap();
+    pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
+    write("production.json", pair.clone());
+    part(
+        "band.abc",
+        "Harp",
+        "v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]",
+    );
+    let guitar = render();
+    assert!(
+        guitar.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&guitar.stderr),
+        String::from_utf8_lossy(&guitar.stdout)
+    );
+    let manifest: Value = serde_json::from_slice(&guitar.stdout).unwrap();
+    assert_eq!(manifest["audio"]["stems"]["player"], "stem_guitar.wav");
+    // Python do_guitar, two half-beat strokes at mp. The tie must not
+    // excite a second attack. Allow one PCM step for filter rounding.
+    let stem = read("stem_guitar.wav");
+    assert_eq!(stem.len(), 44 + frames * 4);
+    for (frame, reference) in [
+        (500, 532),
+        (7000, 77),
+        (14000, 178),
+        (17000, -252),
+        (19500, -138),
+        (25000, -2),
+    ] {
+        let offset = 44 + 4 * frame;
+        let value = i16::from_le_bytes([stem[offset], stem[offset + 1]]);
+        assert!(value.abs_diff(reference) <= 1, "frame {frame}: {value}");
+    }
+    assert_eq!(voice, read("voice.wav"));
+    assert_ne!(original, read("mix.wav"));
+    assert!(!build.join("stem_harp.wav").exists());
+
+    fs::remove_dir_all(&build).unwrap();
+    let mut model: Value = serde_json::from_str(include_str!(
+        "../../../instruments/acoustic-guitar/model.json"
+    ))
+    .unwrap();
+    model["body"]["modes"][0][1] = json!(0);
+    write("bad.json", model);
+    pair["cast"]["player"]["instrument"] = json!("bad.json");
+    write("production.json", pair);
+    let bad_body = render();
+    assert!(!bad_body.status.success());
+    assert!(String::from_utf8_lossy(&bad_body.stderr).contains("body.modes[0]"));
+    assert!(!build.exists());
 
     write("production.json", json!({"format_version":1}));
     let out = check().arg(file).output().unwrap();

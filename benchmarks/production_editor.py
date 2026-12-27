@@ -63,6 +63,7 @@ def build(
                         f"{ref}: editor and performed phrase anchors differ"
                     )
                 voices[ref] = {
+                    "seconds": report["structure"]["performed"]["seconds"],
                     "revision": hashlib.sha256(
                         selected.path("score").read_bytes()
                     ).hexdigest(),

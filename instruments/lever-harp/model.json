@@ -1,6 +1,7 @@
 {
   "pitch_range_midi": [36, 96],
   "family": "harp",
+  "pluck": {"position": 0.452, "spread": 0.018, "release_scale": 1, "decay_scale": 1},
   "tuning_cents": 0,
   "sympathetic_strings": [
     39,

@@ -1,4 +1,4 @@
-//! Full stereo rendering of the prepared voice-and-harp reference production.
+//! Full stereo rendering of the prepared voice and instrument production.
 
 mod dynamics;
 #[cfg(all(target_arch = "wasm32", feature = "worker"))]
@@ -55,7 +55,7 @@ pub struct Recording {
     pub sample_rate: usize,
     pub frames: usize,
     pub voice: Vec<u8>,
-    pub harp: Vec<u8>,
+    pub band: Vec<u8>,
     pub mix: Vec<u8>,
 }
 
@@ -87,7 +87,7 @@ fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
 pub struct Request {
     frames: usize,
     voice: Vec<u8>,
-    harp: concert_harp::Request,
+    band: concert_instruments::Request,
     random: Random,
     voice_filters: [Filter; 5],
     ess_filter: [Filter; 1],
@@ -97,10 +97,11 @@ pub struct Request {
     master_tone: [Filter; 2],
     oversample: [[f64; 24]; 3],
     voice_position: [f64; 3],
-    harp_position: [f64; 3],
+    band_position: [f64; 3],
     voice_send: [f64; 2],
-    harp_send: [f64; 2],
-    harp_gain: f64,
+    band_send: [f64; 2],
+    width: f64,
+    band_gain: f64,
     recording_gain: f64,
     target: f64,
     edits: Vec<(usize, Vec<u8>, Vec<u8>)>,
@@ -119,7 +120,7 @@ impl Request {
             return Err("production requires one complete mix segment");
         }
         let voice_length = input.word()? as usize;
-        let harp_length = input.word()? as usize;
+        let band_length = input.word()? as usize;
         let mut state = [0; 624];
         for word in &mut state {
             *word = input.word()?;
@@ -132,12 +133,12 @@ impl Request {
         let master_tone = input.filters()?;
         let oversample = [input.values()?, input.values()?, input.values()?];
         let voice_position = input.values()?;
-        let harp_position = input.values()?;
+        let band_position = input.values()?;
         let voice_send = input.values()?;
-        let harp_send = input.values()?;
-        let [harp_gain, recording_gain, target] = input.values()?;
+        let band_send = input.values()?;
+        let [band_gain, recording_gain, target] = input.values()?;
         let voice = input.read(voice_length)?.to_vec();
-        let harp = concert_harp::Request::decode(input.read(harp_length)?)?;
+        let band = concert_instruments::Request::decode(input.read(band_length)?)?;
         let mut edits = Vec::new();
         let mut edit_step = 2;
         if !input.0.is_empty() {
@@ -163,7 +164,7 @@ impl Request {
         Ok(Self {
             frames,
             voice,
-            harp,
+            band,
             random: Random::new(state, 624, None),
             voice_filters,
             ess_filter,
@@ -173,15 +174,25 @@ impl Request {
             master_tone,
             oversample,
             voice_position,
-            harp_position,
+            band_position,
             voice_send,
-            harp_send,
-            harp_gain,
+            band_send,
+            width: 1.15,
+            band_gain,
             recording_gain,
             target,
             edits,
             edit_step,
         })
+    }
+
+    /// Apply the guitar seat from the reference mix before recording or playback.
+    pub fn guitar_stage(&mut self) {
+        self.band_position = [2.9, 7.2, 1.2];
+        self.band_send = [0.35, 0.35];
+        self.band_gain = 0.75;
+        self.recording_gain = 0.34;
+        self.width = 1.;
     }
 
     pub fn render(&self) -> Stereo {
@@ -206,13 +217,13 @@ impl Request {
     pub fn record(&self, angles: [f64; 2], room: bool) -> Result<Recording, &'static str> {
         let (lead, band) = self.stems()?;
         let voice = wav([&lead], 32768.);
-        let harp = wav([&band[0], &band[1]], 1.);
+        let stem = wav([&band[0], &band[1]], 1.);
         let mix = self.master_wav(self.mix(lead, band, angles, room)?);
         Ok(Recording {
             sample_rate: RATE,
             frames: self.frames,
             voice,
-            harp,
+            band: stem,
             mix,
         })
     }
@@ -221,10 +232,10 @@ impl Request {
         self.render_seated([0., 0.], true)
     }
 
-    /// Voice and harp angles in degrees. Room returns retain their original positions.
+    /// Voice and band angles in degrees. Room returns retain their original positions.
     pub fn render_seated(&self, angles: [f64; 2], room: bool) -> Result<Stereo, &'static str> {
-        let (lead, harp) = self.stems()?;
-        self.mix(lead, harp, angles, room)
+        let (lead, band) = self.stems()?;
+        self.mix(lead, band, angles, room)
     }
 
     fn stems(&self) -> Result<(Vec<f64>, Stereo), &'static str> {
@@ -238,8 +249,8 @@ impl Request {
             })
             .collect();
         let voice = render_stem_edited(&self.voice, &edits, self.edit_step)?;
-        let harp = self.harp.render();
-        if voice.first != 0 || voice.samples.len() < self.frames || harp[0].len() != self.frames {
+        let mut band = self.band.render();
+        if voice.first != 0 || voice.samples.len() < self.frames || band[0].len() != self.frames {
             return Err("stem does not match the production clock");
         }
         let peak = voice.samples.iter().map(|x| x.abs()).fold(0.0, f64::max);
@@ -248,15 +259,14 @@ impl Request {
             .iter()
             .map(|&x| ((x * gain).clamp(-1.0, 1.0) * 32767.0).trunc() / 32768.0)
             .collect();
-        let mut harp = harp;
-        dither(&mut harp, self.recording_gain, &mut self.random.clone());
-        Ok((lead, harp))
+        dither(&mut band, self.recording_gain, &mut self.random.clone());
+        Ok((lead, band))
     }
 
     fn mix(
         &self,
         mut lead: Vec<f64>,
-        mut harp: Stereo,
+        mut band: Stereo,
         angles: [f64; 2],
         room: bool,
     ) -> Result<Stereo, &'static str> {
@@ -267,10 +277,10 @@ impl Request {
             let pan = a.to_radians().sin();
             [(1. - pan).sqrt(), (1. + pan).sqrt()]
         });
-        let listening_gain = self.harp_gain * CENTRE_GAIN / 32768.0;
-        let mut band_presence: Vec<_> = harp[0]
+        let listening_gain = self.band_gain * CENTRE_GAIN / 32768.0;
+        let mut band_presence: Vec<_> = band[0]
             .iter()
-            .zip(&harp[1])
+            .zip(&band[1])
             .map(|(l, r)| listening_gain * (l + r))
             .collect();
         filter(&mut band_presence, &self.presence);
@@ -289,7 +299,7 @@ impl Request {
         filter(&mut sibilant, &self.ess_filter);
         let mut voice_presence = lead.clone();
         filter(&mut voice_presence, &self.presence);
-        let [voice, deess, band] =
+        let [voice, deess, duck] =
             gains(&lead, &sibilant, &weighted, &voice_presence, &band_presence);
 
         let removed: Vec<_> = deess.iter().map(|v| 1.0 - v).collect();
@@ -298,16 +308,16 @@ impl Request {
             *v -= s;
         }
         apply(&mut lead, &voice, voice[0]);
-        let gain = self.harp_gain / 32768.0;
-        let [left, right] = &mut harp;
+        let gain = self.band_gain / 32768.0;
+        let [left, right] = &mut band;
         for (l, r) in left.iter_mut().zip(right) {
             let (p, q) = (*l * gain, *r * gain);
-            *l = 0.5 * ((p + q) + 1.15 * (p - q));
-            *r = 0.5 * ((p + q) - 1.15 * (p - q));
+            *l = 0.5 * ((p + q) + self.width * (p - q));
+            *r = 0.5 * ((p + q) - self.width * (p - q));
         }
-        for channel in &mut harp {
+        for channel in &mut band {
             filter(channel, &self.band_filter);
-            apply(channel, &band, band[0]);
+            apply(channel, &duck, duck[0]);
         }
 
         let mut mix = [vec![0.0; self.frames], vec![0.0; self.frames]];
@@ -315,14 +325,14 @@ impl Request {
         for (i, channel) in mix.iter_mut().enumerate() {
             add(channel, &lead, CENTRE_GAIN * vocal[i]);
         }
-        let harp_reflections = room.then(|| {
-            let mut mono: Vec<_> = harp[0]
+        let band_reflections = room.then(|| {
+            let mut mono: Vec<_> = band[0]
                 .iter()
-                .zip(&harp[1])
+                .zip(&band[1])
                 .map(|(p, q)| 0.5 * (p + q))
                 .collect();
             mono.resize(self.frames + 4800, 0.);
-            early(&mono, &reflection(self.harp_position, 0.))
+            early(&mono, &reflection(self.band_position, 0.))
         });
         if let Some(sends) = &mut sends {
             for channel in sends {
@@ -336,7 +346,7 @@ impl Request {
         }
         if angles[1] != 0. {
             let side = gl.min(gr);
-            let [l, r] = &mut harp;
+            let [l, r] = &mut band;
             for (p, q) in l.iter_mut().zip(r) {
                 let mid = *p + *q;
                 let difference = side * (*p - *q);
@@ -346,10 +356,10 @@ impl Request {
         }
 
         for (i, channel) in mix.iter_mut().enumerate() {
-            add(channel, &harp[i], 1.0);
-            if let (Some(reflections), Some(sends)) = (&harp_reflections, &mut sends) {
-                add(channel, &reflections[i], self.harp_send[0]);
-                add(&mut sends[i], &harp[i], self.harp_send[1]);
+            add(channel, &band[i], 1.0);
+            if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
+                add(channel, &reflections[i], self.band_send[0]);
+                add(&mut sends[i], &band[i], self.band_send[1]);
             }
         }
         if let Some(sends) = sends {

@@ -6,7 +6,7 @@ Benefit: An author can add an instrument within an existing physical model by su
 
 Deliver:
 - Extend the [native Row Home render](docs/knowledge/performance/audition-evidence.md#authored-row-home) to longer scores and larger casts. Generalise arrangement, ensemble sections, transposition, deterministic variation, stem placement, room processing, stereo mastering and build manifests for `concert render`.
-- Share excitation, string propagation, damping and body response in the Rust instruments library. Start with the lever harp and steel-string acoustic guitar. Read physical characteristics and excitation defaults from profiles. Apply playing technique, strum direction, timing and damping from notation and performance.
+- Use the [shared plucked-string model](docs/knowledge/performance/audition-evidence.md#plucked-strings) for a nylon-string guitar supplied entirely as a profile. Exercise profile switching and restoration, then extend player overrides and move the remaining harp soundboard and register constants into data.
 - Port bowed strings, bodhrán, whistle, pipes and remaining effects by family. Move instrument-specific resonances, filtering and register values into data. Reuse plucking for pizzicato while retaining the bowed instrument's body.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md

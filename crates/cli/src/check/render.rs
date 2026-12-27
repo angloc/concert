@@ -16,7 +16,7 @@ pub(super) fn build(
     let lead = string(&report["lead"]);
     let cast = &report["cast"];
     let vocal = &cast[lead];
-    let unsupported = "native render requires one singer and one harp";
+    let unsupported = "native render requires one singer and one harp or guitar";
     let (name, band) = fields(cast)
         .find(|(_, m)| m.get("instrument").is_some())
         .ok_or(unsupported)?;
@@ -27,7 +27,8 @@ pub(super) fn build(
         Ok(serde_json::from_slice(&fs::read(path(source))?)?)
     };
     let model = read(&band["instrument"])?;
-    if model["family"] != "harp" {
+    let family = string(&model["family"]);
+    if !matches!(family, "harp" | "guitar") {
         return Err(unsupported.into());
     }
     let resources = &report["resources"];
@@ -43,11 +44,11 @@ pub(super) fn build(
         }
     }
     for (key, _) in fields(&mix["stage_degrees"]) {
-        if !matches!(key.as_str(), "voice" | "harp") {
+        if key != "voice" && key != family {
             return Err(format!("unknown native stage position {key}").into());
         }
     }
-    for (role, stem) in [(lead, "voice"), (name, "harp")] {
+    for (role, stem) in [(lead, "voice"), (name, family)] {
         let member = &docs["members"][role];
         for key in ["sections", "offset_ms", "level_lufs", "variation"] {
             if member.get(key).is_some() {
@@ -69,21 +70,22 @@ pub(super) fn build(
             "transpose":checked.shift,"syllable_count":0
         }],
         "arrangement":fs::read_to_string(path(&band["score"]))?,
-        "harp_part":band["part"],"instrument":model,
+        "instrument_part":band["part"],"instrument":model,
         "performance":checked.performance,"mix":mix
     });
     let plan = Session::default().plan(serde_json::from_value(request)?)?;
     let audio = plan.record()?;
+    let stem = format!("stem_{family}.wav");
     report["audio"] = json!({
         "frames": audio.frames, "sample_rate": audio.sample_rate, "channels": 2,
-        "mix": "mix.wav", "stems": {(lead): "voice.wav", (name): "stem_harp.wav"},
+        "mix": "mix.wav", "stems": {(lead): "voice.wav", (name): stem},
         "settings": mix
     });
     // Claim a fresh directory only after synthesis. Publish the manifest last.
     fs::create_dir(out)?;
     for (file, data) in [
         ("voice.wav", audio.voice),
-        ("stem_harp.wav", audio.harp),
+        (stem.as_str(), audio.band),
         ("mix.wav", audio.mix),
         ("manifest.json", serde_json::to_vec_pretty(report)?),
     ] {

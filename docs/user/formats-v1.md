@@ -52,11 +52,17 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one harp. Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, variation, per-player offsets and levels require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and either a lever harp or a steel-string acoustic guitar. Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, variation, per-player offsets and levels require the wider production workflow.
 
-Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and `mix.stage_degrees.harp` between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant `mix.stage_degrees.harp` or `mix.stage_degrees.guitar` between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
-Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), stereo harp (`stem_harp.wav`) and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), stereo instrument (`stem_harp.wav` or `stem_guitar.wav`) and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+
+### Plucked strings
+
+Choose [lever-harp](../../instruments/lever-harp/model.json) or [acoustic-guitar](../../instruments/acoustic-guitar/model.json) in the cast. On guitar, `v!arpeggio![CEG]` strums upwards in pitch. The upstroke `u!arpeggio!.[CEG]` starts on the highest string and the dot shortens the ringing time to 40%. A tie carries the original attack across the join. Under `players` use the written part name. Set `lay_back_seconds` to delay the player and `strum_spread_seconds` to change the gap between strings (default 0.018 seconds). Harp rolls use `roll_spread_seconds` (default 0.055 seconds).
+
+The native instrument profile sets `pluck.position` as a fraction of vibrating length from the bridge, greater than zero and below 0.5. Set `spread` to zero for a fixed pick position. Positive `release_scale` and `decay_scale` multiply the release width and decay times. The harp adds `sympathetic_strings` as MIDI pitches. The guitar uses `body.modes` rows of frequency in Hz, quality factor and gain. Its direct path uses the two cutoffs in `direct_hz` and a `direct_gain`. The two `channels` gains place the result in the stereo stem.
 
 ### Inspect the written clock
 

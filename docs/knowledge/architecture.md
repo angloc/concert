@@ -37,10 +37,10 @@ The two hosts share score interpretation and rendering through the engine.
 | Module | Responsibility and interface |
 | --- | --- |
 | [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
-| [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short voice and harp mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
+| [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short vocal and plucked-string mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
 | [Engine score module](../../crates/engine/src/score/) | `read_score` maps [ABC](../../crates/engine/src/score/abc/) and [MusicXML or MXL](../../crates/engine/src/score/musicxml/) to exact parts and lyrics ([design](../decisions/0036-native-score-readers.md)). |
 | [Production](../../crates/production/) | Synthesise dry stems once, place them on stage and optionally apply room reflections. Native recording takes the stems and master from the same pass as live mixing. |
-| `crates/instruments` (not yet built) | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
+| [Instruments](../../crates/instruments/) | Propagate two string polarisations, damp them and drive body resonances. The engine prepares each pluck from notation, player settings and the instrument profile. |
 
 Keep the existing voice, fitting and room libraries. Introduce each new crate when its first caller needs the boundary. During migration the Python implementation supplies comparison results until its callers switch and fixtures preserve the evidence.
 
@@ -152,7 +152,7 @@ The [Rust vocal renderer](../../crates/voice/) runs the audio-rate source, waveg
 
 Hides how instruments play and sound. The band reads the declared parts through the score module. The player models resolve dynamics, attacks, rolls and performance overrides against the shared tempo map. Reusable instrument instances supply tuning, body or resonator parameters to the physical models. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` reads the production definition and the timing in `build/score.json` and writes stems and cue events into `build/`. The [description model](description/model.md) explains the inputs. Code: [src/concert/band/](../../src/concert/band/). Decision: [0019](../decisions/0019-performance-rules.md).
 
-The [Rust harp renderer](../../crates/harp/) takes prepared note timings, string displacements, release-noise excitation and resonator coefficients. It synthesises both string polarisations, models soundboard radiation and sympathetic strings, and places the stereo output on the production clock. The native and browser hosts reproduce the Row Home harp stem. The standard production command still uses the Python band renderer.
+The [harp host](../../crates/harp/) retains the prepared packet interface. The [shared library](../../crates/instruments/) takes the same pluck through a stereo harp board with sympathetic strings or a single guitar bridge with a modal body and filtered direct sound. Both native and Wasm mixes use it. Python supplies the reference stems.
 
 ### Mix
 

@@ -231,6 +231,8 @@ fn automatic_performance_and_sparse_overrides() {
         line.as_object_mut().unwrap().remove("arc");
     }
     let automatic = plan(&input);
+    // Older saved harp requests predate explicit excitation settings.
+    input["instrument"].as_object_mut().unwrap().remove("pluck");
     input["performance"] = json!({"format_version":1});
     assert_eq!(automatic.events, plan(&input).events);
     input["performance"] = json!({"format_version":1,"rules":{"weights":{"phrase_arch":1.0,"final_ritard":0.055,"punctuation":0.012,"duration_contrast":0.008,"high_loud":0.18,"melodic_charge":0.12}}});

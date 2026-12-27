@@ -1,1 +1,16 @@
-{"family": "guitar", "tuning_cents": 0, "pitch_range_midi": [40, 88]}
+{
+  "family": "guitar",
+  "tuning_cents": 0,
+  "pitch_range_midi": [40, 88],
+  "pluck": {"position": 0.23, "spread": 0, "release_scale": 0.45, "decay_scale": 0.64},
+  "body": {
+    "modes": [
+      [102, 9, 0.8], [183, 13, 0.88], [228, 17, 0.75], [370, 13, 0.48],
+      [514, 17, 0.7], [724, 19, 0.32], [950, 22, 0.34], [1370, 26, 0.28],
+      [2140, 26, 0.19], [3040, 31, 0.14]
+    ],
+    "direct_hz": [85, 5900],
+    "direct_gain": 0.25,
+    "channels": [0.82, 0.57]
+  }
+}

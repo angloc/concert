@@ -45,3 +45,9 @@ The [native recording](../../user/formats-v1.md#native-recording) ran from the p
 For a local comparison, capture the two unedited Float32 channels from the editor verification worker before playback. Multiply by 32767 and compare with the signed PCM16 master. Across 441,000 frames per channel the largest absolute difference was 0.988 of one PCM step, including dither. The short editor signatures stayed unchanged. The prepared Python reference matched the harp samples exactly. Its earlier vocal reading and master differed from the current editor.
 
 A repeat produced identical samples. Disabling the room and then moving the singer to −45° and harp to 25° changed the master each time and preserved both stems. Removing cues and comparing omitted performance with a version-only file gave identical audio at 444,234 frames. Transposition by one semitone changed both stems and the master.
+
+## Plucked strings
+
+The [source test](../../../crates/cli/tests/check.rs) reuses one sung beat for both instruments. The steel-string reference uses two half-beat C major strums at mp, with the second reversed and damped. The first strum spans a tie. Both strokes share the 31,017-frame automatic clock. To reproduce the comparison, use Python `do_guitar` with pitches 60, 64, 67 then 67, 64, 60, velocity 0.42, onset spacing 0.018 seconds and seed 517 plus the note index. Subtract the rank delay from the half-beat duration after damping. Write stereo PCM16 at gain 0.34 with dither seed 1. Both channels matched the native stem sample for sample locally. CI checks points across both attacks and decays within one PCM step.
+
+The [worker check](../../../baseline/tests/verify_editor_engine.mjs) uses the existing straight-tempo pass to compare guitar in Wasm and native Rust. The largest Float32 sample difference was below 0.000000002. The directed harp signatures and the dry Row Home harp samples stayed unchanged.

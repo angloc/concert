@@ -1,5 +1,5 @@
-//! Render a short vocal and lever-harp production on the shared sample clock.
-mod harp;
+//! Render a short vocal and plucked-string production on the shared sample clock.
+mod plucked;
 use crate::expression::{self, Line, Map};
 use crate::{
     preview::{
@@ -11,6 +11,7 @@ use crate::{
     timing::{line_segments, rounded},
 };
 use concert_voice::{Random, score::read_vocal_part};
+use plucked::{Family, Instrument};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -18,19 +19,14 @@ use serde_json::Value;
 pub struct Production {
     phrases: Vec<Preview>,
     arrangement: String,
-    harp_part: String,
+    #[serde(alias = "harp_part")]
+    instrument_part: String,
     instrument: Instrument,
     #[serde(default)]
     performance: Value,
     #[serde(default)]
     mix: Value,
 }
-#[derive(Deserialize)]
-struct Instrument {
-    sympathetic_strings: Vec<i16>,
-    tuning_cents: f64,
-}
-
 fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
     abc.lines()
         .filter_map(|line| line.strip_prefix("V:"))
@@ -53,13 +49,20 @@ fn dynamic(mark: &str) -> Option<f64> {
         _ => return None,
     })
 }
-fn harp_events(request: &Production, map: &Map) -> Result<Vec<harp::Event>, String> {
-    let score = read_vocal_part(
-        &request.arrangement,
-        voice_id(&request.arrangement, &request.harp_part)?,
-    )?;
-    let player = &request.performance["players"][&request.harp_part];
-    let automatic = !crate::interpretation::complete_phrases(&request.performance);
+fn plucked_events(request: &Production, map: &Map) -> Result<Vec<plucked::Event>, String> {
+    use crate::score::{Link, Pitch};
+    let score = crate::score::read_abc("arrangement.abc", &request.arrangement)?;
+    let mut part = score
+        .parts
+        .into_iter()
+        .find(|p| {
+            p.name == request.instrument_part
+                || (p.name.is_empty() && p.id == request.instrument_part)
+        })
+        .ok_or("unknown instrumental part")?;
+    let guitar = matches!(request.instrument.family, Family::Guitar { .. });
+    let player = &request.performance["players"][&request.instrument_part];
+    let automatic = !guitar && !crate::interpretation::complete_phrases(&request.performance);
     let spread = |field: &str, default: f64| {
         player[field]
             .as_f64()
@@ -70,38 +73,93 @@ fn harp_events(request: &Production, map: &Map) -> Result<Vec<harp::Event>, Stri
     let mut random = Random::seeded(player["seed"].as_u64().unwrap_or(0) as u32);
     let mut events = Vec::new();
     let mut level = 0.42;
-    let mut previous = None;
-    let mut rank = 0;
-    for note in &score.notes {
-        let Some(midi) = note.midi else { continue };
-        if previous == Some(note.start) {
-            rank += 1;
-        } else {
-            rank = 0;
-            previous = Some(note.start);
-        }
-        for mark in &note.decorations {
-            if let Some(value) = dynamic(mark) {
-                level = value;
+    // Fold ABC ties before applying strum delays and damping. Only the
+    // attack consumes a pick and advances the player's random stream.
+    let mut ties = std::collections::BTreeMap::new();
+    for located in part.notes.iter_mut().rev() {
+        let note = &mut located.value;
+        if let (Pitch::Pitched { midi, .. }, Some(link)) = (&note.pitch, note.tie) {
+            if link != Link::Stop {
+                note.duration = note
+                    .duration
+                    .add_checked(ties.remove(midi).ok_or("missing tie end")?)?;
+            }
+            if link != Link::Start {
+                ties.insert(*midi, note.duration);
             }
         }
-        let roll = if note.decorations.contains(&"arpeggio") {
-            player["roll_spread_seconds"].as_f64().unwrap_or(0.055)
-        } else {
-            0.
-        };
-        let time = (map.at(note.start) * 1e12).round() / 1e12
-            + player["lay_back_seconds"].as_f64().unwrap_or(0.)
-            + f64::from(rank) * roll
-            + random.normal() * timing;
-        let velocity = (level + random.normal() * velocity_spread).clamp(0.08, 0.95);
-        events.push(harp::Event {
-            time,
-            midi,
-            velocity,
-            harmonic: note.decorations.contains(&"harmonic"),
-            duration: 0.,
-        });
+    }
+    for chord in part
+        .notes
+        .chunk_by(|a, b| a.value.position == b.value.position)
+    {
+        let pos = chord[0].value.position;
+        let mut pitches = Vec::new();
+        let mut roll = 0.;
+        let mut up = false;
+        let mut damped = false;
+        let mut harmonic = false;
+        for mark in part
+            .marks
+            .iter()
+            .map(|m| &m.value)
+            .filter(|m| m.position == pos)
+        {
+            match mark.kind.as_str() {
+                "dynamic" => level = dynamic(&mark.value).unwrap_or(level),
+                "arpeggio" => {
+                    roll = if guitar {
+                        player["strum_spread_seconds"].as_f64().unwrap_or(0.018)
+                    } else {
+                        player["roll_spread_seconds"].as_f64().unwrap_or(0.055)
+                    }
+                }
+                "upbow" => up = true,
+                "staccato" => damped = true,
+                "harmonic" => harmonic = true,
+                _ => {}
+            }
+        }
+        let beat = part.clock.time(pos)?.as_f64();
+        let start = map.at(beat);
+        for note in chord {
+            if matches!(note.value.tie, Some(Link::Continue | Link::Stop)) {
+                continue;
+            }
+            match &note.value.pitch {
+                Pitch::Rest => continue,
+                Pitch::Pitched { midi, .. } if midi.as_f64().fract() == 0. => {
+                    pitches.push((midi.as_f64() as i16, note.value.duration.as_f64()))
+                }
+                _ => return Err("plucked strings need semitone pitches".into()),
+            }
+        }
+        if guitar {
+            pitches.sort_by_key(|&(pitch, _)| if up { -pitch } else { pitch });
+        }
+        for (rank, (midi, beats)) in pitches.into_iter().enumerate() {
+            let delay = rank as f64 * roll;
+            let time = (start * 1e12).round() / 1e12
+                + player["lay_back_seconds"].as_f64().unwrap_or(0.)
+                + delay
+                + random.normal() * timing;
+            let velocity = if guitar && velocity_spread == 0. {
+                level
+            } else {
+                (level + random.normal() * velocity_spread).clamp(0.08, 0.95)
+            };
+            let length = (map.at(beat + beats) - start) * if damped { 0.4 } else { 1. };
+            events.push(plucked::Event {
+                time,
+                midi,
+                velocity,
+                harmonic,
+                duration: (length - delay).max(0.02),
+            });
+        }
+    }
+    if guitar {
+        return Ok(events);
     }
     events.sort_by(|a, b| a.time.total_cmp(&b.time));
     for i in 0..events.len() {
@@ -163,18 +221,26 @@ pub struct Plan {
     mix: Packet,
     seats: [f64; 2],
     room: bool,
+    guitar: bool,
     pub events: Vec<Vec<crate::timing::Segment>>,
     pub reused: usize,
 }
 
 impl Plan {
+    fn request(&self) -> Result<concert_production::Request, String> {
+        let mut request = concert_production::Request::decode(&self.mix.0)?;
+        if self.guitar {
+            request.guitar_stage();
+        }
+        Ok(request)
+    }
+
     pub fn record(&self) -> Result<concert_production::Recording, String> {
-        Ok(concert_production::Request::decode(&self.mix.0)?.record(self.seats, self.room)?)
+        Ok(self.request()?.record(self.seats, self.room)?)
     }
 
     pub fn render(&self) -> Result<[Vec<f64>; 2], String> {
-        Ok(concert_production::Request::decode(&self.mix.0)?
-            .render_seated(self.seats, self.room)?)
+        Ok(self.request()?.render_seated(self.seats, self.room)?)
     }
 }
 
@@ -251,8 +317,12 @@ impl Production {
 
 impl Session {
     pub fn plan(&mut self, mut request: Production) -> Result<Plan, String> {
+        let guitar = matches!(request.instrument.family, Family::Guitar { .. });
         let mut seats = [0.; 2];
-        for (angle, key) in seats.iter_mut().zip(["voice", "harp"]) {
+        for (angle, key) in seats
+            .iter_mut()
+            .zip(["voice", if guitar { "guitar" } else { "harp" }])
+        {
             if let Some(value) = request.mix["stage_degrees"].get(key) {
                 *angle = value
                     .as_f64()
@@ -309,13 +379,12 @@ impl Session {
         }
         let first = &request.phrases[0];
         let frames = (duration * 44100.).round() as u32;
-        let harp = harp::packet(
-            &harp_events(&request, &map)?,
-            &request.instrument.sympathetic_strings,
+        let band = plucked::packet(
+            &plucked_events(&request, &map)?,
+            &request.instrument,
             frames,
             first.voice.transpose,
-            request.instrument.tuning_cents,
-        );
+        )?;
         let mut stem = Packet(b"STEM".to_vec());
         stem.words(&[0, frames, request.phrases.len() as u32, 0]);
         let mut state = State {
@@ -355,15 +424,16 @@ impl Session {
             next.push(cached);
         }
         let mut mix = Packet(b"CP01".to_vec());
-        mix.words(&[frames, stem.0.len() as u32, harp.0.len() as u32]);
+        mix.words(&[frames, stem.0.len() as u32, band.0.len() as u32]);
         mix.words(&Random::seed_state(1));
         mix.0.extend(include_bytes!("../model/master.bin"));
         mix.0.extend(stem.0);
-        mix.0.extend(harp.0);
+        mix.0.extend(band.0);
         self.phrases = next;
         self.map = map;
         Ok(Plan {
             seats,
+            guitar,
             room: request.mix["room"].as_bool().unwrap_or(true),
             mix,
             events,

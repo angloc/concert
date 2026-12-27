@@ -92,7 +92,7 @@ make native-engine
 build/editor-engine/release/concert-native render songs/row-home/production.json --build take
 ```
 
-Listen to `take/mix.wav` or open the dry tracks separately. For the full Python workflow including fitting and export, run these commands from the song folder with `concert` on `PATH`:
+Listen to `take/mix.wav` or open the dry tracks separately. To compare the same part on steel strings, save a copy of the production beside the original, change the instrument from `lever-harp` to `acoustic-guitar` and render the copy into another directory. Keep the written part name. For the full Python workflow including fitting and export, run these commands from the song folder with `concert` on `PATH`:
 
 ```bash
 concert check production.json

@@ -122,12 +122,19 @@ dependencies = [
 [[package]]
 name = "concert-harp"
 version = "0.1.0"
+dependencies = [
+ "concert-instruments",
+]
+
+[[package]]
+name = "concert-instruments"
+version = "0.1.0"
 
 [[package]]
 name = "concert-production"
 version = "0.1.0"
 dependencies = [
- "concert-harp",
+ "concert-instruments",
  "concert-room",
  "concert-voice",
 ]
