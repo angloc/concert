@@ -23,6 +23,7 @@ description: The language, runtime and tools chosen for each component of Concer
 | Browser end-to-end tests | pytest and Playwright in Chromium, Firefox and WebKit, with a private PulseAudio null sink so that headless Firefox can play | One test suite drives the three engines that stand for the evergreen browsers ([decision 0013](../decisions/0013-browser-target.md)) |
 | Baseline check of the page | ESLint with eslint-plugin-baseline-js, @eslint/css and @html-eslint, on Node pinned by `.node-version` and `baseline/package-lock.json` | Each plugin's `use-baseline` rule reads web-features, the data behind Baseline, for its language |
 | Repository checks | Python: PyYAML, markdown-it-py, packaging | Established parsers for frontmatter, Markdown and version strings |
+| Python dependency audit | pip-audit with [Decision 0042](../decisions/0042-temporary-pillow-exception.md) | Inspect the full report and expire the Pillow exception on a reported fix or 22 January 2027 UTC. |
 | Rust coverage | Rust compiler and its pinned LLVM tools | Native unit tests and reference runs enforce a line coverage floor independently of Python. Chromium exercises the WebAssembly builds. |
 | JavaScript coverage | Vitest and its V8 provider, using Node and Chromium | Statement coverage of the editor, benchmark hosts and repository tooling has its own 95% floor. |
 | Build interface | Make | Policy |

@@ -15,7 +15,6 @@ from concert.tempo import TempoMap
 
 _EDIT_ITEM = {
     "type": "object",
-    "required": ["beat", "level"],
     "properties": {
         "beat": {"type": "number", "minimum": 0},
         "level": {"enum": list(DYNAMICS)},
@@ -26,7 +25,7 @@ _SCHEMA = Draft202012Validator(
         "type": "object",
         "required": ["version", "production", "score", "lines"],
         "properties": {
-            "version": {"const": 2},
+            "version": {"enum": [2, 3]},
             "production": {"type": "string"},
             "score": {"type": "object"},
             "lines": {
@@ -34,6 +33,7 @@ _SCHEMA = Draft202012Validator(
                 "additionalProperties": {
                     "type": "object",
                     "required": ["syllables"],
+                    "not": {"required": ["articulation"]},
                     "properties": {"syllables": {"type": "array", "items": _EDIT_ITEM}},
                 },
             },
@@ -57,7 +57,7 @@ def read(path: Path, source: Path, production: Production) -> dict[int, tuple]:
     document = json.loads(path.read_text())
     if error := next(_SCHEMA.iter_errors(document), None):
         raise ValueError(
-            f"{path}#{pointer(*error.absolute_path)}: invalid version 2 prosody document ({error.message})"
+            f"{path}#{pointer(*error.absolute_path)}: invalid timing or dynamics document ({error.message})"
         )
     expected = catalogue(production, reference(source))
     embedded = document["score"]
@@ -66,7 +66,7 @@ def read(path: Path, source: Path, production: Production) -> dict[int, tuple]:
         or embedded | {"production": expected["production"]} != expected
     ):
         raise ValueError(
-            f"{path}: open the current production score in the editor and export version 2 JSON"
+            f"{path}: open the current production score in the editor and export the JSON"
         )
     anchors = {line["anchor"]: i for i, line in enumerate(expected["lines"])}
     resolved = {}
@@ -76,8 +76,15 @@ def read(path: Path, source: Path, production: Production) -> dict[int, tuple]:
         i = anchors[anchor]
         notation = expected["lines"][i]["notation"]
         items = edit["syllables"]
-        beats = [item["beat"] for item in items]
-        if len(beats) != len(notation["starts"]) or not all(
+        if document["version"] == 2 and any(
+            "beat" not in item or "level" not in item for item in items
+        ):
+            raise ValueError(f"{path}: incomplete version 2 edit at {anchor}")
+        beats = [
+            item.get("beat", start)
+            for item, start in zip(items, notation["starts"], strict=False)
+        ]
+        if len(items) != len(notation["starts"]) or not all(
             beat < notation["beats"] for beat in beats
         ):
             raise ValueError(f"{path}: invalid syllable timings at {anchor}")
@@ -86,7 +93,7 @@ def read(path: Path, source: Path, production: Production) -> dict[int, tuple]:
         resolved[i] = (
             notation["starts"],
             beats,
-            [DYNAMICS[item["level"]] for item in items],
+            [DYNAMICS.get(item.get("level")) for item in items],
         )
     return resolved
 
@@ -114,7 +121,8 @@ def apply(score: dict, edits: dict[int, tuple]) -> None:
             )
         line["t0"] = target[0]
         for j, (syl, level) in enumerate(zip(syllables, levels, strict=True)):
-            syl["editor_level"] = level
+            if level is not None:
+                syl["editor_level"] = level
             old, new = original[j], target[j]
             if (old, original[j + 1]) == (new, target[j + 1]):
                 continue

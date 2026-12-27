@@ -31,6 +31,10 @@ A cue document holds its named entries under `cues`. Each entry selects one kind
 
 In a written gap, a cue follows the performed span assigned to the gap. When an instrumental span is inserted at a written boundary, a cue at the boundary follows the later event and a section cue can address the inserted music. Legacy `beat` cues use a zero-based phrase index or an instrumental section and an offset in eighth notes. To migrate one, locate the written phrase start and add half the old offset in quarter notes, or keep the section name and halve its offset. Rename legacy `elapsed` to `elapsed_seconds`. See the [Danny Boy cues](../../../songs/danny-boy/cues.json).
 
+## Sung boundaries
+
+A [performance mapping](../performance/performance-map.md#mapping-and-identity) addresses written anchors within a role and phrase. A joined event retains both written occurrences. A word cue follows the first onset or final release of the mapped word. A split keeps the source occurrence on both events. Its internal division leaves the outer word cues and all later occurrence numbers intact. Score cues continue to use the metric clock.
+
 ## Performance and instrumental units
 
 `pickup_quarters` is the phrase length to which the pickup stretch applies. An instrumental section gives `duration_quarters` on the score clock and `performed_quarters` at the written tempo. `cadence_stretch` scales the first half of a quarter note in that section. Syllable settings use `late_seconds` for a timing correction and `pitch_slide_semitones` for a pitch excursion. `breath_length_seconds` sets a phrase's breath duration. Vibrato, pitch breaks and voice instability name the units of their component values. Vibrato extent and pitch-break height use semitones. Onsets, delays and durations use seconds. Voice instability uses cents for pitch jitter and decibels for level jitter.

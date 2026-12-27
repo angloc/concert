@@ -168,3 +168,21 @@ def test_rejects_saved_plan_from_different_inputs(
         )
     assert "different production inputs or rules" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_sparse_ruler(row_home, tmp_path):
+    """Apply only authored dynamics and refuse unsupported pronunciation."""
+    args, area = row_home
+    main(["plan", *args])
+    edit = tmp_path / "edit.json"
+    _edit_first_line(area, edit)
+    document = json.loads(edit.read_text())
+    document["version"] = 3
+    line = next(iter(document["lines"].values()))
+    line["syllables"] = [{"level": "p"}, {"beat": line["syllables"][1]["beat"]}, {}]
+    edit.write_text(json.dumps(document))
+    main(["plan", *args, "--prosody", str(edit)])
+    line["articulation"] = {"syllables": [{}, {}, {}]}
+    edit.write_text(json.dumps(document))
+    with pytest.raises(SystemExit, match="1"):
+        main(["plan", *args, "--prosody", str(edit)])

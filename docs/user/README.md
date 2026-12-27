@@ -2,7 +2,7 @@
 
 Use a configured Concert checkout. The [developer setup](../../README.md#developing) installs the command and synthesiser dependencies. Once the environment is ready, run the commands from your song directory with the checkout's virtual environment on `PATH`.
 
-[Making your lyrics sing](making-lyrics-sing.md) is a short listening exercise for songwriters. It introduces stress, joined vowels and emphasis, with a preview of the planned pronunciation controls.
+[Making your lyrics sing](making-lyrics-sing.md) is a short listening exercise for songwriters. It introduces stress, joined vowels and emphasis, using the pronunciation controls in the offline editor.
 
 ## Author a song
 
@@ -28,14 +28,53 @@ Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input
 checker="$PWD/build/editor-engine/release/concert"
 cd /path/to/my-song
 "$checker" check production.json
+"$checker" check production.json --structure
 "$checker" check production.json --resource-path /path/to/my-library --json
 ```
 
 The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). It uses the same resource search order and report format as the Python command. When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`. The commands below use the Python application for the complete rendering workflow.
 
+### Audition a singer from a production
+
+Run these commands from the checkout. The first lists each singer’s events, including the zero-based line numbers. The second renders the part named `lead` on line 2 (the third phrase) through the fitted tenor and saves the sound. Use a fresh output filename. The singer folder needs the matching `compiled.voice` beside the profile.
+
+```bash
+native=build/editor-engine/release/concert-native
+song=songs/leaving-of-liverpool/production.json
+"$native" plan --production "$song" > plan.json
+"$native" audition "$song" lead 2 california.f32
+ffplay -nodisp -autoexit -f f32le -ar 44100 -ac 1 california.f32
+```
+
+For the second Liverpool occurrence, use line 8 and another output filename. Compare “For I’m bound” with “I’m bound once more”. The [performance settings](formats-v1.md#sing-two-words-together-or-two-vowels-on-one-note) make room for a longer “bound” in the first line and two vowels on the final note of “California” in both.
+
+The solo clip includes a lead-in for the breath and a short tail. To locate the line in the song, use the [performed clock](formats-v1.md#inspect-the-performed-clock). A singer assigned only to refrains keeps the original phrase numbers. Choose a line that appears in that singer’s events.
+
 ## Edit and play productions offline
 
-Open `prosody-editor_<version>.html` in a browser. Choose a bundled score and singer, select a line and move a syllable or change its dynamics. **Preview singer line** auditions the selected phrase. For Row Home, select **Render full production mix**, then **Render production** to hear the full ten-second stereo mix, including the harp and room, with edits from both lines. Save the edits as prosody JSON to reopen them later.
+Open `prosody-editor_<version>.html` in a browser. Choose a bundled score and singer, select a line and move a syllable or change its dynamics. **Preview singer line** auditions the selected phrase. For Row Home, select **Render full production mix**, then **Render production** to hear the full ten-second stereo mix, including the harp and room, with edits from both lines. Try the [split and restore exercise](making-lyrics-sing.md#try-a-split-without-rewriting-the-lyric) to compare two readings of one note. Save the edits as prosody JSON to reopen them later.
+
+Select a sung syllable on the ruler. The dashed outline shows the written span. The filled lozenge shows how long the singer sounds. Drag the right edge left to leave a gap. Drag the middle to move the sound within the available space. The left edge can borrow time from the previous sound if its release follows this onset. Hold Shift to ignore beat and bar snapping. Use **+** to enlarge short syllables and **Fit** to see the whole line without scrolling.
+
+Open **Timing and gain** for precise values. The start readout measures the vowel beat against its written start. The end readout includes closing consonants. Use the arrow keys for 10 ms steps or Shift with an arrow for 1 ms. The rod and **Gain** adjust the same level. A release must leave room for the final pitch, vowel and closing consonants. Drag the divider between split sounds to redistribute time. During reassignment the outer span and gain stay fixed. Open **Phrase timing and dynamics** to change tempo for the whole line. **Final stretch** scales only the last syllable after that tempo change. At 120%, a 500 ms ending gets 600 ms. **Phrase gain** adds the same adjustment to every syllable in this singer’s line. Try +3 dB for a lift or −3 dB for a quieter reading. Choose **Hear proposal** to compare before applying.
+
+**Hear sound** plays the selected sung syllable at its score pitch. **Hear applied** plays the committed line. **Hear proposal** plays the current draft. Choose **Apply changes** before moving to a different word. Compare the results with **Undo** and **Redo**. Use **Vowel sounds and movement** to choose sounds and drag the transition band. Open **Join, split or move a boundary** to change assignments. See the [listening exercise](making-lyrics-sing.md) and [portable document format](formats-v1.md#offline-pronunciation-edits).
+
+Click a syllable in the accented word. Bold shows the selection and underlining identifies your stress choices, even when they match the singer’s usual reading. **Syllable stress** changes the accent. **Expressive emphasis** applies to the word and **Syllable emphasis** takes priority for one syllable. Each field shows the effective choice and where it came from. **Inherited** follows the available defaults. A Reset prediction takes account of the other changes you have yet to apply. Use **Reset** below a field and apply the change to remove that override. **Reset timing** and **Reset loudness** act immediately on the selected ruler position. If a neighbour blocks the written start, move the neighbour first.
+
+### Keep two interpretations
+
+In *The Wild Rover (ensemble)*, enter a name such as **Quiet verse** and press Enter. Select a singer, change a syllable and choose **Apply changes**. Choose **Duplicate performance**, name the copy **Stronger chorus** and edit another singer. Switch between the two with **Performance**. Each remembers its last singer and each singer’s last line and syllable.
+
+Undo and Redo follow the edits across the cast, returning to the affected singer. Use Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z outside text fields. A duplicate starts with the committed music and an empty history. Apply a proposal before switching away or duplicating.
+
+The preview follows the singer’s register and high-note vowel settings. It also applies the phrase’s persona. Try the last eight lines of Danny Boy to hear the ageing and ghost voices. A written pitch slide must fit the singer’s agility at the performed duration.
+
+The bundled editor saves locally after changes. Reopen the same file in the same browser profile and choose **Resume saved work**. **Work without saving** preserves the previous save. If storage is blocked, full or incompatible, or another window changed the save, download the current performance before closing. Browser storage can disappear when you clear site data, move the file or replace the editor.
+
+**Download JSON** and **Copy JSON** include every vocal part of one performance. Open the file or paste the JSON in another copy of the matching editor. It opens on the lead, without local history. Reopening an existing identity creates a separate copy. For the Python timing workflow, use **Download singer timing JSON** under **Audition the edited line**. This leaves out articulation and other singers.
+
+### Build the offline editor
 
 From a configured checkout, `make prosody` builds the unified page at `build/production-prosody.html`. For the native reference workflow, `make production-editor` builds an internal parity fixture at `build/row-home-editor.html` and a prepared production packet at `build/production-editor/production.bin`. The same packet can be rendered to a stereo WAV by the native binary from the build. You can copy the binary and packet to a machine without Python.
 
@@ -54,6 +93,8 @@ concert check production.json --json
 concert render production.json --build take --fit
 concert export --build take --out take.flac
 ```
+
+The native `--structure` option also shows the [interpretation of each phrase](formats-v1.md#inspect-the-interpretation), including inherited settings.
 
 The check prints resolved file paths and cast parts. Verify these paths if you supplied a resource with the same name as a bundled one. For a JSON report written to stdout, use `--json`. Check exits with status 1 on an error and 0 when the production has only advisories or no findings. See the [report fields](formats-v1.md#check-report).
 

@@ -157,6 +157,18 @@
                     "cut": {"type": "number"},
                     "drift": {"type": "number"},
                     "late_seconds": {"type": "number"},
+                    "gain_db": {"type": "number", "minimum": -24, "maximum": 12},
+                    "join_next_as": {"type": "string", "minLength": 1},
+                    "vowel_pair": {
+                      "type": "object",
+                      "properties": {
+                        "from": {"type": "string", "minLength": 1},
+                        "to": {"type": "string", "minLength": 1},
+                        "turn": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}
+                      },
+                      "required": ["from", "to", "turn"],
+                      "additionalProperties": false
+                    },
                     "pitch_slide_semitones": {"type": "number"},
                     "catch_breath": {"type": "boolean"},
                     "vibrato": {"$ref": "#/$defs/vibrato"},

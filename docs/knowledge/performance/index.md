@@ -7,3 +7,4 @@
 * [Listening verdicts](listening-verdicts.md) - listening judgements on builds and experiments, for calibration
 * [Production audition measurements](audition-evidence.md) - stage timings and parity for full renders and an editor-driven audition
 * [Sung words and articulation](sung-words.md) - planned word stress, pronunciation, emphasis and their effect on the singer
+* [Written and sung syllables](performance-map.md) - reversible lyric assignments, graphical controls and performance recovery

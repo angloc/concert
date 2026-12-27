@@ -26,12 +26,7 @@ pub(super) fn phrases(score: &Score, part: &Part, member: &Value, perf: &Value) 
         .chain(&score.parts[0].marks)
         .map(|m| &m.value)
         .find(|m| m.kind == "tempo");
-    if !tempo.is_some_and(|m| {
-        m.value
-            .parse::<f64>()
-            .or_else(|_| m.value.parse::<Fraction>().map(Fraction::as_f64))
-            .is_ok_and(|bpm| bpm.is_finite() && bpm > 0.)
-    }) {
+    if tempo.is_none_or(|m| concert_engine::structure::tempo(&m.value).is_err()) {
         return Err(error(
             path(&member["score"]),
             "",
@@ -115,6 +110,11 @@ pub(super) fn phrases(score: &Score, part: &Part, member: &Value, perf: &Value) 
             }
         }
     }
+    Ok(())
+}
+
+pub(super) fn sections(member: &Value, perf: &Value, phrases: &[Value]) -> Checked<()> {
+    let file = path(&member["performance"]);
     let mut names = std::collections::HashSet::new();
     for (i, section) in list(&perf["instrumental_sections"]).iter().enumerate() {
         if !names.insert(string(&section["name"])) {
@@ -145,6 +145,7 @@ pub(super) fn lead(
     docs: &Value,
     perf: &Value,
     cues: &Value,
+    phrases: &[Value],
 ) -> Checked<()> {
     let versioned = cues.get("format_version").is_some();
     let entries = if versioned { &cues["cues"] } else { cues };
@@ -213,7 +214,6 @@ pub(super) fn lead(
     if let Some(v) = mix["room_change"].get("cue") {
         check("/mix/room_change/cue", v)?
     }
-    let phrases = list(&perf["phrases"]);
     for (name, selectors) in fields(&docs["song"]["sections"]) {
         let fail = |msg: String| {
             error(
@@ -223,29 +223,10 @@ pub(super) fn lead(
                 msg,
             )
         };
-        let mut matched = false;
-        for selection in list(selectors) {
-            if selection.is_array() {
-                let endpoint = |v: &Value| {
-                    let anchor = string(v);
-                    let start = anchor.strip_suffix("@end").unwrap_or(anchor);
-                    phrases
-                        .iter()
-                        .position(|p| p["start"] == start)
-                        .map(|i| i + usize::from(start != anchor))
-                        .ok_or_else(|| fail(format!("Unknown section or phrase anchor '{anchor}'")))
-                };
-                if endpoint(&selection[0])? >= endpoint(&selection[1])? {
-                    return Err(fail("Section ends before it starts".into()));
-                }
-                matched = true
-            } else {
-                matched |= phrases
-                    .iter()
-                    .any(|p| fields(selection).all(|(k, v)| p[k] == *v))
-            }
-        }
-        if !matched {
+        if concert_engine::performance::section(phrases, selectors)
+            .map_err(fail)?
+            .is_empty()
+        {
             return Err(fail(format!(
                 "Section '{name}' does not select any phrases"
             )));

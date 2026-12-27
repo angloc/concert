@@ -12,6 +12,7 @@ const samples = new Set([
   "src/concert/prosody/source.js",
   "src/concert/prosody/source-worker.js",
   "src/concert/prosody/audition.js",
+  "src/concert/prosody/performances.js",
   "src/concert/prosody/song.js",
   "crates/room/page.js",
   "crates/room/worker.js",

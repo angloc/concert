@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: concert-native check [--json] [--resource-path DIR] PRODUCTION or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or plan --production FILE or audition FILE CAST LINE OUTPUT or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
 fn run() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -17,7 +17,25 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         return Err(USAGE.into());
     };
     if operation == "check" {
-        return check::run(&args[1..]);
+        return check::run(&args[1..], None);
+    }
+    if operation == "plan" && path == "--production" {
+        let mut options = vec!["--structure".into()];
+        options.extend_from_slice(rest);
+        return check::run(&options, None);
+    }
+    if operation == "audition" {
+        let [name, line, out] = rest else {
+            return Err(USAGE.into());
+        };
+        return check::run(
+            std::slice::from_ref(path),
+            Some((
+                name.to_str().ok_or(USAGE)?,
+                line.to_str().ok_or(USAGE)?.parse()?,
+                out.as_ref(),
+            )),
+        );
     }
     let mut input = Vec::new();
     if operation == "catalogue" && rest.is_empty() {

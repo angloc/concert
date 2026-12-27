@@ -14,6 +14,8 @@ pub use time::*;
 pub struct Span {
     pub source: String,
     bytes: Range<usize>,
+    // Layout evidence belongs to the source, outside musical equality.
+    pub(crate) starts_lyric_line: bool,
 }
 
 impl Span {
@@ -24,6 +26,7 @@ impl Span {
         Ok(Self {
             source: source.into(),
             bytes,
+            starts_lyric_line: false,
         })
     }
     pub fn text<'a>(&self, source: &'a str) -> Option<&'a str> {

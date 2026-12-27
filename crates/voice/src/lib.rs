@@ -4,6 +4,9 @@ mod acoustics;
 mod curves;
 mod edit;
 mod gestures;
+pub use gestures::{
+    EARLY_TURN, GLIDE_WINDOW, LATE_TURN, VOWEL_WINDOW, WORD_ONSET, diphthong, is_diphthong,
+};
 mod output;
 pub mod score;
 mod source;
@@ -145,7 +148,7 @@ impl Request {
             has_register,
             release,
         ] = input.u32s()?;
-        if ![1, 2, 3, 4].contains(&version)
+        if !(1..=5).contains(&version)
             || (version <= 2 && count < 2)
             || nuclei_count == 0
             || index > 624
@@ -218,7 +221,8 @@ impl Request {
             state,
             index as usize,
             (has_gaussian != 0).then_some(gaussian),
-        );
+        )
+        .independent_blocks(version == 5);
         let (nose, glottis, kernel, nuclei, articulation) = if version >= 3 {
             let saved_glottis = if version == 3 {
                 Some(input.rows(GLOTTIS_ROWS)?)
@@ -230,7 +234,7 @@ impl Request {
                 &mut settings,
                 nuclei_count as usize,
                 &mut random,
-                version == 4,
+                version >= 4,
                 replan,
             )?;
             let glottis = match saved_glottis {

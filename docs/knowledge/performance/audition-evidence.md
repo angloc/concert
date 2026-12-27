@@ -31,3 +31,9 @@ The coverage-instrumented acceptance build refitted one lead singer per producti
 | Total | 539.73 s | 642.02 s |
 
 The local I28 package's Danny Boy HTML and Wild Rover FLAC matched the local I27 package byte for byte. The editor HTML added the selected line's audition command. See the [operator procedure](../../user/README.md#plan-and-audition-a-line).
+
+## I32d.3 editor audio comparison
+
+The five Wild Rover previews in the [editor PCM fixture](../../../benchmarks/fixtures/editor-pcm.json) differed from I32c with unchanged frame counts. The I32d.2 parent and I32d.3 gave identical samples for all fixture entries. In a separate control build, allowing stressed monosyllables to qualify for weak forms again restored every I32c signature. The lexicon marks *for* and *it's* as stressed in Wild Rover. The updated fixture retains that stress.
+
+In Liverpool, the two alternatives for each of bars 7 and 19 matched the four experimental renders byte for byte after the final /d/ release was limited to the boundary before /f/. These comparisons check reproduction of the experiments. The choice of melody and syllable assignment remains open.

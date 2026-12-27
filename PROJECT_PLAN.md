@@ -5,24 +5,18 @@
 Benefit: A score, lyrics, pronunciation resources and cast can yield a musical first performance before the author writes any overrides.
 
 Deliver:
-- Resolve whole-word pronunciation and stress before applying weak forms. Combine stress, emphasis and musical accent independently. Plan vowel clarity and duration, consonant overlap, glide and diphthong timing, attack, energy, colour and vibrato within the singer’s limits.
-- Add the [songwriter controls](docs/i33-specification.md#songwriter-controls-for-stress-and-pronunciation) to the editor and shared performance inputs. Preview alignment changes and report conflicts before applying them. Support audition, undo, redo, reset and portable overrides.
-- Derive phrase boundaries, rests and the full metric span from notation, including instrumental openings, interludes and endings. Preserve explicit boundaries, section labels, verse selectors and named cues. Share the lead clock across the cast.
-- Apply the [precedence rules](docs/decisions/0035-performance-defaults.md) in one resolver. Supply neutral mood, singer colour and vibrato, expressive timing, dynamics, articulation, seating and reproducible player variation. Retain existing explicit timing, diction, permissions, feasibility checks and strict failures.
-- Route `plan`, `audition` and editor catalogue generation through the engine. Move cast and section selection out of Python packaging. Show effective values in the editor, save only authored differences and let reset restore inherited values. Preserve portable edit documents and their score information.
+- Confirm the [individual directions](docs/knowledge/production-parity.md#individual-directions) for Liverpool and Wild Rover against the automatic readings. Keep the revised directions for review. Revisit Danny Boy only for a specific word or timing.
+- Complete the human review of the [articulation checks](docs/knowledge/production-parity.md#articulation-checks). Keep additional controls in the [deferred research plan](docs/expressive-singing-research.md).
 
-Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
+Docs: change docs/knowledge/performance/listening-verdicts.md
 
 Publishes: none
 
 Acceptance:
-- In both Liverpool occurrences, distinguish standalone “for” from stressed “for-” in “California”. Compare baseline, stress only, glide only and both by ear. Verify the intended vowel count, stress, timing, musical continuity and native/worker agreement. Test another singer, accent and word. Review intentional audio changes before updating reference signatures.
-- Check that quiet stress, a long light syllable, changes in sentence emphasis and earlier or later diphthong transitions preserve the score. Test old documents, reset and re-import across hosts.
-- Compare an omitted performance, a version-only document and the equivalent explicit defaults on a short production with a cast and no named section dependencies. Verify identical plans and auditions. Test an isolated change at each level, an explicit zero or unity value, reset and export followed by re-import. Preserve existing explicit performances, including the ten-second Row Home clock and its interlude cue.
-- Audition the bundled repertoire without expressive overrides, retaining structural references where needed. Review phrasing, intelligibility, balance and musicality by ear. Use short representative fixtures in routine CI.
-- Exercise cold planning, fitted voice reuse, saved plans, an edited line, stale inputs and protection of completed builds. Compare native and offline auditions, timings and diagnostics. Verify that unaffected phrases keep their original results.
+- Record the preferred readings. Listen for “I’m”, the shortened “bound”, undisturbed “once more”, primary stress on “FOR”, the early and late glides and the split “ni-a”. Preserve the [historical signatures](docs/knowledge/production-parity.md#repertoire-comparison) pending wider listening review.
+- On a physical touchscreen repeat the linked gestures before and after resuming a named performance. Check cancellation with a second finger on a vowel endpoint, separation of neighbours, stability of the controls below gain and the audible result of Apply and Undo. Record any difference from the browser checks.
 
-Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
+Read first: [written and sung syllables](docs/knowledge/performance/performance-map.md), [production checks](docs/knowledge/production-parity.md), [listening verdicts](docs/knowledge/performance/listening-verdicts.md)
 
 ## I32e: Render productions with reusable instrument models
 
@@ -66,6 +60,8 @@ Read first: [Rust application runtime](docs/decisions/0034-rust-application-runt
 
 ## Deferred
 
+[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. I32d acceptance, I32e instrument work and I32f export can proceed without research results. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
+
 ### I20: Video production
 Benefit: a film can use a production's shared musical cues or its own elapsed timing.
 Deliver:
@@ -81,7 +77,7 @@ Read first: [description model](docs/knowledge/description/model.md), [film](doc
 ### I18: Singer profiles measured from recordings
 Benefit: a singer profile, and the voice model behind it, can be checked against real singing and calibrated from it.
 Deliver:
-- A measurement pipeline over recordings, using established analysis tools: pitch, formants per vowel, vibrato and source estimates.
+- Reuse the [shared measurements](docs/expressive-singing-research.md#independent-work-plan) for pitch, vowel formants, vibrato and source estimates when calibrating an individual profile.
 - Profiles measured from recordings.
 - A comparison that measures a render and a recording on the same quantities.
 Docs: none

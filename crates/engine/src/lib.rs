@@ -1,9 +1,15 @@
 //! Resolve the selected vocal phrase directly from authored score and diction.
+pub mod articulation;
+mod assignment;
+pub mod audition;
 pub mod diction;
+pub mod expression;
 pub mod interpretation;
+pub mod performance;
 pub mod preview;
 pub mod production;
 pub mod score;
+pub mod structure;
 pub mod timing;
 use concert_voice::score::{Note, VocalScore, read_vocal_part};
 use diction::{Accent, Lexicon, Syllable};
@@ -15,21 +21,28 @@ pub struct PhraseSources {
     pub voice: String,
     pub lexicon: String,
     pub accent: Accent,
+    pub articulation: Option<articulation::Settings>,
     pub edit: Option<timing::LineEdit>,
     /// Start and exclusive end as written (bar, quarter notes within the bar).
     pub start: (usize, f64),
     pub end: Option<(usize, f64)>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct SungNote {
-    pub midi: i16,
+    pub midi: f64,
     pub start: f64,
     pub duration: f64,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct SungSyllable<'a> {
     pub text: &'a str,
+    pub word: String,
+    pub weak: bool,
+    #[serde(skip)]
+    pub(crate) word_start: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub articulation: Option<articulation::Resolved>,
     pub phones: Syllable,
     pub notes: Vec<SungNote>,
 }
@@ -54,6 +67,16 @@ fn resolve_score<'a>(
             .ok_or_else(|| format!("no sung syllable at {position:?}"))
     };
     let first = at(sources.start)?;
+    if score.notes[..first]
+        .iter()
+        .rev()
+        .filter(|n| n.midi.is_some())
+        .filter_map(|n| n.lyric)
+        .find(|&text| text != "_" && text != "*")
+        .is_some_and(|text| text.ends_with('-'))
+    {
+        return Err("phrase begins inside a word".into());
+    }
     let end = sources
         .end
         .map(at)
@@ -84,13 +107,13 @@ fn resolve_score<'a>(
         let (_, notes) = pieces.last_mut().ok_or("phrase begins inside a syllable")?;
         if tied {
             let note = notes.last_mut().ok_or("unexpected tie")?;
-            if note.midi != midi {
+            if note.midi != f64::from(midi) {
                 return Err("tie changes pitch".into());
             }
             note.duration += duration;
         } else {
             notes.push(SungNote {
-                midi,
+                midi: f64::from(midi),
                 start: *start,
                 duration: *duration,
             });
@@ -98,6 +121,9 @@ fn resolve_score<'a>(
         tied = *tied_forward;
     }
 
+    if let Some(settings) = &sources.articulation {
+        settings.check_count(pieces.len())?;
+    }
     let mut result = Vec::new();
     let mut word = String::new();
     let mut pending = Vec::new();
@@ -111,17 +137,29 @@ fn resolve_score<'a>(
         if text.ends_with('-') {
             continue;
         }
-        let (mut sounds, links_next) = lexicon.pronounce(&word, &sources.accent)?;
+        let pronunciation = lexicon.resolve_word(&word, &sources.accent)?;
+        let mut sounds = pronunciation.syllables;
         if sounds.len() != pending.len() {
             return Err(format!("syllable count differs for {word}"));
         }
         if links && sounds[0].onset.is_empty() {
             sounds[0].onset.push(sources.accent.r_phone().into());
         }
-        links = links_next && !text.ends_with([',', '.', ';', ':', '!', '?']);
-        for ((text, notes), phones) in pending.drain(..).zip(sounds) {
+        links = pronunciation.links_next && !text.ends_with([',', '.', ';', ':', '!', '?']);
+        let choices = sources
+            .articulation
+            .as_ref()
+            .map(|settings| settings.word(&word, result.len(), &sounds))
+            .transpose()?;
+        for (index, ((text, notes), phones)) in pending.drain(..).zip(sounds).enumerate() {
+            let articulation = choices.as_ref().map(|s| s[index]);
             result.push(SungSyllable {
                 text,
+                word: word.clone(),
+                word_start: index == 0,
+                weak: pronunciation.weak
+                    && !articulation.is_some_and(|a| a.weight() > 0. || a.focus() > 0.),
+                articulation,
                 phones,
                 notes,
             });

@@ -74,16 +74,99 @@ fn sparse_and_guided() {
     let mut doc = json!({"score":song.join("score.abc"),"lexicon":song.join("lexicon.txt")});
     write("song.json", doc.clone());
     assert!(run(true)["resources"].get("performance").is_none());
+    let take = || {
+        let file = dir.join("production.json");
+        let plan = check().arg("--structure").arg(&file).output().unwrap();
+        assert!(plan.status.success());
+        let report: Value = serde_json::from_slice(&plan.stdout).unwrap();
+        let path = dir.join("line.f32");
+        let result = Command::new(env!("CARGO_BIN_EXE_concert-native"))
+            .arg("audition")
+            .arg(file)
+            .args(["a", "0"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let audio = fs::read(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        assert!(audio.iter().any(|&v| v != 0));
+        (report["structure"].clone(), audio)
+    };
+    let automatic = take();
     doc["performance"] = json!("how.json");
     write("song.json", doc.clone());
     assert_eq!(run(false)["diagnostics"][0]["field"], "/performance");
     write("how.json", json!({"format_version":1}));
-    run(true);
+    assert_eq!(automatic, take());
+    write(
+        "how.json",
+        json!({"format_version":1,"rules":{"weights":{"phrase_arch":1.0,"final_ritard":0.055,"punctuation":0.012,"duration_contrast":0.008,"high_loud":0.18,"melodic_charge":0.12}}}),
+    );
+    assert_eq!(automatic, take());
     write(
         "how.json",
         json!({"format_version":1,"phrases":[{"start":"2:0","verse":1}]}),
     );
     run(true);
+    let structure = |settings: Value, ok: bool| {
+        write(
+            "how.json",
+            json!({"format_version":1,"phrases":[{"start":"2:0","syllables":settings}]}),
+        );
+        let result = check()
+            .arg("--structure")
+            .arg(dir.join("production.json"))
+            .output()
+            .unwrap();
+        let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(result.status.success(), ok, "{report}");
+        report["structure"]["voices"]["a"]["events"].clone()
+    };
+    let original = structure(json!({}), true);
+    let changed = structure(
+        json!({"2:0":{"join_next_as":"home"},"2:2":{"vowel_pair":{"from":"FLEECE","to":"TRAP","turn":0.35}}}),
+        true,
+    );
+    assert_eq!(original[3], changed[2]);
+    assert_eq!(changed[0]["sung_as"], "home");
+    for bad in [
+        json!({"2:2":{"join_next_as":"row"}}),
+        json!({"2:0":{"join_next_as":"row"},"2:1":{"gain_db":2}}),
+        json!({"2:0":{"vowel_pair":{"from":"missing","to":"TRAP","turn":0.4}}}),
+        json!({"2:0":{"vowel_pair":{"from":"FLEECE","to":"TRAP","turn":0.01}}}),
+        json!({"2:0":{"join_next_as":"unknown"}}),
+        json!({"2:1":{"late_seconds":-1.0}}),
+    ] {
+        structure(bad, false);
+    }
+    // A named interlude can end at the inferred return after a rest.
+    write(
+        "how.json",
+        json!({"format_version":1,"instrumental_sections":[
+            {"name":"interlude","before":"4:0","duration_quarters":3,"performed_quarters":3}
+        ]}),
+    );
+    let mut ranged = doc.clone();
+    ranged["sections"] = json!({"return":[["4:0","4:0@end"]]});
+    write("song.json", ranged);
+    run(true);
+    let out = check()
+        .arg("--structure")
+        .arg(dir.join("production.json"))
+        .output()
+        .unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["structure"]["sections"]["interlude"], "6");
+    assert_eq!(
+        report["structure"]["voices"]["a"]["phrases"][1]["start"],
+        "4:0"
+    );
+    write("song.json", doc.clone());
     write("how.json", json!({"format_version":1,"bad/~":1}));
     assert_eq!(run(false)["diagnostics"][0]["field"], "/bad~1~0");
     write("how.json", json!({"format_version":1}));
@@ -273,7 +356,7 @@ fn sources_and_errors() {
             "invalid-setting",
         ),
         (
-            json!({"format_version":1,"instrumental_sections":[{"name":"intro","before":"4:0","duration_quarters":3,"performed_quarters":3}]}),
+            json!({"format_version":1,"instrumental_sections":[{"name":"intro","before":"4:1","duration_quarters":3,"performed_quarters":3}]}),
             "invalid-section",
         ),
         (
@@ -351,6 +434,42 @@ fn accent_and_occurrence_select_readings_without_respacing_notes() {
         json!({"score":song.join("score.abc"),"lexicon":"lexicon.txt","pronunciation_guide":"guide.json"}),
     );
     let first = json!({"word":"California","reading":"Càl-i-fór-nia","connection":[null,null,null,"glide"]});
+    write(
+        "guide.json",
+        json!({"format_version":1,"readings":[first,{"word":"California","occurrence":2,"stress":["primary",null,null,null]}]}),
+    );
+    let out = check()
+        .arg(dir.join("production.json"))
+        .arg("--structure")
+        .output()
+        .unwrap();
+    let plan: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let events = plan["structure"]["voices"]["solo"]["events"]
+        .as_array()
+        .unwrap();
+    let cal: Vec<_> = events
+        .iter()
+        .filter(|e| e["word"] == "california")
+        .collect();
+    let guide = plan["structure"]["voices"]["solo"]["guide"]
+        .as_array()
+        .unwrap();
+    assert!(
+        guide
+            .iter()
+            .any(|choice| choice["marks"][2]["stress"] == "primary")
+    );
+    assert_eq!(cal.len(), 8);
+    assert_eq!(cal[0]["articulation"]["stress"], "secondary");
+    assert_eq!(cal[4]["articulation"]["stress"], "primary");
+    assert_eq!(cal[6]["articulation"]["stress"], "unstressed");
+    assert_eq!(cal[7]["articulation"]["glide"], true);
+    assert_eq!(cal[2]["weak"], false);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["word"] == "for" && e["weak"] == true)
+    );
     for (entries, code) in [
         (
             json!([first,{"word":"California","occurrence":2,"accent":"scouse","reading":"Ca\u{300}l-i-fo\u{301}r-nia","stress":["secondary","unstressed","primary",null],"connection":[null,null,null,"separate"]}]),
@@ -473,4 +592,138 @@ fn arrangement_origins_and_equivalent_scores() {
     write("band/arr.json", band);
     assert_eq!(list_errors(&run(false))["code"], "invalid-arrangement");
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn written_structure() {
+    for song in [
+        "row-home/production",
+        "wild-rover/ensemble",
+        "danny-boy/production",
+        "leaving-of-liverpool/production",
+        "wild-rover/production",
+    ] {
+        let out = check()
+            .arg("--structure")
+            .arg(root().join(format!("songs/{song}.json")))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{song}: {}{}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let s = &report["structure"];
+        let performed = &s["performed"];
+        assert!(
+            performed["seconds"].as_f64().unwrap_or_default() > 0.,
+            "{song}"
+        );
+        for (name, voice) in s["voices"].as_object().unwrap() {
+            let events = voice["events"].as_array().unwrap();
+            assert!(!events.is_empty());
+            for e in events {
+                assert!(e["end"].as_f64().unwrap() > e["start"].as_f64().unwrap());
+                if song.ends_with("ensemble") && name != "lead" {
+                    assert_eq!(
+                        voice["phrases"][e["line"].as_u64().unwrap() as usize]["mood"],
+                        "chorus"
+                    );
+                }
+            }
+        }
+        if song.starts_with("row-home") {
+            assert_eq!(performed["seconds"], 10.);
+            assert_eq!(performed["cues"]["interlude"], 4.);
+            assert!((performed["cues"]["second-row"].as_f64().unwrap() - 8. / 3.).abs() < 1e-9);
+            assert_eq!(s["quarters"], "15");
+            assert_eq!(s["seconds"], 10.0);
+            assert_eq!(s["voices"]["lead"]["phrases"][1]["start"], "4:0");
+            assert_eq!(s["voices"]["lead"]["phrases"][1]["verse"], 2);
+            assert_eq!(
+                s["voices"]["lead"]["gaps"],
+                json!([["0", "3"], ["6", "9"], ["12", "15"]])
+            );
+            assert_eq!(s["cues"]["interlude"]["section"], "interlude");
+            assert_eq!(s["sections"]["interlude"], "6");
+            let lines = &s["voices"]["lead"]["expression"];
+            assert_eq!(lines[1]["start"], "4:0");
+            assert_eq!(lines[1]["syllables"][2]["stretch"], 1.0);
+        }
+        if song.starts_with("danny-boy") {
+            let cues = &performed["cues"];
+            let last = s["voices"]["lead"]["events"]
+                .as_array()
+                .unwrap()
+                .last()
+                .unwrap();
+            assert_eq!(cues["outro"], last["end"]);
+            assert!(cues["fade-end"].as_f64().unwrap() < performed["seconds"].as_f64().unwrap());
+        }
+        if song.ends_with("ensemble") {
+            assert_eq!(s["voices"].as_object().unwrap().len(), 4);
+            for voice in s["voices"].as_object().unwrap().values() {
+                assert_eq!(voice["phrases"].as_array().unwrap().len(), 32);
+            }
+        }
+    }
+}
+
+#[test]
+fn sung_words_keep_the_score_and_share_vowel_time() {
+    let song = root().join("songs/leaving-of-liverpool/production.json");
+    let result = check().arg("--structure").arg(song).output().unwrap();
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert!(result.status.success(), "{}", report["diagnostics"]);
+    let events = report["structure"]["voices"]["lead"]["events"]
+        .as_array()
+        .unwrap();
+    let at = |key: &str| events.iter().find(|e| e["anchor"] == key).unwrap();
+    for pair in events.windows(2).filter(|w| w[0]["line"] == w[1]["line"]) {
+        assert!(
+            pair[0]["end"].as_f64().unwrap() <= pair[1]["start"].as_f64().unwrap() + 1e-8,
+            "{} overlaps {}",
+            pair[0]["anchor"],
+            pair[1]["anchor"]
+        );
+    }
+    let contracted = at("7:1/2");
+    assert_eq!(contracted["sung_as"], "i'm");
+    assert_eq!(contracted["notes"].as_array().unwrap().len(), 2);
+    assert_eq!(contracted["joined"]["word"], "am");
+    let length = |s: &Value| s["t1"].as_f64().unwrap() - s["t0"].as_f64().unwrap();
+    for (anchor, minimum) in [("7:5/2", 0.43), ("19:1/2", 0.12)] {
+        let segments = at(anchor)["segments"].as_array().unwrap();
+        assert_eq!(
+            segments
+                .iter()
+                .map(|s| s["ph"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["B", "AW", "N", "D"]
+        );
+        assert!(length(&segments[1]) > minimum, "{segments:?}");
+        assert!(segments.iter().all(|s| length(s) > 0.04));
+    }
+    for key in ["19:1", "19:5/2"] {
+        let e = at(key);
+        assert_eq!(e["start"], e["notes"][0]["start"]);
+    }
+    for bar in ["8", "20"] {
+        let nia = at(&format!("{bar}:3"));
+        assert_eq!(nia["notes"].as_array().unwrap().len(), 1);
+        let parts = nia["segments"].as_array().unwrap();
+        assert_eq!(
+            parts
+                .iter()
+                .map(|s| s["ph"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ["N", "IY", "AA"]
+        );
+        assert_eq!(parts[1]["t1"], parts[2]["t0"]);
+        assert!(length(&parts[1]) > 0.16 && length(&parts[2]) > 0.20);
+        let stressed = at(&format!("{bar}:5/2"));
+        assert!(length(&stressed["segments"][1]) > 0.40);
+    }
 }

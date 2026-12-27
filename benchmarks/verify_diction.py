@@ -2,15 +2,21 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 from fractions import Fraction
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+import numpy as np
+
+from concert.diction import singer
 from concert.diction.lexicon import VOWEL_PHONES, stresses
 from concert.performance.perform import segments
 from concert.performance.production import Production
 from concert.performance.score import _set_phones, _vocal_syllables
+from concert.voice import persona
 
 SONGS = (
     "row-home/production",
@@ -107,6 +113,83 @@ def cases(production):
         }
 
 
+def compare_personas(native, sources, full):
+    """Compare authored controls with Python-resolved source and track overrides."""
+    performance = json.loads(Path("songs/row-home/performance.json").read_text())
+    personas = json.loads(Path("songs/danny-boy/performance.json").read_text())[
+        "personas"
+    ]
+    voices = (
+        sorted(Path("singers").glob("*/profile.json"))
+        if full
+        else [singer.profile_path("tenor")]
+    )
+    with TemporaryDirectory() as folder:
+        target = Path(folder) / "preview.f32"
+        for path in voices:
+            name = path.parent.name
+            request = dict(
+                sources,
+                voice="Voice",
+                profile=json.loads(path.read_text()),
+                compiled=list(path.with_name("compiled.voice").read_bytes()),
+                transpose=0,
+                syllable_count=3,
+                production={
+                    "performance": performance,
+                    "lead": "Voice",
+                    "anchor": "2:0",
+                },
+            )
+
+            def render(reading, request=request):
+                performance["personas"] = {"2:0": reading}
+                subprocess.run(
+                    [native, "preview", "-", target],
+                    input=json.dumps(request).encode(),
+                    check=True,
+                )
+                return np.fromfile(target, dtype="<f4")
+
+            plain = render({})
+            for anchor in ["27:5/2", "29:5/2"] if full else ["29:5/2"]:
+                reading = personas[anchor]
+                score = {
+                    "singer": name,
+                    "transpose": 0,
+                    "lines": [{"t0": 0, "t1": 1, "persona": reading}],
+                }
+                settings = persona.line_cfg(score, 0)
+                tracks = {
+                    "cr": 1,
+                    "f0": [200],
+                    "db": [0.0],
+                    "tension": [0.5],
+                    "breath": [0.0],
+                }
+                persona.shape_perf(tracks, score)
+                expected = render(
+                    {
+                        "voice": settings,
+                        "tracks": [
+                            tracks["db"][0],
+                            tracks["breath"][0],
+                            round(tracks["tension"][0] - 0.5, 12),
+                        ],
+                    }
+                )
+                if np.array_equal(expected, plain):
+                    raise ValueError(f"{name}: silent persona at {anchor}")
+                np.testing.assert_allclose(
+                    render(reading),
+                    expected,
+                    rtol=0,
+                    atol=1e-6,
+                    equal_nan=False,
+                    err_msg=f"{name} at {anchor}",
+                )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wasm", type=Path)
@@ -119,6 +202,8 @@ def main():
             if "voice" in member:
                 phrases = cases(production.for_voice(name))
                 examples.extend(phrases if args.all else [next(phrases)])
+    if native := os.environ.get("CONCERT_NATIVE"):
+        compare_personas(native, examples[0]["sources"], args.all)
     subprocess.run(
         ["node", "baseline/tests/verify_editor_diction.mjs", args.wasm],
         input=json.dumps(examples),

@@ -9,6 +9,7 @@ pub struct Random {
     state: [u32; 624],
     index: usize,
     gaussian: Option<f64>,
+    independent: bool,
 }
 
 impl Random {
@@ -17,6 +18,7 @@ impl Random {
             state,
             index,
             gaussian,
+            independent: false,
         }
     }
 
@@ -58,6 +60,30 @@ impl Random {
         Self::new(Self::seed_state(seed), 624, None)
     }
 
+    /// Split variable-length blocks without changing the legacy sequential stream.
+    pub fn independent_blocks(mut self, enabled: bool) -> Self {
+        self.independent = enabled;
+        self
+    }
+
+    /// Each block consumes just one seed from the parent, regardless of its length.
+    fn block(&mut self) -> Option<Self> {
+        self.independent.then(|| Self::seeded(self.next_word()))
+    }
+
+    /// Two cascaded one-pole filters on a block of normal draws.
+    pub fn walk(&mut self, n: usize, fast: f64, slow: f64, scale: f64) -> Vec<f64> {
+        let mut block = self.block();
+        let random = block.as_mut().unwrap_or(self);
+        let (mut a, mut b) = (0., 0.);
+        (0..n)
+            .map(|_| {
+                a += (random.normal() - a) * fast;
+                b += (a - b) * slow;
+                b * scale
+            })
+            .collect()
+    }
     fn next_word(&mut self) -> u32 {
         // CPython's MT19937 state transition and tempering. The second span
         // reads the values already written at the beginning of the state.
@@ -120,6 +146,8 @@ pub(crate) fn excitation(request: &Request) -> Sources {
     let mut opening = vec![0.0_f32; length];
     let mut shape = vec![0.0_f32; length];
     let mut random = request.random.clone();
+    // The number of pulses must not choose the noise in the initial breath.
+    let noise = random.block();
     let mut time = frames[0].time + 0.01;
     let mut pulse = 0;
     let mut jitter = 0.0;
@@ -228,6 +256,7 @@ pub(crate) fn excitation(request: &Request) -> Sources {
         pulse += 1;
     }
 
+    let mut random = noise.unwrap_or(random);
     let mut aspiration = vec![0.0; length];
     let mut frication = vec![0.0; length];
     let (mut low_1, mut low_2, mut low_3, mut low_4, mut low_5, mut high) =

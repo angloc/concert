@@ -11,6 +11,7 @@ Concert renders scores and lyrics with modelled voices and instruments. The Dann
 - **Song data in song folders.** Put song-specific data (words, tune, interpretation, personas) only in `songs/<name>/`. Keep the engine, voice, band and mix song-neutral. Rationale: [decision 0007](docs/decisions/0007-songs-and-singers-in-folders.md).
 
 ## Exceptions
+- [Decision 0042](docs/decisions/0042-temporary-pillow-exception.md) accepts CVE-2026-137940 only on Pillow 13.0.0 before 22 January 2027 UTC while pip-audit lists no fix.
 - [Decision 0033](docs/decisions/0033-verify-with-short-productions.md) selects short test media in CI and tests full artefacts on tags.
 - [Decision 0032](docs/decisions/0032-verify-each-ci-tree-once.md): CI can omit full verification for an unchanged or previously verified tree.
 - [Decision 0012](docs/decisions/0012-film-exception.md): `film/` is outside the JavaScript profile.

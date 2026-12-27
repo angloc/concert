@@ -67,6 +67,7 @@ fn located<T>(source: &str, node: Node<'_>, value: T) -> Located<T> {
     Located::new(
         value,
         Span {
+            starts_lyric_line: false,
             source: source.into(),
             bytes: node.range(),
         },

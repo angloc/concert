@@ -18,6 +18,22 @@ Song file paths are relative to the song descriptor. Arrangement score, performa
 
 A cue sheet can start with `{"format_version": 1, "cues": {}}`. A word cue such as `{"word": "home", "occurrence": 1, "edge": "onset"}` selects the first sung occurrence of “home”. Occurrences start at 1. Use `end` for the end of a word. A first-word onset can precede playback time zero when the consonant leads into the first beat. Use the word's end or a later onset if the cue must fall inside playback. See [cue selectors](../knowledge/description/coordinates.md#cues) for written positions, instrumental spans and elapsed seconds.
 
+## Offline pronunciation edits
+
+The offline editor reads prosody versions 1 to 4. The single-singer timing export uses version 2 for complete ruler edits. Version 3 also accepts sparse ruler edits. An omitted beat follows the score and an omitted level follows the performance. Version 3 retains the production, score and line anchors. Each edited line can carry timing and loudness in `syllables`, pronunciation in `articulation.syllables`, or both. Each array follows the score's syllable order.
+
+Use one object per syllable, with `{}` for inheritance. A word's first object can hold a `reading` such as `Càl-i-fór-nia`. The spelling and syllable count must match the assigned word. On validation the offline editor converts acute and grave stress marks into explicit syllable choices and discards the redundant reading. Conflicting marks block the edit. The first object can also set `word_emphasis`, using the same values as `emphasis`. A syllable’s own `emphasis` takes precedence, including an explicit `normal` value. Each object can also hold `stress`, `emphasis`, `connection` or `transition` as described in [sung words](../knowledge/performance/sung-words.md#audition-a-phrase). A reading applies to that occurrence only. The editor validates the complete import against the matching bundled score before replacing the current edits. Python prosody commands accept version 3 ruler edits and reject documents containing articulation.
+
+The bundled editor writes version 4 for every complete performance, including those without mappings. It adds a stable `performance` identifier, a `name` and a `cast` keyed by production and vocal role. Older files without a name receive one on import. Each role carries the SHA-256 revision of its written score. The lead uses the top-level score and lines. Earlier files can put another role there. The other roles carry their own scores and lines. Reopen the file with the matching bundle. The editor checks every role before switching performances.
+
+Each line can add an array of `articulation.mappings`. The original `syllables` arrays keep their written order and explicit values. Each mapping names one or two consecutive written anchors in `source`. For a join, supply a single lexical `reading`. For a split, supply a hyphenated `reading`, a `division` such as `[2,5]` and optionally two accent vowel sets in `targets`. For a boundary move, supply two anchors and a division. The division is a fraction of the whole written span. Set `set_aside` to true only after reviewing the displaced local pronunciation choices. Removing the mapping reactivates those choices. The document contains no undo history.
+
+A syllable’s optional `delivery` object uses the [production settings](#sing-two-words-together-or-two-vowels-on-one-note) for `late_seconds`, `gain_db`, `join_next_as` and `vowel_pair`. The editor converts milliseconds to seconds and percentages to fractions. Omit a field to inherit it. Zero explicitly cancels a shift or gain. An empty `join_next_as` separates a pair and `single_vowel: true` removes an inherited vowel pair. Set a contraction on its first written word and leave the second empty. A moved onset on the timing ruler takes precedence over the shift for that syllable.
+
+An optional `articulation.phrase` holds `tempo_percent` and `end_percent` (50–200 each) and `gain_db` (−24 to +12). Tempo scales the phrase including its internal rests. Final stretch scales the last syllable. Phrase gain adds to the syllable gain. A detailed start edit replaces the beat override at that position.
+
+In `delivery`, `release_seconds` measures the signed deviation from the written end. The final pitch, at least 40 ms of vowel and closing consonants must fit before the next sound. Use `target` for one accent vowel set. A `vowel_pair` can include a fractional `width` centred on `turn`. An unmodified legacy pair keeps its original synthesis. For a natural diphthong use `movement` with two increasing fractions such as `[0.35, 0.65]`.
+
 ## ABC 2.1 and the song lexicon
 
 Use `X:`, `T:`, `M:`, `L:`, `Q:` and `K:` for the tune number, title, metre, default note length, tempo and key. Use `V:V name="Voice"` to name the voice and `[V:V]` to select it after the key. Add `w:` lyrics below their notes. Use one syllable per sung onset, a hyphen inside a multi-syllable word and an underscore for a continuation onto another note. Write a rest as `z` with its duration. Put dynamics such as `!mp!` at the notes they affect. See the [bundled ABC example](../../songs/row-home/score.abc) and [notation coverage](../knowledge/description/score-format.md). For MusicXML, give the cast the part name as exported.
@@ -33,6 +49,64 @@ For a compressed `.mxl` file, use stored or DEFLATE compression. The container m
 ## Native production input
 
 The table above describes the complete inputs for Python rendering. For native checking, a song can start with just `score` and `lexicon`. Omit `cues` when nothing needs a cue. Omit `performance` or supply a file containing `{"format_version": 1}` for automatic interpretation. An explicit file must exist. An empty object is invalid. A sparse file can specify just the exceptions, for example `{"format_version": 1, "phrases": [{"start": "4:0", "tempo": {"final_stretch": 1}}]}`. The start must be a sung onset. Word and syllable settings must point to their own onsets within that phrase. A complete performance with colour, mood and verse but no rules retains explicit timing. A named instrumental section still needs a declaration.
+
+### Inspect the written clock
+
+Run `concert-native check --structure songs/row-home/production.json` to include `structure` in the JSON check report. The lead sets the tempo and the length of the score for the cast. Row Home lasts 15 quarter notes at 90 quarter notes per minute. The voice enters at quarter 3. The interlude starts at quarter 6 (four seconds), the singer returns at quarter 9 and the ending runs from quarter 12 to 15.
+
+Each voice lists phrase starts and gaps in singing. Gap pairs give the start and exclusive end in quarter notes from zero. Exact positions are strings such as `"5/2"`. The tempo map and total seconds describe the score before expressive timing. Named sections have written start positions. Cues and song selectors retain their definitions, including references that need a performance to determine their final time.
+
+Concert keeps a list with a mood and verse on every phrase intact. With sparse settings it retains supplied starts and adds starts at the first word, after gaps between words, after breath marks and fermatas, and after strong punctuation. For continuous singing without any internal breaks, the start of an ABC lyric line can also start a phrase if it begins a new word. A held syllable continues across its assigned notes. A gap alone never supplies a section name. An instrumental section or a named range can refer to an inferred phrase start. Selectors that depend on a named mood or verse still need matching directions.
+
+For uninterrupted singing Concert looks for a whole word after at least eight quarter notes, preferring pairs of bars with the same opening beat. A pickup can shift by half a quarter note. After twelve quarter notes the next word can start a phrase on any beat. These extra divisions leave at least four quarter notes before the next break and add no rests. Supply a complete phrase list to keep a different grouping.
+
+### Inspect the performed clock
+
+In the same report, `structure.performed.seconds` gives the lead duration after expressive timing. The entries in `structure.performed.cues` give times in seconds. A word cue uses the planned first syllable onset or last syllable end. Compare `structure.performed.acoustic_cues` for the first and last phone boundaries used in the audition. For example, the second “row” in Row Home starts its consonant at 2.5801 seconds and reaches the beat at about 2.667 seconds. Score, elapsed and section cues keep their original times. Each event also has `acoustic_start` and `acoustic_end` in seconds on the production clock. These exclude the preview padding, breath and decay.
+
+Open `structure.voices.<name>.events` to see what each singer sings. Each syllable refers to a zero-based phrase in `phrases` and `expression`. Its notes follow the lead clock, including tempo changes and the singer’s offset. A local delay changes the syllable onset independently. In the Wild Rover ensemble the three supporting voices retain the complete phrase list but have events only in the refrains.
+
+Read `phones.stress` for the lexical value and `articulation.stress` for the effective stress. Guide fields inherit in order from word, accent, occurrence and accent-specific occurrence. Moving the primary stress clears the previous primary. In Liverpool, the third syllable of “California” belongs to the whole word and remains distinct from standalone “for”.
+
+### Sing two words together or two vowels on one note
+
+In a performance phrase, use the `syllables` entry at the written start of the sound. The native planner, solo audition and bundled editor use these controls. The earlier Python renderer does not reproduce the full reading.
+
+- `join_next_as` uses a one-syllable lexicon entry for two adjacent one-syllable words in the same phrase. The second must have no local settings. Both pitches remain. The event records `sung_as` and the `joined` source word. A cue for either word refers to the shared sound.
+- `late_seconds` can be negative. An early onset shortens the preceding pitch without deleting it. The score coordinates and written note spans remain available.
+- `gain_db` adds between −24 and +12 dB to that syllable’s melodic emphasis. A value of zero leaves it unchanged.
+- `vowel_pair` selects two single vowel targets in the singer’s accent. The `turn` fraction divides the available vowel time after consonants. Allow at least 40 ms for each target. Both follow one pitch contour.
+
+For example, [Liverpool](../../songs/leaving-of-liverpool/performance.json) uses these settings across bars 7 and 8.
+
+```json
+{
+  "7:1/2": {"join_next_as": "i'm", "late_seconds": -0.095},
+  "7:5/2": {"late_seconds": -0.49, "gain_db": 2.5},
+  "8:3": {"vowel_pair": {"from": "FLEECE", "to": "PALM", "turn": 0.43}}
+}
+```
+
+Inspect the event’s `segments` for the actual phone order and times. Each `t0` and `t1` is in seconds on the production clock. The `syl` index counts sung syllables within this phrase after any joins.
+
+### Inspect the interpretation
+
+In the native `--structure` report, look under `structure.voices` for the singer and open `expression`. Each line gives its mood, voice colour, pitch-dependent gain and dynamic arc. The six arc entries are the starting level, peak level, ending level, position of the peak, scoop and fall. Each syllable records its written position and duration in quarter notes, stretch factor, melodic emphasis in dB and any local choices. A null delay or vibrato setting leaves the decision to the singer.
+
+For example, this sparse performance lets the singer slow down at the end of the first line of *Row Home*. The second line keeps its written final duration and the middle word falls exactly on its beat.
+
+```json
+{
+  "format_version": 1,
+  "phrases": [{
+    "start": "4:0",
+    "tempo": {"final_stretch": 1},
+    "syllables": {"4:1": {"late_seconds": 0}}
+  }]
+}
+```
+
+Remove either field to inherit again. A performance-wide rule weight can be overridden by the mood preset. A phrase can supply individual arc fields and a colour, and a syllable can override the phrase’s quiet vibrato. A direct editor onset or dynamic edit takes priority. The written clock at the top of the report stays unchanged.
 
 For an optional pronunciation guide, add `"pronunciation_guide": "guide.json"` to the song. This [guide](../../crates/cli/src/check/guide.schema.json) checks one occurrence in *The Leaving of Liverpool*.
 

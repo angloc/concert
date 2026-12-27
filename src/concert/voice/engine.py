@@ -3,6 +3,7 @@
 import math
 import random
 from array import array
+from bisect import bisect_left
 from dataclasses import dataclass
 from operator import mul
 
@@ -898,15 +899,15 @@ def effort(y, n0, nucs, times, db, arc, amount, hp=260.0, lref=LREF):
         c += py * py
         e.append(c)
     pts = []
-    T0 = times[0]
+    # Match the measured vowel window on the variable tract clock.
     for g in nucs:
         a0 = g["t0"] + min(0.05, 0.25 * (g["t1"] - g["t0"]))
         b0 = g["t1"] - min(0.05, 0.25 * (g["t1"] - g["t0"]))
         i = max(0, min(len(y), int(a0 * SR) - n0))
         j = max(i + 1, min(len(y), int(b0 * SR) - n0))
         Lm = 10 * math.log10((e[j] - e[i]) / (j - i) + 1e-9)
-        k0 = max(0, min(len(times) - 1, int((a0 - T0) * 1000 * 0.985)))
-        k1 = max(k0 + 1, min(len(times) - 1, int((b0 - T0) * 1000 * 0.985)))
+        k1 = max(1, bisect_left(times, b0, hi=len(times) - 1))
+        k0 = min(k1 - 1, bisect_left(times, a0, hi=k1))
         D = sum(db[k] + arc[k] for k in range(k0, k1)) / (k1 - k0) + OPENV.get(
             g["ph"], 0
         )
