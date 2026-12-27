@@ -7,14 +7,18 @@ fn root() -> PathBuf {
         .canonicalize()
         .unwrap()
 }
-fn check() -> Command {
+fn native() -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_concert-native"));
-    cmd.env_clear()
-        .current_dir(std::env::temp_dir())
-        .arg("check");
+    cmd.env_clear().current_dir(std::env::temp_dir());
     if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
         cmd.env("LLVM_PROFILE_FILE", profile);
     }
+    cmd
+}
+
+fn check() -> Command {
+    let mut cmd = native();
+    cmd.arg("check");
     cmd
 }
 
@@ -402,6 +406,82 @@ fn sources_and_errors() {
         fs::write(dir.join("lexicon.txt"), lex).unwrap();
         bad(code, "")
     }
+    // Keep the instrumented run short. With both seats hard left, a dry
+    // master has a silent right channel even though the harp stem is stereo.
+    let mut pair = production;
+    pair["arrangement"] = json!("band.json");
+    pair["cast"]["player"] = json!({"instrument":"lever-harp"});
+    pair["mix"] = json!({"room":false,"stage_degrees":{"voice":-90}});
+    write("production.json", pair);
+    write(
+        "song.json",
+        json!({"score":"score.abc","lexicon":"lexicon.txt"}),
+    );
+    write(
+        "band.json",
+        json!({"score":"band.abc","cast":{"player":{"part":"Harp","stage_degrees":-90}}}),
+    );
+    for (file, part, note) in [
+        ("score.abc", "Voice", "E |]\nw: Row"),
+        ("band.abc", "Harp", "C, |]"),
+    ] {
+        fs::write(
+            dir.join(file),
+            format!("X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"{part}\"\nK:C\n[V:V] {note}\n"),
+        )
+        .unwrap();
+    }
+    let build = dir.join("take");
+    let render = || {
+        native()
+            .arg("render")
+            .arg(&file)
+            .arg("--build")
+            .arg(&build)
+            .output()
+            .unwrap()
+    };
+    let out = render();
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stderr),
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let read = |file: &str| fs::read(build.join(file)).unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&read("manifest.json")).unwrap(),
+        report
+    );
+    let audio = &report["audio"];
+    let frames = (report["structure"]["performed"]["seconds"]
+        .as_f64()
+        .unwrap()
+        * 44100.)
+        .round() as usize;
+    assert_eq!(audio["frames"], frames);
+    assert_eq!(audio["sample_rate"], 44100);
+    for (file, channels) in [
+        (&audio["stems"]["lead"], 1),
+        (&audio["stems"]["player"], 2),
+        (&audio["mix"], 2),
+    ] {
+        let bytes = read(file.as_str().unwrap());
+        assert_eq!(&bytes[..4], b"RIFF");
+        assert_eq!(bytes.len(), 44 + frames * channels * 2);
+        assert_eq!(bytes[22] as usize, channels);
+        assert!(bytes[44..].iter().any(|&x| x != 0));
+    }
+    let original = read("mix.wav");
+    assert!(
+        original[44..]
+            .chunks_exact(4)
+            .all(|frame| frame[2..] == [0, 0])
+    );
+    assert!(!render().status.success());
+    assert_eq!(original, read("mix.wav"));
+
     write("production.json", json!({"format_version":1}));
     let out = check().arg(file).output().unwrap();
     assert!(String::from_utf8_lossy(&out.stderr).contains("#/song: error [invalid-setting]"));

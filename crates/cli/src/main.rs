@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or plan --production FILE or audition FILE CAST LINE OUTPUT or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or render FILE --build DIR [--resource-path DIR] or plan --production FILE or audition FILE CAST LINE OUTPUT or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
 fn run() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -18,6 +18,21 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
     };
     if operation == "check" {
         return check::run(&args[1..], None);
+    }
+    if operation == "render" {
+        let [flag, build, resources @ ..] = rest else {
+            return Err(USAGE.into());
+        };
+        if flag != "--build"
+            || !resources
+                .chunks(2)
+                .all(|pair| pair.len() == 2 && pair[0] == "--resource-path")
+        {
+            return Err(USAGE.into());
+        }
+        let mut options = vec![path.clone()];
+        options.extend_from_slice(resources);
+        return check::run(&options, Some(check::Action::Render(build.as_ref())));
     }
     if operation == "plan" && path == "--production" {
         let mut options = vec!["--structure".into()];
@@ -30,7 +45,7 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         };
         return check::run(
             std::slice::from_ref(path),
-            Some((
+            Some(check::Action::Audition(
                 name.to_str().ok_or(USAGE)?,
                 line.to_str().ok_or(USAGE)?.parse()?,
                 out.as_ref(),

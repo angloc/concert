@@ -203,12 +203,23 @@ impl Findings<'_> {
     }
 }
 
+#[derive(Default)]
+pub(super) struct Plan {
+    pub docs: Value,
+    pub structure: Value,
+    pub voices: BTreeMap<String, concert_engine::audition::VocalPlan>,
+    pub start: Option<Position>,
+    pub performance: Value,
+    pub lexicon: String,
+    pub shift: f64,
+}
+
 pub(super) fn check(
     report: &Value,
-    docs: &Value,
+    docs: Value,
     output: &mut Vec<Value>,
     structure: bool,
-) -> Checked<(Value, BTreeMap<String, concert_engine::audition::VocalPlan>)> {
+) -> Checked<Plan> {
     let mut cast_plans = BTreeMap::new();
     let resources = &report["resources"];
     let production = &docs["production"];
@@ -378,6 +389,7 @@ pub(super) fn check(
     output.extend(findings.into_iter().filter(|d| seen.insert(d.to_string())));
     let mut plan = Value::Null;
     let mut clock = None;
+    let mut start = None;
     let mut timeline = None;
     if !output.iter().any(|d| d["severity"] == "error") {
         guide.finish()?;
@@ -396,7 +408,7 @@ pub(super) fn check(
             let phrases = list(&vocal["phrases"]);
             references::sections(m, perf, phrases)?;
             if k == lead {
-                references::lead(part, resources, docs, perf, &cues, phrases)?;
+                references::lead(part, resources, &docs, perf, &cues, phrases)?;
             }
             if structure {
                 if k == lead {
@@ -407,6 +419,11 @@ pub(super) fn check(
                 let lines =
                     concert_engine::expression::resolve(part, perf, phrases).map_err(fail)?;
                 if k == lead {
+                    start = lines
+                        .first()
+                        .map(|line| part.clock.position(&line.start))
+                        .transpose()
+                        .map_err(fail)?;
                     timeline = Some(Timeline::new(&plan, &lines, perf).map_err(fail)?);
                 }
                 let time = timeline.as_ref().unwrap();
@@ -440,5 +457,15 @@ pub(super) fn check(
             }
         }
     }
-    Ok((plan, cast_plans))
+    Ok(Plan {
+        docs,
+        structure: plan,
+        voices: cast_plans,
+        start,
+        performance: performances
+            .remove(string(&cast[lead]["performance"]))
+            .unwrap_or_else(|| json!({"format_version": 1})),
+        lexicon: text,
+        shift,
+    })
 }

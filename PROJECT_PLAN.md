@@ -1,29 +1,11 @@
 # Project plan
 
-## I32d: Plan and audition a score with optional interpretation
-
-Benefit: A score, lyrics, pronunciation resources and cast can yield a musical first performance before the author writes any overrides.
-
-Deliver:
-- Confirm the [individual directions](docs/knowledge/production-parity.md#individual-directions) for Liverpool and Wild Rover against the automatic readings. Keep the revised directions for review. Revisit Danny Boy only for a specific word or timing.
-- Complete the human review of the [articulation checks](docs/knowledge/production-parity.md#articulation-checks). Keep additional controls in the [deferred research plan](docs/expressive-singing-research.md).
-
-Docs: change docs/knowledge/performance/listening-verdicts.md
-
-Publishes: none
-
-Acceptance:
-- Record the preferred readings. Listen for “I’m”, the shortened “bound”, undisturbed “once more”, primary stress on “FOR”, the early and late glides and the split “ni-a”. Preserve the [historical signatures](docs/knowledge/production-parity.md#repertoire-comparison) pending wider listening review.
-- On a physical touchscreen repeat the linked gestures before and after resuming a named performance. Check cancellation with a second finger on a vowel endpoint, separation of neighbours, stability of the controls below gain and the audible result of Apply and Undo. Record any difference from the browser checks.
-
-Read first: [written and sung syllables](docs/knowledge/performance/performance-map.md), [production checks](docs/knowledge/production-parity.md), [listening verdicts](docs/knowledge/performance/listening-verdicts.md)
-
 ## I32e: Render productions with reusable instrument models
 
 Benefit: An author can add an instrument within an existing physical model by supplying its profile alone.
 
 Deliver:
-- Render Row Home from authored inputs first. Generalise arrangement, ensemble sections, transposition, deterministic variation, stem placement, room processing, stereo mastering and build manifests for `concert render`.
+- Extend the [native Row Home render](docs/knowledge/performance/audition-evidence.md#authored-row-home) to longer scores and larger casts. Generalise arrangement, ensemble sections, transposition, deterministic variation, stem placement, room processing, stereo mastering and build manifests for `concert render`.
 - Share excitation, string propagation, damping and body response in the Rust instruments library. Start with the lever harp and steel-string acoustic guitar. Read physical characteristics and excitation defaults from profiles. Apply playing technique, strum direction, timing and damping from notation and performance.
 - Port bowed strings, bodhrán, whistle, pipes and remaining effects by family. Move instrument-specific resonances, filtering and register values into data. Reuse plucking for pizzicato while retaining the bowed instrument's body.
 
@@ -60,7 +42,9 @@ Read first: [Rust application runtime](docs/decisions/0034-rust-application-runt
 
 ## Deferred
 
-[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. I32d acceptance, I32e instrument work and I32f export can proceed without research results. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
+Repeat the [articulation checks](docs/knowledge/production-parity.md#articulation-checks) on a physical touchscreen before and after resuming a named performance. Check second-finger cancellation on a vowel endpoint, separation of neighbours, stability below gain and the sound of Apply and Undo. Record differences from the browser checks. Keep the historical repertoire signatures pending wider listening review.
+
+[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. I32e instrument work and I32f export can proceed without research results. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
 
 ### I20: Video production
 Benefit: a film can use a production's shared musical cues or its own elapsed timing.

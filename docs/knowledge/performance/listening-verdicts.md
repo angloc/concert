@@ -111,7 +111,7 @@ The [production](../../../songs/wild-rover/production.json) uses the audition se
 
 In the [repertoire comparison](../production-parity.md#repertoire-comparison), the owner preferred automatic Liverpool and Wild Rover and heard no difference in Danny Boy. Both readings of “Row, row, home” at `2:0` sounded poor, with apparent harmonic distortion worse in the directed reading. The judgement covers the line as a whole. No individual word was singled out.
 
-The owner heard a modest improvement with the [corrected loudness model](../production-parity.md#ending-edit-comparison). This judgement concerns loudness across readings.
+The owner heard a modest improvement with [corrected loudness](../production-parity.md#ending-edit-comparison) and chose to retain the revised Liverpool and Wild Rover readings. Danny Boy stays unchanged.
 
 ### Row Home controls
 

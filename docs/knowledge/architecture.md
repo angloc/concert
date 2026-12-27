@@ -39,7 +39,7 @@ The two hosts share score interpretation and rendering through the engine.
 | [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
 | [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short voice and harp mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
 | [Engine score module](../../crates/engine/src/score/) | `read_score` maps [ABC](../../crates/engine/src/score/abc/) and [MusicXML or MXL](../../crates/engine/src/score/musicxml/) to exact parts and lyrics ([design](../decisions/0036-native-score-readers.md)). |
-| [Production](../../crates/production/) | Assemble voice and instrument stems, mix them on the stage and apply the room. Keep packet encodings at the host boundary. |
+| [Production](../../crates/production/) | Synthesise dry stems once, place them on stage and optionally apply room reflections. Native recording takes the stems and master from the same pass as live mixing. |
 | `crates/instruments` (not yet built) | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
 
 Keep the existing voice, fitting and room libraries. Introduce each new crate when its first caller needs the boundary. During migration the Python implementation supplies comparison results until its callers switch and fixtures preserve the evidence.

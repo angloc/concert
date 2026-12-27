@@ -85,7 +85,14 @@ build/i31-production/release/concert-production --wav \
 
 ## Check, render and listen
 
-From the song folder, with `concert` on `PATH`:
+For a [short native recording](formats-v1.md#native-recording) run these commands from the checkout. Choose a fresh directory for each take.
+
+```bash
+make native-engine
+build/editor-engine/release/concert-native render songs/row-home/production.json --build take
+```
+
+Listen to `take/mix.wav` or open the dry tracks separately. For the full Python workflow including fitting and export, run these commands from the song folder with `concert` on `PATH`:
 
 ```bash
 concert check production.json

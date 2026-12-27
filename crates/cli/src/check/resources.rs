@@ -102,6 +102,7 @@ pub(super) fn resolve(file: &Path, roots: &[PathBuf], report: &mut Value) -> Che
         }
     }
     let mut cast = json!({});
+    let mut members = json!({});
     let mut lead = string(&data["lead"]);
     let sections: Vec<_> = fields(&song["sections"]).map(|(k, _)| k.as_str()).collect();
     for (name, written) in fields(&data["cast"]) {
@@ -214,6 +215,7 @@ pub(super) fn resolve(file: &Path, roots: &[PathBuf], report: &mut Value) -> Che
                 }
             }
         }
+        members[name] = member;
         cast[name] = selected;
     }
     if cast[lead].get("voice").is_none() {
@@ -242,5 +244,5 @@ pub(super) fn resolve(file: &Path, roots: &[PathBuf], report: &mut Value) -> Che
     report["lead"] = json!(lead);
     report["resources"] = resources;
     report["cast"] = cast;
-    Ok(json!({"production":data,"song":song,"arrangement":arrangement}))
+    Ok(json!({"production":data,"song":song,"arrangement":arrangement,"members":members}))
 }

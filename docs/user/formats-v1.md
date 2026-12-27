@@ -50,6 +50,14 @@ For a compressed `.mxl` file, use stored or DEFLATE compression. The container m
 
 The table above describes the complete inputs for Python rendering. For native checking, a song can start with just `score` and `lexicon`. Omit `cues` when nothing needs a cue. Omit `performance` or supply a file containing `{"format_version": 1}` for automatic interpretation. An explicit file must exist. An empty object is invalid. A sparse file can specify just the exceptions, for example `{"format_version": 1, "phrases": [{"start": "4:0", "tempo": {"final_stretch": 1}}]}`. The start must be a sung onset. Word and syllable settings must point to their own onsets within that phrase. A complete performance with colour, mood and verse but no rules retains explicit timing. A named instrumental section still needs a declaration.
 
+### Native recording
+
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one harp. Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, variation, per-player offsets and levels require the wider production workflow.
+
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and `mix.stage_degrees.harp` between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+
+Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), stereo harp (`stem_harp.wav`) and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+
 ### Inspect the written clock
 
 Run `concert-native check --structure songs/row-home/production.json` to include `structure` in the JSON check report. The lead sets the tempo and the length of the score for the cast. Row Home lasts 15 quarter notes at 90 quarter notes per minute. The voice enters at quarter 3. The interlude starts at quarter 6 (four seconds), the singer returns at quarter 9 and the ending runs from quarter 12 to 15.

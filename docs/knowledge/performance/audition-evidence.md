@@ -37,3 +37,11 @@ The local I28 package's Danny Boy HTML and Wild Rover FLAC matched the local I27
 The five Wild Rover previews in the [editor PCM fixture](../../../benchmarks/fixtures/editor-pcm.json) differed from I32c with unchanged frame counts. The I32d.2 parent and I32d.3 gave identical samples for all fixture entries. In a separate control build, allowing stressed monosyllables to qualify for weak forms again restored every I32c signature. The lexicon marks *for* and *it's* as stressed in Wild Rover. The updated fixture retains that stress.
 
 In Liverpool, the two alternatives for each of bars 7 and 19 matched the four experimental renders byte for byte after the final /d/ release was limited to the boundary before /f/. These comparisons check reproduction of the experiments. The choice of melody and syllable assignment remains open.
+
+## Authored Row Home
+
+The [native recording](../../user/formats-v1.md#native-recording) ran from the production file outside the checkout with an empty environment. The written structure test checks cue times. To limit CI cost, the existing source test records a single beat with both performers hard left and the room off. It checks the silent right channel, the manifest, three PCM files and protection of an existing take.
+
+For a local comparison, capture the two unedited Float32 channels from the editor verification worker before playback. Multiply by 32767 and compare with the signed PCM16 master. Across 441,000 frames per channel the largest absolute difference was 0.988 of one PCM step, including dither. The short editor signatures stayed unchanged. The prepared Python reference matched the harp samples exactly. Its earlier vocal reading and master differed from the current editor.
+
+A repeat produced identical samples. Disabling the room and then moving the singer to −45° and harp to 25° changed the master each time and preserved both stems. Removing cues and comparing omitted performance with a version-only file gave identical audio at 444,234 frames. Transposition by one semitone changed both stems and the master.

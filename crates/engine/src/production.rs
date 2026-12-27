@@ -162,13 +162,19 @@ pub fn render(request: Production) -> Result<[Vec<f64>; 2], String> {
 pub struct Plan {
     mix: Packet,
     seats: [f64; 2],
+    room: bool,
     pub events: Vec<Vec<crate::timing::Segment>>,
     pub reused: usize,
 }
 
 impl Plan {
+    pub fn record(&self) -> Result<concert_production::Recording, String> {
+        Ok(concert_production::Request::decode(&self.mix.0)?.record(self.seats, self.room)?)
+    }
+
     pub fn render(&self) -> Result<[Vec<f64>; 2], String> {
-        Ok(concert_production::Request::decode(&self.mix.0)?.render_seated(self.seats)?)
+        Ok(concert_production::Request::decode(&self.mix.0)?
+            .render_seated(self.seats, self.room)?)
     }
 }
 
@@ -358,6 +364,7 @@ impl Session {
         self.map = map;
         Ok(Plan {
             seats,
+            room: request.mix["room"].as_bool().unwrap_or(true),
             mix,
             events,
             reused,

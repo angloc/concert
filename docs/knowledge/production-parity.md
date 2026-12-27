@@ -8,7 +8,7 @@ description: End-to-end parity and runtime measurements for the prepared Row Hom
 
 ## Prepared packets
 
-The ten-second Row Home production has a baritone, a harp and the default stereo room. The native binary and browser worker use the same prepared packet and Rust renderer. Score resolution and voice fitting occur at build time. The offline editor sends changed syllable starts and dynamics to the Rust phrase planner and remasters the complete mix.
+The ten-second Row Home production has a baritone, a harp and the default stereo room. The prepared packet is the historical reference. The [native command](performance/audition-evidence.md#authored-row-home) now resolves the score at run time and shares the worker’s Rust mixer. The offline editor sends changed syllable starts and dynamics to the Rust phrase planner and remasters the complete mix.
 
 The Python baseline and the Rust outputs use the same audio clock. The comparison covers the original production and a revised timing plan. Both Rust hosts matched the Python floating-point stereo master with a peak sample residual of `5.96e-8`. The original native WAV matched the Python 16-bit master within one least-significant bit. The CI check also sends the exact packet from an offline browser edit to the native command and compares both hosts' revised audio.
 
@@ -69,7 +69,7 @@ The [audition regression](../../crates/engine/tests/audition.rs) uses bass four 
 
 ## Individual directions
 
-Use the [repertoire comparison](#repertoire-comparison) on the first solo lines and both California lines. For the previous directions use the performance files at `d5a57ba` with the renderer at `24c7d78`. Compare automatic, previous and revised readings at one playback gain. For each single control check remove only that direction from the previous reading. Compare the worker's inspected syllables and 44.1 kHz samples before scaling. The [listening verdict](performance/listening-verdicts.md#automatic-and-directed-solo-readings) on loudness does not rank these directions.
+Use the [repertoire comparison](#repertoire-comparison) on the first solo lines and both California lines. For the previous directions use the performance files at `d5a57ba` with the renderer at `24c7d78`. Compare automatic, previous and revised readings at one playback gain. For each single control check remove only that direction from the previous reading. Compare the worker's inspected syllables and 44.1 kHz samples before scaling. The [listening decision](performance/listening-verdicts.md#automatic-and-directed-solo-readings) retains the revisions.
 
 | Word and written position | Direction and evidence |
 | --- | --- |

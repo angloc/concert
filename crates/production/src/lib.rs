@@ -50,6 +50,40 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// PCM16 files from one pass through the same sources as the live mix.
+pub struct Recording {
+    pub sample_rate: usize,
+    pub frames: usize,
+    pub voice: Vec<u8>,
+    pub harp: Vec<u8>,
+    pub mix: Vec<u8>,
+}
+
+fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
+    let frames = channels[0].len();
+    let stride = (N * 2) as u16;
+    let bytes = frames as u32 * u32::from(stride);
+    let mut out = Vec::with_capacity(bytes as usize + 44);
+    out.extend(b"RIFF");
+    out.extend((bytes + 36).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend(16u32.to_le_bytes());
+    out.extend(1u16.to_le_bytes());
+    out.extend((N as u16).to_le_bytes());
+    out.extend((RATE as u32).to_le_bytes());
+    out.extend((RATE as u32 * u32::from(stride)).to_le_bytes());
+    out.extend(stride.to_le_bytes());
+    out.extend(16u16.to_le_bytes());
+    out.extend(b"data");
+    out.extend(bytes.to_le_bytes());
+    for i in 0..frames {
+        for channel in &channels {
+            out.extend(((channel[i] * scale) as i16).to_le_bytes());
+        }
+    }
+    out
+}
+
 pub struct Request {
     frames: usize,
     voice: Vec<u8>,
@@ -159,41 +193,41 @@ impl Request {
         &self,
         mut output: impl std::io::Write,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let mut channels = self.try_render()?;
-        dither(&mut channels, 1.0, &mut self.random.clone());
-        let bytes = (self.frames * 4) as u32;
-        output.write_all(b"RIFF")?;
-        output.write_all(&(bytes + 36).to_le_bytes())?;
-        output.write_all(b"WAVEfmt ")?;
-        output.write_all(&16_u32.to_le_bytes())?;
-        output.write_all(&[1, 0, 2, 0])?;
-        output.write_all(&(RATE as u32).to_le_bytes())?;
-        output.write_all(&(RATE as u32 * 4).to_le_bytes())?;
-        output.write_all(&[4, 0, 16, 0])?;
-        output.write_all(b"data")?;
-        output.write_all(&bytes.to_le_bytes())?;
-        let [left, right] = channels;
-        for (l, r) in left.into_iter().zip(right) {
-            output.write_all(&(l as i16).to_le_bytes())?;
-            output.write_all(&(r as i16).to_le_bytes())?;
-        }
+        output.write_all(&self.master_wav(self.try_render()?))?;
         output.flush()?;
         Ok(())
     }
 
+    fn master_wav(&self, mut channels: Stereo) -> Vec<u8> {
+        dither(&mut channels, 1.0, &mut self.random.clone());
+        wav([&channels[0], &channels[1]], 1.)
+    }
+
+    pub fn record(&self, angles: [f64; 2], room: bool) -> Result<Recording, &'static str> {
+        let (lead, band) = self.stems()?;
+        let voice = wav([&lead], 32768.);
+        let harp = wav([&band[0], &band[1]], 1.);
+        let mix = self.master_wav(self.mix(lead, band, angles, room)?);
+        Ok(Recording {
+            sample_rate: RATE,
+            frames: self.frames,
+            voice,
+            harp,
+            mix,
+        })
+    }
+
     pub fn try_render(&self) -> Result<Stereo, &'static str> {
-        self.render_seated([0., 0.])
+        self.render_seated([0., 0.], true)
     }
 
     /// Voice and harp angles in degrees. Room returns retain their original positions.
-    pub fn render_seated(&self, angles: [f64; 2]) -> Result<Stereo, &'static str> {
-        if angles.iter().any(|v| !(-90.0..=90.).contains(v)) {
-            return Err("invalid stage angle");
-        }
-        let [vocal, [gl, gr]] = angles.map(|a| {
-            let pan = a.to_radians().sin();
-            [(1. - pan).sqrt(), (1. + pan).sqrt()]
-        });
+    pub fn render_seated(&self, angles: [f64; 2], room: bool) -> Result<Stereo, &'static str> {
+        let (lead, harp) = self.stems()?;
+        self.mix(lead, harp, angles, room)
+    }
+
+    fn stems(&self) -> Result<(Vec<f64>, Stereo), &'static str> {
         let edits: Vec<_> = self
             .edits
             .iter()
@@ -210,12 +244,29 @@ impl Request {
         }
         let peak = voice.samples.iter().map(|x| x.abs()).fold(0.0, f64::max);
         let gain = 10.0_f64.powf(-3.0 / 20.0) / if peak == 0.0 { 1.0 } else { peak };
-        let mut lead: Vec<_> = voice.samples[..self.frames]
+        let lead: Vec<_> = voice.samples[..self.frames]
             .iter()
             .map(|&x| ((x * gain).clamp(-1.0, 1.0) * 32767.0).trunc() / 32768.0)
             .collect();
         let mut harp = harp;
         dither(&mut harp, self.recording_gain, &mut self.random.clone());
+        Ok((lead, harp))
+    }
+
+    fn mix(
+        &self,
+        mut lead: Vec<f64>,
+        mut harp: Stereo,
+        angles: [f64; 2],
+        room: bool,
+    ) -> Result<Stereo, &'static str> {
+        if angles.iter().any(|v| !(-90.0..=90.).contains(v)) {
+            return Err("invalid stage angle");
+        }
+        let [vocal, [gl, gr]] = angles.map(|a| {
+            let pan = a.to_radians().sin();
+            [(1. - pan).sqrt(), (1. + pan).sqrt()]
+        });
         let listening_gain = self.harp_gain * CENTRE_GAIN / 32768.0;
         let mut band_presence: Vec<_> = harp[0]
             .iter()
@@ -260,21 +311,29 @@ impl Request {
         }
 
         let mut mix = [vec![0.0; self.frames], vec![0.0; self.frames]];
-        let mut sends = mix.clone();
-        let mut lead_early = lead.clone();
-        lead_early.resize(self.frames + 4800, 0.0);
-        let reflections = early(&lead_early, &reflection(self.voice_position, 0.014));
+        let mut sends = room.then(|| mix.clone());
         for (i, channel) in mix.iter_mut().enumerate() {
             add(channel, &lead, CENTRE_GAIN * vocal[i]);
-            add(channel, &reflections[i], self.voice_send[0] * CENTRE_GAIN);
-            add(&mut sends[i], &lead, self.voice_send[1] * CENTRE_GAIN);
         }
-        let mut mono: Vec<_> = harp[0]
-            .iter()
-            .zip(&harp[1])
-            .map(|(p, q)| 0.5 * (p + q))
-            .collect();
-        mono.resize(self.frames + 4800, 0.0);
+        let harp_reflections = room.then(|| {
+            let mut mono: Vec<_> = harp[0]
+                .iter()
+                .zip(&harp[1])
+                .map(|(p, q)| 0.5 * (p + q))
+                .collect();
+            mono.resize(self.frames + 4800, 0.);
+            early(&mono, &reflection(self.harp_position, 0.))
+        });
+        if let Some(sends) = &mut sends {
+            for channel in sends {
+                add(channel, &lead, self.voice_send[1] * CENTRE_GAIN);
+            }
+            lead.resize(self.frames + 4800, 0.);
+            let reflections = early(&lead, &reflection(self.voice_position, 0.014));
+            for (i, channel) in mix.iter_mut().enumerate() {
+                add(channel, &reflections[i], self.voice_send[0] * CENTRE_GAIN);
+            }
+        }
         if angles[1] != 0. {
             let side = gl.min(gr);
             let [l, r] = &mut harp;
@@ -285,27 +344,33 @@ impl Request {
                 *q = 0.5 * (gr * mid - difference);
             }
         }
-        let reflections = early(&mono, &reflection(self.harp_position, 0.0));
+
         for (i, channel) in mix.iter_mut().enumerate() {
             add(channel, &harp[i], 1.0);
-            add(channel, &reflections[i], self.harp_send[0]);
-            add(&mut sends[i], &harp[i], self.harp_send[1]);
+            if let (Some(reflections), Some(sends)) = (&harp_reflections, &mut sends) {
+                add(channel, &reflections[i], self.harp_send[0]);
+                add(&mut sends[i], &harp[i], self.harp_send[1]);
+            }
         }
-        let tail = late(
-            &sends[0],
-            &sends[1],
-            &Late {
-                t60: 1.95,
-                t60_high: 0.80,
-                cutoff: 2600.0,
-                pre_delay: 0.025,
-                tail: 5.0,
-                low_cut: 170.0,
-                size: 1.0,
-            },
-        );
-        for (channel, tail) in mix.iter_mut().zip(tail) {
-            add(channel, &tail, 1.0);
+        if let Some(sends) = sends {
+            let tail = late(
+                &sends[0],
+                &sends[1],
+                &Late {
+                    t60: 1.95,
+                    t60_high: 0.80,
+                    cutoff: 2600.0,
+                    pre_delay: 0.025,
+                    tail: 5.0,
+                    low_cut: 170.0,
+                    size: 1.0,
+                },
+            );
+            for (channel, tail) in mix.iter_mut().zip(tail) {
+                add(channel, &tail, 1.0);
+            }
+        }
+        for channel in &mut mix {
             f32_round(channel);
         }
         master(
