@@ -575,15 +575,21 @@ class DictionPanel {
     };
     const band = find("[data-window]");
     let slide;
+    const handles = [left, right];
+    const setSlide = (drag) => {
+      slide = drag;
+      // A second touch on a native thumb must not commit a live band drag.
+      for (const handle of handles) handle.disabled = !!drag;
+    };
     band.onpointerdown = (e) => {
       if (slide || e.button !== 0) return;
       band.setPointerCapture(e.pointerId);
-      slide = {
+      setSlide({
         id: e.pointerId,
         x: e.clientX,
         a: +left.value,
         b: +right.value,
-      };
+      });
     };
     band.onpointermove = (e) => {
       if (e.pointerId !== slide?.id) return;
@@ -600,7 +606,7 @@ class DictionPanel {
     };
     band.onpointerup = (e) => {
       if (e.pointerId !== slide?.id) return;
-      slide = null;
+      setSlide(null);
       left.dispatchEvent(new Event("input"));
     };
     band.onlostpointercapture = band.onpointercancel = (e) => {
@@ -608,7 +614,7 @@ class DictionPanel {
       left.value = slide.a;
       right.value = slide.b;
       band.style.left = left.value + "%";
-      slide = null;
+      setSlide(null);
       check();
     };
     for (const f of phraseFields) f.oninput = () => check();
@@ -628,7 +634,7 @@ class DictionPanel {
         }
         check();
       };
-    for (const range of [left, right])
+    for (const range of handles)
       range.oninput = () => {
         if (+right.value - +left.value < 1)
           range.value = range === left ? +right.value - 1 : +left.value + 1;

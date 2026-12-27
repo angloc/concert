@@ -630,7 +630,10 @@ test("checks pronunciation before committing and preserves portable choices", as
       new win.PointerEvent(type, { pointerId, pointerType: "touch", clientX }),
     );
   const initial = find("[data-left]").value;
+  const handles = () =>
+    ["left", "right"].map((side) => find(`[data-${side}]`).disabled);
   touch("pointerdown", 1, 50);
+  expect(handles()).toEqual([true, true]);
   touch("pointermove", 1, 30);
   const moved = find("[data-left]").value;
   expect(moved).not.toBe(initial);
@@ -639,6 +642,7 @@ test("checks pronunciation before committing and preserves portable choices", as
   touch("pointerup", 2, 70);
   expect(find("[data-left]").value).toBe(moved);
   touch("lostpointercapture", 1, 30);
+  expect(handles()).toEqual([false, false]);
   await expect.poll(() => find("[data-left]").value).toBe(initial);
   expect(apply.disabled).toBe(true);
   gesture("[data-window]", -6, 0);

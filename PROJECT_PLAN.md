@@ -5,22 +5,18 @@
 Benefit: A score, lyrics, pronunciation resources and cast can yield a musical first performance before the author writes any overrides.
 
 Deliver:
-- I32d.19 reviews the [three revised lines](docs/knowledge/production-parity.md#individual-directions) by ear against the automatic and previous directed readings. Check the stress in “California” and the opening Wild Rover arc. Revisit Danny Boy only if a specific word or timing needs attention.
-- Review the I32d.16d unified ruler and articulation controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. On a physical touch screen resize a lozenge, move it into a gap, drag the split divider and vowel band, then sweep gain with Timing and gain open. Check that neighbours never overlap and setting comments leave the controls below in place. Check that a second finger cannot take over a drag, that cancellation restores the proposal and that Apply and Undo return the expected sound. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Review the same gestures after resuming a named performance. Check the independent copy and the full-cast JSON transfer before closing I32d.
-- Resolve the [solo differences](docs/knowledge/production-parity.md#repertoire-comparison) by ear before replacing the historical reference. Check both Row Home mixes against the current short reference. Keep routine CI on short examples.
+- Confirm the [individual directions](docs/knowledge/production-parity.md#individual-directions) for Liverpool and Wild Rover against the automatic readings. Keep the revised directions for review. Revisit Danny Boy only for a specific word or timing.
+- Complete the human review of the [articulation checks](docs/knowledge/production-parity.md#articulation-checks). Keep additional controls in the [deferred research plan](docs/expressive-singing-research.md).
 
-Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
+Docs: change docs/knowledge/performance/listening-verdicts.md
 
 Publishes: none
 
 Acceptance:
-- In both Liverpool occurrences, distinguish standalone “for” from stressed “for-” in “California”. Compare the earlier and revised readings by ear. Check the contraction and sustained “bound”, the timing of “once more” and both vowels on the final note of “California”. Verify the intended vowel count, stress, timing, musical continuity and native/worker agreement. Test another singer, accent and word. Review intentional audio changes before updating reference signatures.
-- Check that quiet stress, a long light syllable, changes in sentence emphasis and earlier or later diphthong transitions preserve the score. Test old documents, reset and re-import across hosts.
-- Compare an omitted performance, a version-only document and the equivalent explicit defaults on a short production with a cast and no named section dependencies. Verify identical plans and auditions. Test an isolated change at each level, an explicit zero or unity value, reset and export followed by re-import. Preserve existing explicit performances, including the ten-second Row Home clock and its interlude cue.
-- Audition the bundled repertoire without expressive overrides, retaining structural references where needed. Review phrasing, intelligibility, balance and musicality by ear. Use short representative fixtures in routine CI.
-- Exercise cold planning, fitted voice reuse, saved plans, an edited line, stale inputs and protection of completed builds. Compare native and offline auditions, timings and diagnostics. Verify that unaffected phrases keep their original results.
+- Record the preferred readings. Listen for “I’m”, the shortened “bound”, undisturbed “once more”, primary stress on “FOR”, the early and late glides and the split “ni-a”. Preserve the [historical signatures](docs/knowledge/production-parity.md#repertoire-comparison) pending wider listening review.
+- On a physical touchscreen repeat the linked gestures before and after resuming a named performance. Check cancellation with a second finger on a vowel endpoint, separation of neighbours, stability of the controls below gain and the audible result of Apply and Undo. Record any difference from the browser checks.
 
-Read first: [sung words](docs/knowledge/performance/sung-words.md), [performance rules](docs/decisions/0019-performance-rules.md), [interpretation defaults](docs/decisions/0035-performance-defaults.md), [metric clock](docs/decisions/0018-metric-clock.md), [vocal parity](docs/knowledge/vocal-parity.md)
+Read first: [written and sung syllables](docs/knowledge/performance/performance-map.md), [production checks](docs/knowledge/production-parity.md), [listening verdicts](docs/knowledge/performance/listening-verdicts.md)
 
 ## I32e: Render productions with reusable instrument models
 

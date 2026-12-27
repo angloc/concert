@@ -111,6 +111,8 @@ The [production](../../../songs/wild-rover/production.json) uses the audition se
 
 In the [repertoire comparison](../production-parity.md#repertoire-comparison), the owner preferred automatic Liverpool and Wild Rover and heard no difference in Danny Boy. Both readings of “Row, row, home” at `2:0` sounded poor, with apparent harmonic distortion worse in the directed reading. The judgement covers the line as a whole. No individual word was singled out.
 
+The owner heard a modest improvement with the [corrected loudness model](../production-parity.md#ending-edit-comparison). This judgement concerns loudness across readings.
+
 ### Row Home controls
 
 The offline editor reproduced both excerpts exactly after the listening reel’s common gain and rounding to 16-bit PCM. Peaks were −5.16 dBFS automatic and −5.55 dBFS directed. The WAV did not clip. This leaves the synthesis and playback chain open to investigation.
@@ -161,6 +163,6 @@ The table measures how closely the waveform repeats after one cycle. For each 40
 
 Both voices showed closer repetition on every steady vowel. The least periodic region sampled in both readings remained the join into “home”, which includes an aspirated consonant and a drop in level. Neither the metric nor a waveform difference establishes audible distortion.
 
-Change only the first directed phrase’s final stretch from 1 to 1.0001. Both previews gained five samples and the first 76,000 samples stayed identical. At 1.001 both gained 31 samples. The first difference appeared at zero-based sample 6,396 for tenor and 6,408 for baritone, during the lead-in. This sensitivity is consistent with the duration-dependent random draws above. A changed ending alone cannot serve as a listening control for earlier vowels.
+Before independent variation, changing the first directed phrase’s final stretch from 1 to 1.0001 had a local effect. Both previews gained five samples and the first 76,000 samples stayed identical. At 1.001 both gained 31 samples. The first difference appeared at zero-based sample 6,396 for tenor and 6,408 for baritone, during the lead-in. See the [current ending checks](../production-parity.md#ending-edit-comparison).
 
 The owner heard at most a very slight, possibly illusory improvement in the directed readings and could not distinguish tenor from baritone. All eight excerpts matched their intended renders after gain and quantisation. The [singer comparison](../singer-profile.md#voice-identity) separates that listening judgement from measurable differences between profiles.

@@ -66,6 +66,8 @@ Reuse the [matched audition](knowledge/singer-profile.md#matched-auditions) and 
 
 Where a credible class reference exists, move a profile towards and away from it within feasible bounds. Include the unchanged singer and compare recognition on fresh takes with naturalness and intelligibility. Keep pitch and playback level matched when isolating timbre. Test changes of level separately. A larger acoustic distance alone cannot justify recalibration.
 
+Use the [split and glide comparisons](knowledge/production-parity.md#articulation-checks) to test whether a songwriter needs independent timing or gain for either half of a split, or a separate control for renewed attack. Hold the total duration and following onset fixed. Compare each candidate with the existing division and transition controls. Retain a new control only if listeners can identify the intended change on unfamiliar words without losing intelligibility.
+
 ### R6. Test generalisation and application
 
 Test whether identity survives a new interpretation and whether intent survives recasting. Reserve unfamiliar singers, songs and words for transfer, keeping related takes together. For recognition of a known singer, hold out the test performance and provide separate familiarisation material.

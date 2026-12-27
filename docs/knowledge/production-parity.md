@@ -46,7 +46,7 @@ After `make prosody`, run `node baseline/tests/verify_editor_engine.mjs build/pr
 
 The full directed pass also checks both Liverpool lines at `7:0` and `19:0`. It checks weak standalone “for” and primary stress on the third syllable of “California”. It compares four edits against the native preview at each position. The shorter release must preserve the next onset. The early and late vowel changes must give distinct samples. Splitting “nia” must produce two units with the original endpoint. These extra checks run only with `--all-lines`.
 
-The [historical signatures](../../benchmarks/fixtures/editor-pcm-all.json) cover 162 solo lines and two Row Home mixes. Before independent variation, both mixes matched exactly and all 162 solo lengths and hashes differed. Both mix hashes now differ from the historical reference. Their lengths are unchanged. Compare hosts on the same inputs before judging the changes by ear. Preserve the historical file until the listening review accepts a replacement. The short [CI reference](../../benchmarks/fixtures/editor-pcm.json) is a separate check.
+The [historical signatures](../../benchmarks/fixtures/editor-pcm-all.json) cover 162 solo lines and two Row Home mixes. With the corrected loudness model all 162 solo lengths and hashes differed from the historical reference. Both mixes kept their original lengths and changed hashes. The directed pass matched all 12 short signatures including both mixes. Across 162 solos per reading the peak absolute sample difference between worker and native stayed below 3 × 10⁻⁸ directed and 1.5 × 10⁻⁸ automatic. Compare hosts on the same inputs before judging the changes by ear. Preserve the historical file until the listening review accepts a replacement. The short [CI reference](../../benchmarks/fixtures/editor-pcm.json) is a separate check.
 
 ## Ending edit comparison
 
@@ -69,7 +69,7 @@ The [audition regression](../../crates/engine/tests/audition.rs) uses bass four 
 
 ## Individual directions
 
-Use the [repertoire comparison](#repertoire-comparison) on the first solo lines and both California lines. For the previous directions use the performance files at `d5a57ba` with the renderer at `24c7d78`. Compare automatic, previous and revised readings at one playback gain. For each single control check remove only that direction from the previous reading. Compare the worker's inspected syllables and 44.1 kHz samples before scaling. The [listening verdict](performance/listening-verdicts.md) applies to whole lines. These revisions await listening.
+Use the [repertoire comparison](#repertoire-comparison) on the first solo lines and both California lines. For the previous directions use the performance files at `d5a57ba` with the renderer at `24c7d78`. Compare automatic, previous and revised readings at one playback gain. For each single control check remove only that direction from the previous reading. Compare the worker's inspected syllables and 44.1 kHz samples before scaling. The [listening verdict](performance/listening-verdicts.md#automatic-and-directed-solo-readings) on loudness does not rank these directions.
 
 | Word and written position | Direction and evidence |
 | --- | --- |
@@ -81,6 +81,12 @@ Use the [repertoire comparison](#repertoire-comparison) on the first solo lines 
 | Danny Boy “Oh” at `3:5/2` and “boy” at `4:0` | Keep the directed reading. It lasted 3,568 samples longer than automatic (81 ms). Removing the pickup tempo settings alone shortened it by 1,804 samples. Removing the 40 ms delay on “boy” changed samples from 60,756 without changing length. The breath length alone had no effect on this isolated preview. |
 
 All three revisions preserved syllable boundaries, vowel lengths and stress. Their whole-line RMS levels fell by 0.42, 0.53 and 0.54 dB respectively. The other nine short checks, including both mixes, matched the approved trial exactly. Keep these comparisons outside routine CI.
+
+## Articulation checks
+
+For each Liverpool line play the directed reading followed by the four edits in the full verification loop. Each starts from the same reading. At `7:0` and `19:0` a release 160 ms before the written end shortened “bound” by 54 and 70 ms respectively. The two glide intervals span 15–40% and 60–85% of the vowel. The split divides “ni-a” at 40%. Both following onsets and both final endpoints stayed fixed.
+
+In offline Chromium at 390 × 844 with emulated touch, repeat the following before and after resuming a named performance. Shorten “bound” on the first line, apply, undo and compare the playback samples. Undo restored identical PCM. Moving the shortened span stopped at its neighbour. A second touch on the endpoint during a band drag followed by cancellation restored the original 53% start. Dragging gain kept the panel below in place. The split divider moved from 43% to 64%. The [editor tests](../../tests/e2e/test_prosody.py) also checked independent copies and transfer of a four-singer cast.
 
 ## Authored requests
 
