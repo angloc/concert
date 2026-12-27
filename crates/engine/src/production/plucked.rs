@@ -12,13 +12,19 @@ pub(super) struct Instrument {
     pub family: Family,
     #[serde(default)]
     pluck: Option<Pluck>,
+    register: Option<Register>,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "family", rename_all = "lowercase")]
 pub(super) enum Family {
-    Harp { sympathetic_strings: Vec<i16> },
-    Guitar { body: Body },
+    Harp {
+        sympathetic_strings: Vec<i16>,
+        body: Option<Box<Board>>,
+    },
+    Guitar {
+        body: Body,
+    },
 }
 
 #[derive(Deserialize)]
@@ -37,6 +43,135 @@ pub(super) struct Body {
     channels: [f64; 2],
 }
 
+const SR: f64 = 44100.;
+
+// Existing guitars share the original string curves. Older saved harp
+// requests supplied only tuning and the list of sympathetic strings.
+#[derive(Deserialize)]
+struct Defaults {
+    pluck: Pluck,
+    register: Register,
+    body: Board,
+}
+static DEFAULTS: std::sync::LazyLock<Defaults> = std::sync::LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../../instruments/lever-harp/model.json"
+    ))
+    .expect("bundled lever harp profile")
+});
+
+#[derive(Deserialize)]
+pub(super) struct Register {
+    pub bass_limit: i16,
+    pub split: i16,
+    pub damping_limit: i16,
+    pub ring_seconds: [f64; 3],
+    hand_range: [f64; 2],
+    release_width: [f64; 2],
+    level_reference: [f64; 3],
+    bass_noise_gain: f64,
+    damper_seconds: [f64; 2],
+    harmonic_scales: [f64; 3],
+    decay_seconds: Vec<(f64, f64)>,
+    treble_seconds: Vec<(f64, f64)>,
+    stiffness: Vec<(f64, f64)>,
+}
+
+impl Instrument {
+    pub(super) fn register(&self) -> &Register {
+        self.register.as_ref().unwrap_or_else(|| &DEFAULTS.register)
+    }
+}
+impl Register {
+    fn validate(&self) -> Result<(), String> {
+        for (name, curve) in [
+            ("decay_seconds", &self.decay_seconds),
+            ("treble_seconds", &self.treble_seconds),
+            ("stiffness", &self.stiffness),
+        ] {
+            if curve.is_empty()
+                || curve.windows(2).any(|w| w[0].0 >= w[1].0)
+                || curve.iter().any(|&(pitch, v)| {
+                    !(0. ..=127.).contains(&pitch)
+                        || if name == "stiffness" {
+                            v.abs() >= 1.
+                        } else {
+                            v <= 0.
+                        }
+                })
+            {
+                return Err(format!("invalid register.{name}"));
+            }
+        }
+        if self.hand_range[1] <= self.hand_range[0] {
+            return Err("invalid register.hand_range".into());
+        }
+        if self.release_width[1] <= 0.
+            || self.level_reference[1..].iter().any(|&v| v <= 0.)
+            || self.level_reference[0] >= f64::from(self.split)
+            || self.damper_seconds[0] <= 0.
+            || self.damper_seconds[1] < 0.
+            || self.harmonic_scales.iter().any(|&v| v <= 0.)
+            || self.ring_seconds.iter().any(|&v| v <= 0. || v > 16.)
+        {
+            return Err("invalid register scale or duration".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+pub(super) struct Board {
+    board_hp: [f64; 2],
+    direct_hp: [f64; 2],
+    direct_lp: [f64; 2],
+    board_gain: f64,
+    direct_gain: f64,
+    sympathetic_gain: f64,
+    hand_pan: [f64; 2],
+    output_gain: f64,
+    coupling: f64,
+    sympathetic_decay: [f64; 2],
+    modes: Vec<[f64; 4]>,
+}
+
+fn filter(p: &mut Packet, [hz, q]: [f64; 2], sign: f64) -> Result<(), String> {
+    if hz <= 0. || hz >= SR / 2. || q <= 0. {
+        return Err("invalid body filter".into());
+    }
+    let w = TAU * hz / SR;
+    let alpha = w.sin() / (2. * q);
+    let a = 1. + alpha;
+    let b = (1. - sign * w.cos()) / 2. / a;
+    p.numbers(&[b, 2. * sign * b, b, -2. * w.cos() / a, (1. - alpha) / a]);
+    Ok(())
+}
+
+fn modes<const N: usize>(p: &mut Packet, rows: &[[f64; N]]) -> Result<(), String> {
+    if rows.is_empty() {
+        return Err("missing body.modes".into());
+    }
+    for (i, row) in rows.iter().enumerate() {
+        let (hz, q) = (row[0], row[1]);
+        if hz <= 0. || hz >= SR / 2. || q <= 0. {
+            return Err(format!("invalid body.modes[{i}]"));
+        }
+        let w = TAU * hz / SR;
+        let alpha = w.sin() / (2. * q);
+        let a = 1. + alpha;
+        let mut c = [alpha / a, 2. * w.cos() / a, (1. - alpha) / a, row[2], 0.];
+        if let Some(&right) = row.get(3) {
+            // Match the original stereo bank's 9/12 significant digits.
+            c[4] = right;
+            for (v, precision) in c.iter_mut().zip([8, 11, 11]) {
+                *v = format!("{v:.precision$e}").parse().unwrap();
+            }
+        }
+        p.numbers(&c);
+    }
+    Ok(())
+}
+
 impl Body {
     fn write(&self, p: &mut Packet, frames: u32, events: u32) -> Result<(), String> {
         let [low, high] = self.direct_hz;
@@ -47,58 +182,35 @@ impl Body {
         p.numbers(&[self.direct_gain, self.channels[0], self.channels[1]]);
         p.words(&[frames, events, self.modes.len() as u32, 0]);
         p.numbers(&[1., 0., 0., 0., 0.]);
-        for (frequency, sign) in [(low, -1.), (high, 1.)] {
-            let w = TAU * frequency / SR;
-            let alpha = w.sin() / 1.4;
-            let a = 1. + alpha;
-            let b = (1. - sign * w.cos()) / 2. / a;
-            p.numbers(&[b, 2. * sign * b, b, -2. * w.cos() / a, (1. - alpha) / a]);
-        }
-        if self.modes.is_empty() {
-            return Err("missing body.modes".into());
-        }
-        for (i, &[hz, q, gain]) in self.modes.iter().enumerate() {
-            if hz <= 0. || hz >= SR / 2. || q <= 0. {
-                return Err(format!("invalid body.modes[{i}]"));
-            }
-            let w = TAU * hz / SR;
-            let alpha = w.sin() / (2. * q);
-            let a = 1. + alpha;
-            p.numbers(&[alpha / a, 2. * w.cos() / a, (1. - alpha) / a, gain, 0.]);
-        }
-        Ok(())
+        filter(p, [low, 0.7], -1.)?;
+        filter(p, [high, 0.7], 1.)?;
+        modes(p, &self.modes)
     }
 }
 
-const SR: f64 = 44100.;
-const DECAY: &[(f64, f64)] = &[
-    (36., 8.2),
-    (39., 7.8),
-    (51., 6.),
-    (58., 5.),
-    (63., 4.2),
-    (70., 3.2),
-    (75., 2.5),
-    (82., 1.75),
-    (87., 1.35),
-    (94., 0.95),
-];
-const TREBLE: &[(f64, f64)] = &[
-    (36., 0.50),
-    (51., 0.52),
-    (63., 0.50),
-    (75., 0.42),
-    (87., 0.34),
-    (94., 0.28),
-];
-const STIFFNESS: &[(f64, f64)] = &[
-    (36., -0.26),
-    (45., -0.21),
-    (55., -0.15),
-    (67., -0.08),
-    (79., -0.04),
-    (94., -0.02),
-];
+impl Board {
+    fn write(&self, p: &mut Packet, frames: u32, events: u32, strings: u32) -> Result<(), String> {
+        if self.hand_pan.iter().any(|v| v.abs() > 1.)
+            || self.sympathetic_decay.iter().any(|&v| v <= 0.)
+        {
+            return Err("invalid harp body pan or decay".into());
+        }
+        p.0.extend(b"HRP2");
+        p.numbers(&[
+            self.board_gain,
+            self.direct_gain,
+            self.sympathetic_gain,
+            self.output_gain,
+        ]);
+        p.numbers(&self.hand_pan);
+        p.words(&[frames, events, self.modes.len() as u32, strings]);
+        filter(p, self.board_hp, -1.)?;
+        filter(p, self.direct_hp, -1.)?;
+        filter(p, self.direct_lp, 1.)?;
+        modes(p, &self.modes)
+    }
+}
+
 fn interp(table: &[(f64, f64)], pitch: f64) -> f64 {
     if pitch <= table[0].0 {
         return table[0].1;
@@ -163,18 +275,21 @@ impl Event {
     ) {
         let guitar = matches!(instrument.family, Family::Guitar { .. });
         let tuning = instrument.tuning_cents;
+        let r = instrument.register();
+        let split = f64::from(r.split);
+        let [reference, bass_scale, treble_scale] = r.level_reference;
         let midi = f64::from(self.midi) + shift;
         let mut random = Random::seeded((if guitar { 517 } else { 100 }) + index as u32);
         let freq = 440.
             * 2f64.powf((midi - 69.) / 12.)
             * 2f64.powf((tuning + random.normal() * 0.6) / 1200.);
-        let mut t0 = interp(DECAY, midi) * pick.decay_scale;
-        let mut thi = interp(TREBLE, midi) * pick.decay_scale;
+        let mut t0 = interp(&r.decay_seconds, midi) * pick.decay_scale;
+        let mut thi = interp(&r.treble_seconds, midi) * pick.decay_scale;
         if self.harmonic {
-            t0 *= 0.62;
-            thi *= 0.55;
+            t0 *= r.harmonic_scales[0];
+            thi *= r.harmonic_scales[1];
         }
-        let st = interp(STIFFNESS, midi);
+        let st = interp(&r.stiffness, midi);
         // A fixed pick position consumes no random draw in the reference stream.
         let beta = if pick.spread == 0. {
             pick.position
@@ -182,23 +297,27 @@ impl Event {
             (pick.position + random.normal() * pick.spread).clamp(0.22, 0.48)
         };
         let soft = 1. - self.velocity;
-        let mut width =
-            (0.00016 + 0.00070 * soft.powf(1.5)) * 2f64.powf(-(midi - 58.).max(0.) / 22.);
+        let mut width = (0.00016 + 0.00070 * soft.powf(1.5))
+            * 2f64.powf(-(midi - r.release_width[0]).max(0.) / r.release_width[1]);
         if self.harmonic {
-            width *= 1.7;
+            width *= r.harmonic_scales[2];
         }
         width *= pick.release_scale;
         let amp = 10f64.powf((-27. + 27. * self.velocity) / 20.)
-            * 2f64.powf(-(midi - 63.).max(0.) / 60.)
-            * 2f64.powf((39. - midi.min(63.)) / 90.);
+            * 2f64.powf(-(midi - split).max(0.) / treble_scale)
+            * 2f64.powf((reference - midi.min(split)) / bass_scale);
         let det = 0.2 + (0.45 - 0.2) * random.uniform();
         let f1 = freq * 2f64.powf(det / 1200.);
-        let release = 0.10 + 0.10 * ((63. - midi) / 24.).max(0.);
+        let release = r.damper_seconds[0]
+            + r.damper_seconds[1] * ((split - midi) / (split - reference)).max(0.);
         let gain =
             (10f64.powf(-3. / (freq * release)) / 10f64.powf(-3. / (freq * t0))).clamp(0.45, 1.);
         let pre = (0.016 * SR) as u32;
-        let pan = ((f64::from(self.midi) - 46.) / 26.).clamp(0., 1.) * PI / 2.;
-        packet.words(&[((self.time * SR) as i32 - pre as i32) as u32]);
+        let pan = ((f64::from(self.midi) - r.hand_range[0]) / (r.hand_range[1] - r.hand_range[0]))
+            .clamp(0., 1.)
+            * PI
+            / 2.;
+        packet.words(&[((self.time * SR) as i32).saturating_sub(pre as i32) as u32]);
         packet.numbers(&[pan.cos(), pan.sin()]);
         packet.words(&[
             ((self.duration + 0.55) * SR) as u32,
@@ -211,7 +330,13 @@ impl Event {
         let omega = TAU * (1700. + 900. * random.uniform()) / SR;
         let alpha = omega.sin() / 1.6;
         let a0 = 1. + alpha;
-        let ng = amp * (0.018 + 0.02 * (1. - soft)) * if midi > 50. { 1. } else { 1.35 };
+        let ng = amp
+            * (0.018 + 0.02 * (1. - soft))
+            * if midi > f64::from(r.bass_limit) {
+                1.
+            } else {
+                r.bass_noise_gain
+            };
         let (mut z1, mut z2) = (0., 0.);
         for k in 0..count {
             let envelope = smooth(k as f64 / (f64::from(pre) * 0.95))
@@ -249,17 +374,11 @@ pub(super) fn packet(
     frames: u32,
     shift: f64,
 ) -> Result<Packet, String> {
-    // Pre-profile harp requests carried tuning and sympathetic strings only.
-    let legacy;
+    let r = instrument.register();
+    r.validate()?;
     let pick = match (&instrument.pluck, &instrument.family) {
         (Some(pick), _) => pick,
-        (None, Family::Harp { .. }) => {
-            legacy = serde_json::from_str::<Instrument>(include_str!(
-                "../../../../instruments/lever-harp/model.json"
-            ))
-            .map_err(|e| e.to_string())?;
-            legacy.pluck.as_ref().ok_or("missing harp pluck")?
-        }
+        (None, Family::Harp { .. }) => &DEFAULTS.pluck,
         (None, _) => return Err("missing pluck".into()),
     };
     if pick.position <= 0. || pick.position >= 0.5 {
@@ -279,17 +398,14 @@ pub(super) fn packet(
         Family::Guitar { body } => body.write(&mut p, frames, events.len() as u32)?,
         Family::Harp {
             sympathetic_strings: strings,
+            body,
         } => {
+            if strings.iter().any(|note| !(0..=127).contains(note)) {
+                return Err("invalid sympathetic_strings pitch".into());
+            }
             let tuning = instrument.tuning_cents;
-            let board = include_bytes!("../../model/soundboard.bin");
-            p.0.extend(b"HARP");
-            p.words(&[
-                frames,
-                events.len() as u32,
-                (board.len() / 40 - 3) as u32,
-                strings.len() as u32,
-            ]);
-            p.0.extend(board);
+            let board = body.as_deref().unwrap_or_else(|| &DEFAULTS.body);
+            board.write(&mut p, frames, events.len() as u32, strings.len() as u32)?;
             let mut random = Random::seeded(3);
             for (i, &note) in strings.iter().enumerate() {
                 let midi = f64::from(note) + shift;
@@ -298,15 +414,15 @@ pub(super) fn packet(
                     * 2f64.powf((tuning + random.normal() * 1.2) / 1200.);
                 let (n, filter) = design(
                     freq,
-                    interp(DECAY, midi) * 0.6,
-                    interp(TREBLE, midi) * 0.7,
-                    interp(STIFFNESS, midi),
+                    interp(&r.decay_seconds, midi) * board.sympathetic_decay[0],
+                    interp(&r.treble_seconds, midi) * board.sympathetic_decay[1],
+                    interp(&r.stiffness, midi),
                 );
                 let pan = -0.7 + 1.4 * i as f64 / (strings.len() - 1).max(1) as f64;
                 p.words(&[n as u32]);
                 p.numbers(&filter);
                 p.numbers(&[
-                    0.0055 * (freq / 220.).powf(0.3),
+                    board.coupling * (freq / 220.).powf(0.3),
                     (0.5 * (1. - pan)).sqrt(),
                     (0.5 * (1. + pan)).sqrt(),
                 ]);

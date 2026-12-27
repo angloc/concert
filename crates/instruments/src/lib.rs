@@ -172,14 +172,17 @@ pub struct Request {
     // A single bridge feeds a mono sound box. Legacy harp packets use
     // two hand positions and a stereo soundboard with coupled strings.
     bridge: Option<[f64; 3]>,
+    gains: [f64; 4],
+    hand_pan: [f64; 2],
 }
 
 impl Request {
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
         let mut input = Packet(bytes);
-        let bridge = match &input.take::<4>()? {
-            b"HARP" => None,
-            b"PLK1" => Some(input.numbers()?),
+        let (bridge, gains, hand_pan) = match &input.take::<4>()? {
+            b"HARP" => (None, [0.78, 0.20, 0.9, 1.35], [-0.30, 0.12]),
+            b"HRP2" => (None, input.numbers()?, input.numbers()?),
+            b"PLK1" => (Some(input.numbers()?), [0.; 4], [0.; 2]),
             _ => return Err("invalid harp request"),
         };
         let frames = input.count()?;
@@ -217,6 +220,8 @@ impl Request {
             strings,
             filters,
             bridge,
+            gains,
+            hand_pan,
         })
     }
 
@@ -247,7 +252,7 @@ impl Request {
                 add(channel, &force, note.start, gain);
             }
         }
-        for (hand, pan) in hands.into_iter().zip([-0.30, 0.12]) {
+        for (hand, pan) in hands.into_iter().zip(self.hand_pan) {
             let angle = (pan + 1.0) * std::f64::consts::PI / 4.0;
             for (block, force) in hand.chunks(SEGMENT).enumerate() {
                 let mut input = force
@@ -259,7 +264,7 @@ impl Request {
                 for ((out, samples), gain) in output
                     .iter_mut()
                     .zip(stereo)
-                    .zip([angle.cos() * 1.35, angle.sin() * 1.35])
+                    .zip([angle.cos() * self.gains[3], angle.sin() * self.gains[3]])
                 {
                     for (sample, v) in out[block * SEGMENT..].iter_mut().zip(samples) {
                         *sample += gain * f64::from(v as f32);
@@ -293,7 +298,7 @@ impl Request {
         }
         for (channel, ringing) in stereo.iter_mut().zip(ringing) {
             for ((sample, dry), ring) in channel.iter_mut().zip(&direct).zip(ringing) {
-                *sample = (*sample * 0.78 + 0.20 * dry) + 0.9 * ring;
+                *sample = (*sample * self.gains[0] + self.gains[1] * dry) + self.gains[2] * ring;
             }
         }
         stereo

@@ -414,10 +414,6 @@ fn sources_and_errors() {
     pair["mix"] = json!({"room":false,"stage_degrees":{"voice":-90}});
     write("production.json", pair.clone());
     write(
-        "song.json",
-        json!({"score":"score.abc","lexicon":"lexicon.txt"}),
-    );
-    write(
         "band.json",
         json!({"score":"band.abc","cast":{"player":{"part":"Harp","stage_degrees":-90}}}),
     );
@@ -429,7 +425,23 @@ fn sources_and_errors() {
         .unwrap();
     };
     part("score.abc", "Voice", "E |]\nw: Row");
-    part("band.abc", "Harp", "C, |]");
+    part("band.abc", "Harp", "!arpeggio![C,CE] |]");
+    let bare = json!({"score":"score.abc","lexicon":"lexicon.txt"});
+    let mut directed = bare.clone();
+    directed["performance"] = json!("player.json");
+    write("song.json", directed);
+    write(
+        "player.json",
+        json!({"format_version":1,"players":{"Harp":{
+            "seed":21,"roll_centre":0.35,"lay_back_seconds":0.04,
+            "timing_spread_seconds":0.007,"velocity_spread":0.022,
+            "overrides":{"1:0:60":{"order":0,"velocity":0.45},"1:0:64":{"order":1},
+            "1:0:48":{"order":2,
+                "start":{"offset_quarters":0.25,"offset_seconds":0.02},
+                "ring_seconds":0.2,"kind":"harm","final_velocity":0.6
+            }}
+        }}}),
+    );
     let build = dir.join("take");
     let render = || {
         native()
@@ -472,6 +484,29 @@ fn sources_and_errors() {
         assert_eq!(bytes[22] as usize, channels);
         assert!(bytes[44..].iter().any(|&x| x != 0));
     }
+    let harp = read("stem_harp.wav");
+    // Python do_harp and do_guitar, left channel, one PCM step for rounding.
+    let check_samples = |stem: &[u8], samples: &[(usize, i16)]| {
+        for &(frame, reference) in samples {
+            let offset = 44 + 4 * frame;
+            let value = i16::from_le_bytes([stem[offset], stem[offset + 1]]);
+            assert!(value.abs_diff(reference) <= 1, "frame {frame}: {value}");
+        }
+    };
+    check_samples(
+        &harp,
+        &[
+            (8000, -1901),
+            (9000, 4507),
+            (11500, 471),
+            (15800, 203),
+            (18000, -1695),
+            (21000, -1802),
+            (24500, 1095),
+            (30000, 2275),
+        ],
+    );
+    write("song.json", bare);
     let original = read("mix.wav");
     assert!(
         original[44..]
@@ -508,21 +543,18 @@ fn sources_and_errors() {
         (stem, read("mix.wav"))
     };
     let steel = guitar("acoustic-guitar");
-    let stem = &steel.0;
-    // Python do_guitar, two half-beat strokes at mp. The tie must not
-    // excite a second attack. Allow one PCM step for filter rounding.
-    for (frame, reference) in [
-        (500, 532),
-        (7000, 77),
-        (14000, 178),
-        (17000, -252),
-        (19500, -138),
-        (25000, -2),
-    ] {
-        let offset = 44 + 4 * frame;
-        let value = i16::from_le_bytes([stem[offset], stem[offset + 1]]);
-        assert!(value.abs_diff(reference) <= 1, "frame {frame}: {value}");
-    }
+    // The tie must not excite a second attack.
+    check_samples(
+        &steel.0,
+        &[
+            (500, 532),
+            (7000, 77),
+            (14000, 178),
+            (17000, -252),
+            (19500, -138),
+            (25000, -2),
+        ],
+    );
     assert_ne!(original, steel.1);
     let nylon = guitar("nylon-guitar");
     // Compare high-frequency emphasis independently of playback gain.

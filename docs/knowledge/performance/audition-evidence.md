@@ -52,6 +52,12 @@ The [source test](../../../crates/cli/tests/check.rs) reuses one sung beat for t
 
 The [worker check](../../../baseline/tests/verify_editor_engine.mjs) uses the existing straight-tempo pass to compare guitar in Wasm and native Rust. The largest Float32 sample difference was below 0.000000002. The directed harp signatures and the dry Row Home harp samples stayed unchanged.
 
+## Harp directions and profiles
+
+The same beat checks a rolled C chord. For a Python `do_harp` reference, take the player settings from the source test. Draw timing and velocity variations in pitch order 60, 64, 48 with roll ranks 1, 2, 0. Delay the bass by a quarter of the stretched beat plus 20 ms and apply its fixed velocity after the draw. Write stereo PCM16 at gain 0.30. Both channels matched locally across all 31,017 frames. The test samples eight points with the same tolerance as guitar.
+
+The default Row Home voice, harp and master WAVs matched the earlier render byte for byte, including when the older request omitted pluck, register and body. Changing only the first mode’s left gain to 2 or only the decay at MIDI 63 to 0.5 seconds changed the harp and mix while preserving the vocal. The editor PCM signatures stayed unchanged.
+
 ## Guitar profile switching
 
 The native source test plays the same tied and damped strokes with steel, nylon, nylon and steel in succession. Only the instrument resource name changes. The singer stays byte-identical. Repeating nylon and restoring steel reproduce the respective dry stem and master exactly. Setting the first nylon resonance’s quality factor to zero must report `body.modes[0]` before creating the take directory.

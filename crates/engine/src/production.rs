@@ -1,4 +1,5 @@
 //! Render a short vocal and plucked-string production on the shared sample clock.
+mod player;
 mod plucked;
 use crate::expression::{self, Line, Map};
 use crate::{
@@ -36,183 +37,6 @@ fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
         })
         .ok_or_else(|| format!("unknown part: {name}"))
 }
-fn dynamic(mark: &str) -> Option<f64> {
-    Some(match mark {
-        "ppp" => 0.18,
-        "pp" => 0.24,
-        "p" => 0.30,
-        "mp" => 0.42,
-        "mf" => 0.55,
-        "f" => 0.72,
-        "ff" => 0.88,
-        "fff" => 1.,
-        _ => return None,
-    })
-}
-fn plucked_events(request: &Production, map: &Map) -> Result<Vec<plucked::Event>, String> {
-    use crate::score::{Link, Pitch};
-    let score = crate::score::read_abc("arrangement.abc", &request.arrangement)?;
-    let mut part = score
-        .parts
-        .into_iter()
-        .find(|p| {
-            p.name == request.instrument_part
-                || (p.name.is_empty() && p.id == request.instrument_part)
-        })
-        .ok_or("unknown instrumental part")?;
-    let guitar = matches!(request.instrument.family, Family::Guitar { .. });
-    let player = &request.performance["players"][&request.instrument_part];
-    let automatic = !guitar && !crate::interpretation::complete_phrases(&request.performance);
-    let spread = |field: &str, default: f64| {
-        player[field]
-            .as_f64()
-            .unwrap_or(if automatic { default } else { 0. })
-    };
-    let timing = spread("timing_spread_seconds", 0.006);
-    let velocity_spread = spread("velocity_spread", 0.012);
-    let mut random = Random::seeded(player["seed"].as_u64().unwrap_or(0) as u32);
-    let mut events = Vec::new();
-    let mut level = 0.42;
-    // Fold ABC ties before applying strum delays and damping. Only the
-    // attack consumes a pick and advances the player's random stream.
-    let mut ties = std::collections::BTreeMap::new();
-    for located in part.notes.iter_mut().rev() {
-        let note = &mut located.value;
-        if let (Pitch::Pitched { midi, .. }, Some(link)) = (&note.pitch, note.tie) {
-            if link != Link::Stop {
-                note.duration = note
-                    .duration
-                    .add_checked(ties.remove(midi).ok_or("missing tie end")?)?;
-            }
-            if link != Link::Start {
-                ties.insert(*midi, note.duration);
-            }
-        }
-    }
-    for chord in part
-        .notes
-        .chunk_by(|a, b| a.value.position == b.value.position)
-    {
-        let pos = chord[0].value.position;
-        let mut pitches = Vec::new();
-        let mut roll = 0.;
-        let mut up = false;
-        let mut damped = false;
-        let mut harmonic = false;
-        for mark in part
-            .marks
-            .iter()
-            .map(|m| &m.value)
-            .filter(|m| m.position == pos)
-        {
-            match mark.kind.as_str() {
-                "dynamic" => level = dynamic(&mark.value).unwrap_or(level),
-                "arpeggio" => {
-                    roll = if guitar {
-                        player["strum_spread_seconds"].as_f64().unwrap_or(0.018)
-                    } else {
-                        player["roll_spread_seconds"].as_f64().unwrap_or(0.055)
-                    }
-                }
-                "upbow" => up = true,
-                "staccato" => damped = true,
-                "harmonic" => harmonic = true,
-                _ => {}
-            }
-        }
-        let beat = part.clock.time(pos)?.as_f64();
-        let start = map.at(beat);
-        for note in chord {
-            if matches!(note.value.tie, Some(Link::Continue | Link::Stop)) {
-                continue;
-            }
-            match &note.value.pitch {
-                Pitch::Rest => continue,
-                Pitch::Pitched { midi, .. } if midi.as_f64().fract() == 0. => {
-                    pitches.push((midi.as_f64() as i16, note.value.duration.as_f64()))
-                }
-                _ => return Err("plucked strings need semitone pitches".into()),
-            }
-        }
-        if guitar {
-            pitches.sort_by_key(|&(pitch, _)| if up { -pitch } else { pitch });
-        }
-        for (rank, (midi, beats)) in pitches.into_iter().enumerate() {
-            let delay = rank as f64 * roll;
-            let time = (start * 1e12).round() / 1e12
-                + player["lay_back_seconds"].as_f64().unwrap_or(0.)
-                + delay
-                + random.normal() * timing;
-            let velocity = if guitar && velocity_spread == 0. {
-                level
-            } else {
-                (level + random.normal() * velocity_spread).clamp(0.08, 0.95)
-            };
-            let length = (map.at(beat + beats) - start) * if damped { 0.4 } else { 1. };
-            events.push(plucked::Event {
-                time,
-                midi,
-                velocity,
-                harmonic,
-                duration: (length - delay).max(0.02),
-            });
-        }
-    }
-    if guitar {
-        return Ok(events);
-    }
-    events.sort_by(|a, b| a.time.total_cmp(&b.time));
-    for i in 0..events.len() {
-        let note = &events[i];
-        let m = note.midi;
-        let mut d = if note.harmonic {
-            6.
-        } else if m < 63 {
-            5.5
-        } else {
-            5.
-        };
-        for other in &events[i + 1..] {
-            let x = other.time - note.time;
-            if x > d {
-                break;
-            }
-            if x < 0.10 {
-                continue;
-            }
-            if m == other.midi {
-                d = x - 0.012;
-                break;
-            }
-            if m <= 50 && other.midi <= 50 {
-                d = x + 0.05;
-                break;
-            }
-            if x > 0.28 && (m - other.midi).abs() == 1 {
-                d = x + 0.03;
-                break;
-            }
-            if x > 2.2 && (m - other.midi).abs() <= 2 && m < 72 {
-                d = x + 0.10;
-                break;
-            }
-        }
-        if m >= 51 && !note.harmonic {
-            for bass in events.iter().filter(|n| n.midi <= 50) {
-                if bass.time > note.time + 0.12
-                    && bass.time < note.time + d
-                    && matches!((m - bass.midi).rem_euclid(12), 1 | 11)
-                {
-                    d = bass.time - note.time + 0.06;
-                    break;
-                }
-            }
-        }
-        events[i].duration = d.max(0.10);
-    }
-    Ok(events)
-}
-
 pub fn render(request: Production) -> Result<[Vec<f64>; 2], String> {
     Session::default().plan(request)?.render()
 }
@@ -380,7 +204,7 @@ impl Session {
         let first = &request.phrases[0];
         let frames = (duration * 44100.).round() as u32;
         let band = plucked::packet(
-            &plucked_events(&request, &map)?,
+            &player::events(&request, &map)?,
             &request.instrument,
             frames,
             first.voice.transpose,

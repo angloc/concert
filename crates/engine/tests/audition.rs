@@ -231,8 +231,29 @@ fn automatic_performance_and_sparse_overrides() {
         line.as_object_mut().unwrap().remove("arc");
     }
     let automatic = plan(&input);
+    for (group, field) in [("body", "modes"), ("register", "decay_seconds")] {
+        let mut bad = input.clone();
+        bad["instrument"][group][field] = json!([]);
+        let error = production::Session::default()
+            .plan(serde_json::from_value(bad).unwrap())
+            .err()
+            .expect("empty profile table accepted");
+        assert!(error.contains(field), "{error}");
+    }
+    let mut stray = input.clone();
+    stray["performance"] =
+        json!({"format_version":1,"players":{"Harp":{"overrides":{"1:0:49":{"velocity":0.4}}}}});
+    assert!(
+        production::Session::default()
+            .plan(serde_json::from_value(stray).unwrap())
+            .err()
+            .unwrap()
+            .contains("1:0:49")
+    );
     // Older saved harp requests predate explicit excitation settings.
-    input["instrument"].as_object_mut().unwrap().remove("pluck");
+    for key in ["pluck", "register", "body"] {
+        input["instrument"].as_object_mut().unwrap().remove(key);
+    }
     input["performance"] = json!({"format_version":1});
     assert_eq!(automatic.events, plan(&input).events);
     input["performance"] = json!({"format_version":1,"rules":{"weights":{"phrase_arch":1.0,"final_ritard":0.055,"punctuation":0.012,"duration_contrast":0.008,"high_loud":0.18,"melodic_charge":0.12}}});

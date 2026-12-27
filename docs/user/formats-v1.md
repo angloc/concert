@@ -64,7 +64,32 @@ Choose [lever-harp](../../instruments/lever-harp/model.json), [acoustic-guitar](
 
 On guitar, `v!arpeggio![CEG]` strums upwards in pitch. The upstroke `u!arpeggio!.[CEG]` starts on the highest string and the dot shortens the ringing time to 40%. A tie carries the original attack across the join. Under `players` use the written part name. Set `lay_back_seconds` to delay the player and `strum_spread_seconds` to change the gap between strings (default 0.018 seconds). Harp rolls use `roll_spread_seconds` (default 0.055 seconds).
 
-The native instrument profile sets `pluck.position` as a fraction of vibrating length from the bridge, greater than zero and below 0.5. Set `spread` to zero for a fixed pick position. Positive `release_scale` and `decay_scale` multiply the release width and decay times. The harp adds `sympathetic_strings` as MIDI pitches. The guitar uses `body.modes` rows of frequency in Hz, quality factor and gain. Its direct path uses the two cutoffs in `direct_hz` and a `direct_gain`. The two `channels` gains place the result in the stereo stem.
+In the performance file, address each attack by bar, quarter-note offset within the bar and written MIDI pitch. Use the first note of a tie. Transposition leaves these addresses unchanged. This example makes the low C of Row Home’s opening roll a short harmonic.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Harp": {
+      "roll_centre": 0.5,
+      "overrides": {
+        "1:0:48": {
+          "start": {"offset_quarters": 0.25, "offset_seconds": 0.02},
+          "kind": "harm", "ring_seconds": 0.2, "final_velocity": 0.6
+        }
+      }
+    }
+  }
+}
+```
+
+The native renderer moves `start` or `end` on the score clock before adding the seconds offset. Here the low C moves a quarter of a beat at quarter-note tempo plus 20 ms, before roll timing. A harp `roll_centre` of 0 puts the first string on the beat and 0.5 centres the roll. Set `kind` to `pluck` for a normal attack. A note’s `ring_seconds` takes precedence over the player’s setting. Either replaces the duration from the written guitar release, an explicit end or the harp register. Use a positive duration up to 16 seconds. Harp damping can still shorten the ring. Set `damp_pitch_classes` to pitch classes (C = 0) for extra damping across octaves near a semitone clash.
+
+Use `velocity` before seeded variation or `final_velocity` afterwards. The renderer limits the result to 0.08–0.95 for harp and 0.08–1 for guitar. Set `order` to change which attack receives each random draw, counting from zero across the part. The chord keeps its written roll direction.
+
+The native instrument profile sets `pluck.position` as a fraction of vibrating length from the bridge, greater than zero and below 0.5. Set `spread` to zero for a fixed pick position. Positive `release_scale` and `decay_scale` multiply the release width and decay times. The harp lists `sympathetic_strings` as MIDI pitches. Its `body.modes` rows give frequency in Hz, quality factor, left gain and right gain. Its filters use frequency in Hz and quality factor. The board, direct and sympathetic signals have separate gains. Under `register`, use ascending MIDI pitch and value pairs for `decay_seconds`, `treble_seconds` and `stiffness`. The renderer interpolates between pitches. The three ring times apply below the split, from the split upwards and to harmonics respectively.
+
+ The guitar uses `body.modes` rows of frequency in Hz, quality factor and gain. Its direct path uses the two cutoffs in `direct_hz` and a `direct_gain`. The two `channels` gains place the result in the stereo stem.
 
 ### Inspect the written clock
 
