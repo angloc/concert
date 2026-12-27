@@ -78,6 +78,14 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Low whistle
+
+The [one-beat ensemble](../../../crates/cli/tests/check.rs) compares a slide, a slurred cut, a rest and a new breath with Python’s `do_whistle` within one PCM step. The [planner](../../../crates/engine/src/production/player/whistle.rs) starts controls 250 ms before each phrase and continues 200 ms after it. The [pipe](../../../crates/instruments/src/whistle.rs) excites eight harmonics and five pitch-following resonators using the same [model data](../../../src/concert/band/whistle.json) as Python.
+
+Locally both stereo channels matched Python at every one of 31,017 frames with the supplied profile, a second profile tuned 22 cents higher and the original transposed up two semitones. The second profile changed the sound and repeated exactly. Restoring the original recovered the first stem. A tied pair matched one held note, a rest stayed silent and removing either the cut or sustained vibrato changed the corresponding take.
+
+A ten-second vocal and whistle mix differed by less than 3 × 10⁻¹¹ between native and Wasm over 441,000 frames. The [four-beat example](../../user/formats-v1.md#low-whistle) and its tongued and delayed variants matched the original Python player exactly. Delaying the last note by 25 ms left the first 50,000 frames unchanged before dither. The WAV differed there by at most one step on the right because dither processes the left channel first and skips digital silence.
+
 ## Frame drum
 
 The [one-beat ensemble](../../../crates/cli/tests/check.rs) includes a [bodhrán](../../user/formats-v1.md#frame-drum) 10 ms behind the beat. The accented hit rings across a tie. The second hit comes three quarters of the way through the beat and the damping hand shortens its tail. The test checks silence between strokes and after the second decay, and compares samples with [Python](../../../src/concert/band/bodhran.py) within one PCM step. Both hosts use the same [drumhead modes and tipper filters](../../../src/concert/band/bodhran.json).

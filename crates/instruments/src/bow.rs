@@ -1,9 +1,8 @@
 //! Two travelling waves meet at the bow. The bridge velocity and pluck
 //! forces are summed before either reaches the resonant body.
-use super::Packet;
+use super::{BLOCK, Packet};
 use concert_voice::Random;
 
-const BLOCK: usize = 100;
 const SIZE: usize = 2048;
 const MASK: usize = SIZE - 1;
 

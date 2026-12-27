@@ -228,6 +228,13 @@ impl Request {
         };
         let (_, instrument) = parts.first().ok_or("empty string section")?;
         let stage = match instrument.family() {
+            Family::Whistle => Stage {
+                position: [5.6, 9., 1.6],
+                send: [0.80, 0.85],
+                gain: 0.86,
+                recording_gain: 0.11,
+                width: 1.,
+            },
             Family::Bodhran => Stage {
                 position: [5.1, 7., 1.],
                 send: [0.30, 0.32],

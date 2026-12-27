@@ -17,6 +17,54 @@ use serde::Deserialize;
 use serde_json::Value;
 
 const SR: f64 = 44100.;
+const CONTROL_BLOCK: u32 = 100;
+const CONTROL_RATE: f64 = SR / CONTROL_BLOCK as f64;
+
+fn midi_hz(pitch: f64) -> f64 {
+    440. * 2f64.powf((pitch - 69.) / 12.)
+}
+
+fn smooth(x: f64) -> f64 {
+    let x = x.clamp(0., 1.);
+    x * x * (3. - 2. * x)
+}
+
+fn envelope([a, b, c]: [f64; 3], u: f64) -> f64 {
+    if u < 0.5 {
+        a + (b - a) * smooth(2. * u)
+    } else {
+        b + (c - b) * smooth(2. * u - 1.)
+    }
+}
+
+fn equalise(p: &mut Packet, [hz, q, db]: [f64; 3], shelf: bool) {
+    let w = std::f64::consts::TAU * hz / SR;
+    let c = w.cos();
+    let alpha = w.sin() / (2. * q);
+    let a = 10f64.powf(db / 40.);
+    let [b0, b1, b2, a0, a1, a2] = if shelf {
+        let (m, n, s) = (a - 1., a + 1., 2. * a.sqrt() * alpha);
+        [
+            a * (n - m * c + s),
+            2. * a * (m - n * c),
+            a * (n - m * c - s),
+            n + m * c + s,
+            -2. * (m + n * c),
+            n + m * c - s,
+        ]
+    } else {
+        [
+            1. + alpha * a,
+            -2. * c,
+            1. - alpha * a,
+            1. + alpha / a,
+            -2. * c,
+            1. - alpha / a,
+        ]
+    };
+    p.numbers(&[b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]);
+}
+
 /// Sign selects high-pass (-1), band-pass (0) or low-pass (1).
 fn filter(p: &mut Packet, [hz, q]: [f64; 2], sign: f64) -> Result<(), String> {
     if hz <= 0. || hz >= SR / 2. || q <= 0. {
@@ -208,7 +256,7 @@ impl Session {
             }
         }
         let first = &request.phrases[0];
-        let frames = (duration * 44100.).round() as u32;
+        let frames = (duration * SR).round() as u32;
         let seat = |key: &str| -> Result<f64, String> {
             match request.mix["stage_degrees"].get(key) {
                 Some(value) => value
@@ -226,6 +274,7 @@ impl Session {
         let prepare = |player: &PlayerPart| -> Result<_, String> {
             let family = match player.instrument.family {
                 Family::Bodhran { .. } => "bodhran",
+                Family::Whistle => "whistle",
                 Family::Guitar { .. } => "guitar",
                 Family::Bowed(_) => "strings",
                 Family::Harp { .. } => "harp",

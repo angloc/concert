@@ -1,6 +1,6 @@
 //! Resolve a solo bow at 441 control points per second. Pizzicato uses
 //! the ordinary pluck packet and contributes no bow pressure.
-use super::super::player::Playing;
+use super::super::{CONTROL_BLOCK, CONTROL_RATE, envelope, equalise, midi_hz, player::Playing};
 use super::{Event, Instrument, Packet, Pluck, SR, filter, modes, smooth};
 use concert_voice::Random;
 use serde::Deserialize;
@@ -113,31 +113,7 @@ impl Profile {
             (350., 0.8, 1.2, false),
             (1000., 0.7, -2.8, false),
         ] {
-            let w = TAU * hz * scale / SR;
-            let c = w.cos();
-            let alpha = w.sin() / (2. * q);
-            let a = 10f64.powf(db / 40.);
-            let [b0, b1, b2, a0, a1, a2] = if shelf {
-                let (m, n, s) = (a - 1., a + 1., 2. * a.sqrt() * alpha);
-                [
-                    a * (n - m * c + s),
-                    2. * a * (m - n * c),
-                    a * (n - m * c - s),
-                    n + m * c + s,
-                    -2. * (m + n * c),
-                    n + m * c - s,
-                ]
-            } else {
-                [
-                    1. + alpha * a,
-                    -2. * c,
-                    1. - alpha * a,
-                    1. + alpha / a,
-                    -2. * c,
-                    1. - alpha / a,
-                ]
-            };
-            p.numbers(&[b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]);
+            equalise(&mut p, [hz * scale, q, db], shelf);
         }
         bow.controls(&mut p, playing, frames, transpose)?;
         Ok(p)
@@ -145,7 +121,7 @@ impl Profile {
 }
 
 fn frequency(e: &Event, shift: f64) -> f64 {
-    440. * 2f64.powf((f64::from(e.midi) + shift - 69.) / 12.)
+    midi_hz(f64::from(e.midi) + shift)
 }
 
 impl Bow {
@@ -178,7 +154,7 @@ impl Bow {
             return Err("invalid bow.register_voicing".into());
         }
         let mut random = Random::seeded(playing.seed);
-        let rate = TAU * (4.7 + 0.8 * random.uniform()) / 441.;
+        let rate = TAU * (4.7 + 0.8 * random.uniform()) / CONTROL_RATE;
         let mut phase = TAU * random.uniform();
         let (detune, arm) = if playing.section {
             (
@@ -196,8 +172,8 @@ impl Bow {
         let mut joined = false;
         let mut join_next = false;
         let mut from = 0.;
-        for block in 0..frames.div_ceil(100) {
-            let t = f64::from(block) / 441.;
+        for block in 0..frames.div_ceil(CONTROL_BLOCK) {
+            let t = f64::from(block) / CONTROL_RATE;
             while current < events.len() && t >= events[current].time {
                 let note = &events[current];
                 joined = join_next;
@@ -258,12 +234,8 @@ impl Bow {
                     }
                     wobble += 0.03 * (random.normal() - wobble);
                     let u = x / d;
-                    let dynamic = if let Some([a, b, c]) = bow.controls.dynamics {
-                        if u < 0.5 {
-                            a + (b - a) * smooth(2. * u)
-                        } else {
-                            b + (c - b) * smooth(2. * u - 1.)
-                        }
+                    let dynamic = if let Some(levels) = bow.controls.dynamics {
+                        envelope(levels, u)
                     } else {
                         note.velocity * (0.8 + 0.2 * smooth(1. - (2. * u - 1.).abs()))
                     };

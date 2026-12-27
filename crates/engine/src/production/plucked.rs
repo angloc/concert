@@ -1,6 +1,6 @@
 //! Prepare the string loops, excitation and body for a string part.
 mod bowed;
-use super::{Packet, SR, filter};
+use super::{Packet, SR, filter, smooth};
 use concert_voice::Random;
 use num_complex::Complex64;
 use serde::Deserialize;
@@ -24,6 +24,7 @@ pub(super) enum Family {
         sympathetic_strings: Vec<i16>,
         body: Option<Box<Board>>,
     },
+    Whistle,
     Bodhran {
         resonance_hz: f64,
     },
@@ -245,10 +246,6 @@ fn design(freq: f64, t0: f64, thi: f64, st: f64) -> (usize, [f64; 4]) {
     }
     (n, [b, p, st, a])
 }
-fn smooth(x: f64) -> f64 {
-    let x = x.clamp(0., 1.);
-    x * x * (3. - 2. * x)
-}
 #[derive(Clone, Copy, Default)]
 pub(super) struct Stroke {
     pub slur: bool,
@@ -441,7 +438,7 @@ fn single(
     }
     let mut p = Packet::default();
     match &instrument.family {
-        Family::Bodhran { .. } => return Err("expected string instrument".into()),
+        Family::Whistle | Family::Bodhran { .. } => return Err("expected string instrument".into()),
         Family::Bowed(profile) => {
             return profile.packet(playing, frames, shift, instrument, pick);
         }

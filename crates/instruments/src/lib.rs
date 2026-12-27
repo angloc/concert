@@ -1,7 +1,9 @@
-//! Render string and percussion players on the same sample clock.
+//! Render string, wind and percussion players on the same sample clock.
 
 mod bodhran;
 mod bow;
+mod whistle;
+const BLOCK: usize = 100;
 
 const RATE: usize = 44_100;
 const SEGMENT: usize = 15 * RATE;
@@ -171,6 +173,7 @@ pub enum Family {
     Guitar,
     Bowed,
     Bodhran,
+    Whistle,
 }
 
 pub struct Request(Source);
@@ -178,18 +181,22 @@ pub struct Request(Source);
 enum Source {
     Strings(Box<Strings>),
     Drum(bodhran::Drum),
+    Whistle(Box<whistle::Pipe>),
 }
 
 impl Request {
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
         Ok(Self(if let Some(data) = bytes.strip_prefix(b"DRM1") {
             Source::Drum(bodhran::Drum::decode(Packet(data))?)
+        } else if let Some(data) = bytes.strip_prefix(b"WHI1") {
+            Source::Whistle(Box::new(whistle::Pipe::decode(Packet(data))?))
         } else {
             Source::Strings(Box::new(Strings::decode(bytes)?))
         }))
     }
     pub fn family(&self) -> Family {
         match &self.0 {
+            Source::Whistle(_) => Family::Whistle,
             Source::Drum(_) => Family::Bodhran,
             Source::Strings(s) if s.bow.is_some() => Family::Bowed,
             Source::Strings(s) if s.bridge.is_some() => Family::Guitar,
@@ -199,6 +206,7 @@ impl Request {
     pub fn render(&self) -> Stereo {
         match &self.0 {
             Source::Strings(s) => s.render(),
+            Source::Whistle(w) => w.render(),
             Source::Drum(d) => d.render(),
         }
     }
@@ -377,8 +385,7 @@ impl Strings {
             previous = [sample, previous[0]];
             let mut channels = [0.0; 2];
             for ([feed, a1, a2, left, right], history) in self.modes.iter().zip(&mut state) {
-                let value = feed * delta + a1 * history[0] - a2 * history[1];
-                *history = [value, history[0]];
+                let value = resonate(history, [*feed, *a1, *a2], delta);
                 channels[0] += left * value;
                 channels[1] += right * value;
             }
@@ -402,12 +409,21 @@ fn add(channel: &mut [f64], force: &[f64], start: i32, gain: f64) {
     }
 }
 
-fn biquad(samples: &mut [f64], [b0, b1, b2, a1, a2]: [f64; 5]) {
-    let (mut z1, mut z2) = (0.0, 0.0);
+fn resonate(history: &mut [f64; 2], [feed, a1, a2]: [f64; 3], delta: f64) -> f64 {
+    let value = feed * delta + a1 * history[0] - a2 * history[1];
+    *history = [value, history[0]];
+    value
+}
+
+fn filter_sample(x: f64, [b0, b1, b2, a1, a2]: [f64; 5], state: &mut [f64; 2]) -> f64 {
+    let next = b0 * x + state[0];
+    *state = [b1 * x - a1 * next + state[1], b2 * x - a2 * next];
+    next
+}
+
+fn biquad(samples: &mut [f64], coefficients: [f64; 5]) {
+    let mut state = [0.; 2];
     for sample in samples {
-        let next = b0 * *sample + z1;
-        z1 = b1 * *sample - a1 * next + z2;
-        z2 = b2 * *sample - a2 * next;
-        *sample = next;
+        *sample = filter_sample(*sample, coefficients, &mut state);
     }
 }

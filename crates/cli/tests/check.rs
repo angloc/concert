@@ -525,9 +525,9 @@ fn sources_and_errors() {
     fs::write(
         dir.join("band.abc"),
         format!(concat!(
-            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nV:D name=\"Drum\" clef=perc\nK:C\n",
+            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nV:D name=\"Drum\" clef=perc\nV:W name=\"Whistle\"\nK:C\n",
             "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n",
-            "[V:S] {0}\n[V:F] {0}\n[V:D] !mf!!accent!C/4-C/4 z/4 .C/4 |]\n"
+            "[V:S] {0}\n[V:F] {0}\n[V:D] !mf!!accent!C/4-C/4 z/4 .C/4 |]\n[V:W] !mf!(D/4E/4) z/4 G/4 |]\n"
         ), r#""^pizz."E/8 F/8 "^arco."v(C/4D/4) uF/4 |]"#
         ),
     )
@@ -582,19 +582,28 @@ fn sources_and_errors() {
     pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
     pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
     pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
+    pair["cast"]["piper"] = json!({"part":"Whistle","instrument":"low-whistle"});
     pair["cast"]["drummer"] = json!({"part":"Drum","instrument":"bodhran"});
     pair["cast"]["cello"] = json!({"part":"Strings","instrument":"cello"});
     pair["cast"]["fiddle"] = json!({"part":"Section","instrument":"fiddle"});
     write("song.json", directed);
     write(
         "player.json",
-        json!({"format_version":1,"players":{"Drum":{"lay_back_seconds":0.01},"Section":{
+        json!({"format_version":1,"players":{"Drum":{"lay_back_seconds":0.01},"Whistle":{
+            "phrases":{"1:3/4":{}},
+            "overrides":{
+                "1:0:62":{"controls":{"b":[0.4,0.58,0.58],"slide":-70,"st":0.16}},
+                "1:1/4:64":{"controls":{"cut":2},"duration_precision":4},
+                "1:3/4:67":{"controls":{"rel":0.07}}
+            }
+        },"Section":{
             "players":2,"seed":17,
             "phrases":{"1:1/4":{"players":1,"gain":0.8,"order":3},"1:3/4":{"players":3}},
             "overrides":{"1:1/4:60":{"controls":{"dyn":[0.2,0.5,0.4],"att":0.03}}}
         }}}),
     );
     pair["mix"]["stage_degrees"]["harp"] = json!(-90);
+    pair["mix"]["stage_degrees"]["whistle"] = json!(-90);
     pair["mix"]["stage_degrees"]["bodhran"] = json!(-90);
     pair["mix"]["stage_degrees"]["strings"] = json!(-90);
     write("production.json", pair.clone());
@@ -603,13 +612,35 @@ fn sources_and_errors() {
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);
     let stems = &manifest["audio"]["stems"];
-    assert_eq!(stems.as_object().unwrap().len(), 7);
+    assert_eq!(stems.as_object().unwrap().len(), 8);
     let track = |role: &str| read(stems[role].as_str().unwrap());
     assert_eq!(track("lead"), voice);
     assert_eq!(track("player"), steel.0);
     assert_eq!(track("second"), nylon.0);
     assert_eq!(stems["bass"], "stem_harp_bass.wav");
     assert_eq!(stems["drummer"], "stem_bodhran_drummer.wav");
+    assert_eq!(stems["piper"], "stem_whistle_piper.wav");
+    // Python do_whistle, including the slide, slurred cut, tail and fresh breath.
+    check_samples(
+        &track("piper"),
+        &[
+            (60, 3),
+            (500, -25),
+            (1300, -59),
+            (3800, -383),
+            (7200, 595),
+            (7900, 1299),
+            (8700, -781),
+            (11200, 1178),
+            (14600, -205),
+            (16800, -111),
+            (21900, 1),
+            (23600, 4),
+            (26100, -261),
+            (28800, -834),
+            (30900, 533),
+        ],
+    );
     let drum = track("drummer");
     // Python bodhran.strike, seeds 791 and 792. The tied hit rings over
     // its continuation, then a rest separates the hand-damped stroke.

@@ -1,5 +1,6 @@
 //! Apply player directions to written attacks before synthesis.
 mod bodhran;
+mod whistle;
 use super::{
     Family, Map, Packet, PlayerPart,
     plucked::{self, Event, Stroke},
@@ -61,7 +62,8 @@ struct Direction {
     final_velocity: Option<f64>,
     kind: Option<String>,
     order: Option<usize>,
-    controls: Option<Controls>,
+    controls: Option<Value>,
+    duration_precision: Option<u8>,
 }
 
 #[derive(Default, Deserialize)]
@@ -135,6 +137,13 @@ fn marks(part: &Part, pos: Position) -> impl Iterator<Item = &Mark> {
         .filter(move |m| m.position == pos)
 }
 
+#[derive(Default)]
+struct Passage {
+    settings: Phrase,
+    strings: Vec<Attack>,
+    wind: Vec<whistle::Note>,
+}
+
 pub(super) fn packet(
     request: &PlayerPart,
     score: &crate::score::Score,
@@ -161,8 +170,10 @@ pub(super) fn packet(
     if let Family::Bodhran { resonance_hz } = request.instrument.family {
         return bodhran::packet(part, map, &player, frames, resonance_hz);
     }
-    let automatic = !bowed && !guitar && !crate::interpretation::complete_phrases(performance);
-    let mut phrases = vec![(Phrase::default(), Vec::new())];
+    let whistle = matches!(request.instrument.family, Family::Whistle);
+    let sustained = bowed || whistle;
+    let automatic = !sustained && !guitar && !crate::interpretation::complete_phrases(performance);
+    let mut phrases = vec![Passage::default()];
     let mut level = 0.42;
     let mut pizz = false;
     let mut slur_end = None;
@@ -224,24 +235,27 @@ pub(super) fn packet(
                 Pitch::Pitched { midi, .. } if midi.as_f64().fract() == 0. => {
                     pitches.push((midi.as_f64() as i16, note.value.duration.as_f64()))
                 }
-                _ => return Err("strings need semitone pitches".into()),
+                _ => return Err("pitched players need semitone pitches".into()),
             }
         }
         stroke.short = damped;
         if bowed && !pizz && pitches.len() > 1 {
             return Err(format!("{anchor}: use one arco line per player"));
         }
-        if bowed
+        if whistle && pitches.len() > 1 {
+            return Err(format!("{anchor}: use one whistle line per player"));
+        }
+        if sustained
             && !pitches.is_empty()
             && let Some(settings) = player.phrases.remove(&anchor)
         {
-            if phrases.last().unwrap().1.is_empty() {
-                phrases.last_mut().unwrap().0 = settings;
-            } else {
-                phrases.push((settings, Vec::new()));
+            let previous = phrases.last().unwrap();
+            if !previous.strings.is_empty() || !previous.wind.is_empty() {
+                phrases.push(Passage::default());
             }
+            phrases.last_mut().unwrap().settings = settings;
         }
-        let pending = &mut phrases.last_mut().unwrap().1;
+        let passage = phrases.last_mut().unwrap();
         if guitar {
             pitches.sort_by_key(|&(pitch, _)| if up { -pitch } else { pitch });
         }
@@ -267,6 +281,13 @@ pub(super) fn packet(
                     .map_err(|e| format!("{key}.end: {e}"))?,
                 None => map.at(beat + beats),
             };
+            if whistle {
+                let note = whistle::Note::new(start, end, midi, level, stroke.slur, spec)
+                    .map_err(|e| format!("{key}: {e}"))?;
+                passage.wind.push(note);
+                continue;
+            }
+            let pending = &mut passage.strings;
             let duration = if let Some(ring) = spec.ring_seconds.or(player.ring_seconds) {
                 if !(0.0..=16.).contains(&ring) || ring == 0. {
                     return Err(format!("{key}: invalid ring_seconds"));
@@ -298,7 +319,9 @@ pub(super) fn packet(
                 _ => return Err(format!("{key}: invalid kind")),
             };
             let mut stroke = stroke;
-            if let Some(c) = spec.controls {
+            if let Some(data) = spec.controls {
+                let c: Controls =
+                    serde_json::from_value(data).map_err(|e| format!("{key}: {e}"))?;
                 if !bowed
                     || c.att.is_some_and(|v| v <= 0.)
                     || c.rel.is_some_and(|v| v <= 0.)
@@ -341,8 +364,15 @@ pub(super) fn packet(
             request.instrument_part
         ));
     }
-    if bowed && let Some(anchor) = player.phrases.keys().next() {
+    if sustained && let Some(anchor) = player.phrases.keys().next() {
         return Err(format!("phrase without written attack {anchor}"));
+    }
+    if whistle {
+        return whistle::packet(
+            phrases,
+            frames,
+            shift + request.instrument.tuning_cents / 100.,
+        );
     }
     let playing = perform(phrases, player, request, automatic)?;
     plucked::packet(playing, &request.instrument, frames, shift)
@@ -351,7 +381,7 @@ pub(super) fn packet(
 type Attack = (usize, Event, Option<f64>);
 
 fn perform(
-    phrases: Vec<(Phrase, Vec<Attack>)>,
+    phrases: Vec<Passage>,
     player: Player,
     request: &PlayerPart,
     automatic: bool,
@@ -367,7 +397,12 @@ fn perform(
         _ => return Err("invalid bowed player seat".into()),
     };
     let mut parts = Vec::new();
-    for (index, (phrase, mut pending)) in phrases.into_iter().enumerate() {
+    for (index, passage) in phrases.into_iter().enumerate() {
+        let Passage {
+            settings: phrase,
+            strings: mut pending,
+            ..
+        } = passage;
         pending.sort_by_key(|p| p.0);
         let count = if bowed {
             phrase.players.or(player.players).unwrap_or(1)

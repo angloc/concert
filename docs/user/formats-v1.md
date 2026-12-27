@@ -52,9 +52,9 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar, [bowed strings](#bowed-strings) or [bodhrán](#frame-drum). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle) or [bodhrán](#frame-drum). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
 
-Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings` or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle` or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), each stereo instrument and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
 
@@ -71,7 +71,41 @@ To add two guitarists to Row Home, copy its production beside the original and a
 
 Both guitarists follow the written Harp part and its note overrides. Each uses its own instrument profile and seat. To give a player different notes, set `part` to another voice in the arrangement ABC. A family angle in `mix.stage_degrees` applies to everyone in that family without an individual seat.
 
-With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav` or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav`, `stem_whistle.wav` or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+
+### Low whistle
+
+Assign `{"part": "Whistle", "instrument": "low-whistle"}` to a cast member. The supplied instrument plays one line at a time, from MIDI 60 to 88. The following bar uses quarter notes in 4/4. The player tongues D, fingers E on the same breath, rests and tongues G.
+
+```abc
+V:W name="Whistle"
+K:C
+[V:W] !mf!(D E) z G |]
+```
+
+For a slide into D, a brief cut on E and a fresh breath on G, use this performance file.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Whistle": {
+      "phrases": {"1:3": {}},
+      "overrides": {
+        "1:0:62": {"controls": {"b": [0.4, 0.58, 0.58], "slide": -70, "st": 0.16}},
+        "1:1:64": {"controls": {"cut": 2}},
+        "1:3:67": {"controls": {"rel": 0.07}}
+      }
+    }
+  }
+}
+```
+
+A phrase starts on a written attack at `bar:quarter`. Append the written MIDI pitch for a note override. A tie continues one note. Use `start` and `end` for the same timing corrections as [plucked strings](#plucked-strings).
+
+The three values in `b` are breath pressure at the start, middle and end, each from 0 to 1. Without them, written dynamics shape the breath. Set `tongue` to override the slur reading. A `slide` starts the specified number of cents above or below the pitch and lasts `st` seconds. A `cut` shifts the opening 42 ms by the specified number of semitones. Set `vib` to zero to remove vibrato or adjust its strength from the default 1.8. Set `rel` in seconds for the release.
+
+To adjust the whole instrument, copy its profile and change `tuning_cents`. Both tuning and production transposition affect the sounding pitch. The written override keys stay the same.
 
 ### Frame drum
 
