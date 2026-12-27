@@ -129,6 +129,9 @@ dependencies = [
 [[package]]
 name = "concert-instruments"
 version = "0.1.0"
+dependencies = [
+ "concert-voice",
+]
 
 [[package]]
 name = "concert-production"

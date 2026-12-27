@@ -271,19 +271,34 @@ fn automatic_performance_and_sparse_overrides() {
 }
 
 #[test]
-fn invalid_seat_is_rejected_before_render() {
-    let input = json!({
+fn invalid_seat_and_bowed_profile_are_rejected_before_render() {
+    let mut input = json!({
         "phrases":[phrase(2),phrase(4)],
         "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
         "harp_part":"Harp",
         "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
         "mix":{"stage_degrees":{"voice":100}}
     });
-    assert!(
-        production::Session::default()
-            .plan(serde_json::from_value(input).unwrap())
-            .is_err()
-    );
+    let reject = |data: &Value, field: &str| {
+        let error = production::Session::default()
+            .plan(serde_json::from_value(data.clone()).unwrap())
+            .err()
+            .expect("invalid player accepted");
+        assert!(error.contains(field), "{error}");
+    };
+    reject(&input, "stage angle");
+    input["mix"] = json!({});
+    input["instrument"] = parsed(include_str!("../../../instruments/double-bass/model.json"));
+    reject(&input, "one arco line");
+    input["arrangement"] = json!(include_str!(
+        "../../../songs/bowed-string-audition/double-bass-range.abc"
+    ));
+    input["harp_part"] = json!("Bowed string");
+    input["instrument"]["body_scale"] = json!(0.);
+    reject(&input, "body_scale");
+    input["instrument"]["body_scale"] = json!(0.62);
+    input["instrument"]["bow"]["register_voicing"]["width_hz"] = json!(0.);
+    reject(&input, "register_voicing");
 }
 
 #[test]

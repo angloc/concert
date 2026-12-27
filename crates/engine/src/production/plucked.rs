@@ -1,4 +1,5 @@
-//! Prepare the string loops, excitation and body for a plucked part.
+//! Prepare the string loops, excitation and body for a string part.
+mod bowed;
 use super::super::preview::packet::Packet;
 use concert_voice::Random;
 use num_complex::Complex64;
@@ -7,6 +8,7 @@ use std::f64::consts::{PI, TAU};
 
 #[derive(Deserialize)]
 pub(super) struct Instrument {
+    #[serde(default)]
     pub tuning_cents: f64,
     #[serde(flatten)]
     pub family: Family,
@@ -22,6 +24,7 @@ pub(super) enum Family {
         sympathetic_strings: Vec<i16>,
         body: Option<Box<Board>>,
     },
+    Bowed(Box<bowed::Profile>),
     Guitar {
         body: Body,
     },
@@ -257,7 +260,15 @@ fn smooth(x: f64) -> f64 {
     let x = x.clamp(0., 1.);
     x * x * (3. - 2. * x)
 }
+#[derive(Clone, Copy, Default)]
+pub(super) struct Stroke {
+    pub slur: bool,
+    pub direction: f64,
+    pub open: bool,
+    pub short: bool,
+}
 pub(super) struct Event {
+    pub stroke: Option<Stroke>,
     pub time: f64,
     pub midi: i16,
     pub velocity: f64,
@@ -268,18 +279,17 @@ impl Event {
     fn write(
         &self,
         packet: &mut Packet,
-        index: usize,
+        seed: u32,
         shift: f64,
         instrument: &Instrument,
         pick: &Pluck,
     ) {
-        let guitar = matches!(instrument.family, Family::Guitar { .. });
         let tuning = instrument.tuning_cents;
         let r = instrument.register();
         let split = f64::from(r.split);
         let [reference, bass_scale, treble_scale] = r.level_reference;
         let midi = f64::from(self.midi) + shift;
-        let mut random = Random::seeded((if guitar { 517 } else { 100 }) + index as u32);
+        let mut random = Random::seeded(seed);
         let freq = 440.
             * 2f64.powf((midi - 69.) / 12.)
             * 2f64.powf((tuning + random.normal() * 0.6) / 1200.);
@@ -369,16 +379,17 @@ impl Event {
     }
 }
 pub(super) fn packet(
-    events: &[Event],
+    playing: &super::player::Playing,
     instrument: &Instrument,
     frames: u32,
     shift: f64,
 ) -> Result<Packet, String> {
+    let events = &playing.notes;
     let r = instrument.register();
     r.validate()?;
     let pick = match (&instrument.pluck, &instrument.family) {
         (Some(pick), _) => pick,
-        (None, Family::Harp { .. }) => &DEFAULTS.pluck,
+        (None, Family::Harp { .. } | Family::Bowed(_)) => &DEFAULTS.pluck,
         (None, _) => return Err("missing pluck".into()),
     };
     if pick.position <= 0. || pick.position >= 0.5 {
@@ -395,6 +406,9 @@ pub(super) fn packet(
     }
     let mut p = Packet::default();
     match &instrument.family {
+        Family::Bowed(profile) => {
+            return profile.packet(playing, frames, shift, instrument, pick);
+        }
         Family::Guitar { body } => body.write(&mut p, frames, events.len() as u32)?,
         Family::Harp {
             sympathetic_strings: strings,
@@ -429,8 +443,13 @@ pub(super) fn packet(
             }
         }
     }
+    let seed = if matches!(instrument.family, Family::Guitar { .. }) {
+        517
+    } else {
+        100
+    };
     for (i, event) in events.iter().enumerate() {
-        event.write(&mut p, i, shift, instrument, pick);
+        event.write(&mut p, seed + i as u32, shift, instrument, pick);
     }
     Ok(p)
 }

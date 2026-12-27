@@ -1,4 +1,6 @@
-//! Plucked strings, bridge forces, resonant bodies and sympathetic coupling.
+//! Bowed and plucked strings, bridge forces, resonant bodies and sympathetic coupling.
+
+mod bow;
 
 const RATE: usize = 44_100;
 const SEGMENT: usize = 15 * RATE;
@@ -162,7 +164,7 @@ struct Sympathetic {
     pan: [f64; 2],
 }
 
-/// A prepared plucked part on the 44.1 kHz sample clock.
+/// A prepared string part on the 44.1 kHz sample clock.
 pub struct Request {
     frames: usize,
     notes: Vec<Pluck>,
@@ -171,6 +173,7 @@ pub struct Request {
     filters: [[f64; 5]; 3],
     // A single bridge feeds a mono sound box. Legacy harp packets use
     // two hand positions and a stereo soundboard with coupled strings.
+    bow: Option<bow::Bow>,
     bridge: Option<[f64; 3]>,
     gains: [f64; 4],
     hand_pan: [f64; 2],
@@ -179,10 +182,11 @@ pub struct Request {
 impl Request {
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
         let mut input = Packet(bytes);
-        let (bridge, gains, hand_pan) = match &input.take::<4>()? {
+        let tag = input.take::<4>()?;
+        let (bridge, gains, hand_pan) = match &tag {
             b"HARP" => (None, [0.78, 0.20, 0.9, 1.35], [-0.30, 0.12]),
             b"HRP2" => (None, input.numbers()?, input.numbers()?),
-            b"PLK1" => (Some(input.numbers()?), [0.; 4], [0.; 2]),
+            b"PLK1" | b"BOW1" => (Some(input.numbers()?), [0.; 4], [0.; 2]),
             _ => return Err("invalid harp request"),
         };
         let frames = input.count()?;
@@ -210,6 +214,9 @@ impl Request {
         let notes = (0..notes)
             .map(|_| Pluck::decode(&mut input))
             .collect::<Result<_, _>>()?;
+        let bow = (&tag == b"BOW1")
+            .then(|| bow::Bow::decode(&mut input, frames))
+            .transpose()?;
         if !input.0.is_empty() {
             return Err("unexpected data after harp request");
         }
@@ -219,25 +226,34 @@ impl Request {
             modes,
             strings,
             filters,
+            bow,
             bridge,
             gains,
             hand_pan,
         })
     }
 
+    pub fn is_bowed(&self) -> bool {
+        self.bow.is_some()
+    }
+
     pub fn is_guitar(&self) -> bool {
-        self.bridge.is_some()
+        self.bridge.is_some() && self.bow.is_none()
     }
 
     pub fn render(&self) -> Stereo {
         let silence = || std::array::from_fn(|_| vec![0.0; self.frames]);
-        if self.notes.is_empty() {
+        if self.notes.is_empty() && self.bow.is_none() {
             return silence();
         }
         if let Some([direct_gain, left, right]) = self.bridge {
             let mut force = vec![0.; self.frames];
+            let pluck_gain = if self.bow.is_some() { 0.32 } else { 1. };
             for note in &self.notes {
-                add(&mut force, &note.force(), note.start, 1.);
+                add(&mut force, &note.force(), note.start, pluck_gain);
+            }
+            if let Some(bow) = &self.bow {
+                bow.drive(&mut force);
             }
             let [body, _] = self.board(&force);
             for filter in &self.filters[1..] {
@@ -246,7 +262,19 @@ impl Request {
             for (dry, resonance) in force.iter_mut().zip(body) {
                 *dry = resonance + direct_gain * *dry;
             }
-            return [left, right].map(|gain| force.iter().map(|v| gain * v).collect());
+            if let Some(bow) = &self.bow {
+                biquad(&mut force, self.filters[0]);
+                for filter in bow.eq {
+                    biquad(&mut force, filter);
+                }
+            }
+            let delay = self.bow.as_ref().map_or(0, |b| b.delay);
+            return [(left, delay.max(0)), (right, (-delay).max(0))].map(|(gain, offset)| {
+                std::iter::repeat_n(0., offset as usize)
+                    .chain(force.iter().map(|v| gain * v))
+                    .take(self.frames)
+                    .collect()
+            });
         }
         let mut output = silence();
         let mut hands = silence();

@@ -144,11 +144,13 @@ The rehearsal outputs include `audition.json` with the excerpt bounds and reused
 
 Create `instruments/<name>/model.json` under a resource root. Assign the name to an instrumental cast member's `instrument` field. Start with the [fiddle](../../instruments/fiddle/model.json), [viola](../../instruments/viola/model.json), [cello](../../instruments/cello/model.json) or versioned [double bass](../../instruments/double-bass/model.json) profile.
 
+For a short native recording, follow the [bowing and plucking example](formats-v1.md#bowed-strings). The longer range auditions below use the Python player.
+
 New bowed-string profiles declare `"format_version": 1` and `"family": "bowed"`. Concert checks versioned profiles when checking or rendering the instrument. Existing unversioned profiles still load.
 
 | Setting | Units and effect |
 | --- | --- |
-| `body` | Required. `cello` selects the lower body preset. `viola` and `violin` use the same upper body preset. |
+| `body` | Required. `cello` selects the lower body preset. `viola` and `violin` share an upper-register design with distinct native resonance tables. |
 | `pitch_range_midi` | Required. Inclusive low and high sounding MIDI note numbers, in ascending order from 0 to 127. Write the supplied double bass scores at sounding pitch. |
 | `body_scale` | Frequency multiplier from 0.5 to 1.5, default 1. Scales the preset's resonances and output filter frequencies without transposing the notes. |
 | `tuning_cents` | Pitch offset in cents, default 0. |

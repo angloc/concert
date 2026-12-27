@@ -210,7 +210,15 @@ impl Request {
             return Err("invalid stage angle");
         }
         let instrument = concert_instruments::Request::decode(bytes)?;
-        let stage = if instrument.is_guitar() {
+        let stage = if instrument.is_bowed() {
+            Stage {
+                position: [5., 9.6, 1.2],
+                send: [0.90, 0.78],
+                gain: 0.46,
+                recording_gain: 0.30,
+                width: 1.,
+            }
+        } else if instrument.is_guitar() {
             Stage {
                 position: [2.9, 7.2, 1.2],
                 send: [0.35, 0.35],

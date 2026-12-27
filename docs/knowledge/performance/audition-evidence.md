@@ -60,9 +60,17 @@ The default Row Home voice, harp and master WAVs matched the earlier render byte
 
 ## Plucked ensemble
 
-The [source test](../../../crates/cli/tests/check.rs) adds one ensemble take to the same beat. Steel and nylon share the tied guitar strokes, with a harp on a separate bass line. Only nylon sits on the right. The right channel of the dry master must carry sound. The test reuses the earlier vocal and guitar WAVs as exact references and checks the manifest, frame count and channels for every take. An invalid resonance in a later player must fail before the directory is created.
+The [source test](../../../crates/cli/tests/check.rs) adds one ensemble take to the same beat. Steel and nylon share the tied guitar strokes, with a harp on a separate bass line. The same take includes fiddle and cello on a fourth written part. Only nylon sits on the right. The right channel of the dry master must carry sound. The test reuses the earlier vocal and guitar WAVs as exact references and checks the manifest, frame count and channels for every take. An invalid resonance in a later player must fail before the directory is created.
 
 A local four-performer check also assigned all three instruments to the same part. Repeating the wet render and replacing an absent performance with a version-only file reproduced the same master and stems. Removing the room and moving the last right-hand player hard left changed only the master and silenced its right channel. Transposing up a semitone changed every stem. The original Row Home voice, harp and master matched their earlier WAVs byte for byte.
+
+## Bowed strings
+
+The [one-beat test](../../../crates/cli/tests/check.rs) gives fiddle and cello two plucks, a slurred downstroke and an upstroke. It compares both stems across the changes and samples the cello against Python within one PCM step. No extra take is needed. The [planner test](../../../crates/engine/tests/audition.rs) rejects an arco chord, invalid body scale and zero register width before synthesis.
+
+For the local reference, use the [native controls](../../../crates/engine/src/production/plucked/bowed.rs) at 441 Hz with seed 1000 and the Python `bow_string` and `bow_light` functions. Add `harp.pluck` forces at 0.32 gain for MIDI 64 and 65, velocity 0.42, seeds 1000 and 1001, each lasting one eighth of the stretched beat. Pass the sum through `bowed.radiate` with the cello preset and seed 50. Write centred stereo PCM16 at gain 0.30. All 31,017 left samples matched locally. This isolates synthesis under equal controls. The Python phrase planner also varies individual onset and release times.
+
+The [body tables](../../../crates/engine/model/bowed.json) come from the [model generator](../../../benchmarks/editor_engine_constants.py). Changing cello scale to 0.7 changed both passages. Changing only friction preserved the opening plucks. Restoring cello after switching profiles restored the stem exactly. The unseated version-only and automatic performances matched.
 
 ## Guitar profile switching
 

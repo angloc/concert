@@ -1,4 +1,4 @@
-//! Render a short vocal and plucked-string production on the shared sample clock.
+//! Render a short vocal and string production on the shared sample clock.
 mod player;
 mod plucked;
 use crate::expression::{self, Line, Map};
@@ -207,6 +207,7 @@ impl Session {
         let prepare = |player: &PlayerPart| -> Result<_, String> {
             let family = match player.instrument.family {
                 Family::Guitar { .. } => "guitar",
+                Family::Bowed(_) => "strings",
                 Family::Harp { .. } => "harp",
             };
             let key = player

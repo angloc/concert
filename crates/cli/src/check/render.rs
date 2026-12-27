@@ -16,7 +16,8 @@ pub(super) fn build(
     let lead = string(&report["lead"]);
     let cast = &report["cast"];
     let vocal = &cast[lead];
-    let unsupported = "native render requires one singer and one or more harps or guitars";
+    let unsupported =
+        "native render requires one singer and at least one harp, guitar or bowed string";
     let read = |source: &Value| -> Result<Value, Box<dyn Error>> {
         Ok(serde_json::from_slice(&fs::read(path(source))?)?)
     };
@@ -57,10 +58,11 @@ pub(super) fn build(
             continue;
         }
         let model = read(selected.get("instrument").ok_or(unsupported)?)?;
-        let family = string(&model["family"]);
-        if !matches!(family, "harp" | "guitar") {
-            return Err(unsupported.into());
-        }
+        let family = match string(&model["family"]) {
+            "bowed" => "strings",
+            name @ ("harp" | "guitar") => name,
+            _ => return Err(unsupported.into()),
+        };
         unused.remove(family);
         let stem = if individual {
             format!("{family}_{role}")

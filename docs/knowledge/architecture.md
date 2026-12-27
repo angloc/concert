@@ -37,7 +37,7 @@ The two hosts share score interpretation and rendering through the engine.
 | Module | Responsibility and interface |
 | --- | --- |
 | [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
-| [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short vocal and plucked-string mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
+| [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short vocal and string mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
 | [Engine score module](../../crates/engine/src/score/) | `read_score` maps [ABC](../../crates/engine/src/score/abc/) and [MusicXML or MXL](../../crates/engine/src/score/musicxml/) to exact parts and lyrics ([design](../decisions/0036-native-score-readers.md)). |
 | [Production](../../crates/production/) | Synthesise dry stems once, place them on stage and optionally apply room reflections. Native recording takes the stems and master from the same pass as live mixing. |
 | [Instruments](../../crates/instruments/) | Propagate two string polarisations, damp them and drive body resonances. The engine prepares each pluck from notation, player settings and the instrument profile. |
@@ -152,7 +152,7 @@ The [Rust vocal renderer](../../crates/voice/) runs the audio-rate source, waveg
 
 Hides how instruments play and sound. The band reads the declared parts through the score module. The player models resolve dynamics, attacks, rolls and performance overrides against the shared tempo map. Reusable instrument instances supply tuning, body or resonator parameters to the physical models. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` reads the production definition and the timing in `build/score.json` and writes stems and cue events into `build/`. The [description model](description/model.md) explains the inputs. Code: [src/concert/band/](../../src/concert/band/). Decision: [0019](../decisions/0019-performance-rules.md).
 
-The [player](../../crates/engine/src/production/player.rs) folds ties once per part. Native and Wasm share [profile preparation](../../crates/engine/src/production/plucked.rs) and [synthesis](../../crates/instruments/). The [mixer](../../crates/production/) measures the combined accompaniment for vocal balance, seats each player separately and sums room sends before one late tail and master. The [harp host](../../crates/harp/) accepts older packets and those carrying stereo gains and hand positions.
+The [player](../../crates/engine/src/production/player.rs) folds ties once per part. Native and Wasm share [profiles](../../crates/engine/src/production/plucked.rs). [Bow](../../crates/instruments/src/bow.rs) and pluck drive one bridge before [radiation](../../crates/instruments/). The [mixer](../../crates/production/) balances the voice against all players, seats them and sums sends before one room tail and master. The [harp host](../../crates/harp/) accepts older packets and those carrying stereo gains and hand positions.
 
 ### Mix
 

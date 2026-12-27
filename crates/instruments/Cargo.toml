@@ -3,3 +3,6 @@ name = "concert-instruments"
 version = "0.1.0"
 edition = "2024"
 publish = false
+
+[dependencies]
+concert-voice = { path = "../voice", default-features = false }

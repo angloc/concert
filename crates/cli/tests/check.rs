@@ -525,8 +525,9 @@ fn sources_and_errors() {
     fs::write(
         dir.join("band.abc"),
         concat!(
-            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nK:C\n",
-            "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n"
+            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nK:C\n",
+            "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n",
+            "[V:S] \"^pizz.\"E/8 F/8 \"^arco.\"v(C/4D/4) uF/4 |]\n"
         ),
     )
     .unwrap();
@@ -580,19 +581,52 @@ fn sources_and_errors() {
     pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
     pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
     pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
+    for role in ["fiddle", "cello"] {
+        pair["cast"][role] = json!({"part":"Strings","instrument":role});
+    }
     pair["mix"]["stage_degrees"]["harp"] = json!(-90);
+    pair["mix"]["stage_degrees"]["strings"] = json!(-90);
     write("production.json", pair.clone());
     let manifest = checked_take();
     let stage = &manifest["audio"]["settings"]["stage_degrees"];
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);
     let stems = &manifest["audio"]["stems"];
-    assert_eq!(stems.as_object().unwrap().len(), 4);
+    assert_eq!(stems.as_object().unwrap().len(), 6);
     let track = |role: &str| read(stems[role].as_str().unwrap());
     assert_eq!(track("lead"), voice);
     assert_eq!(track("player"), steel.0);
     assert_eq!(track("second"), nylon.0);
     assert_eq!(stems["bass"], "stem_harp_bass.wav");
+    let cello = track("cello");
+    let fiddle = track("fiddle");
+    assert_eq!(stems["cello"], "stem_strings_cello.wav");
+    // Python harp.pluck and bow_string with the same controls, summed
+    // before bowed.radiate. Probe both plucks, the slur and the upstroke.
+    check_samples(
+        &cello,
+        &[
+            (500, 360),
+            (1800, -190),
+            (3000, -252),
+            (4500, 1049),
+            (5500, 580),
+            (6600, -406),
+            (8800, 304),
+            (13000, 1651),
+            (17200, -960),
+            (21000, -767),
+            (26800, -1117),
+            (30300, -91),
+        ],
+    );
+    for range in [2000..6800, 8600..14000, 15800..21900, 24900..29500] {
+        let samples = 44 + 4 * range.start..44 + 4 * range.end;
+        assert_ne!(&cello[samples.clone()], &fiddle[samples.clone()]);
+        for stem in [&cello, &fiddle] {
+            assert!(stem[samples.clone()].iter().any(|&v| v != 0));
+        }
+    }
     let master = read("mix.wav");
     assert!(master[44..].chunks_exact(4).any(|f| f[2..] != [0, 0]));
     fs::remove_dir_all(&build).unwrap();

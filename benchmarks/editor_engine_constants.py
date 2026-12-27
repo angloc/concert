@@ -1,16 +1,38 @@
-"""Generate the reusable master filters from the Concert DSP models."""
+"""Generate the bowed bodies and master filters from the Concert DSP models."""
 
+import json
 import math
 from pathlib import Path
 from struct import pack
 
-from concert.band import dsp
+from concert.band import bowed, dsp
 from concert.band.render import LEVEL
 from concert.mix import mix
 
 
 def write_models(folder: Path):
     folder.mkdir(exist_ok=True)
+    bodies = {}
+    for kind, seed, filters in [
+        ("cello", 50, [58, 180, 3200]),
+        ("viola", 70, [120, 260, 3800]),
+        ("violin", 80, [120, 260, 3800]),
+    ]:
+        bodies[kind] = {
+            "filters": filters,
+            "modes": [
+                [round(f, 10), round(q, 10), float(f"{gain:.6g}")]
+                for f, q, gain, _ in bowed.body(kind, seed)
+            ],
+        }
+    (folder / "bowed.json").write_text(
+        "{\n"
+        + ",\n".join(
+            f'  "{name}": ' + json.dumps(body).replace("], [", "],\n    [")
+            for name, body in bodies.items()
+        )
+        + "\n}\n"
+    )
     master = bytearray()
     for row in (
         *mix.V_HP,
