@@ -65,7 +65,11 @@ Deliver the ruler, sound editing, stress, emphasis and vowel gestures described 
 
 Review “Oh” in Danny Boy and both “bound for” and “bound once more” in Liverpool. Check the ending and the following word when shortening “bound”. Record where a requested interpretation is hard to hear or to achieve. Correct failures of the specified behaviour through the ordinary product process.
 
-The [research programme](expressive-singing-research.md) independently investigates the optimal number and meaning of controls. Delivery and release do not depend on a corpus, a selected rank, a listening model or a research panel. Review useful findings as they arrive. For each proposed change, specify the audible benefit, test it in context and preserve existing performances before adopting it in both hosts.
+### Singer identity and musical expression
+
+The [deferred programme](expressive-singing-research.md) asks whether a songwriter can change the cast and retain the intended emphasis, timing and connection, and whether a singer remains recognisable across different directions, words and pitches. For example, asking two singers to stress the same word should allow each to realise that emphasis differently. Recasting should preserve the written score, explicit edits and synchronisation cues. Report any infeasible direction to the author.
+
+These are objectives for evaluating future proposals. The current editor, profile format and acceptance checks stand. Any adopted change must preserve saved readings and give consistent results in the native and offline hosts. No research result is required for release.
 
 ### Timing and dynamics on the ruler
 

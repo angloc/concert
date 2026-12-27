@@ -8,29 +8,27 @@ description: Proposed separation between estimating audible changes, authoring m
 
 The extension below is **not yet built**. The [current implementation assessment](evidence.md) describes the working controls. [Decision 0040](../../decisions/0040-expressive-controls.md) proposes the boundary between research and the shared engine.
 
-The [research plan](../../expressive-singing-research.md) runs on its own schedule. The two paths meet only when a reviewed interpretation is adopted. The current editor and performance formats remain the delivery baseline.
+The [joint research plan](../../expressive-singing-research.md) is deferred. The [specification](../../i33-specification.md#singer-identity-and-musical-expression) sets the author’s objectives. The following design describes how a reviewed finding could reach both hosts without adding a second planner.
 
 ```mermaid
-flowchart LR
-  subgraph Research
-    A[Cleared paired takes] --> B[Measured differences]
-    B --> C[Candidate directions]
-    C --> D[Listening and transfer tests]
-  end
-  D -. reviewed rule .-> M[Interpretation]
-  N[Native request] --> R[Resolve authored choices]
-  W[Offline worker] --> R
-  R --> M
-  M --> P[Bounded phrase plan]
-  P --> V[Voice gestures]
-  P --> H[Host diagnostics]
+flowchart TD
+  S[Score and lyrics] --> P[Shared performance planner]
+  D[Authored directions] --> P
+  B[Singer habits] --> P
+  F[Singer physiology] --> P
+  P --> G[Timed vocal gestures]
+  G --> V[Voice synthesis]
+  F --> V
+  R[Seeded variation] --> V
 ```
+
+The [singer profile](../singer-profile.md) supplies physical capabilities to planning and synthesis. A future profile could also describe habitual responses to pitch, effort and duration. For example, it could specify how vibrato develops on a sustained vowel. Resolve these defaults in the planner within physical limits, respecting explicit directions such as straight tone. Keep the songwriter’s intent in the performance so that recasting recomputes the gestures. Preserve the current mapping for existing readings. Keep variation reproducible and separate from the singer’s stable characteristics.
 
 ## Boundaries
 
 | Owner | Input, decision and output |
 | --- | --- |
-| Offline study, intended path `benchmarks/expression/` (not yet built) | A rights manifest, contrast definitions and grouped splits produce a reproducible [rank assessment](dimensions.md), uncertainty estimates and candidate tests. Keep raw recordings outside the repository. Publish only cleared evidence. No corpus access or fitting during installation, CI, rendering or editing. |
+| [Shared offline studies](../../../benchmarks/expression/) | A rights manifest, contrast definitions and grouped splits produce estimates of singer and interpretation effects, a [rank assessment](dimensions.md), uncertainty estimates and candidate tests. Keep raw recordings outside the repository. Publish only cleared evidence. No corpus access or fitting during installation, CI, rendering or editing. |
 | [Hosts](../../../src/concert/prosody/) and [native command](../../../crates/cli/) | Send versioned musical intent and score references. An import adapter preserves old readings even if their controls disappear. Each selected control needs a musical name, neutral behaviour, scope, limits, reset and accessible equivalent. Persist intent and any required interpretation revision. Never save coordinates tied to one fit. |
 | [Engine](../../../crates/engine/src/) | Resolve inherited and explicit choices once per sung assignment. Interpret a direction in its phrase, accent, register and neighbour context. Map to attainable targets for timing, effort and movement. These are internal quantities. The number of exposed controls remains open. |
 | [Voice](../../../crates/voice/src/gestures/) | Realise feasible segment boundaries, source and tract trajectories using the existing singer. Measure the rendered result against intended cues. Keep perceptual estimation outside the real-time path. |

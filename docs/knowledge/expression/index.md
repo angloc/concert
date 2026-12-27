@@ -1,6 +1,6 @@
-# Expressive singing
+# Singer identity and musical expression
 
-* [Independent research plan and findings](../../expressive-singing-research.md) - objectives, work packages, source catalogue and transfer into Concert
+* [Deferred research plan and findings](../../expressive-singing-research.md) - objectives, work packages, source catalogue and transfer into Concert
 
 * [Evidence for sung expression](evidence.md) - research findings, their limits, current synthesis and comparisons that would distinguish alternatives
 * [Estimating useful controls](dimensions.md) - public data, paired contrasts, rank selection and listening criteria

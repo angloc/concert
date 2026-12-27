@@ -5,8 +5,8 @@
 Benefit: A score, lyrics, pronunciation resources and cast can yield a musical first performance before the author writes any overrides.
 
 Deliver:
-- I32d.18d tests [voice identity](docs/knowledge/singer-profile.md#voice-identity) by ear on fresh takes. Compare baritone with tenor, then the two tenors and the two sopranos. Try “ee” and “oh” at the same pitch before changing calibration. Keep the [Row Home roughness](docs/knowledge/performance/listening-verdicts.md#cycle-variation-and-phrase-length) investigation separate. Test whether independent random streams can preserve earlier vowels across ending edits before changing the model. Repeat Liverpool, Wild Rover and Danny Boy listening checks with the [verified singer settings](docs/knowledge/production-parity.md#singer-checks).
-- I32d.19 reviews individual Liverpool and Wild Rover directions against the preferred automatic readings. Retain necessary pronunciation and timing corrections. Check the inconclusive Danny Boy comparison. Record remaining changes by word and written position.
+- I32d.18d isolates the [effect of an ending edit on earlier audio](docs/knowledge/performance/listening-verdicts.md#cycle-variation-and-phrase-length). Compare the same seeded phrase before and after changing only the final stretch. Test independent random streams against the existing preview. Preserve earlier samples wherever the plan and gestures are unchanged, including the lead-in. Check repeatability and agreement across hosts. Check Row Home for audible regressions. Review any intended audio change before updating references.
+- I32d.19 repeats the listening checks with the [verified singer settings](docs/knowledge/production-parity.md#singer-checks) and reviews individual Liverpool and Wild Rover directions against the preferred automatic readings. Retain necessary pronunciation and timing corrections. Check the inconclusive Danny Boy comparison. Record remaining changes by word and written position.
 - Review the I32d.16d unified ruler and articulation controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. On a physical touch screen resize a lozenge, move it into a gap, drag the split divider and vowel band, then sweep gain with Timing and gain open. Check that neighbours never overlap and setting comments leave the controls below in place. Check that a second finger cannot take over a drag, that cancellation restores the proposal and that Apply and Undo return the expected sound. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Review the same gestures after resuming a named performance. Check the independent copy and the full-cast JSON transfer before closing I32d.
 - Resolve the [solo differences](docs/knowledge/production-parity.md#repertoire-comparison) by ear before replacing the historical reference. Preserve both Row Home mix signatures. Keep routine CI on short examples.
 
@@ -65,6 +65,8 @@ Read first: [Rust application runtime](docs/decisions/0034-rust-application-runt
 
 ## Deferred
 
+[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. I32d acceptance, I32e instrument work and I32f export can proceed without research results. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
+
 ### I20: Video production
 Benefit: a film can use a production's shared musical cues or its own elapsed timing.
 Deliver:
@@ -80,7 +82,7 @@ Read first: [description model](docs/knowledge/description/model.md), [film](doc
 ### I18: Singer profiles measured from recordings
 Benefit: a singer profile, and the voice model behind it, can be checked against real singing and calibrated from it.
 Deliver:
-- A measurement pipeline over recordings, using established analysis tools: pitch, formants per vowel, vibrato and source estimates.
+- Reuse the [shared measurements](docs/expressive-singing-research.md#independent-work-plan) for pitch, vowel formants, vibrato and source estimates when calibrating an individual profile.
 - Profiles measured from recordings.
 - A comparison that measures a render and a recording on the same quantities.
 Docs: none

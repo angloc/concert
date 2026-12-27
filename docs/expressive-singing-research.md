@@ -1,8 +1,8 @@
-# Expressive singing in Concert
+# Singer Identity and Musical Expression
 
-**Research question.** What is the smallest set of musical choices that lets a songwriter reproduce an intended delivery on unfamiliar words, melodies and voices? The answer might include automatic contextual behaviour, continuous gestures or categorical edits. The number and meaning of the controls remain open.
+**Deferred.** [Decision 0041](decisions/0041-independent-expression-research.md) keeps this programme independent of [product delivery](../PROJECT_PLAN.md). The [specification](i33-specification.md#singer-identity-and-musical-expression) describes what authors should be able to retain when changing singer or interpretation.
 
-**Schedule.** This programme has its own work packages and no release deadline. Concert continues with the existing editor and [delivery plan](../PROJECT_PLAN.md). A useful finding can enter product review immediately, even if the rest of the programme remains unfinished. [Decision 0041](decisions/0041-independent-expression-research.md) records that separation.
+One study can ask two questions. Can listeners recognise an individual across performances? What is the smallest set of musical choices that lets an author reproduce an intended delivery across singers and unfamiliar material? Their interaction matters. A singer may respond to effort with a distinctive change in brightness even when two singers sound similar at rest.
 
 ## What prompted the study
 
@@ -17,27 +17,34 @@ In consecutive comparisons the listener could distinguish the Danny Boy renditio
 | [Local repeat tests](knowledge/expression/words.md) | Rank one improved opening prediction by 1.79% and ending prediction by 0.62%. Both intervals included zero. No rank from one to eleven passed the 5% local threshold. | The windows approximate notes. A repeatable phrase effect cannot be assigned to a word from these data. |
 | [JamendoLyrics audit](knowledge/expression/words.md) | Seven tracks supplied 2,188 words. Of 1,841 internal boundaries, 1,527 shared endpoints within 1 ms. Screening 54 repeated lines left 37 candidate pairs. | No matching /nd/ before /f/ contrast was established. Shared labels cannot locate closure and release independently. |
 | [VocalSet secondary analysis](knowledge/expression/access.md) | Two tables joined on 2,688 names. Of 429 piano and forte pairs, 246 survived screening. All 18 retained singers had positive median shifts in spectral centroid. The median across singers was +328 Hz, with a 95% singer bootstrap interval of +270 to +429 Hz. | Peak normalisation removes original level information. Subsampling may introduce aliasing. The result suggests a brightness comparison at matched level. It supplies no synthesis constant or listener judgement. |
+| [Concert voice comparisons](knowledge/singer-profile.md#voice-identity) | The listener found singers hard to distinguish on the same note. Harmonic balance matched 60 of 64 held-out takes. Broad spectral bands matched all 64. | The two measures test repeatability on a single exercise. No human recognition rate was measured. |
 
 The raw VocalSet download timed out. The published description covers 3,560 files. The larger release organises material three ways, so repeated files must be deduplicated. The analysed tables included 16 singers with both straight and vibrato readings of “Row, Row, Row Your Boat”. Those may help investigate connected words, but the instruction differs from piano versus forte. No full-waveform replication, archive yield or model calibration result is available.
 
 ## Independent work plan
 
-Begin with R1 and R2 in parallel. R3 can proceed whenever suitable audio is available. Each package returns a decision, exclusions and uncertainty, including negative results. Stop a package when it cannot answer its question. Other packages and product work continue.
+On resumption, first reanalyse the existing VocalSet and RAVDESS evidence. Inventory usable repetitions and estimate how much variation each design can separate. Keep the corpora separate. A change of emotion or text cannot stand in for a repeat. Report missing contrasts and uncertainty before collecting more data.
+
+R1–R3 can proceed concurrently. R4–R6 can use suitable subsets as they become available. Share one recording inventory, annotation scheme, measurement pipeline, listening interface and set of analysis protocols. Record source and annotation revisions, permissions, exclusions, grouping, seeds and reproduction commands once per experiment. Stop an inconclusive comparison without holding up other work.
 
 ### R1. Inventory and access
+
+Index each take by singer and voice classification, material, pitch and register, interpretation and repetition. Seek several singers per class and repeated readings at fixed notes, text and effort. Mark which recordings support comparisons within a singer, between singers and across directions.
 
 * **SingStyle111.** Dai and colleagues report 372 English minutes and 80 songs with multiple styles by the same singer across all languages. The published project link redirected to a missing site. The Zenodo entry supplies the paper. The poster gives an author contact. Confirm access and terms for local measurement, listening panels, external processing, aggregate publication and software use separately. Obtain a paired English inventory with phrase and phoneme alignments, scores and performance MIDI. Count comparable notes and words after excluding improvisation and incompatible takes. No access grant is assumed.
 * **Public-domain collection.** Start with the Library of Congress bulk catalogue of 5,882 National Jukebox records. Use the CSV before fetching audio. Preserve source IDs, publication evidence, territory, permissions, attribution, checksums and exclusions. Check recording, performance, music, text, arrangement and transfer separately. The catalogue records a US public-domain assumption. Resolve UK use and provider terms before acquisition. Keep openly licensed material in a separate category.
 * **Matching.** Find English solo performances, repeated verses and distinct takes. Normalise work and performer names, retain matrix and take numbers and fingerprint audio to group reissues. Schumann-Heink’s 1917 Danny Boy is matrix C-16502, take 3, with orchestra. The number alone gives no evidence that two other takes are available. Check masking, noise, speed drift and separation artefacts before retaining events.
 * **Output.** Report the counts from source rows through cleared recordings to usable pairs by singer, work and boundary. Distinguish unexamined sources from a measured zero. Use uncontrolled comparisons to assess coverage and transfer. Reserve causal claims for controlled contrasts.
 
-### R2. Calibrate listening models
+### R2. Establish human baselines and calibrate listening models
 
-Start with intensity because the pilot already contains the same recordings. SongEval supplies a separate comparison for breathing and phrasing across whole songs. A music-judging study by Modrzejewski and Radzikowski reported order bias, so score both orders separately. Neither study validates local focus.
+Use the same blind interface for cleared human recordings and synthetic controls. Include brief familiarisation, randomised presentation, hidden identical clips and independent takes. Compare different singers on the same material and the same singer on new material. Report false matches and false distinctions separately, within and across classifications. Compare unfamiliar and familiarised listeners. Keep identity, classification, perceived direction, intelligibility, naturalness and preference as separate judgements. Measure listener agreement before relying on automatic screening.
+
+For automated evaluation, start with intensity because the pilot already contains the same recordings. SongEval supplies a separate comparison for breathing and phrasing across whole songs. A music-judging study by Modrzejewski and Radzikowski reported order bias, so score both orders separately. Neither study validates local focus.
 
 Use the human intensity ratings in RAVDESS S1 Table. Verify audio-only song IDs against the expected 920 files. Compare human differences within 460 pairs with the original instructions before scoring any model. Keep genuineness separate. Aggregate means cannot recover individual agreement.
 
-Freeze model revision, prompt, decoding, tie and abstention rules on development singers. Blind filenames and instructions. Reverse pair order, repeat identical clips, remove or substitute audio and paraphrase questions. Score direction, rank agreement, error, reversals, false distinctions and coverage against chance, level and a simple acoustic model. Hold out actors and text, keep repetitions together and resample actors. Use new ratings for level-matched transformations.
+Freeze model revision, prompt, decoding, tie and abstention rules on development singers. Blind filenames and instructions. Apply the panel controls above, reverse pair order, remove or substitute audio and paraphrase questions. Score direction, rank agreement, error, reversals, false distinctions and coverage against chance, level and a simple acoustic model. Hold out actors and text, keep repetitions together and resample actors. Use new ratings for level-matched transformations.
 
 Validate again on unpublished Concert lines with separate questions about emphasis, connection, intelligibility and naturalness. Set minimum coverage and tolerable error relative to human split-panel agreement before testing. Accept a model for screening only on tasks where it beats simple alternatives and passes the controls. Retain human review for disputed readings, songwriter usability and release decisions. Never upload audio without clearance.
 
@@ -47,9 +54,21 @@ Verify the original VocalSet archive and annotation revision. Compare pitch, not
 
 If R1 leaves gaps, obtain informed consent for repeated takes crossing focus and connection at fixed text, tempo and notes. Randomise directions and keep microphone gain fixed. Include /nd/ before /f/ and a vowel, simple vowels and unfamiliar melodies. Have two independent annotators mark attack, vowel movement, nasal, closure, audible release and next onset blind to direction. Preserve disagreement and missing events. Size further collection from repeat variability and target precision.
 
-### R4. Estimate and test the control space
+### R4. Estimate singer and interpretation effects
+
+Cross singer, musical material, register and interpretation with independent repetitions. Where coverage permits, use a hierarchical model with partial pooling to estimate differences between singers, common effects of direction, singer-specific responses to direction and register, interpretation by musical context, and residual repeat variation. Separate annotation uncertainty where repeated labels permit it. Report confounded effects as unresolved. Check whether observed differences exceed variation between takes by the same singer.
 
 Measure matched differences across timing, pitch, spectral shape, energy and articulation. Estimate noise from repeats. Fit scaling and singular value decomposition on training data alone. Compare ranks including automatic delivery alone, test different interpretations of the same subspace and assess stability across unseen singers and songs. Avoid counting existing slider effects twice or removing them before estimation. See the [estimation protocol](knowledge/expression/dimensions.md).
+
+### R5. Test controlled synthesis
+
+Reuse the [matched audition](knowledge/singer-profile.md#matched-auditions) and the R2 interface. Start with baritone versus tenor, then the two tenors and the two sopranos. Compare “ee” and “oh” on a shared note, then different vowels, pitch sequences, effort changes, transitions and connected phrases. Vary one group at a time and swap singer and interpretation independently. Test tract geometry, source, resonance tuning, register response, effort and timing before combining changes.
+
+Where a credible class reference exists, move a profile towards and away from it within feasible bounds. Include the unchanged singer and compare recognition on fresh takes with naturalness and intelligibility. Keep pitch and playback level matched when isolating timbre. Test changes of level separately. A larger acoustic distance alone cannot justify recalibration.
+
+### R6. Test generalisation and application
+
+Test whether identity survives a new interpretation and whether intent survives recasting. Reserve unfamiliar singers, songs and words for transfer, keeping related takes together. For recognition of a known singer, hold out the test performance and provide separate familiarisation material.
 
 Freeze candidates before comparing the current editor. Test blind discrimination, direction, intelligibility and naturalness in complete dry and mixed phrases. Include “Oh”, both Liverpool contexts, new words and accents. Measure how accurately and quickly authors reproduce targets and whether neighbouring choices survive. Select the simplest design within a prespecified tolerance of the best supported alternative. Report unresolved alternatives and synthesiser limitations separately.
 
