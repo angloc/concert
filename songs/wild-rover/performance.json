@@ -28,13 +28,7 @@
     {
       "start": "1:5/2",
       "verse": 1,
-      "mood": "verse",
-      "arc": {
-        "start": 0.52,
-        "peak": 0.75,
-        "end": 0.7,
-        "peak_at": 0.86
-      }
+      "mood": "verse"
     },
     {
       "start": "5:2",

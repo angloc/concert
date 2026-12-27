@@ -315,7 +315,7 @@ impl Session {
         let mut state = State {
             timings: Random::seeded(11),
             delays: Random::seeded(23),
-            clock: Clock::new(duration, &first.voice),
+            clock: Clock::new(duration),
         };
         let mut previous = std::mem::take(&mut self.phrases).into_iter();
         let same = self.map == map;

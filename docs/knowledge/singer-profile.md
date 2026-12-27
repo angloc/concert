@@ -35,9 +35,9 @@ The profile’s `model_defaults` hold source shape, source and tract voicing gai
 
 ## Ending edits
 
-The Rust audition trial reads `independent_variation: true` in the singer profile. Omission keeps the established sound. The switch belongs to the comparison build, outside the performance document. It applies to the native and offline Rust renderers. Bundled profiles retain the original settings pending [listening review](production-parity.md#ending-edit-comparison).
+The native and offline Rust renderers use [independent variation](production-parity.md#ending-edit-comparison) for every singer. The renderer owns the sampling policy. Profiles supply the singer settings and seed.
 
-The [control clock](../../crates/engine/src/preview/tracks.rs) and the [tract curves](../../crates/voice/src/curves.rs) use the same [filtered random walk](../../crates/voice/src/source.rs). In the trial, each variable-length block consumes one seed from its parent. Extending a block leaves subsequent seeds unchanged. The pulse generator reserves the aspiration and frication stream before generating pulses. Voice packet version 5 selects this behaviour with the version 4 phoneme layout. Earlier packets retain sequential draws.
+The [control clock](../../crates/engine/src/preview/tracks.rs) and the [tract curves](../../crates/voice/src/curves.rs) use the same [filtered random walk](../../crates/voice/src/source.rs). Each variable-length block consumes one seed from its parent. Extending a block leaves subsequent seeds unchanged. The pulse generator reserves the aspiration and frication stream before generating pulses. Voice packet version 5 selects this behaviour with the version 4 phoneme layout. Earlier packets retain sequential draws.
 
 For a performed phrase the planner anchors the dynamics curve at the final syllable’s written fraction of the phrase. It maps elapsed time on either side of that attack separately. An ending stretch then changes only the final part of the curve. Explicit levels still take precedence. Anticipatory gestures and the transition between vowel gains can legitimately change samples before the last attack. This check concerns unchanged earlier gestures, not an arbitrary cut at the note boundary.
 

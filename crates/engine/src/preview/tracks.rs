@@ -23,9 +23,9 @@ pub(crate) struct Clock {
     wobble: Vec<f64>,
 }
 impl Clock {
-    pub(crate) fn new(duration: f64, voice: &Voice) -> Self {
+    pub(crate) fn new(duration: f64) -> Self {
         let n = (duration * 200.) as usize + 1;
-        let mut random = Random::seeded(5).independent_blocks(voice.independent_variation());
+        let mut random = Random::seeded(5).independent_blocks(true);
         let drift = random.walk(n, 0.012, 0.03, 1.6);
         let wobble = random.walk(n, 0.03, 0.06, 2.2);
         Self {
@@ -133,13 +133,11 @@ impl Clock {
         // An ending edit may change its slope after that attack only.
         let first = notes[0].time;
         let last = notes.last().unwrap();
-        let anchor = line
-            .filter(|_| req.independent_variation() && last.time > first)
-            .map(|l| {
-                let final_syllable = l.syllables.last().unwrap();
-                let body = final_syllable.quarter - l.syllables[0].quarter;
-                body / (body + final_syllable.duration)
-            });
+        let anchor = line.filter(|_| last.time > first).map(|l| {
+            let final_syllable = l.syllables.last().unwrap();
+            let body = final_syllable.quarter - l.syllables[0].quarter;
+            body / (body + final_syllable.duration)
+        });
         let progress = |t: f64| match anchor {
             Some(at) if t < last.time => at * (t - first) / (last.time - first),
             Some(at) => at + (1. - at) * (t - last.time) / last.duration,

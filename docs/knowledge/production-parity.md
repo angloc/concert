@@ -46,11 +46,11 @@ After `make prosody`, run `node baseline/tests/verify_editor_engine.mjs build/pr
 
 The full directed pass also checks both Liverpool lines at `7:0` and `19:0`. It checks weak standalone “for” and primary stress on the third syllable of “California”. It compares four edits against the native preview at each position. The shorter release must preserve the next onset. The early and late vowel changes must give distinct samples. Splitting “nia” must produce two units with the original endpoint. These extra checks run only with `--all-lines`.
 
-The [historical signatures](../../benchmarks/fixtures/editor-pcm-all.json) cover 162 solo lines and two Row Home mixes. Both mixes still match exactly. All 162 solo lengths and hashes differ from this earlier renderer. Compare hosts on the same inputs before judging the changes by ear. Preserve the historical file until the listening review accepts a replacement. The short [CI reference](../../benchmarks/fixtures/editor-pcm.json) is a separate check.
+The [historical signatures](../../benchmarks/fixtures/editor-pcm-all.json) cover 162 solo lines and two Row Home mixes. Before independent variation, both mixes matched exactly and all 162 solo lengths and hashes differed. Both mix hashes now differ from the historical reference. Their lengths are unchanged. Compare hosts on the same inputs before judging the changes by ear. Preserve the historical file until the listening review accepts a replacement. The short [CI reference](../../benchmarks/fixtures/editor-pcm.json) is a separate check.
 
 ## Ending edit comparison
 
-Repeat the [Row Home control](performance/listening-verdicts.md#cycle-variation-and-phrase-length) on the first directed solo. Keep the accent, colour, pitch and seed unchanged. Compare final stretch 1 with 1.001 and 1.055. Use the matching profile and compiled voice in both hosts. Repeat with [independent variation](singer-profile.md#ending-edits). Read the first unequal zero-based sample in each pair of 44.1 kHz float32 previews before WAV scaling.
+Repeat the [Row Home control](performance/listening-verdicts.md#cycle-variation-and-phrase-length) on the first directed solo. Keep the accent, colour, pitch and seed unchanged. Compare final stretch 1 with 1.001 and 1.055. Use the matching profile and compiled voice in both hosts. For the original column use the unmodified profiles at commit `d5a57ba`. The trial columns use [independent variation](singer-profile.md#ending-edits), now the default. Read the first unequal zero-based sample in each pair of 44.1 kHz float32 previews before WAV scaling.
 
 | Singer | Original, either stretch | Trial, 1.001 | Trial, 1.055 |
 | --- | ---: | ---: | ---: |
@@ -59,7 +59,25 @@ Repeat the [Row Home control](performance/listening-verdicts.md#cycle-variation-
 
 The extensions added 31 and 1,619 samples respectively. Both hosts found the same boundaries. Repeated native trial renders matched exactly. Peak absolute native versus worker difference across the six trial previews was below 3 × 10⁻¹¹. In a separate control, splitting the random streams alone left the changing dynamics curve measurable from sample 6,406 for baritone at 1.001. Holding the curve flat moved that difference to sample 81,360.
 
-The [audition regression](../../crates/engine/tests/audition.rs) checks the first 1.8 seconds of the baritone example and a changed ending. Keep the longer comparisons outside routine CI. Listen for unintended changes in breath, level, diction and transitions before adopting the trial. Compare the two endings within each mode separately from comparing the modes themselves.
+The [audition regression](../../crates/engine/tests/audition.rs) checks the first 1.8 seconds of the baritone example and a changed ending. Keep the longer comparisons outside routine CI.
+Across all eight profiles the first directed Row Home solo matched the approved trial sample for sample, both at written pitch and four semitones lower. The latter puts all three notes inside every declared range. Use the same compiled voice for each pair. Stretching the ending from 1 to 1.001 added 31 samples in every case. Peak absolute difference between the worker and native previews was below 1.5 × 10⁻⁸.
+
+Seven singers preserved the first 1.8 seconds exactly in both keys. For bass the first difference was at sample 51,507 at written pitch and 51,497 in the lower key. The absolute difference before 1.8 seconds stayed below 2.1 × 10⁻⁶ on a full scale of one. In the lower key, changing only the bass tract length from 18.1 to 16.3 cm moved the first difference to 81,361. Setting only `model_defaults.lev` to zero moved it to 86,911. The [loudness correction](../../crates/voice/src/output.rs) estimates the intended level using a fixed frame rate. Check those bounds against the variable tract clock. Neither diagnostic change belongs in the profile.
+
+## Individual directions
+
+Use the [repertoire comparison](#repertoire-comparison) on the first solo lines and both California lines. For the previous directions use the performance files at `d5a57ba` with the current renderer. Compare automatic, previous and revised readings at one playback gain. For each single control check remove only that direction from the previous reading. Compare the worker's inspected syllables and 44.1 kHz samples before scaling. The [listening verdict](performance/listening-verdicts.md) applies to whole lines. These revisions await listening.
+
+| Word and written position | Direction and evidence |
+| --- | --- |
+| Liverpool “Stage” at `4:3` | Keep the 100 ms delay. Removing it changed the opening line. Removing the AY glide advance alone gave identical samples on all three Liverpool lines. |
+| “For I’m bound” at `7:0`, `7:1/2`, `7:5/2` | Keep the softer pickup, contraction, timing and emphasis. The vowel of “bound” lasts 543 ms. |
+| “I’m bound once more” at `19:0`, `19:1/2`, `19:1`, `19:5/2` | Keep both early entries and the emphasis on “bound”. Its vowel lasts 189 ms. “Once” and “more” retain their written starts. |
+| “for California” at `7:3` and `19:3` | Drop the −3.5 dB cuts on “for” and “i” and the +4 dB boost on “FOR”. Both standalone words remain weak. Primary stress and the 300 ms advance remain at `8:5/2` and `20:5/2`. The final vowels at `8:3` and `20:3` still last 262 and 347 ms. |
+| Wild Rover “I’ve” at `1:5/2` | Let the solo opening inherit its dynamics. Removing just the local arc reproduced the revised line exactly. Keep the verse colour, later word permissions, chorus releases and separate ensemble arrangement. |
+| Danny Boy “Oh” at `3:5/2` and “boy” at `4:0` | Keep the directed reading. It lasted 3,568 samples longer than automatic (81 ms). Removing the pickup tempo settings alone shortened it by 1,804 samples. Removing the 40 ms delay on “boy” changed samples from 60,756 without changing length. The breath length alone had no effect on this isolated preview. |
+
+All three revisions preserved syllable boundaries, vowel lengths and stress. Their whole-line RMS levels fell by 0.42, 0.53 and 0.54 dB respectively. The other nine short checks, including both mixes, matched the approved trial exactly. Keep these comparisons outside routine CI.
 
 ## Authored requests
 
