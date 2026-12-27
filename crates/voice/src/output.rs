@@ -55,8 +55,10 @@ fn effort(request: &Request, samples: &mut [f64], first: i32, rate: f64) {
         energy.push(square);
     }
 
-    let origin = request.frames[0].time;
-    let latest = request.frames.len() - 1;
+    // The tract clock varies with length and pitch. Its last timestamp closes
+    // the final frame. Keep the frame containing the vowel for sub-frame spans.
+    let frames = &request.frames[..request.frames.len() - 1];
+    let boundary = |time| frames.partition_point(|frame| frame.time < time);
     let points: Vec<_> = request
         .nuclei
         .iter()
@@ -69,14 +71,9 @@ fn effort(request: &Request, samples: &mut [f64], first: i32, rate: f64) {
                 .min(samples.len())
                 .max(i + 1);
             let measured = 10.0 * ((energy[j] - energy[i]) / (j - i) as f64 + 1e-9).log10();
-            let k0 = (((from - origin) * 1000.0 * 0.985) as usize).min(latest);
-            let k1 = (((to - origin) * 1000.0 * 0.985) as usize)
-                .min(latest)
-                .max(k0 + 1);
-            let intended = request.frames[k0..k1]
-                .iter()
-                .map(|f| f.level + f.arc)
-                .sum::<f64>()
+            let k1 = boundary(to).max(1);
+            let k0 = boundary(from).min(k1 - 1);
+            let intended = frames[k0..k1].iter().map(|f| f.level + f.arc).sum::<f64>()
                 / (k1 - k0) as f64
                 + vowel_level;
             let correction = (intended + request.settings.loudness_reference - measured)

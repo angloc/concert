@@ -471,6 +471,9 @@ fn persona_and_slide_follow_the_written_anchor() {
 #[test]
 fn final_stretch_preserves_the_lead_in_and_both_earlier_vowels() {
     let mut p = row_home();
+    p["profile"] = parsed(include_str!("../../../singers/bass/profile.json"));
+    p["compiled"] = json!(include_bytes!("../../../singers/bass/compiled.voice").as_slice());
+    p["transpose"] = json!(-4);
     let render = |v: &Value| preview::render(serde_json::from_value(v.clone()).unwrap()).unwrap();
     let original = render(&p);
     p["production"]["performance"]["phrases"][0]["tempo"]["final_stretch"] = json!(1.001);

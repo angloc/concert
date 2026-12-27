@@ -50,7 +50,7 @@ The [historical signatures](../../benchmarks/fixtures/editor-pcm-all.json) cover
 
 ## Ending edit comparison
 
-Repeat the [Row Home control](performance/listening-verdicts.md#cycle-variation-and-phrase-length) on the first directed solo. Keep the accent, colour, pitch and seed unchanged. Compare final stretch 1 with 1.001 and 1.055. Use the matching profile and compiled voice in both hosts. For the original column use the unmodified profiles at commit `d5a57ba`. The trial columns use [independent variation](singer-profile.md#ending-edits), now the default. Read the first unequal zero-based sample in each pair of 44.1 kHz float32 previews before WAV scaling.
+Repeat the [Row Home control](performance/listening-verdicts.md#cycle-variation-and-phrase-length) on the first directed solo. Keep the accent, colour, pitch and seed unchanged. Compare final stretch 1 with 1.001 and 1.055. Use the matching profile and compiled voice in both hosts. For the original column use the unmodified profiles at commit `d5a57ba`. For the trial columns use [independent variation](singer-profile.md#ending-edits) at `24c7d78`, before the loudness correction changed. Read the first unequal zero-based sample in each pair of 44.1 kHz float32 previews before WAV scaling.
 
 | Singer | Original, either stretch | Trial, 1.001 | Trial, 1.055 |
 | --- | ---: | ---: | ---: |
@@ -59,14 +59,17 @@ Repeat the [Row Home control](performance/listening-verdicts.md#cycle-variation-
 
 The extensions added 31 and 1,619 samples respectively. Both hosts found the same boundaries. Repeated native trial renders matched exactly. Peak absolute native versus worker difference across the six trial previews was below 3 × 10⁻¹¹. In a separate control, splitting the random streams alone left the changing dynamics curve measurable from sample 6,406 for baritone at 1.001. Holding the curve flat moved that difference to sample 81,360.
 
-The [audition regression](../../crates/engine/tests/audition.rs) checks the first 1.8 seconds of the baritone example and a changed ending. Keep the longer comparisons outside routine CI.
-Across all eight profiles the first directed Row Home solo matched the approved trial sample for sample, both at written pitch and four semitones lower. The latter puts all three notes inside every declared range. Use the same compiled voice for each pair. Stretching the ending from 1 to 1.001 added 31 samples in every case. Peak absolute difference between the worker and native previews was below 1.5 × 10⁻⁸.
+At `24c7d78` all eight singers matched the approved trial at written pitch and four semitones lower. With a stretch of 1.001, seven singers preserved the first 1.8 seconds in both keys. Bass diverged at sample 51,507 at written pitch and 51,497 in the lower key. In the lower key, changing only the tract length from 18.1 to 16.3 cm moved the first difference to 81,361. Disabling only loudness correction moved it to 86,911.
 
-Seven singers preserved the first 1.8 seconds exactly in both keys. For bass the first difference was at sample 51,507 at written pitch and 51,497 in the lower key. The absolute difference before 1.8 seconds stayed below 2.1 × 10⁻⁶ on a full scale of one. In the lower key, changing only the bass tract length from 18.1 to 16.3 cm moved the first difference to 81,361. Setting only `model_defaults.lev` to zero moved it to 86,911. The [loudness correction](../../crates/voice/src/output.rs) estimates the intended level using a fixed frame rate. Check those bounds against the variable tract clock. Neither diagnostic change belongs in the profile.
+The [Rust renderer](../../crates/voice/src/output.rs) and [Python reference](../../src/concert/voice/engine.py) measure the vowel on the audio clock. Estimating 985 tract frames per second let the target level for the second “row” include part of “home” on the longer bass tract. Both renderers now select target frames by timestamp within the same inset vowel window, including its start and excluding its end. For a window shorter than a frame with no timestamp inside, they use the containing frame.
+
+Repeat with the matching compiled voice for each profile. Across both keys and stretches, the first changed sample ranged from 81,346 to 81,442. For bass at 1.001 it was 81,374 at written pitch and 81,355 in the lower key. All 48 native and worker pairs agreed within 1.5 × 10⁻⁸ on a full scale of one. The 12 short reference hashes changed with the correction and all lengths stayed the same.
+
+The [audition regression](../../crates/engine/tests/audition.rs) uses bass four semitones down to keep all notes in range. It checks the unchanged first 1.8 seconds and the changed ending with two renders. Keep the full cast comparison outside routine CI.
 
 ## Individual directions
 
-Use the [repertoire comparison](#repertoire-comparison) on the first solo lines and both California lines. For the previous directions use the performance files at `d5a57ba` with the current renderer. Compare automatic, previous and revised readings at one playback gain. For each single control check remove only that direction from the previous reading. Compare the worker's inspected syllables and 44.1 kHz samples before scaling. The [listening verdict](performance/listening-verdicts.md) applies to whole lines. These revisions await listening.
+Use the [repertoire comparison](#repertoire-comparison) on the first solo lines and both California lines. For the previous directions use the performance files at `d5a57ba` with the renderer at `24c7d78`. Compare automatic, previous and revised readings at one playback gain. For each single control check remove only that direction from the previous reading. Compare the worker's inspected syllables and 44.1 kHz samples before scaling. The [listening verdict](performance/listening-verdicts.md) applies to whole lines. These revisions await listening.
 
 | Word and written position | Direction and evidence |
 | --- | --- |

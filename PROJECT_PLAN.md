@@ -6,9 +6,8 @@ Benefit: A score, lyrics, pronunciation resources and cast can yield a musical f
 
 Deliver:
 - I32d.19 reviews the [three revised lines](docs/knowledge/production-parity.md#individual-directions) by ear against the automatic and previous directed readings. Check the stress in “California” and the opening Wild Rover arc. Revisit Danny Boy only if a specific word or timing needs attention.
-- Check the [bass loudness correction](docs/knowledge/production-parity.md#ending-edit-comparison) against the actual tract frame times before changing the approved sound.
 - Review the I32d.16d unified ruler and articulation controls by ear, including a shortened “bound”, early and late glides and the split “ni-a”. On a physical touch screen resize a lozenge, move it into a gap, drag the split divider and vowel band, then sweep gain with Timing and gain open. Check that neighbours never overlap and setting comments leave the controls below in place. Check that a second finger cannot take over a drag, that cancellation restores the proposal and that Apply and Undo return the expected sound. Assess whether split sounds need independent timing and gain, and whether an additional attack control would help. Record unresolved questions in the [separate research plan](docs/expressive-singing-research.md). Review the same gestures after resuming a named performance. Check the independent copy and the full-cast JSON transfer before closing I32d.
-- Resolve the [solo differences](docs/knowledge/production-parity.md#repertoire-comparison) by ear before replacing the historical reference. Check both Row Home mixes against the approved short reference. Keep routine CI on short examples.
+- Resolve the [solo differences](docs/knowledge/production-parity.md#repertoire-comparison) by ear before replacing the historical reference. Check both Row Home mixes against the current short reference. Keep routine CI on short examples.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/user/making-lyrics-sing.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/performance/sung-words.md
 
