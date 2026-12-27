@@ -147,3 +147,18 @@ Use the automatic reading at `2:0`, the Irish accent, tenor, first dynamic p, mp
 Levels are whole-clip RMS in dB relative to unit amplitude before WAV gain. From p to f the level rose by about 3 dB in every key.
 
 In a separate experimental build, pass the first profile transition’s bounds and delta to the existing [glottal source](../../../crates/voice/src/source.rs) in the packet’s low, high and delta fields. Set the register flag for non-zero delta. With zero delta all nine results matched the original editor samples exactly. With 0.19 the low phrase still matched at all dynamics. At mp the RMS rose by 0.12 dB at written pitch and 0.40 dB above the transition. The fraction of spectral power between 2 and 5 kHz fell by 0.58 and 2.42 dB respectively, measured over each whole clip using the one-sided Fourier transform. These changes do not establish perceived strength. The trial used no external filtering and left the singer profile intact.
+
+### Cycle variation and phrase length
+
+Use the [editor verification loop](../../../baseline/tests/verify_editor_engine.mjs) at `2:0` with the current singer settings. Keep the Irish accent, written key and original seed. For the tenor select both its profile and its compiled voice. Compare each reading with only `jit` and `shim` set to zero in the profile defaults. These control cycle timing and amplitude. Match whole-clip RMS for listening.
+
+The table measures how closely the waveform repeats after one cycle. For each 40 ms frame x, take the minimum of 10 log10(sum((x−y)²) / sum(x²+y²)) over copies y starting 100–151 samples later at 44.1 kHz. Take the median at 10 ms steps around each centre, including both ends. Use ±50 ms for attacks and joins and ±100 ms for vowels. More negative values mean closer repetition. Each pair gives normal then zero variation in those two controls, in dB.
+
+| Tenor | Attack 0.60 s | Row 0.86 s | Join 1.23 s | row 1.53 s | Join 1.92 s | home 2.20 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Automatic | −20.0 / −20.4 | −25.1 / −26.8 | −22.3 / −23.3 | −23.3 / −27.4 | −15.5 / −15.2 | −23.6 / −28.8 |
+| Directed | −20.7 / −21.0 | −23.8 / −26.9 | −21.5 / −23.8 | −23.0 / −26.2 | −15.4 / −15.5 | −24.2 / −28.4 |
+
+Both voices showed closer repetition on every steady vowel. The least periodic region sampled in both readings remained the join into “home”, which includes an aspirated consonant and a drop in level. Neither the metric nor a waveform difference establishes audible distortion.
+
+Change only the first directed phrase’s final stretch from 1 to 1.0001. Both previews gained five samples and the first 76,000 samples stayed identical. At 1.001 both gained 31 samples. The first difference appeared at zero-based sample 6,396 for tenor and 6,408 for baritone, during the lead-in. This sensitivity is consistent with the duration-dependent random draws above. A changed ending alone cannot serve as a listening control for earlier vowels.
