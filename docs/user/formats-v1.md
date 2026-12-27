@@ -52,9 +52,9 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar or [bowed strings](#bowed-strings). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar, [bowed strings](#bowed-strings) or [bodhrán](#frame-drum). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
 
-Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar` or `strings`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings` or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), each stereo instrument and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
 
@@ -71,7 +71,21 @@ To add two guitarists to Row Home, copy its production beside the original and a
 
 Both guitarists follow the written Harp part and its note overrides. Each uses its own instrument profile and seat. To give a player different notes, set `part` to another voice in the arrangement ABC. A family angle in `mix.stage_degrees` applies to everyone in that family without an individual seat.
 
-With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav` or `stem_strings.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav` or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+
+### Frame drum
+
+Assign `{"part": "Drum", "instrument": "bodhran"}` to a cast member. Put the voice declaration before the key in the arrangement ABC. With quarter notes as the unit in 4/4, this bar gives an accented open hit, a rest and two hand-damped strokes.
+
+```abc
+V:D name="Drum" clef=perc stafflines=1
+K:C
+[V:D] !mf!!accent!C z .C .C |]
+```
+
+The C marks a strike. Transposing the song leaves the drum unchanged. A tie continues the same stroke. Dynamics carry forward, while `!accent!` and the staccato dot affect only the marked hit. For a player 10 ms behind the beat, set `"players": {"Drum": {"lay_back_seconds": 0.01}}` in the performance.
+
+The supplied profile sets `resonance_hz` to 135. To hear another drum on the same part, save `{"family": "bodhran", "resonance_hz": 175}` beside the production and use its JSON filename as the instrument. The highest drumhead mode must stay below half the sample rate even with hand pressure and stroke variation.
 
 ### Bowed strings
 

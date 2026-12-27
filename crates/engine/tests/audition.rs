@@ -288,6 +288,14 @@ fn invalid_seat_and_bowed_profile_are_rejected_before_render() {
     };
     reject(&input, "stage angle");
     input["mix"] = json!({});
+    input["instrument"] = parsed(include_str!("../../../instruments/bodhran/model.json"));
+    reject(&input, "unpitched");
+    let arrangement = input["arrangement"].take();
+    input["arrangement"] =
+        json!("X:1\nM:3/4\nL:1/4\nV:H name=\"Harp\" clef=perc\nK:C\n[V:H] C .C z |]\n");
+    input["instrument"]["resonance_hz"] = json!(0);
+    reject(&input, "resonance_hz");
+    input["arrangement"] = arrangement;
     input["instrument"] = parsed(include_str!("../../../instruments/double-bass/model.json"));
     reject(&input, "one arco line");
     input["arrangement"] = json!(include_str!(

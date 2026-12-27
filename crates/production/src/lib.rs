@@ -4,6 +4,7 @@ mod dynamics;
 #[cfg(all(target_arch = "wasm32", feature = "worker"))]
 mod wasm;
 
+use concert_instruments::Family;
 use concert_room::{Early, Late, early, late};
 use concert_voice::{Random, StemEdit, render_stem_edited};
 use dynamics::{Filter, apply, f32_round, filter, gains, master};
@@ -216,7 +217,7 @@ impl Request {
                 let start = reader.word()? as usize;
                 let len = reader.word()? as usize;
                 let part = concert_instruments::Request::decode(reader.read(len)?)?;
-                if !part.is_bowed() || start >= self.frames {
+                if part.family() != Family::Bowed || start >= self.frames {
                     return Err("invalid string section");
                 }
                 parts.push((start, part));
@@ -226,24 +227,29 @@ impl Request {
             vec![(0, concert_instruments::Request::decode(bytes)?)]
         };
         let (_, instrument) = parts.first().ok_or("empty string section")?;
-        let stage = if instrument.is_bowed() {
-            Stage {
+        let stage = match instrument.family() {
+            Family::Bodhran => Stage {
+                position: [5.1, 7., 1.],
+                send: [0.30, 0.32],
+                gain: 0.62,
+                recording_gain: 0.19,
+                width: 1.,
+            },
+            Family::Bowed => Stage {
                 position: [5., 9.6, 1.2],
                 send: [0.90, 0.78],
                 gain: 0.46,
                 recording_gain: 0.30,
                 width: 1.,
-            }
-        } else if instrument.is_guitar() {
-            Stage {
+            },
+            Family::Guitar => Stage {
                 position: [2.9, 7.2, 1.2],
                 send: [0.35, 0.35],
                 gain: 0.75,
                 recording_gain: 0.34,
                 width: 1.,
-            }
-        } else {
-            self.harp
+            },
+            Family::Harp => self.harp,
         };
         self.players.push(Player {
             parts,

@@ -1,5 +1,6 @@
-//! Bowed and plucked strings, bridge forces, resonant bodies and sympathetic coupling.
+//! Render string and percussion players on the same sample clock.
 
+mod bodhran;
 mod bow;
 
 const RATE: usize = 44_100;
@@ -164,8 +165,47 @@ struct Sympathetic {
     pan: [f64; 2],
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    Harp,
+    Guitar,
+    Bowed,
+    Bodhran,
+}
+
+pub struct Request(Source);
+
+enum Source {
+    Strings(Box<Strings>),
+    Drum(bodhran::Drum),
+}
+
+impl Request {
+    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        Ok(Self(if let Some(data) = bytes.strip_prefix(b"DRM1") {
+            Source::Drum(bodhran::Drum::decode(Packet(data))?)
+        } else {
+            Source::Strings(Box::new(Strings::decode(bytes)?))
+        }))
+    }
+    pub fn family(&self) -> Family {
+        match &self.0 {
+            Source::Drum(_) => Family::Bodhran,
+            Source::Strings(s) if s.bow.is_some() => Family::Bowed,
+            Source::Strings(s) if s.bridge.is_some() => Family::Guitar,
+            Source::Strings(_) => Family::Harp,
+        }
+    }
+    pub fn render(&self) -> Stereo {
+        match &self.0 {
+            Source::Strings(s) => s.render(),
+            Source::Drum(d) => d.render(),
+        }
+    }
+}
+
 /// A prepared string part on the 44.1 kHz sample clock.
-pub struct Request {
+struct Strings {
     frames: usize,
     notes: Vec<Pluck>,
     modes: Vec<[f64; 5]>,
@@ -179,8 +219,8 @@ pub struct Request {
     hand_pan: [f64; 2],
 }
 
-impl Request {
-    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+impl Strings {
+    fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
         let mut input = Packet(bytes);
         let tag = input.take::<4>()?;
         let (bridge, gains, hand_pan) = match &tag {
@@ -233,15 +273,7 @@ impl Request {
         })
     }
 
-    pub fn is_bowed(&self) -> bool {
-        self.bow.is_some()
-    }
-
-    pub fn is_guitar(&self) -> bool {
-        self.bridge.is_some() && self.bow.is_none()
-    }
-
-    pub fn render(&self) -> Stereo {
+    fn render(&self) -> Stereo {
         let silence = || std::array::from_fn(|_| vec![0.0; self.frames]);
         if self.notes.is_empty() && self.bow.is_none() {
             return silence();

@@ -6,7 +6,7 @@ Benefit: An author can add an instrument within an existing physical model by su
 
 Deliver:
 - Extend the [short native ensemble](docs/knowledge/performance/audition-evidence.md#plucked-ensemble) to longer scores and multiple singers. Add section selection, per-performer timing, level and deterministic variation. Carry the shared clock, transposition, room and mastering across segment boundaries and complete the build manifest for `concert render`.
-- Port bodhrán, whistle, pipes and remaining effects by family. Keep instrument-specific resonances, filters and register values in data.
+- Port whistle, pipes and remaining effects by family. Keep instrument-specific resonances, filters and register values in data.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md
 

@@ -1,6 +1,6 @@
 //! Prepare the string loops, excitation and body for a string part.
 mod bowed;
-use super::super::preview::packet::Packet;
+use super::{Packet, SR, filter};
 use concert_voice::Random;
 use num_complex::Complex64;
 use serde::Deserialize;
@@ -24,6 +24,9 @@ pub(super) enum Family {
         sympathetic_strings: Vec<i16>,
         body: Option<Box<Board>>,
     },
+    Bodhran {
+        resonance_hz: f64,
+    },
     Bowed(Box<bowed::Profile>),
     Guitar {
         body: Body,
@@ -45,8 +48,6 @@ pub(super) struct Body {
     direct_gain: f64,
     channels: [f64; 2],
 }
-
-const SR: f64 = 44100.;
 
 // Existing guitars share the original string curves. Older saved harp
 // requests supplied only tuning and the list of sympathetic strings.
@@ -136,18 +137,6 @@ pub(super) struct Board {
     coupling: f64,
     sympathetic_decay: [f64; 2],
     modes: Vec<[f64; 4]>,
-}
-
-fn filter(p: &mut Packet, [hz, q]: [f64; 2], sign: f64) -> Result<(), String> {
-    if hz <= 0. || hz >= SR / 2. || q <= 0. {
-        return Err("invalid body filter".into());
-    }
-    let w = TAU * hz / SR;
-    let alpha = w.sin() / (2. * q);
-    let a = 1. + alpha;
-    let b = (1. - sign * w.cos()) / 2. / a;
-    p.numbers(&[b, 2. * sign * b, b, -2. * w.cos() / a, (1. - alpha) / a]);
-    Ok(())
 }
 
 fn modes<const N: usize>(p: &mut Packet, rows: &[[f64; N]]) -> Result<(), String> {
@@ -452,6 +441,7 @@ fn single(
     }
     let mut p = Packet::default();
     match &instrument.family {
+        Family::Bodhran { .. } => return Err("expected string instrument".into()),
         Family::Bowed(profile) => {
             return profile.packet(playing, frames, shift, instrument, pick);
         }

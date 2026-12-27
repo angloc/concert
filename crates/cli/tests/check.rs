@@ -525,9 +525,9 @@ fn sources_and_errors() {
     fs::write(
         dir.join("band.abc"),
         format!(concat!(
-            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nK:C\n",
+            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nV:D name=\"Drum\" clef=perc\nK:C\n",
             "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n",
-            "[V:S] {0}\n[V:F] {0}\n"
+            "[V:S] {0}\n[V:F] {0}\n[V:D] !mf!!accent!C/4-C/4 z/4 .C/4 |]\n"
         ), r#""^pizz."E/8 F/8 "^arco."v(C/4D/4) uF/4 |]"#
         ),
     )
@@ -582,18 +582,20 @@ fn sources_and_errors() {
     pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
     pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
     pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
+    pair["cast"]["drummer"] = json!({"part":"Drum","instrument":"bodhran"});
     pair["cast"]["cello"] = json!({"part":"Strings","instrument":"cello"});
     pair["cast"]["fiddle"] = json!({"part":"Section","instrument":"fiddle"});
     write("song.json", directed);
     write(
         "player.json",
-        json!({"format_version":1,"players":{"Section":{
+        json!({"format_version":1,"players":{"Drum":{"lay_back_seconds":0.01},"Section":{
             "players":2,"seed":17,
             "phrases":{"1:1/4":{"players":1,"gain":0.8,"order":3},"1:3/4":{"players":3}},
             "overrides":{"1:1/4:60":{"controls":{"dyn":[0.2,0.5,0.4],"att":0.03}}}
         }}}),
     );
     pair["mix"]["stage_degrees"]["harp"] = json!(-90);
+    pair["mix"]["stage_degrees"]["bodhran"] = json!(-90);
     pair["mix"]["stage_degrees"]["strings"] = json!(-90);
     write("production.json", pair.clone());
     let manifest = checked_take();
@@ -601,12 +603,45 @@ fn sources_and_errors() {
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);
     let stems = &manifest["audio"]["stems"];
-    assert_eq!(stems.as_object().unwrap().len(), 6);
+    assert_eq!(stems.as_object().unwrap().len(), 7);
     let track = |role: &str| read(stems[role].as_str().unwrap());
     assert_eq!(track("lead"), voice);
     assert_eq!(track("player"), steel.0);
     assert_eq!(track("second"), nylon.0);
     assert_eq!(stems["bass"], "stem_harp_bass.wav");
+    assert_eq!(stems["drummer"], "stem_bodhran_drummer.wav");
+    let drum = track("drummer");
+    // Python bodhran.strike, seeds 791 and 792. The tied hit rings over
+    // its continuation, then a rest separates the hand-damped stroke.
+    check_samples(
+        &drum,
+        &[
+            (440, 0),
+            (444, 310),
+            (498, 3015),
+            (729, -877),
+            (1441, 418),
+            (2941, -828),
+            (5641, 506),
+            (8941, 192),
+        ],
+    );
+    let frames = &drum[44..];
+    // Three quarters of the performed beat, plus 10 ms of lay-back.
+    let onset = frames.len() / 4 * 3 / 4 + 441;
+    assert!(frames[16400 * 4..onset * 4].iter().all(|&v| v == 0));
+    check_samples(
+        &drum,
+        &[
+            (onset + 3, 308),
+            (onset + 57, 2059),
+            (onset + 288, -217),
+            (onset + 1000, 380),
+            (onset + 2500, -270),
+            (onset + 5200, -30),
+        ],
+    );
+    assert!(frames[(onset + 6100) * 4..].iter().all(|&v| v == 0));
     let cello = track("cello");
     let fiddle = track("fiddle");
     assert_eq!(stems["cello"], "stem_strings_cello.wav");

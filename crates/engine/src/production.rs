@@ -1,4 +1,4 @@
-//! Render a short vocal and string production on the shared sample clock.
+//! Render a short vocal and instrumental production on the shared sample clock.
 mod player;
 mod plucked;
 use crate::expression::{self, Line, Map};
@@ -15,6 +15,25 @@ use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;
 use serde_json::Value;
+
+const SR: f64 = 44100.;
+/// Sign selects high-pass (-1), band-pass (0) or low-pass (1).
+fn filter(p: &mut Packet, [hz, q]: [f64; 2], sign: f64) -> Result<(), String> {
+    if hz <= 0. || hz >= SR / 2. || q <= 0. {
+        return Err("invalid body filter".into());
+    }
+    let w = std::f64::consts::TAU * hz / SR;
+    let alpha = w.sin() / (2. * q);
+    let a = 1. + alpha;
+    let [b0, b1, b2] = if sign == 0. {
+        [alpha / a, 0., -alpha / a]
+    } else {
+        let b = (1. - sign * w.cos()) / 2. / a;
+        [b, 2. * sign * b, b]
+    };
+    p.numbers(&[b0, b1, b2, -2. * w.cos() / a, (1. - alpha) / a]);
+    Ok(())
+}
 
 #[derive(Deserialize)]
 pub struct Production {
@@ -206,6 +225,7 @@ impl Session {
         }
         let prepare = |player: &PlayerPart| -> Result<_, String> {
             let family = match player.instrument.family {
+                Family::Bodhran { .. } => "bodhran",
                 Family::Guitar { .. } => "guitar",
                 Family::Bowed(_) => "strings",
                 Family::Harp { .. } => "harp",
@@ -216,9 +236,14 @@ impl Session {
                 .filter(|k| request.mix["stage_degrees"].get(k).is_some())
                 .unwrap_or(family);
             let angle = seat(key)?;
-            let events = player::events(player, &arrangement, &request.performance, &map)?;
-            let packet =
-                plucked::packet(events, &player.instrument, frames, first.voice.transpose)?;
+            let packet = player::packet(
+                player,
+                &arrangement,
+                &request.performance,
+                &map,
+                frames,
+                first.voice.transpose,
+            )?;
             Ok((packet, angle))
         };
         let (band, angle) = prepare(&request.first_player)?;

@@ -1,11 +1,12 @@
 //! Apply player directions to written attacks before synthesis.
+mod bodhran;
 use super::{
-    Family, Map, PlayerPart,
-    plucked::{Event, Stroke},
+    Family, Map, Packet, PlayerPart,
+    plucked::{self, Event, Stroke},
 };
 use crate::{
     expression::quarters,
-    score::{Link, Pitch},
+    score::{Link, Mark, Part, Pitch, Position},
 };
 use concert_voice::Random;
 use serde::Deserialize;
@@ -127,12 +128,21 @@ pub(super) struct Playing {
     pub section: bool,
 }
 
-pub(super) fn events(
+fn marks(part: &Part, pos: Position) -> impl Iterator<Item = &Mark> {
+    part.marks
+        .iter()
+        .map(|m| &m.value)
+        .filter(move |m| m.position == pos)
+}
+
+pub(super) fn packet(
     request: &PlayerPart,
     score: &crate::score::Score,
     performance: &Value,
     map: &Map,
-) -> Result<Vec<Playing>, String> {
+    frames: u32,
+    shift: f64,
+) -> Result<Packet, String> {
     let part = score
         .parts
         .iter()
@@ -148,6 +158,9 @@ pub(super) fn events(
             .map_err(|e| format!("players.{}: {e}", request.instrument_part))?,
         None => Player::default(),
     };
+    if let Family::Bodhran { resonance_hz } = request.instrument.family {
+        return bodhran::packet(part, map, &player, frames, resonance_hz);
+    }
     let automatic = !bowed && !guitar && !crate::interpretation::complete_phrases(performance);
     let mut phrases = vec![(Phrase::default(), Vec::new())];
     let mut level = 0.42;
@@ -167,12 +180,7 @@ pub(super) fn events(
         };
         let mut damped = false;
         let mut harmonic = false;
-        for mark in part
-            .marks
-            .iter()
-            .map(|m| &m.value)
-            .filter(|m| m.position == pos)
-        {
+        for mark in marks(part, pos) {
             match mark.kind.as_str() {
                 "dynamic" => level = dynamic(&mark.value).unwrap_or(level),
                 "arpeggio" => {
@@ -336,7 +344,8 @@ pub(super) fn events(
     if bowed && let Some(anchor) = player.phrases.keys().next() {
         return Err(format!("phrase without written attack {anchor}"));
     }
-    perform(phrases, player, request, automatic)
+    let playing = perform(phrases, player, request, automatic)?;
+    plucked::packet(playing, &request.instrument, frames, shift)
 }
 
 type Attack = (usize, Event, Option<f64>);

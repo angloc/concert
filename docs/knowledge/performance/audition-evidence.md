@@ -78,6 +78,12 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Frame drum
+
+The [one-beat ensemble](../../../crates/cli/tests/check.rs) includes a [bodhrán](../../user/formats-v1.md#frame-drum) 10 ms behind the beat. The accented hit rings across a tie. The second hit comes three quarters of the way through the beat and the damping hand shortens its tail. The test checks silence between strokes and after the second decay, and compares samples with [Python](../../../src/concert/band/bodhran.py) within one PCM step. Both hosts use the same [drumhead modes and tipper filters](../../../src/concert/band/bodhran.json).
+
+Locally, all 31,017 stereo frames matched Python exactly at 135 and 175 Hz. Switching profiles changed the sound, repeating the second profile reproduced it and restoring the first recovered the original samples. Transposing by two semitones preserved the drum. Four overlapping hits with a 10 ms lead also matched Python, including the cropped first stroke. The planner rejects pitched notes and zero resonance. A ten-second vocal mix with six drum hits matched exactly across native and Wasm hosts at float32 precision (441,000 frames).
+
 ## Guitar profile switching
 
 The native source test plays the same tied and damped strokes with steel, nylon, nylon and steel in succession. Only the instrument resource name changes. The singer stays byte-identical. Repeating nylon and restoring steel reproduce the respective dry stem and master exactly. Setting the first nylon resonance’s quality factor to zero must report `body.modes[0]` before creating the take directory.
