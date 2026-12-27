@@ -2,6 +2,7 @@
 
 mod bodhran;
 mod bow;
+mod pipes;
 mod whistle;
 const BLOCK: usize = 100;
 
@@ -174,6 +175,7 @@ pub enum Family {
     Bowed,
     Bodhran,
     Whistle,
+    Pipes,
 }
 
 pub struct Request(Source);
@@ -182,12 +184,15 @@ enum Source {
     Strings(Box<Strings>),
     Drum(bodhran::Drum),
     Whistle(Box<whistle::Pipe>),
+    Pipes(pipes::Drones),
 }
 
 impl Request {
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
         Ok(Self(if let Some(data) = bytes.strip_prefix(b"DRM1") {
             Source::Drum(bodhran::Drum::decode(Packet(data))?)
+        } else if let Some(data) = bytes.strip_prefix(b"PIP1") {
+            Source::Pipes(pipes::Drones::decode(Packet(data))?)
         } else if let Some(data) = bytes.strip_prefix(b"WHI1") {
             Source::Whistle(Box::new(whistle::Pipe::decode(Packet(data))?))
         } else {
@@ -196,6 +201,7 @@ impl Request {
     }
     pub fn family(&self) -> Family {
         match &self.0 {
+            Source::Pipes(_) => Family::Pipes,
             Source::Whistle(_) => Family::Whistle,
             Source::Drum(_) => Family::Bodhran,
             Source::Strings(s) if s.bow.is_some() => Family::Bowed,
@@ -206,6 +212,7 @@ impl Request {
     pub fn render(&self) -> Stereo {
         match &self.0 {
             Source::Strings(s) => s.render(),
+            Source::Pipes(p) => p.render(),
             Source::Whistle(w) => w.render(),
             Source::Drum(d) => d.render(),
         }

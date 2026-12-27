@@ -78,6 +78,14 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Reed pipes
+
+The [one-beat test](../../../crates/cli/tests/check.rs) ties an unsorted chord across its pressure peak and follows it with a fresh chord at the written dynamic. The first written pitch selects the override. The [planner](../../../crates/engine/src/production/player/pipes.rs) sorts pitches for the profile, then samples pressure every 10 ms. The [renderer](../../../crates/instruments/src/pipes.rs) rotates the harmonics continuously, updates each reed’s drift every 50 ms and delays the right channel by 330 frames. Python and Rust share the [bore and filter data](../../../src/concert/band/pipes.json).
+
+Local comparisons with Python matched both channels at all 31,017 frames for the four-reed profile, a two-reed variant and a two-semitone transposition. The variant changed the sound and repeated exactly. Switching back restored the original stem. One held chord matched the tied chord. Changing the first seed preserved the second drone after the delayed tail. A zero peak silenced the first drone. Invalid pitch indices and unordered or negative pressure points failed before rendering.
+
+The [two-bar example](../../user/formats-v1.md#reed-pipes) matched the original Python renderer over 124,068 stereo frames. Enabling the room changed the master and preserved the dry stem. The ten-second vocal and drone mix differed by less than 1.5 × 10⁻⁸ between native and Wasm over 441,000 frames.
+
 ## Low whistle
 
 The [one-beat ensemble](../../../crates/cli/tests/check.rs) compares a slide, a slurred cut, a rest and a new breath with Python’s `do_whistle` within one PCM step. The [planner](../../../crates/engine/src/production/player/whistle.rs) starts controls 250 ms before each phrase and continues 200 ms after it. The [pipe](../../../crates/instruments/src/whistle.rs) excites eight harmonics and five pitch-following resonators using the same [model data](../../../src/concert/band/whistle.json) as Python.

@@ -24,6 +24,19 @@ fn midi_hz(pitch: f64) -> f64 {
     440. * 2f64.powf((pitch - 69.) / 12.)
 }
 
+fn interp(table: &[(f64, f64)], at: f64) -> f64 {
+    if at <= table[0].0 {
+        return table[0].1;
+    }
+    for pair in table.windows(2) {
+        let [(a, x), (b, y)] = [pair[0], pair[1]];
+        if at <= b {
+            return x + (y - x) * (at - a) / (b - a);
+        }
+    }
+    table.last().unwrap().1
+}
+
 fn smooth(x: f64) -> f64 {
     let x = x.clamp(0., 1.);
     x * x * (3. - 2. * x)
@@ -275,6 +288,7 @@ impl Session {
             let family = match player.instrument.family {
                 Family::Bodhran { .. } => "bodhran",
                 Family::Whistle => "whistle",
+                Family::Pipes { .. } => "other",
                 Family::Guitar { .. } => "guitar",
                 Family::Bowed(_) => "strings",
                 Family::Harp { .. } => "harp",

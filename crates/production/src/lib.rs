@@ -228,6 +228,13 @@ impl Request {
         };
         let (_, instrument) = parts.first().ok_or("empty string section")?;
         let stage = match instrument.family() {
+            Family::Pipes => Stage {
+                position: [6.6, 12., 1.5],
+                send: [0.30, 0.80],
+                gain: 0.55,
+                recording_gain: 0.10,
+                width: 1.1,
+            },
             Family::Whistle => Stage {
                 position: [5.6, 9., 1.6],
                 send: [0.80, 0.85],
@@ -432,6 +439,7 @@ impl Request {
                 apply(channel, &duck, duck[0]);
             }
 
+            let distant = player.parts[0].1.family() == Family::Pipes;
             let band_reflections = room.then(|| {
                 let mut mono: Vec<_> = band[0]
                     .iter()
@@ -439,7 +447,11 @@ impl Request {
                     .map(|(p, q)| 0.5 * (p + q))
                     .collect();
                 mono.resize(self.frames + 4800, 0.);
-                early(&mono, &reflection(stage.position, 0.))
+                let mut settings = reflection(stage.position, 0.);
+                if distant {
+                    settings.order = 1;
+                }
+                early(&mono, &settings)
             });
             if player.angle != 0. {
                 let [gl, gr] = pan(player.angle);
@@ -454,7 +466,7 @@ impl Request {
             }
 
             for (i, channel) in mix.iter_mut().enumerate() {
-                add(channel, &band[i], 1.0);
+                add(channel, &band[i], if distant { 0.30 } else { 1. });
                 if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
                     add(channel, &reflections[i], stage.send[0]);
                     add(&mut sends[i], &band[i], stage.send[1]);

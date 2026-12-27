@@ -1,5 +1,6 @@
 //! Apply player directions to written attacks before synthesis.
 mod bodhran;
+mod pipes;
 mod whistle;
 use super::{
     Family, Map, Packet, PlayerPart,
@@ -170,6 +171,16 @@ pub(super) fn packet(
     if let Family::Bodhran { resonance_hz } = request.instrument.family {
         return bodhran::packet(part, map, &player, frames, resonance_hz);
     }
+    let mut drones = match &request.instrument.family {
+        Family::Pipes { voices } => Some(pipes::Drones::new(
+            voices,
+            frames,
+            shift,
+            player.seed.unwrap_or_default(),
+            map,
+        )?),
+        _ => None,
+    };
     let whistle = matches!(request.instrument.family, Family::Whistle);
     let sustained = bowed || whistle;
     let automatic = !sustained && !guitar && !crate::interpretation::complete_phrases(performance);
@@ -264,7 +275,7 @@ pub(super) fn packet(
         } else {
             pitches.len().saturating_sub(1) as f64 * player.roll_centre
         };
-        for (rank, (midi, beats)) in pitches.into_iter().enumerate() {
+        for (rank, (midi, beats)) in pitches.iter().copied().enumerate() {
             let key = format!("{anchor}:{midi}");
             let spec: Direction = match player.overrides.remove(&key) {
                 Some(data) => serde_json::from_value(data).map_err(|e| format!("{key}: {e}"))?,
@@ -279,8 +290,17 @@ pub(super) fn packet(
                 Some(edge) => edge
                     .at(map, beat + beats)
                     .map_err(|e| format!("{key}.end: {e}"))?,
+                None if drones.is_some() => Edge::default().at(map, beat + beats)?,
                 None => map.at(beat + beats),
             };
+            if let Some(drone) = &mut drones {
+                // The first written note controls the entire chord, even
+                // when the profile assigns reeds in a different order.
+                drone
+                    .chord(&pitches, beat, [start, end], level, spec.controls)
+                    .map_err(|e| format!("{key}: {e}"))?;
+                break;
+            }
             if whistle {
                 let note = whistle::Note::new(start, end, midi, level, stroke.slur, spec)
                     .map_err(|e| format!("{key}: {e}"))?;
@@ -366,6 +386,9 @@ pub(super) fn packet(
     }
     if sustained && let Some(anchor) = player.phrases.keys().next() {
         return Err(format!("phrase without written attack {anchor}"));
+    }
+    if let Some(drone) = drones {
+        return Ok(drone.packet);
     }
     if whistle {
         return whistle::packet(

@@ -52,9 +52,9 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle) or [bodhrán](#frame-drum). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
 
-Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle` or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), each stereo instrument and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
 
@@ -71,7 +71,42 @@ To add two guitarists to Row Home, copy its production beside the original and a
 
 Both guitarists follow the written Harp part and its note overrides. Each uses its own instrument profile and seat. To give a player different notes, set `part` to another voice in the arrangement ABC. A family angle in `mix.stage_degrees` applies to everyone in that family without an individual seat.
 
-With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav`, `stem_whistle.wav` or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav`, `stem_whistle.wav`, `stem_other.wav` for pipes or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+
+### Reed pipes
+
+Assign `{"part": "Pipes", "instrument": "reed-pipes"}` to a cast member. With `L:1/4`, this example sustains one drone for four quarter notes across two bars of 2/4. The tie keeps the reeds sounding without a second attack.
+
+```abc
+V:P name="Pipes"
+K:C
+[V:P] !mf![C,CG]2- | [C,CG]2 |]
+```
+
+By default, pressure rises from zero to the written dynamic a quarter of the way through the drone and falls to zero at the end. To move the peak to the middle, use this performance file.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Pipes": {
+      "overrides": {
+        "1:0:48": {
+          "controls": {
+            "seed": 17,
+            "peak": 0.85,
+            "shape_quarters": [[1, 0.7], [2, 1], [3, 0.2], [4, 0]]
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Key the override by the first written note in the chord. It controls the whole drone. Each pair gives a quarter-note offset from the written attack and a fraction of `peak`. Pressure starts at zero at the performed onset. Use strictly increasing times after the performed onset. Set `peak` and each pressure level between 0 and 1. Concert interpolates between points and holds the last value, so end at zero for a release. The player’s `seed` defaults to zero and advances once per chord. A note seed applies to that chord alone.
+
+The [profile](../../instruments/reed-pipes/model.json) assigns four reeds to three pitches. Each `voices` row gives the pitch index (lowest is 0), detuning in semitones and linear gain. Two reeds sound the highest pitch 3.5 cents apart. For a thinner sound, copy the profile and remove one of those rows. Use `mix.stage_degrees.other` to position the pipes. Their distant stage setting keeps the direct sound at 30% even with the room disabled.
 
 ### Low whistle
 

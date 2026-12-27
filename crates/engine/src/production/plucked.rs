@@ -1,6 +1,6 @@
 //! Prepare the string loops, excitation and body for a string part.
 mod bowed;
-use super::{Packet, SR, filter, smooth};
+use super::{Packet, SR, filter, interp, smooth};
 use concert_voice::Random;
 use num_complex::Complex64;
 use serde::Deserialize;
@@ -25,6 +25,9 @@ pub(super) enum Family {
         body: Option<Box<Board>>,
     },
     Whistle,
+    Pipes {
+        voices: Vec<(usize, f64, f64)>,
+    },
     Bodhran {
         resonance_hz: f64,
     },
@@ -204,18 +207,6 @@ impl Board {
     }
 }
 
-fn interp(table: &[(f64, f64)], pitch: f64) -> f64 {
-    if pitch <= table[0].0 {
-        return table[0].1;
-    }
-    for pair in table.windows(2) {
-        let [(a, x), (b, y)] = [pair[0], pair[1]];
-        if pitch <= b {
-            return x + (y - x) * (pitch - a) / (b - a);
-        }
-    }
-    table.last().unwrap().1
-}
 fn delay(a: f64, w: f64) -> f64 {
     let z = Complex64::from_polar(1., -w);
     -((a + z) / (1. + a * z)).arg() / w
@@ -438,7 +429,9 @@ fn single(
     }
     let mut p = Packet::default();
     match &instrument.family {
-        Family::Whistle | Family::Bodhran { .. } => return Err("expected string instrument".into()),
+        Family::Pipes { .. } | Family::Whistle | Family::Bodhran { .. } => {
+            return Err("expected string instrument".into());
+        }
         Family::Bowed(profile) => {
             return profile.packet(playing, frames, shift, instrument, pick);
         }

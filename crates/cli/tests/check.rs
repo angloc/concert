@@ -525,9 +525,9 @@ fn sources_and_errors() {
     fs::write(
         dir.join("band.abc"),
         format!(concat!(
-            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nV:D name=\"Drum\" clef=perc\nV:W name=\"Whistle\"\nK:C\n",
+            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nV:D name=\"Drum\" clef=perc\nV:W name=\"Whistle\"\nV:P name=\"Pipes\"\nK:C\n",
             "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n",
-            "[V:S] {0}\n[V:F] {0}\n[V:D] !mf!!accent!C/4-C/4 z/4 .C/4 |]\n[V:W] !mf!(D/4E/4) z/4 G/4 |]\n"
+            "[V:S] {0}\n[V:F] {0}\n[V:D] !mf!!accent!C/4-C/4 z/4 .C/4 |]\n[V:W] !mf!(D/4E/4) z/4 G/4 |]\n[V:P] !mf![GC,C]/4-[GC,C]/2 [D,AD]/4 |]\n"
         ), r#""^pizz."E/8 F/8 "^arco."v(C/4D/4) uF/4 |]"#
         ),
     )
@@ -582,6 +582,7 @@ fn sources_and_errors() {
     pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
     pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
     pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
+    pair["cast"]["drones"] = json!({"part":"Pipes","instrument":"reed-pipes"});
     pair["cast"]["piper"] = json!({"part":"Whistle","instrument":"low-whistle"});
     pair["cast"]["drummer"] = json!({"part":"Drum","instrument":"bodhran"});
     pair["cast"]["cello"] = json!({"part":"Strings","instrument":"cello"});
@@ -589,7 +590,11 @@ fn sources_and_errors() {
     write("song.json", directed);
     write(
         "player.json",
-        json!({"format_version":1,"players":{"Drum":{"lay_back_seconds":0.01},"Whistle":{
+        json!({"format_version":1,"players":{"Drum":{"lay_back_seconds":0.01},"Pipes":{
+            "seed":9,"overrides":{"1:0:67":{"start":{"offset_seconds":0.01},"controls":{
+                "seed":17,"peak":0.85,"shape_quarters":[["1/8",0.7],[0.375,1],["5/8",0.2],["3/4",0]]
+            }}}
+        },"Whistle":{
             "phrases":{"1:3/4":{}},
             "overrides":{
                 "1:0:62":{"controls":{"b":[0.4,0.58,0.58],"slide":-70,"st":0.16}},
@@ -603,6 +608,7 @@ fn sources_and_errors() {
         }}}),
     );
     pair["mix"]["stage_degrees"]["harp"] = json!(-90);
+    pair["mix"]["stage_degrees"]["other"] = json!(-90);
     pair["mix"]["stage_degrees"]["whistle"] = json!(-90);
     pair["mix"]["stage_degrees"]["bodhran"] = json!(-90);
     pair["mix"]["stage_degrees"]["strings"] = json!(-90);
@@ -612,7 +618,7 @@ fn sources_and_errors() {
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);
     let stems = &manifest["audio"]["stems"];
-    assert_eq!(stems.as_object().unwrap().len(), 8);
+    assert_eq!(stems.as_object().unwrap().len(), 9);
     let track = |role: &str| read(stems[role].as_str().unwrap());
     assert_eq!(track("lead"), voice);
     assert_eq!(track("player"), steel.0);
@@ -620,6 +626,38 @@ fn sources_and_errors() {
     assert_eq!(stems["bass"], "stem_harp_bass.wav");
     assert_eq!(stems["drummer"], "stem_bodhran_drummer.wav");
     assert_eq!(stems["piper"], "stem_whistle_piper.wav");
+    assert_eq!(stems["drones"], "stem_other_drones.wav");
+    // Python do_other: tied reeds share an authored swell, then a fresh
+    // chord takes the written dynamic and the next player seed.
+    let pipes = track("drones");
+    check_samples(
+        &pipes,
+        &[
+            (800, 0),
+            (1350, 25),
+            (3100, 98),
+            (6300, 89),
+            (7700, 413),
+            (9800, 264),
+            (12200, 101),
+            (15500, -262),
+            (18800, 47),
+            (21300, -13),
+            (23250, -2),
+            (23750, -35),
+            (25100, 37),
+            (27700, -15),
+            (29900, -1),
+            (30900, 4),
+        ],
+    );
+    // The distant right channel arrives 330 frames later.
+    assert!(
+        pipes[44..]
+            .chunks_exact(4)
+            .take(441 + 441 + 330)
+            .all(|f| f[2..] == [0, 0])
+    );
     // Python do_whistle, including the slide, slurred cut, tail and fresh breath.
     check_samples(
         &track("piper"),

@@ -1,12 +1,17 @@
 """other.py - far-off pipe drones (reed pulses through a bore, carried by wind) and footfalls on turf heard from below."""
 
+import json
 import math
 import random
 from collections.abc import Callable, Sequence
+from importlib.resources import files
 
 from concert.band.dsp import *
 
-LP, HPF, TILT = 2000.0, 190.0, -0.30
+_PIPE = json.loads(
+    files(__package__).joinpath("pipes.json").read_text(encoding="utf-8")
+)
+LP, TILT = _PIPE["low_pass_hz"], _PIPE["tilt"]
 
 
 def drone(
@@ -19,10 +24,10 @@ def drone(
     r = random.Random(seed)
     n = int(dur * SR)
     out = [0.0] * n
-    form = [(430, 5, 1.0), (760, 5, 0.9), (1150, 5, 0.55), (1900, 4, 0.25)]
+    form = _PIPE["formants"]
     for mi, lev in notes:
         f0 = mtof(mi) * 2 ** (r.gauss(0, 1.0) / 1200)
-        H = min(40, int(3600 / f0))
+        H = min(_PIPE["partials"], int(_PIPE["limit_hz"] / f0))
         st = []
         for h in range(1, H + 1):
             f = f0 * h
@@ -30,7 +35,7 @@ def drone(
                 g / math.sqrt(1 + (q * (f / fc - fc / f)) ** 2) for fc, q, g in form
             )
             st.append([f, a * lev, r.uniform(0, TAU)])
-        # slow bag-pressure drift, shared by all partials of a reed, applied in 100 ms blocks through rotation of each oscillator
+        # slow bag-pressure drift, shared by all partials of a reed, applied in 50 ms blocks through rotation of each oscillator
         B = 2205
         dr = 0.0
         osc = [[math.cos(p), math.sin(p), f, a] for f, a, p in st]
@@ -77,7 +82,7 @@ def drone(
             y += a * (v * e - y)
             z += a * (y - z)
             ap(z)
-    return eq(res, ("hp", HPF, 0.7))
+    return eq(res, ("hp", *_PIPE["high_pass"]))
 
 
 def footfall(weight: float, seed: int) -> Sequence[float]:

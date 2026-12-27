@@ -288,6 +288,20 @@ fn invalid_seat_and_bowed_profile_are_rejected_before_render() {
     };
     reject(&input, "stage angle");
     input["mix"] = json!({});
+    input["instrument"] = parsed(include_str!("../../../instruments/reed-pipes/model.json"));
+    let original = input["arrangement"].take();
+    input["arrangement"] = json!("X:1\nM:3/4\nL:1/4\nV:H name=\"Harp\"\nK:C\n[V:H] [CEG]3 |]\n");
+    for controls in [
+        json!({"shape_quarters":[[1,1],[0.5,0]]}),
+        json!({"shape_quarters":[[1,-0.1]]}),
+    ] {
+        input["performance"] = json!({"format_version":1,"players":{"Harp":{"overrides":{"1:0:60":{"controls":controls}}}}});
+        reject(&input, "shape_quarters");
+    }
+    input["performance"] = json!({"format_version":1});
+    input["instrument"]["voices"][0][0] = json!(3);
+    reject(&input, "voices[0]");
+    input["arrangement"] = original;
     input["instrument"] = parsed(include_str!("../../../instruments/low-whistle/model.json"));
     reject(&input, "one whistle line");
     let harp = input["arrangement"].take();
