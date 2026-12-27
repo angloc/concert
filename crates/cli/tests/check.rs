@@ -482,27 +482,35 @@ fn sources_and_errors() {
     assert_eq!(original, read("mix.wav"));
 
     let voice = read("voice.wav");
-    fs::remove_dir_all(&build).unwrap();
-    pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
-    write("production.json", pair.clone());
     part(
         "band.abc",
         "Harp",
         "v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]",
     );
-    let guitar = render();
-    assert!(
-        guitar.status.success(),
-        "{}{}",
-        String::from_utf8_lossy(&guitar.stderr),
-        String::from_utf8_lossy(&guitar.stdout)
-    );
-    let manifest: Value = serde_json::from_slice(&guitar.stdout).unwrap();
-    assert_eq!(manifest["audio"]["stems"]["player"], "stem_guitar.wav");
+    let guitar = |instrument: &str| {
+        fs::remove_dir_all(&build).unwrap();
+        let mut take = pair.clone();
+        take["cast"]["player"]["instrument"] = json!(instrument);
+        write("production.json", take);
+        let out = render();
+        assert!(
+            out.status.success(),
+            "{instrument}: {}{}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let manifest: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(manifest["audio"]["stems"]["player"], "stem_guitar.wav");
+        assert_eq!(voice, read("voice.wav"));
+        assert!(!build.join("stem_harp.wav").exists());
+        let stem = read("stem_guitar.wav");
+        assert_eq!(stem.len(), 44 + frames * 4);
+        (stem, read("mix.wav"))
+    };
+    let steel = guitar("acoustic-guitar");
+    let stem = &steel.0;
     // Python do_guitar, two half-beat strokes at mp. The tie must not
     // excite a second attack. Allow one PCM step for filter rounding.
-    let stem = read("stem_guitar.wav");
-    assert_eq!(stem.len(), 44 + frames * 4);
     for (frame, reference) in [
         (500, 532),
         (7000, 77),
@@ -515,14 +523,30 @@ fn sources_and_errors() {
         let value = i16::from_le_bytes([stem[offset], stem[offset + 1]]);
         assert!(value.abs_diff(reference) <= 1, "frame {frame}: {value}");
     }
-    assert_eq!(voice, read("voice.wav"));
-    assert_ne!(original, read("mix.wav"));
-    assert!(!build.join("stem_harp.wav").exists());
+    assert_ne!(original, steel.1);
+    let nylon = guitar("nylon-guitar");
+    // Compare high-frequency emphasis independently of playback gain.
+    // Use the first channel of the stereo PCM16 stems.
+    let brightness = |wav: &[u8]| {
+        let (mut energy, mut change, mut previous) = (0., 0., 0.);
+        for frame in wav[44..].chunks_exact(4) {
+            let x = f64::from(i16::from_le_bytes([frame[0], frame[1]]));
+            energy += x * x;
+            change += (x - previous) * (x - previous);
+            previous = x;
+        }
+        assert!(energy > 0.);
+        change / energy
+    };
+    assert!(brightness(&nylon.0) < 0.8 * brightness(&steel.0));
+    assert!(steel.1 != nylon.1);
+    assert!(nylon == guitar("nylon-guitar"), "nylon repeat changed");
+    assert!(steel == guitar("acoustic-guitar"), "steel did not restore");
 
     fs::remove_dir_all(&build).unwrap();
-    let mut model: Value = serde_json::from_str(include_str!(
-        "../../../instruments/acoustic-guitar/model.json"
-    ))
+    let mut model: Value = serde_json::from_slice(
+        &fs::read(root().join("instruments/nylon-guitar/model.json")).unwrap(),
+    )
     .unwrap();
     model["body"]["modes"][0][1] = json!(0);
     write("bad.json", model);

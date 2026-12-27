@@ -152,7 +152,7 @@ The [Rust vocal renderer](../../crates/voice/) runs the audio-rate source, waveg
 
 Hides how instruments play and sound. The band reads the declared parts through the score module. The player models resolve dynamics, attacks, rolls and performance overrides against the shared tempo map. Reusable instrument instances supply tuning, body or resonator parameters to the physical models. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` reads the production definition and the timing in `build/score.json` and writes stems and cue events into `build/`. The [description model](description/model.md) explains the inputs. Code: [src/concert/band/](../../src/concert/band/). Decision: [0019](../decisions/0019-performance-rules.md).
 
-The [harp host](../../crates/harp/) retains the prepared packet interface. The [shared library](../../crates/instruments/) takes the same pluck through a stereo harp board with sympathetic strings or a single guitar bridge with a modal body and filtered direct sound. Both native and Wasm mixes use it. Python supplies the reference stems.
+The [harp host](../../crates/harp/) retains the prepared packet interface. The [shared library](../../crates/instruments/) takes the same pluck through a stereo harp board with sympathetic strings or a single guitar bridge with a modal body and filtered direct sound. Both native and Wasm mixes use it. Steel and nylon select different profiles within the same guitar family. Python supplies the reference stems.
 
 ### Mix
 

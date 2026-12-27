@@ -48,6 +48,12 @@ A repeat produced identical samples. Disabling the room and then moving the sing
 
 ## Plucked strings
 
-The [source test](../../../crates/cli/tests/check.rs) reuses one sung beat for both instruments. The steel-string reference uses two half-beat C major strums at mp, with the second reversed and damped. The first strum spans a tie. Both strokes share the 31,017-frame automatic clock. To reproduce the comparison, use Python `do_guitar` with pitches 60, 64, 67 then 67, 64, 60, velocity 0.42, onset spacing 0.018 seconds and seed 517 plus the note index. Subtract the rank delay from the half-beat duration after damping. Write stereo PCM16 at gain 0.34 with dither seed 1. Both channels matched the native stem sample for sample locally. CI checks points across both attacks and decays within one PCM step.
+The [source test](../../../crates/cli/tests/check.rs) reuses one sung beat for the harp and both guitars. The steel-string reference uses two half-beat C major strums at mp, with the second reversed and damped. The first strum spans a tie. Both strokes share the 31,017-frame automatic clock. To reproduce the comparison, use Python `do_guitar` with pitches 60, 64, 67 then 67, 64, 60, velocity 0.42, onset spacing 0.018 seconds and seed 517 plus the note index. Subtract the rank delay from the half-beat duration after damping. Write stereo PCM16 at gain 0.34 with dither seed 1. Both channels matched the native stem sample for sample locally. CI checks points across both attacks and decays within one PCM step.
 
 The [worker check](../../../baseline/tests/verify_editor_engine.mjs) uses the existing straight-tempo pass to compare guitar in Wasm and native Rust. The largest Float32 sample difference was below 0.000000002. The directed harp signatures and the dry Row Home harp samples stayed unchanged.
+
+## Guitar profile switching
+
+The native source test plays the same tied and damped strokes with steel, nylon, nylon and steel in succession. Only the instrument resource name changes. The singer stays byte-identical. Repeating nylon and restoring steel reproduce the respective dry stem and master exactly. Setting the first nylon resonance’s quality factor to zero must report `body.modes[0]` before creating the take directory.
+
+The test divides the sum of squared differences between adjacent left-channel samples by the sum of squared samples. This measures high-frequency emphasis independently of gain. The nylon result must be below 80% of steel. The local values were 0.00346 and 0.00658 respectively. Left-channel RMS levels differed by 0.51 dB on the short strokes and 0.57 dB on Row Home. The profile is a voicing choice. These measurements establish a tonal difference without establishing perceptual realism.
