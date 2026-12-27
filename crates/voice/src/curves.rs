@@ -89,14 +89,7 @@ impl Curve {
 fn noise(random: &mut Random, count: usize, cutoff: f64, amplitude: f64) -> Vec<f64> {
     let a = 1.0 - (-TAU * cutoff * 0.001).exp();
     let gain = amplitude / (a / 2.0).sqrt() / 0.72;
-    let (mut x, mut y) = (0.0, 0.0);
-    (0..count)
-        .map(|_| {
-            x += a * (random.normal() - x);
-            y += a * (x - y);
-            y * gain
-        })
-        .collect()
+    random.walk(count, a, a, gain)
 }
 
 fn lerp(track: &[f64], x: f64) -> f64 {

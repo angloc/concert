@@ -48,6 +48,19 @@ The full directed pass also checks both Liverpool lines at `7:0` and `19:0`. It 
 
 The [historical signatures](../../benchmarks/fixtures/editor-pcm-all.json) cover 162 solo lines and two Row Home mixes. Both mixes still match exactly. All 162 solo lengths and hashes differ from this earlier renderer. Compare hosts on the same inputs before judging the changes by ear. Preserve the historical file until the listening review accepts a replacement. The short [CI reference](../../benchmarks/fixtures/editor-pcm.json) is a separate check.
 
+## Ending edit comparison
+
+Repeat the [Row Home control](performance/listening-verdicts.md#cycle-variation-and-phrase-length) on the first directed solo. Keep the accent, colour, pitch and seed unchanged. Compare final stretch 1 with 1.001 and 1.055. Use the matching profile and compiled voice in both hosts. Repeat with [independent variation](singer-profile.md#ending-edits). Read the first unequal zero-based sample in each pair of 44.1 kHz float32 previews before WAV scaling.
+
+| Singer | Original, either stretch | Trial, 1.001 | Trial, 1.055 |
+| --- | ---: | ---: | ---: |
+| Baritone | 6,408 | 81,361 | 81,350 |
+| Tenor | 6,396 | 81,365 | 81,365 |
+
+The extensions added 31 and 1,619 samples respectively. Both hosts found the same boundaries. Repeated native trial renders matched exactly. Peak absolute native versus worker difference across the six trial previews was below 3 × 10⁻¹¹. In a separate control, splitting the random streams alone left the changing dynamics curve measurable from sample 6,406 for baritone at 1.001. Holding the curve flat moved that difference to sample 81,360.
+
+The [audition regression](../../crates/engine/tests/audition.rs) checks the first 1.8 seconds of the baritone example and a changed ending. Keep the longer comparisons outside routine CI. Listen for unintended changes in breath, level, diction and transitions before adopting the trial. Compare the two endings within each mode separately from comparing the modes themselves.
+
 ## Authored requests
 
 `concert-native OPERATION INPUT [OUTPUT]` reads one score or JSON request from a file or from standard input with `-`. Failures produce a diagnostic on standard error and a non-zero exit status. The [engine](../../crates/engine/) owns the request types. The [offline worker](../../src/concert/prosody/source-worker.js) shows how to assemble them from the bundled resources.

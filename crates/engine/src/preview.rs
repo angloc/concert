@@ -32,6 +32,12 @@ pub struct Voice {
     #[serde(default = "crate::expression::preview_arc")]
     pub arc: [f64; 4],
 }
+impl Voice {
+    pub(crate) fn independent_variation(&self) -> bool {
+        self.profile["independent_variation"] == true
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Note {
     pub(crate) midi: f64,
@@ -195,7 +201,12 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
         segments,
         duration,
     } = prepare(&mut request)?;
-    let samples = tracks::Clock::new(duration).controls(&request.voice, &notes, &segments, None)?;
+    let samples = tracks::Clock::new(duration, &request.voice).controls(
+        &request.voice,
+        &notes,
+        &segments,
+        None,
+    )?;
     packet::synthesise(
         &request.voice,
         &segments,

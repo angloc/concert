@@ -12,16 +12,6 @@ pub(super) fn dynamic([a, b, c, peak]: [f64; 4], t: f64) -> f64 {
         b + (c - b) * smooth((t - peak) / (1. - peak))
     }
 }
-fn walk(random: &mut Random, n: usize, fast: f64, slow: f64, scale: f64) -> Vec<f64> {
-    let (mut a, mut b) = (0., 0.);
-    (0..n)
-        .map(|_| {
-            a += (random.normal() - a) * fast;
-            b += (a - b) * slow;
-            b * scale
-        })
-        .collect()
-}
 pub(super) fn rounded(x: f64, places: usize) -> f64 {
     format!("{x:.places$}").parse().expect("formatted float")
 }
@@ -33,11 +23,11 @@ pub(crate) struct Clock {
     wobble: Vec<f64>,
 }
 impl Clock {
-    pub(crate) fn new(duration: f64) -> Self {
+    pub(crate) fn new(duration: f64, voice: &Voice) -> Self {
         let n = (duration * 200.) as usize + 1;
-        let mut random = Random::seeded(5);
-        let drift = walk(&mut random, n, 0.012, 0.03, 1.6);
-        let wobble = walk(&mut random, n, 0.03, 0.06, 2.2);
+        let mut random = Random::seeded(5).independent_blocks(voice.independent_variation());
+        let drift = random.walk(n, 0.012, 0.03, 1.6);
+        let wobble = random.walk(n, 0.03, 0.06, 2.2);
         Self {
             random,
             drift,
@@ -139,6 +129,22 @@ impl Clock {
             .iter()
             .map(|n| n.midi)
             .fold(f64::NEG_INFINITY, f64::max);
+        // Keep the written fraction of the arch before the final syllable.
+        // An ending edit may change its slope after that attack only.
+        let first = notes[0].time;
+        let last = notes.last().unwrap();
+        let anchor = line
+            .filter(|_| req.independent_variation() && last.time > first)
+            .map(|l| {
+                let final_syllable = l.syllables.last().unwrap();
+                let body = final_syllable.quarter - l.syllables[0].quarter;
+                body / (body + final_syllable.duration)
+            });
+        let progress = |t: f64| match anchor {
+            Some(at) if t < last.time => at * (t - first) / (last.time - first),
+            Some(at) => at + (1. - at) * (t - last.time) / last.duration,
+            None => (t - first) / (last.time + last.duration - first),
+        };
         let mut rows = vec![[0., -60., 0.4, 0.4]; n];
         let mut k = 0;
         for i in (start * 200.) as usize..=(((end + 0.03) * 200.) as usize).min(n - 1) {
@@ -182,14 +188,7 @@ impl Clock {
             {
                 m += setting.slide * smooth((x / nt.duration - EDGE) / SPAN);
             }
-            let dy = nt.level.unwrap_or_else(|| {
-                dynamic(
-                    req.arc,
-                    (t - notes[0].time)
-                        / (notes.last().unwrap().time + notes.last().unwrap().duration
-                            - notes[0].time),
-                )
-            });
+            let dy = nt.level.unwrap_or_else(|| dynamic(req.arc, progress(t)));
             let mut level = -13.5 * (1. - dy) + high_loud * (nt.midi - 57.) + nt.level_db;
             if d > 0.8 {
                 let v = (x / d).clamp(0., 1.);

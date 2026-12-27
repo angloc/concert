@@ -19,6 +19,12 @@ fn phrase(bar: usize) -> Value {
     })
 }
 
+fn row_home() -> Value {
+    let mut p = phrase(2);
+    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    p
+}
+
 fn edit() -> Value {
     json!({"syllables":[{"beat":0,"level":"mp"},{"beat":1.125,"level":"f"},{"beat":2,"level":"mp"}]})
 }
@@ -341,7 +347,7 @@ fn performed_editor_readings_follow_the_native_clock() {
 
 #[test]
 fn split_uses_one_written_note_and_keeps_the_next_occurrence() {
-    let mut p = phrase(2);
+    let mut p = row_home();
     p["abc"] = json!(
         p["abc"]
             .as_str()
@@ -349,7 +355,6 @@ fn split_uses_one_written_note_and_keeps_the_next_occurrence() {
             .replace("Row row home", "Fire row home")
     );
     p["lexicon"] = json!("fire F PRICE1 R\nrow R GOAT1\nhome HH GOAT1 M");
-    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
     let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
     let original = inspect(&p).unwrap();
     assert_eq!(original[0]["source"], "2:0");
@@ -377,8 +382,7 @@ fn split_uses_one_written_note_and_keeps_the_next_occurrence() {
 
 #[test]
 fn assignment_checks_anchors_and_keeps_pitches() {
-    let mut p = phrase(2);
-    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let mut p = row_home();
     let inspect = |p: &Value| preview::inspect(serde_json::from_value(p.clone()).unwrap());
     p["production"]["cues"] =
         parsed(include_str!("../../../songs/row-home/cues.json"))["cues"].clone();
@@ -451,8 +455,7 @@ fn singer_parameters_reach_the_voice() {
 
 #[test]
 fn persona_and_slide_follow_the_written_anchor() {
-    let mut p = phrase(2);
-    p["production"] = json!({"lead":"Voice","anchor":"2:0","performance":parsed(include_str!("../../../songs/row-home/performance.json"))});
+    let mut p = row_home();
     let render = |v: &Value| preview::render(serde_json::from_value(v.clone()).unwrap());
     let plain = render(&p).unwrap();
     p["production"]["performance"]["personas"] = json!({"2:0":{"controls":{"age":1}}});
@@ -463,4 +466,22 @@ fn persona_and_slide_follow_the_written_anchor() {
     assert!(plain != render(&p).unwrap());
     p["profile"]["agility_semitones_per_second"] = json!(1);
     assert!(render(&p).unwrap_err().contains("agility"));
+}
+
+#[test]
+fn final_stretch_preserves_the_lead_in_and_both_earlier_vowels() {
+    let mut p = row_home();
+    p["profile"]["independent_variation"] = json!(true);
+    let render = |v: &Value| preview::render(serde_json::from_value(v.clone()).unwrap()).unwrap();
+    let original = render(&p);
+    p["production"]["performance"]["phrases"][0]["tempo"]["final_stretch"] = json!(1.001);
+    let extended = render(&p);
+    assert_eq!(extended.len() - original.len(), 31);
+    let first = original
+        .iter()
+        .zip(&extended)
+        .position(|(a, b)| a != b)
+        .unwrap();
+    // Both “Row” nuclei precede the transition into “home” at 1.8 s.
+    assert!(first >= 79_380, "first difference at sample {first}");
 }

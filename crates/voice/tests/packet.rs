@@ -10,7 +10,7 @@ fn prepared_header(version: u32) -> Vec<u8> {
 
 #[test]
 fn rejects_unsupported_and_incomplete_control_packets() {
-    let bad_version = prepared_header(5);
+    let bad_version = prepared_header(6);
     assert_eq!(
         Request::decode(&bad_version).err(),
         Some("invalid voice packet header"),

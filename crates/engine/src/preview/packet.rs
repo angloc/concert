@@ -156,7 +156,7 @@ pub(crate) fn phrase(
     let stop = end + 0.42;
     let nuclei = segments.iter().filter(|s| s.role == "nuc").count();
     p.words(&[
-        4,
+        if req.independent_variation() { 5 } else { 4 },
         0,
         nuclei as u32,
         624,
