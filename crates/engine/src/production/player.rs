@@ -1,5 +1,5 @@
 //! Apply player directions to written attacks before synthesis.
-use super::{Family, Map, Production, plucked::Event};
+use super::{Family, Map, PlayerPart, plucked::Event};
 use crate::{
     expression::quarters,
     score::{Link, Pitch},
@@ -68,31 +68,7 @@ fn dynamic(mark: &str) -> Option<f64> {
         _ => return None,
     })
 }
-pub(super) fn events(request: &Production, map: &Map) -> Result<Vec<Event>, String> {
-    let score = crate::score::read_abc("arrangement.abc", &request.arrangement)?;
-    let mut part = score
-        .parts
-        .into_iter()
-        .find(|p| {
-            p.name == request.instrument_part
-                || (p.name.is_empty() && p.id == request.instrument_part)
-        })
-        .ok_or("unknown instrumental part")?;
-    let guitar = matches!(request.instrument.family, Family::Guitar { .. });
-    let mut player: Player = match request.performance["players"].get(&request.instrument_part) {
-        Some(data) => serde_json::from_value(data.clone())
-            .map_err(|e| format!("players.{}: {e}", request.instrument_part))?,
-        None => Player::default(),
-    };
-    let automatic = !guitar && !crate::interpretation::complete_phrases(&request.performance);
-    let timing = player
-        .timing_spread_seconds
-        .unwrap_or(if automatic { 0.006 } else { 0. });
-    let velocity_spread = player
-        .velocity_spread
-        .unwrap_or(if automatic { 0.012 } else { 0. });
-    let mut pending = Vec::new();
-    let mut level = 0.42;
+pub(super) fn fold_ties(part: &mut crate::score::Part) -> Result<(), String> {
     // Fold ABC ties before applying strum delays and damping. Only the
     // attack consumes a pick and advances the player's random stream.
     let mut ties = BTreeMap::new();
@@ -109,6 +85,38 @@ pub(super) fn events(request: &Production, map: &Map) -> Result<Vec<Event>, Stri
             }
         }
     }
+    Ok(())
+}
+
+pub(super) fn events(
+    request: &PlayerPart,
+    score: &crate::score::Score,
+    performance: &Value,
+    map: &Map,
+) -> Result<Vec<Event>, String> {
+    let part = score
+        .parts
+        .iter()
+        .find(|p| {
+            p.name == request.instrument_part
+                || (p.name.is_empty() && p.id == request.instrument_part)
+        })
+        .ok_or("unknown instrumental part")?;
+    let guitar = matches!(request.instrument.family, Family::Guitar { .. });
+    let mut player: Player = match performance["players"].get(&request.instrument_part) {
+        Some(data) => serde_json::from_value(data.clone())
+            .map_err(|e| format!("players.{}: {e}", request.instrument_part))?,
+        None => Player::default(),
+    };
+    let automatic = !guitar && !crate::interpretation::complete_phrases(performance);
+    let timing = player
+        .timing_spread_seconds
+        .unwrap_or(if automatic { 0.006 } else { 0. });
+    let velocity_spread = player
+        .velocity_spread
+        .unwrap_or(if automatic { 0.012 } else { 0. });
+    let mut pending = Vec::new();
+    let mut level = 0.42;
     for chord in part
         .notes
         .chunk_by(|a, b| a.value.position == b.value.position)

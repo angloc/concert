@@ -225,6 +225,10 @@ impl Request {
         })
     }
 
+    pub fn is_guitar(&self) -> bool {
+        self.bridge.is_some()
+    }
+
     pub fn render(&self) -> Stereo {
         let silence = || std::array::from_fn(|_| vec![0.0; self.frames]);
         if self.notes.is_empty() {

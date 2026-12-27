@@ -20,14 +20,23 @@ use serde_json::Value;
 pub struct Production {
     phrases: Vec<Preview>,
     arrangement: String,
-    #[serde(alias = "harp_part")]
-    instrument_part: String,
-    instrument: Instrument,
+    #[serde(flatten)]
+    first_player: PlayerPart,
+    #[serde(default)]
+    additional_players: Vec<PlayerPart>,
     #[serde(default)]
     performance: Value,
     #[serde(default)]
     mix: Value,
 }
+#[derive(Deserialize)]
+struct PlayerPart {
+    #[serde(alias = "harp_part")]
+    instrument_part: String,
+    instrument: Instrument,
+    stem: Option<String>,
+}
+
 fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
     abc.lines()
         .filter_map(|line| line.strip_prefix("V:"))
@@ -42,29 +51,20 @@ pub fn render(request: Production) -> Result<[Vec<f64>; 2], String> {
 }
 
 pub struct Plan {
-    mix: Packet,
-    seats: [f64; 2],
+    mix: concert_production::Request,
+    voice_angle: f64,
     room: bool,
-    guitar: bool,
     pub events: Vec<Vec<crate::timing::Segment>>,
     pub reused: usize,
 }
 
 impl Plan {
-    fn request(&self) -> Result<concert_production::Request, String> {
-        let mut request = concert_production::Request::decode(&self.mix.0)?;
-        if self.guitar {
-            request.guitar_stage();
-        }
-        Ok(request)
-    }
-
     pub fn record(&self) -> Result<concert_production::Recording, String> {
-        Ok(self.request()?.record(self.seats, self.room)?)
+        Ok(self.mix.record(self.voice_angle, self.room)?)
     }
 
     pub fn render(&self) -> Result<[Vec<f64>; 2], String> {
-        Ok(self.request()?.render_seated(self.seats, self.room)?)
+        Ok(self.mix.render_seated(self.voice_angle, self.room)?)
     }
 }
 
@@ -141,19 +141,6 @@ impl Production {
 
 impl Session {
     pub fn plan(&mut self, mut request: Production) -> Result<Plan, String> {
-        let guitar = matches!(request.instrument.family, Family::Guitar { .. });
-        let mut seats = [0.; 2];
-        for (angle, key) in seats
-            .iter_mut()
-            .zip(["voice", if guitar { "guitar" } else { "harp" }])
-        {
-            if let Some(value) = request.mix["stage_degrees"].get(key) {
-                *angle = value
-                    .as_f64()
-                    .filter(|a| (-90.0..=90.).contains(a))
-                    .ok_or("invalid stage angle")?;
-            }
-        }
         let first = request.phrases.first().ok_or("no vocal phrases")?;
         let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
         let part = score
@@ -203,12 +190,42 @@ impl Session {
         }
         let first = &request.phrases[0];
         let frames = (duration * 44100.).round() as u32;
-        let band = plucked::packet(
-            &player::events(&request, &map)?,
-            &request.instrument,
-            frames,
-            first.voice.transpose,
-        )?;
+        let seat = |key: &str| -> Result<f64, String> {
+            match request.mix["stage_degrees"].get(key) {
+                Some(value) => value
+                    .as_f64()
+                    .filter(|a| (-90.0..=90.).contains(a))
+                    .ok_or_else(|| "invalid stage angle".into()),
+                None => Ok(0.),
+            }
+        };
+        let voice_angle = seat("voice")?;
+        let mut arrangement = crate::score::read_abc("arrangement.abc", &request.arrangement)?;
+        for part in &mut arrangement.parts {
+            player::fold_ties(part)?;
+        }
+        let prepare = |player: &PlayerPart| -> Result<_, String> {
+            let family = match player.instrument.family {
+                Family::Guitar { .. } => "guitar",
+                Family::Harp { .. } => "harp",
+            };
+            let key = player
+                .stem
+                .as_deref()
+                .filter(|k| request.mix["stage_degrees"].get(k).is_some())
+                .unwrap_or(family);
+            let angle = seat(key)?;
+            let events = player::events(player, &arrangement, &request.performance, &map)?;
+            let packet =
+                plucked::packet(&events, &player.instrument, frames, first.voice.transpose)?;
+            Ok((packet, angle))
+        };
+        let (band, angle) = prepare(&request.first_player)?;
+        let others = request
+            .additional_players
+            .iter()
+            .map(prepare)
+            .collect::<Result<Vec<_>, _>>()?;
         let mut stem = Packet(b"STEM".to_vec());
         stem.words(&[0, frames, request.phrases.len() as u32, 0]);
         let mut state = State {
@@ -253,11 +270,14 @@ impl Session {
         mix.0.extend(include_bytes!("../model/master.bin"));
         mix.0.extend(stem.0);
         mix.0.extend(band.0);
+        let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
+        for (packet, angle) in others {
+            mix.add_player(&packet.0, angle)?;
+        }
         self.phrases = next;
         self.map = map;
         Ok(Plan {
-            seats,
-            guitar,
+            voice_angle,
             room: request.mix["room"].as_bool().unwrap_or(true),
             mix,
             events,

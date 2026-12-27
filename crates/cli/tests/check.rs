@@ -452,38 +452,43 @@ fn sources_and_errors() {
             .output()
             .unwrap()
     };
-    let out = render();
-    assert!(
-        out.status.success(),
-        "{}{}",
-        String::from_utf8_lossy(&out.stderr),
-        String::from_utf8_lossy(&out.stdout)
-    );
-    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
     let read = |file: &str| fs::read(build.join(file)).unwrap();
-    assert_eq!(
-        serde_json::from_slice::<Value>(&read("manifest.json")).unwrap(),
+    let checked_take = || {
+        let out = render();
+        assert!(
+            out.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&read("manifest.json")).unwrap(),
+            report
+        );
+        let audio = &report["audio"];
+        let frames = (report["structure"]["performed"]["seconds"]
+            .as_f64()
+            .unwrap()
+            * 44100.)
+            .round() as usize;
+        assert_eq!(audio["frames"], frames);
+        assert_eq!(audio["sample_rate"], 44100);
+        let files = audio["stems"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(role, file)| (file, if role == "lead" { 1 } else { 2 }));
+        for (file, channels) in files.chain([(&audio["mix"], 2)]) {
+            let bytes = read(file.as_str().unwrap());
+            assert_eq!(&bytes[..4], b"RIFF");
+            assert_eq!(bytes.len(), 44 + frames * channels * 2);
+            assert_eq!(bytes[22] as usize, channels);
+            assert!(bytes[44..].iter().any(|&x| x != 0));
+        }
         report
-    );
-    let audio = &report["audio"];
-    let frames = (report["structure"]["performed"]["seconds"]
-        .as_f64()
-        .unwrap()
-        * 44100.)
-        .round() as usize;
-    assert_eq!(audio["frames"], frames);
-    assert_eq!(audio["sample_rate"], 44100);
-    for (file, channels) in [
-        (&audio["stems"]["lead"], 1),
-        (&audio["stems"]["player"], 2),
-        (&audio["mix"], 2),
-    ] {
-        let bytes = read(file.as_str().unwrap());
-        assert_eq!(&bytes[..4], b"RIFF");
-        assert_eq!(bytes.len(), 44 + frames * channels * 2);
-        assert_eq!(bytes[22] as usize, channels);
-        assert!(bytes[44..].iter().any(|&x| x != 0));
-    }
+    };
+    checked_take();
     let harp = read("stem_harp.wav");
     // Python do_harp and do_guitar, left channel, one PCM step for rounding.
     let check_samples = |stem: &[u8], samples: &[(usize, i16)]| {
@@ -517,30 +522,24 @@ fn sources_and_errors() {
     assert_eq!(original, read("mix.wav"));
 
     let voice = read("voice.wav");
-    part(
-        "band.abc",
-        "Harp",
-        "v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]",
-    );
+    fs::write(
+        dir.join("band.abc"),
+        concat!(
+            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nK:C\n",
+            "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n"
+        ),
+    )
+    .unwrap();
     let guitar = |instrument: &str| {
         fs::remove_dir_all(&build).unwrap();
         let mut take = pair.clone();
         take["cast"]["player"]["instrument"] = json!(instrument);
         write("production.json", take);
-        let out = render();
-        assert!(
-            out.status.success(),
-            "{instrument}: {}{}",
-            String::from_utf8_lossy(&out.stderr),
-            String::from_utf8_lossy(&out.stdout)
-        );
-        let manifest: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let manifest = checked_take();
         assert_eq!(manifest["audio"]["stems"]["player"], "stem_guitar.wav");
         assert_eq!(voice, read("voice.wav"));
         assert!(!build.join("stem_harp.wav").exists());
-        let stem = read("stem_guitar.wav");
-        assert_eq!(stem.len(), 44 + frames * 4);
-        (stem, read("mix.wav"))
+        (read("stem_guitar.wav"), read("mix.wav"))
     };
     let steel = guitar("acoustic-guitar");
     // The tie must not excite a second attack.
@@ -575,6 +574,27 @@ fn sources_and_errors() {
     assert!(nylon == guitar("nylon-guitar"), "nylon repeat changed");
     assert!(steel == guitar("acoustic-guitar"), "steel did not restore");
 
+    fs::remove_dir_all(&build).unwrap();
+    // Reuse both dry references. The two guitars share a part but sit
+    // on opposite sides. The harp reads a different line on the same clock.
+    pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
+    pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
+    pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
+    pair["mix"]["stage_degrees"]["harp"] = json!(-90);
+    write("production.json", pair.clone());
+    let manifest = checked_take();
+    let stage = &manifest["audio"]["settings"]["stage_degrees"];
+    assert_eq!(stage["guitar_player"], -90);
+    assert_eq!(stage["guitar_second"], 90);
+    let stems = &manifest["audio"]["stems"];
+    assert_eq!(stems.as_object().unwrap().len(), 4);
+    let track = |role: &str| read(stems[role].as_str().unwrap());
+    assert_eq!(track("lead"), voice);
+    assert_eq!(track("player"), steel.0);
+    assert_eq!(track("second"), nylon.0);
+    assert_eq!(stems["bass"], "stem_harp_bass.wav");
+    let master = read("mix.wav");
+    assert!(master[44..].chunks_exact(4).any(|f| f[2..] != [0, 0]));
     fs::remove_dir_all(&build).unwrap();
     let mut model: Value = serde_json::from_slice(
         &fs::read(root().join("instruments/nylon-guitar/model.json")).unwrap(),

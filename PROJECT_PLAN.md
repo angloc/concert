@@ -5,7 +5,7 @@
 Benefit: An author can add an instrument within an existing physical model by supplying its profile alone.
 
 Deliver:
-- Extend the [native Row Home render](docs/knowledge/performance/audition-evidence.md#authored-row-home) to longer scores and larger casts. Generalise arrangement, ensemble sections, transposition, deterministic variation, stem placement, room processing, stereo mastering and build manifests for `concert render`.
+- Extend the [short native ensemble](docs/knowledge/performance/audition-evidence.md#plucked-ensemble) to longer scores and multiple singers. Add section selection, per-performer timing, level and deterministic variation. Carry the shared clock, transposition, room and mastering across segment boundaries and complete the build manifest for `concert render`.
 - Port bowed strings, bodhrán, whistle, pipes and remaining effects by family. Move instrument-specific resonances, filtering and register values into data. Reuse plucking for pizzicato while retaining the bowed instrument's body.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md

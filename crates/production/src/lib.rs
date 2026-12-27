@@ -55,7 +55,7 @@ pub struct Recording {
     pub sample_rate: usize,
     pub frames: usize,
     pub voice: Vec<u8>,
-    pub band: Vec<u8>,
+    pub instruments: Vec<Vec<u8>>,
     pub mix: Vec<u8>,
 }
 
@@ -84,10 +84,26 @@ fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
     out
 }
 
+#[derive(Clone, Copy)]
+struct Stage {
+    position: [f64; 3],
+    send: [f64; 2],
+    width: f64,
+    gain: f64,
+    recording_gain: f64,
+}
+
+struct Player {
+    instrument: concert_instruments::Request,
+    stage: Stage,
+    angle: f64,
+}
+
 pub struct Request {
     frames: usize,
     voice: Vec<u8>,
-    band: concert_instruments::Request,
+    players: Vec<Player>,
+    harp: Stage,
     random: Random,
     voice_filters: [Filter; 5],
     ess_filter: [Filter; 1],
@@ -97,12 +113,7 @@ pub struct Request {
     master_tone: [Filter; 2],
     oversample: [[f64; 24]; 3],
     voice_position: [f64; 3],
-    band_position: [f64; 3],
     voice_send: [f64; 2],
-    band_send: [f64; 2],
-    width: f64,
-    band_gain: f64,
-    recording_gain: f64,
     target: f64,
     edits: Vec<(usize, Vec<u8>, Vec<u8>)>,
     edit_step: u32,
@@ -110,6 +121,10 @@ pub struct Request {
 
 impl Request {
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        Self::decode_seated(bytes, 0.)
+    }
+
+    pub fn decode_seated(bytes: &[u8], angle: f64) -> Result<Self, &'static str> {
         let mut input = Reader(
             bytes
                 .strip_prefix(b"CP01")
@@ -138,7 +153,7 @@ impl Request {
         let band_send = input.values()?;
         let [band_gain, recording_gain, target] = input.values()?;
         let voice = input.read(voice_length)?.to_vec();
-        let band = concert_instruments::Request::decode(input.read(band_length)?)?;
+        let band = input.read(band_length)?;
         let mut edits = Vec::new();
         let mut edit_step = 2;
         if !input.0.is_empty() {
@@ -161,10 +176,10 @@ impl Request {
                 return Err("unexpected data after production edits");
             }
         }
-        Ok(Self {
+        let mut request = Self {
             frames,
             voice,
-            band,
+            players: Vec::new(),
             random: Random::new(state, 624, None),
             voice_filters,
             ess_filter,
@@ -174,25 +189,44 @@ impl Request {
             master_tone,
             oversample,
             voice_position,
-            band_position,
             voice_send,
-            band_send,
-            width: 1.15,
-            band_gain,
-            recording_gain,
+            harp: Stage {
+                position: band_position,
+                send: band_send,
+                width: 1.15,
+                gain: band_gain,
+                recording_gain,
+            },
             target,
             edits,
             edit_step,
-        })
+        };
+        request.add_player(band, angle)?;
+        Ok(request)
     }
 
-    /// Apply the guitar seat from the reference mix before recording or playback.
-    pub fn guitar_stage(&mut self) {
-        self.band_position = [2.9, 7.2, 1.2];
-        self.band_send = [0.35, 0.35];
-        self.band_gain = 0.75;
-        self.recording_gain = 0.34;
-        self.width = 1.;
+    pub fn add_player(&mut self, bytes: &[u8], angle: f64) -> Result<(), &'static str> {
+        if !(-90.0..=90.).contains(&angle) {
+            return Err("invalid stage angle");
+        }
+        let instrument = concert_instruments::Request::decode(bytes)?;
+        let stage = if instrument.is_guitar() {
+            Stage {
+                position: [2.9, 7.2, 1.2],
+                send: [0.35, 0.35],
+                gain: 0.75,
+                recording_gain: 0.34,
+                width: 1.,
+            }
+        } else {
+            self.harp
+        };
+        self.players.push(Player {
+            instrument,
+            stage,
+            angle,
+        });
+        Ok(())
     }
 
     pub fn render(&self) -> Stereo {
@@ -214,31 +248,31 @@ impl Request {
         wav([&channels[0], &channels[1]], 1.)
     }
 
-    pub fn record(&self, angles: [f64; 2], room: bool) -> Result<Recording, &'static str> {
+    pub fn record(&self, voice_angle: f64, room: bool) -> Result<Recording, &'static str> {
         let (lead, band) = self.stems()?;
         let voice = wav([&lead], 32768.);
-        let stem = wav([&band[0], &band[1]], 1.);
-        let mix = self.master_wav(self.mix(lead, band, angles, room)?);
+        let instruments = band.iter().map(|b| wav([&b[0], &b[1]], 1.)).collect();
+        let mix = self.master_wav(self.mix(lead, band, voice_angle, room)?);
         Ok(Recording {
             sample_rate: RATE,
             frames: self.frames,
             voice,
-            band: stem,
+            instruments,
             mix,
         })
     }
 
     pub fn try_render(&self) -> Result<Stereo, &'static str> {
-        self.render_seated([0., 0.], true)
+        self.render_seated(0., true)
     }
 
-    /// Voice and band angles in degrees. Room returns retain their original positions.
-    pub fn render_seated(&self, angles: [f64; 2], room: bool) -> Result<Stereo, &'static str> {
+    /// Voice angle in degrees. Room returns retain their original positions.
+    pub fn render_seated(&self, voice_angle: f64, room: bool) -> Result<Stereo, &'static str> {
         let (lead, band) = self.stems()?;
-        self.mix(lead, band, angles, room)
+        self.mix(lead, band, voice_angle, room)
     }
 
-    fn stems(&self) -> Result<(Vec<f64>, Stereo), &'static str> {
+    fn stems(&self) -> Result<(Vec<f64>, Vec<Stereo>), &'static str> {
         let edits: Vec<_> = self
             .edits
             .iter()
@@ -249,8 +283,7 @@ impl Request {
             })
             .collect();
         let voice = render_stem_edited(&self.voice, &edits, self.edit_step)?;
-        let mut band = self.band.render();
-        if voice.first != 0 || voice.samples.len() < self.frames || band[0].len() != self.frames {
+        if voice.first != 0 || voice.samples.len() < self.frames {
             return Err("stem does not match the production clock");
         }
         let peak = voice.samples.iter().map(|x| x.abs()).fold(0.0, f64::max);
@@ -259,30 +292,45 @@ impl Request {
             .iter()
             .map(|&x| ((x * gain).clamp(-1.0, 1.0) * 32767.0).trunc() / 32768.0)
             .collect();
-        dither(&mut band, self.recording_gain, &mut self.random.clone());
+        let mut band = Vec::with_capacity(self.players.len());
+        for player in &self.players {
+            let mut stem = player.instrument.render();
+            if stem[0].len() != self.frames {
+                return Err("stem does not match the production clock");
+            }
+            dither(
+                &mut stem,
+                player.stage.recording_gain,
+                &mut self.random.clone(),
+            );
+            band.push(stem);
+        }
         Ok((lead, band))
     }
 
     fn mix(
         &self,
         mut lead: Vec<f64>,
-        mut band: Stereo,
-        angles: [f64; 2],
+        stems: Vec<Stereo>,
+        voice_angle: f64,
         room: bool,
     ) -> Result<Stereo, &'static str> {
-        if angles.iter().any(|v| !(-90.0..=90.).contains(v)) {
+        if !(-90.0..=90.).contains(&voice_angle) {
             return Err("invalid stage angle");
         }
-        let [vocal, [gl, gr]] = angles.map(|a| {
-            let pan = a.to_radians().sin();
+        let pan = |angle: f64| {
+            let pan = angle.to_radians().sin();
             [(1. - pan).sqrt(), (1. + pan).sqrt()]
-        });
-        let listening_gain = self.band_gain * CENTRE_GAIN / 32768.0;
-        let mut band_presence: Vec<_> = band[0]
-            .iter()
-            .zip(&band[1])
-            .map(|(l, r)| listening_gain * (l + r))
-            .collect();
+        };
+        let vocal = pan(voice_angle);
+        // One detector for the combined accompaniment, before seating.
+        let mut band_presence = vec![0.; self.frames];
+        for (player, band) in self.players.iter().zip(&stems) {
+            let gain = player.stage.gain * CENTRE_GAIN / 32768.;
+            for ((out, l), r) in band_presence.iter_mut().zip(&band[0]).zip(&band[1]) {
+                *out += gain * (l + r);
+            }
+        }
         filter(&mut band_presence, &self.presence);
 
         filter(
@@ -308,32 +356,11 @@ impl Request {
             *v -= s;
         }
         apply(&mut lead, &voice, voice[0]);
-        let gain = self.band_gain / 32768.0;
-        let [left, right] = &mut band;
-        for (l, r) in left.iter_mut().zip(right) {
-            let (p, q) = (*l * gain, *r * gain);
-            *l = 0.5 * ((p + q) + self.width * (p - q));
-            *r = 0.5 * ((p + q) - self.width * (p - q));
-        }
-        for channel in &mut band {
-            filter(channel, &self.band_filter);
-            apply(channel, &duck, duck[0]);
-        }
-
         let mut mix = [vec![0.0; self.frames], vec![0.0; self.frames]];
         let mut sends = room.then(|| mix.clone());
         for (i, channel) in mix.iter_mut().enumerate() {
             add(channel, &lead, CENTRE_GAIN * vocal[i]);
         }
-        let band_reflections = room.then(|| {
-            let mut mono: Vec<_> = band[0]
-                .iter()
-                .zip(&band[1])
-                .map(|(p, q)| 0.5 * (p + q))
-                .collect();
-            mono.resize(self.frames + 4800, 0.);
-            early(&mono, &reflection(self.band_position, 0.))
-        });
         if let Some(sends) = &mut sends {
             for channel in sends {
                 add(channel, &lead, self.voice_send[1] * CENTRE_GAIN);
@@ -344,22 +371,47 @@ impl Request {
                 add(channel, &reflections[i], self.voice_send[0] * CENTRE_GAIN);
             }
         }
-        if angles[1] != 0. {
-            let side = gl.min(gr);
-            let [l, r] = &mut band;
-            for (p, q) in l.iter_mut().zip(r) {
-                let mid = *p + *q;
-                let difference = side * (*p - *q);
-                *p = 0.5 * (gl * mid + difference);
-                *q = 0.5 * (gr * mid - difference);
+        for (player, mut band) in self.players.iter().zip(stems) {
+            let stage = player.stage;
+            let gain = stage.gain / 32768.0;
+            let [left, right] = &mut band;
+            for (l, r) in left.iter_mut().zip(right) {
+                let (p, q) = (*l * gain, *r * gain);
+                *l = 0.5 * ((p + q) + stage.width * (p - q));
+                *r = 0.5 * ((p + q) - stage.width * (p - q));
             }
-        }
+            for channel in &mut band {
+                filter(channel, &self.band_filter);
+                apply(channel, &duck, duck[0]);
+            }
 
-        for (i, channel) in mix.iter_mut().enumerate() {
-            add(channel, &band[i], 1.0);
-            if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
-                add(channel, &reflections[i], self.band_send[0]);
-                add(&mut sends[i], &band[i], self.band_send[1]);
+            let band_reflections = room.then(|| {
+                let mut mono: Vec<_> = band[0]
+                    .iter()
+                    .zip(&band[1])
+                    .map(|(p, q)| 0.5 * (p + q))
+                    .collect();
+                mono.resize(self.frames + 4800, 0.);
+                early(&mono, &reflection(stage.position, 0.))
+            });
+            if player.angle != 0. {
+                let [gl, gr] = pan(player.angle);
+                let side = gl.min(gr);
+                let [l, r] = &mut band;
+                for (p, q) in l.iter_mut().zip(r) {
+                    let mid = *p + *q;
+                    let difference = side * (*p - *q);
+                    *p = 0.5 * (gl * mid + difference);
+                    *q = 0.5 * (gr * mid - difference);
+                }
+            }
+
+            for (i, channel) in mix.iter_mut().enumerate() {
+                add(channel, &band[i], 1.0);
+                if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
+                    add(channel, &reflections[i], stage.send[0]);
+                    add(&mut sends[i], &band[i], stage.send[1]);
+                }
             }
         }
         if let Some(sends) = sends {

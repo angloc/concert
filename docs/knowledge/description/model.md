@@ -138,7 +138,7 @@ Key [players](../../user/formats-v1.md#plucked-strings) by written part and over
 
 ## Mix settings
 
-Use `stage_degrees` on an individual performer. The original grouped mixes use `mix.stage_degrees` to map rendered stems to angles as heard by the listener. Use `voice`, `harp`, `strings`, `whistle`, `other`, `guitar` or `bodhran`. Angles run from −90° on the left to 90° on the right, with 0° straight ahead. The `strings` stem seats the whole section, including the fiddle in Wild Rover.
+A player’s `stage_degrees` overrides the family seat in `mix.stage_degrees`. Players sharing a part keep separate native stems. Use `voice`, `harp`, `strings`, `whistle`, `other`, `guitar` or `bodhran`. Angles run from −90° on the left to 90° on the right, with 0° straight ahead. The `strings` stem seats the whole section, including the fiddle in Wild Rover.
 
 The mixer uses equal-power panning for the centre component of each configured stem and narrows the stereo spread towards the edges. Omitted stems use their existing placement. Stage angles affect direct sound. The chapel reflections use the room's own source positions.
 

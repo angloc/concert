@@ -152,7 +152,7 @@ The [Rust vocal renderer](../../crates/voice/) runs the audio-rate source, waveg
 
 Hides how instruments play and sound. The band reads the declared parts through the score module. The player models resolve dynamics, attacks, rolls and performance overrides against the shared tempo map. Reusable instrument instances supply tuning, body or resonator parameters to the physical models. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` reads the production definition and the timing in `build/score.json` and writes stems and cue events into `build/`. The [description model](description/model.md) explains the inputs. Code: [src/concert/band/](../../src/concert/band/). Decision: [0019](../decisions/0019-performance-rules.md).
 
-The [player](../../crates/engine/src/production/player.rs) resolves tied attacks and seeded directions before transposition. Native and Wasm share [profile preparation](../../crates/engine/src/production/plucked.rs) and [synthesis](../../crates/instruments/). Harp packets carry stereo board gains and hand positions. The [harp host](../../crates/harp/) still accepts older packets. Both guitars use the same bridge and modal body model.
+The [player](../../crates/engine/src/production/player.rs) folds ties once per part. Native and Wasm share [profile preparation](../../crates/engine/src/production/plucked.rs) and [synthesis](../../crates/instruments/). The [mixer](../../crates/production/) measures the combined accompaniment for vocal balance, seats each player separately and sums room sends before one late tail and master. The [harp host](../../crates/harp/) accepts older packets and those carrying stereo gains and hand positions.
 
 ### Mix
 

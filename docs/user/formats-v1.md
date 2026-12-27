@@ -52,11 +52,26 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one lever harp, steel-string guitar or nylon-string guitar. Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, variation, per-player offsets and levels require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of lever harp, steel-string guitar or nylon-string guitar. Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, variation, per-player offsets and levels require the wider production workflow.
 
 Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant `mix.stage_degrees.harp` or `mix.stage_degrees.guitar` between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
-Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), stereo instrument (`stem_harp.wav` or `stem_guitar.wav`) and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), each stereo instrument and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+
+### Plucked ensemble
+
+To add two guitarists to Row Home, copy its production beside the original and add these entries inside `cast`, keeping the lead and harp.
+
+```json
+{
+  "steel": {"part": "Harp", "instrument": "acoustic-guitar", "stage_degrees": -35},
+  "nylon": {"part": "Harp", "instrument": "nylon-guitar", "stage_degrees": 35}
+}
+```
+
+Both guitarists follow the written Harp part and its note overrides. Each uses its own instrument profile and seat. To give a player different notes, set `part` to another voice in the arrangement ABC. A family angle in `mix.stage_degrees` applies to everyone in that family without an individual seat.
+
+With one instrumentalist, the dry file is `stem_harp.wav` or `stem_guitar.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
 
 ### Plucked strings
 

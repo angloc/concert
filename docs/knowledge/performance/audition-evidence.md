@@ -58,6 +58,12 @@ The same beat checks a rolled C chord. For a Python `do_harp` reference, take th
 
 The default Row Home voice, harp and master WAVs matched the earlier render byte for byte, including when the older request omitted pluck, register and body. Changing only the first mode’s left gain to 2 or only the decay at MIDI 63 to 0.5 seconds changed the harp and mix while preserving the vocal. The editor PCM signatures stayed unchanged.
 
+## Plucked ensemble
+
+The [source test](../../../crates/cli/tests/check.rs) adds one ensemble take to the same beat. Steel and nylon share the tied guitar strokes, with a harp on a separate bass line. Only nylon sits on the right. The right channel of the dry master must carry sound. The test reuses the earlier vocal and guitar WAVs as exact references and checks the manifest, frame count and channels for every take. An invalid resonance in a later player must fail before the directory is created.
+
+A local four-performer check also assigned all three instruments to the same part. Repeating the wet render and replacing an absent performance with a version-only file reproduced the same master and stems. Removing the room and moving the last right-hand player hard left changed only the master and silenced its right channel. Transposing up a semitone changed every stem. The original Row Home voice, harp and master matched their earlier WAVs byte for byte.
+
 ## Guitar profile switching
 
 The native source test plays the same tied and damped strokes with steel, nylon, nylon and steel in succession. Only the instrument resource name changes. The singer stays byte-identical. Repeating nylon and restoring steel reproduce the respective dry stem and master exactly. Setting the first nylon resonance’s quality factor to zero must report `body.modes[0]` before creating the take directory.
