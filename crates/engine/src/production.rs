@@ -13,6 +13,7 @@ use crate::{
     timing::{line_segments, rounded},
 };
 use concert_production::Direction;
+pub use concert_production::Recording;
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;
@@ -191,7 +192,7 @@ impl Plan {
             .add_backing(stem.0, angle, level, singer.windows.clone())?)
     }
 
-    pub fn record(&self) -> Result<concert_production::Recording, String> {
+    pub fn record(&self) -> Result<Recording, String> {
         Ok(self.mix.record(self.voice_angle, self.room)?)
     }
 

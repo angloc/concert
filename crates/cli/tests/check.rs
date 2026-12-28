@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf, process::Command};
 
 fn root() -> PathBuf {
@@ -466,7 +467,35 @@ fn sources_and_errors() {
             serde_json::from_slice::<Value>(&read("manifest.json")).unwrap(),
             report
         );
+        let saved = &report["build"];
+        assert_eq!(saved["version"], 1);
+        assert!(
+            saved["resource_paths"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(root()))
+        );
+        let inputs = &saved["inputs"];
+        let compiled = PathBuf::from(report["cast"]["lead"]["voice"].as_str().unwrap())
+            .with_file_name("compiled.voice");
+        assert_eq!(inputs["cast"]["lead"]["compiled"], json!(compiled));
+        for path in [
+            compiled,
+            dir.join("band.abc"),
+            PathBuf::from(report["cast"]["player"]["instrument"].as_str().unwrap()),
+        ] {
+            assert_eq!(
+                inputs["files"][path.to_str().unwrap()],
+                format!("{:x}", Sha256::digest(fs::read(&path).unwrap()))
+            );
+        }
+        assert!(inputs["cast"]["player"].get("stage_degrees").is_none());
         let audio = &report["audio"];
+        assert_eq!(saved["stage"]["voice.wav"]["angle"], -90.);
+        assert_eq!(saved["room"], false);
+        let count = audio["stems"].as_object().unwrap().len();
+        assert_eq!(saved["stage"].as_object().unwrap().len(), count);
+        assert_eq!(saved["files"].as_object().unwrap().len(), count + 1);
         let frames = (report["structure"]["performed"]["seconds"]
             .as_f64()
             .unwrap()
@@ -482,6 +511,10 @@ fn sources_and_errors() {
         for (role, file) in files.chain([("master", &audio["mix"])]) {
             let channels = if role == "lead" { 1 } else { 2 };
             let bytes = read(file.as_str().unwrap());
+            assert_eq!(
+                saved["files"][file.as_str().unwrap()],
+                format!("{:x}", Sha256::digest(&bytes))
+            );
             assert_eq!(&bytes[..4], b"RIFF");
             assert_eq!(bytes.len(), 44 + frames * channels * 2);
             assert_eq!(bytes[22] as usize, channels);
@@ -539,11 +572,15 @@ fn sources_and_errors() {
         let mut take = pair.clone();
         take["cast"]["player"]["instrument"] = json!(instrument);
         write("production.json", take);
-        let manifest = checked_take();
+        let mut manifest = checked_take();
         assert_eq!(manifest["audio"]["stems"]["player"], "stem_guitar.wav");
         assert_eq!(voice, read("voice.wav"));
         assert!(!build.join("stem_harp.wav").exists());
-        (read("stem_guitar.wav"), read("mix.wav"))
+        (
+            read("stem_guitar.wav"),
+            read("mix.wav"),
+            manifest["build"].take(),
+        )
     };
     let steel = guitar("acoustic-guitar");
     // The tie must not excite a second attack.
@@ -575,6 +612,7 @@ fn sources_and_errors() {
     };
     assert!(brightness(&nylon.0) < 0.8 * brightness(&steel.0));
     assert!(steel.1 != nylon.1);
+    assert_ne!(steel.2["inputs"], nylon.2["inputs"]);
     assert!(nylon == guitar("nylon-guitar"), "nylon repeat changed");
     assert!(steel == guitar("acoustic-guitar"), "steel did not restore");
 
@@ -646,6 +684,16 @@ fn sources_and_errors() {
     }
     write("production.json", pair.clone());
     let manifest = checked_take();
+    let saved = &manifest["build"];
+    assert_eq!(saved["stage"]["stem_guitar_second.wav"]["angle"], 90.);
+    assert_eq!(
+        saved["stage"]["stem_voice_answer.wav"]["send"],
+        json!([0.42, 0.42])
+    );
+    assert_eq!(saved["stage"]["voice.wav"]["target_lufs"], -27.);
+    assert_eq!(saved["inputs"]["cast"]["answer"]["level_lufs"], -21);
+    assert_eq!(saved["inputs"]["cast"]["bass"]["variation"]["seed"], 77);
+    assert_eq!(saved["inputs"]["cast"]["second"]["offset_ms"], -40);
     let stage = &manifest["audio"]["settings"]["stage_degrees"];
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);

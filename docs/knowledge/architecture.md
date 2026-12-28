@@ -36,7 +36,7 @@ Both hosts use one engine for scores and audio.
 
 | Module | Responsibility and interface |
 | --- | --- |
-| [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
+| [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Adapt host requests to the shared engine. Native [manifest publication](../../crates/cli/src/check/manifest.rs) records mixer settings and hashes WAV buffers before publishing the report. |
 | [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or ensemble mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
 | [Engine score module](../../crates/engine/src/score/) | `read_score` maps [ABC](../../crates/engine/src/score/abc/) and [MusicXML or MXL](../../crates/engine/src/score/musicxml/) to exact parts and lyrics ([design](../decisions/0036-native-score-readers.md)). |
 | [Production](../../crates/production/) | Mix [cast tracks](performance/audition-evidence.md#cast-overrides) with shared gain, room and master. |

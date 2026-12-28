@@ -2,3 +2,6 @@
 resolver = "3"
 members = ["crates/*"]
 exclude = ["crates/stereo"]
+
+[workspace.dependencies]
+sha2 = { version = "=0.10.9", default-features = false }

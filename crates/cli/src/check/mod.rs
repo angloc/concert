@@ -1,6 +1,7 @@
 //! Resolve declarations before checking scores. Only a complete cast is published.
 mod documents;
 mod guide;
+mod manifest;
 mod music;
 mod references;
 mod render;
@@ -45,11 +46,15 @@ pub enum Action<'a> {
     Render(&'a Path),
 }
 
+fn compiled_path(member: &Value) -> PathBuf {
+    path(&member["voice"]).with_file_name("compiled.voice")
+}
+
 fn calibration(member: &Value) -> Result<(Value, Vec<u8>), Box<dyn std::error::Error>> {
     let file = path(&member["voice"]);
     Ok((
         serde_json::from_slice(&fs::read(file)?)?,
-        fs::read(file.with_file_name("compiled.voice"))?,
+        fs::read(compiled_path(member))?,
     ))
 }
 
@@ -117,8 +122,7 @@ pub fn run(
             fs::File::create_new(out)?.write_all(&super::pcm(&samples))?;
         }
         Some(Action::Render(build)) => {
-            render::build(&mut report, &plan, build)?;
-            println!("{}", serde_json::to_string_pretty(&report)?)
+            println!("{}", render::build(&mut report, &plan, &roots, build)?)
         }
         None if json => println!("{}", serde_json::to_string_pretty(&report)?),
         None => print_report(&report, ok),

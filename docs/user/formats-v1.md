@@ -60,7 +60,24 @@ Memory use grows with duration and the number of dry tracks. A four-minute test 
 
 Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
-Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Keep the [build manifest](#native-build-manifest) with the WAVs.
+
+### Native build manifest
+
+Open `manifest.json` and look up a performer in `audio.stems`. Use that filename to find the track’s entry in `build.stage` and its SHA-256 digest in `build.files`. The digest covers the whole WAV including its header. The master has a digest too. A directory without the manifest is incomplete.
+
+The `build` object uses version 1.
+
+| Field | Contents |
+| --- | --- |
+| `resource_paths` | Absolute search directories in lookup order. |
+| `descriptors` | SHA-256 digests of the original production and arrangement documents. Both can contain stage directions. |
+| `inputs` | Lead, transposition, resolved resources and cast, including compiled voices, selections, timing, loudness and variation. `inputs.files` maps each distinct input path to its SHA-256 digest. |
+| `order` | Stereo filenames in mixer order. The mono lead is separate. |
+| `stage` | Actual angle in degrees, reflection position in metres and early and late sends. Stereo tracks include width, recording gain, playback gain and distance treatment. The lead has a loudness target. |
+| `room`, `target_lufs` | Room switch and master loudness target. |
+
+Room and angle edits can reuse recorded tracks. A performer’s loudness target affects the dry WAV, including for a backing singer. Python remix and export still require their own `production-build.json`.
 
 ### Backing singers
 

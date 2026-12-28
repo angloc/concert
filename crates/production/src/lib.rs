@@ -60,7 +60,13 @@ pub struct Recording {
     pub sample_rate: usize,
     pub frames: usize,
     pub voice: Vec<u8>,
-    pub stems: Vec<Vec<u8>>,
+    pub stems: Vec<Track>,
+    pub room: bool,
+    pub target_lufs: f64,
+    pub voice_angle: f64,
+    pub voice_position: [f64; 3],
+    pub voice_send: [f64; 2],
+    pub voice_target_lufs: f64,
     pub mix: Vec<u8>,
 }
 
@@ -90,12 +96,12 @@ fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
 }
 
 #[derive(Clone, Copy)]
-struct Stage {
-    position: [f64; 3],
-    send: [f64; 2],
-    width: f64,
-    gain: f64,
-    recording_gain: f64,
+pub struct Stage {
+    pub position: [f64; 3],
+    pub send: [f64; 2],
+    pub width: f64,
+    pub gain: f64,
+    pub recording_gain: f64,
 }
 
 #[derive(Default)]
@@ -153,11 +159,11 @@ struct Backing {
     windows: Option<Vec<[f64; 2]>>,
 }
 
-struct Track {
-    audio: Vec<u8>,
-    stage: Stage,
-    angle: f64,
-    distant: bool,
+pub struct Track {
+    pub audio: Vec<u8>,
+    pub stage: Stage,
+    pub angle: f64,
+    pub distant: bool,
 }
 
 pub struct Request {
@@ -403,6 +409,10 @@ impl Request {
         wav([&channels[0], &channels[1]], 1.)
     }
 
+    fn voice_target_lufs(&self) -> f64 {
+        self.lead.level.unwrap_or(-18.)
+    }
+
     pub fn record(&self, voice_angle: f64, room: bool) -> Result<Recording, &'static str> {
         let (lead, tracks) = self.stems()?;
         let voice = wav([&lead], 32768.);
@@ -411,7 +421,13 @@ impl Request {
             sample_rate: RATE,
             frames: self.frames,
             voice,
-            stems: tracks.into_iter().map(|t| t.audio).collect(),
+            stems: tracks,
+            room,
+            target_lufs: self.target,
+            voice_angle,
+            voice_position: self.voice_position,
+            voice_send: self.voice_send,
+            voice_target_lufs: self.voice_target_lufs(),
             mix,
         })
     }
@@ -577,7 +593,7 @@ impl Request {
             &weighted,
             &voice_presence,
             &band_presence,
-            self.lead.level.unwrap_or(-18.),
+            self.voice_target_lufs(),
         );
 
         let removed: Vec<_> = deess.iter().map(|v| 1.0 - v).collect();

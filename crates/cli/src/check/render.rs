@@ -1,13 +1,14 @@
 //! Adapt a resolved cast to the same whole-part request as the offline mixer.
 use super::*;
 use concert_engine::production::{Session, offset_frames};
-use std::{error::Error, io::Write};
+use std::error::Error;
 
 pub(super) fn build(
     report: &mut Value,
     checked: &music::Plan,
+    roots: &[PathBuf],
     out: &Path,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<String, Box<dyn Error>> {
     if out.try_exists()? {
         return Err(format!("build already exists: {}", out.display()).into());
     }
@@ -146,23 +147,6 @@ pub(super) fn build(
         stems[role] = json!(file);
         files.push(file);
     }
-    let audio = plan.record()?;
-    if audio.stems.len() != files.len() {
-        return Err("stem count does not match the manifest".into());
-    }
-    report["audio"] = json!({
-        "frames": audio.frames, "sample_rate": audio.sample_rate, "channels": 2,
-        "mix": "mix.wav", "stems": stems,
-        "settings": mix
-    });
-    // Claim a fresh directory only after synthesis. Publish the manifest last.
-    fs::create_dir(out)?;
-    let write = |name: &str, data: Vec<u8>| fs::File::create_new(out.join(name))?.write_all(&data);
-    write("voice.wav", audio.voice)?;
-    for (file, data) in files.iter().zip(audio.stems) {
-        write(file, data)?;
-    }
-    write("mix.wav", audio.mix)?;
-    write("manifest.json", serde_json::to_vec_pretty(report)?)?;
-    Ok(())
+    let saved = manifest::snapshot(report, checked, roots)?;
+    manifest::publish(out, report, saved, plan.record()?, files, stems, mix)
 }
