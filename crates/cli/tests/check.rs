@@ -945,10 +945,23 @@ fn sources_and_errors() {
     wet["mix"]["room"] = json!(true);
     wet["mix"]["stage_degrees"]["harp"] = json!(23);
     wet["cast"]["answer"]["stage_degrees"] = json!(-55);
-    write("production.json", wet);
+    wet["mix"]["band_db"] = json!(-6);
+    write("production.json", wet.clone());
     let changed = published();
     assert_ne!(master, read("mix.wav"));
     assert_eq!(changed["build"]["room"], true);
+    let reduced = read("mix.wav");
+    wet["mix"]["wet_db"] = json!(-9);
+    write("production.json", wet.clone());
+    let quieter_room = published();
+    assert_ne!(reduced, read("mix.wav"));
+    assert_eq!(changed["build"]["stage"], quieter_room["build"]["stage"]);
+    wet["mix"]["band_db"] = json!(0);
+    write("production.json", wet.clone());
+    assert_ne!(
+        published()["build"]["files"]["mix.wav"],
+        quieter_room["build"]["files"]["mix.wav"]
+    );
     assert_eq!(
         changed["build"]["stage"]["stem_voice_answer.wav"]["angle"],
         -55.
@@ -969,6 +982,12 @@ fn sources_and_errors() {
         assert_eq!(read("mix.wav"), master);
         assert_eq!(read("manifest.json"), before);
     };
+    wet["mix"]["wet_db"] = json!(1000);
+    write("production.json", wet.clone());
+    reject("wet_db");
+    wet["mix"]["wet_db"] = json!("loud");
+    write("production.json", wet);
+    reject("wet_db");
     let mut stale = pair.clone();
     stale["cast"]["answer"]["level_lufs"] = json!(-19);
     write("production.json", stale);

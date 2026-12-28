@@ -5,7 +5,7 @@
 Benefit: The complete native production workflow runs from authored files on a machine without Python.
 
 Deliver:
-- Extend the shared render and remix controls for mix balance and room treatment. Implement lossless FLAC export with safe replacement. Preserve the separate page encoder requirements before removing shared encoding code.
+- Add cue-driven room changes and fades to the shared render and remix controls. Implement lossless FLAC export with safe replacement. Preserve the separate page encoder requirements before removing shared encoding code.
 - Audit stage commands, Make recipes, scripts and editor assembly. Switch or retire each remaining application caller. Move shared schema and diction data out of retiring packages, web assets to `web/`, independent tools to `tools/` and shared evidence to `tests/fixtures/`. Keep timing experiments in `benchmarks/`.
 - Remove redundant application implementations, parity runners that require them, unused dependencies and stale documentation. Keep small reference fixtures, their provenance and independent build, packaging, capture and CI tooling. Retain Python where useful for those tasks.
 
@@ -15,7 +15,7 @@ Publishes: none
 
 Acceptance:
 - Exercise `check`, `plan`, `audition`, `render`, `remix` and `export` on a fresh external production without Python, a virtual environment, a checkout or a precomputed plan. Run the established application and parity tests through the migrated entry points.
-- Confirm [native remix](docs/user/formats-v1.md#native-remix) matches a fresh render, mix edits preserve stem hashes, missing or altered inputs are rejected, decoded FLAC matches the master and failed exports leave existing files intact. Verify metadata and repeatability.
+- Confirm [native remix](docs/user/formats-v1.md#native-remix) matches a fresh render, band level, room send and seating edits preserve stem hashes, missing or altered inputs are rejected, decoded FLAC matches the master and failed exports leave existing files intact. Verify metadata and repeatability.
 - Run `make verify` with short fixtures, check the packaged editor offline and retain full release checks on tags. Confirm that build and CI work after removal of the Python application and its dependencies.
 
 Read first: [Rust application runtime](docs/decisions/0034-rust-application-runtime.md), [architecture](docs/knowledge/architecture.md), [verification scope](docs/decisions/0033-verify-with-short-productions.md)

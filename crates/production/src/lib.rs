@@ -170,11 +170,18 @@ struct Backing {
     windows: Option<Vec<[f64; 2]>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TrackKind {
+    Instrument,
+    Distant,
+    Backing,
+}
+
 pub struct Track {
     pub audio: Vec<u8>,
     pub stage: Stage,
     pub angle: f64,
-    pub distant: bool,
+    pub kind: TrackKind,
 }
 
 pub struct Request {
@@ -195,6 +202,8 @@ pub struct Request {
     voice_position: [f64; 3],
     voice_send: [f64; 2],
     target: f64,
+    band_gain: f64,
+    wet_gain: f64,
     edits: Vec<(usize, Vec<u8>, Vec<u8>)>,
     edit_step: u32,
 }
@@ -293,9 +302,37 @@ impl Request {
                 recording_gain,
             },
             target,
+            band_gain: 1.,
+            wet_gain: 1.,
             edits: Vec::new(),
             edit_step: 2,
         })
+    }
+
+    pub fn set_trims(&mut self, band_db: f64, wet_db: f64) -> Result<(), &'static str> {
+        let band = dynamics::db(band_db);
+        let wet = dynamics::db(wet_db);
+        // Mixing uses f64, but the master rounds its input to f32.
+        if [band, wet, band * wet]
+            .iter()
+            .any(|&gain| !(gain as f32).is_finite())
+        {
+            return Err("mix.band_db or mix.wet_db exceeds the gain range");
+        }
+        self.band_gain = band;
+        self.wet_gain = wet;
+        Ok(())
+    }
+
+    // Use the same playback gain for ducking and mixing. Keep the recorded
+    // stage intact so a subsequent remix always starts from the dry take.
+    fn playback_gain(&self, track: &Track) -> f64 {
+        track.stage.gain
+            * if track.kind == TrackKind::Backing {
+                1.
+            } else {
+                self.band_gain
+            }
     }
 
     pub fn frames(&self) -> usize {
@@ -523,7 +560,7 @@ impl Request {
         mut stem: Stereo,
         stage: Stage,
         angle: f64,
-        distant: bool,
+        kind: TrackKind,
     ) -> Result<Track, &'static str> {
         if stem.iter().any(|c| c.len() != self.frames) {
             return Err("stem does not match the production clock");
@@ -533,7 +570,7 @@ impl Request {
             audio: wav([&stem[0], &stem[1]], 1.),
             stage,
             angle,
-            distant,
+            kind,
         })
     }
 
@@ -559,7 +596,7 @@ impl Request {
             gain * headroom
         } else {
             let peak = voice.iter().map(|x| x.abs()).fold(0.0, f64::max);
-            10.0_f64.powf(-3.0 / 20.0) / if peak == 0.0 { 1.0 } else { peak }
+            dynamics::db(-3.) / if peak == 0.0 { 1.0 } else { peak }
         };
         let lead: Vec<_> = voice
             .iter()
@@ -596,7 +633,11 @@ impl Request {
                 stem,
                 stage,
                 player.angle,
-                player.parts[0].1.family() == Family::Other,
+                if player.parts[0].1.family() == Family::Other {
+                    TrackKind::Distant
+                } else {
+                    TrackKind::Instrument
+                },
             )?);
         }
         for singer in &self.backing {
@@ -618,7 +659,12 @@ impl Request {
                 gain: 1. / headroom,
                 recording_gain: headroom,
             };
-            band.push(self.track([mono.clone(), mono], stage, singer.angle, false)?);
+            band.push(self.track(
+                [mono.clone(), mono],
+                stage,
+                singer.angle,
+                TrackKind::Backing,
+            )?);
         }
         Ok((lead, band))
     }
@@ -629,7 +675,7 @@ impl Request {
         // One detector for the combined accompaniment, before seating.
         let mut band_presence = vec![0.; self.frames];
         for player in stems {
-            let gain = player.stage.gain * CENTRE_GAIN / 32768.;
+            let gain = self.playback_gain(player) * CENTRE_GAIN / 32768.;
             for (out, [l, r]) in band_presence
                 .iter_mut()
                 .zip(pcm(&player.audio[WAV_HEADER..]))
@@ -693,24 +739,24 @@ impl Request {
             add(channel, &lead, CENTRE_GAIN * vocal[i]);
         }
         if let Some(sends) = &mut sends {
+            let [early, late] = self
+                .voice_send
+                .map(|gain| gain * self.wet_gain * CENTRE_GAIN);
             for channel in sends {
-                add(channel, &lead, self.voice_send[1] * CENTRE_GAIN);
+                add(channel, &lead, late);
             }
             for (index, block) in lead.chunks(SEGMENT).enumerate() {
                 let reflections = reflect(block.to_vec(), reflection(self.voice_position, 0.014));
                 for (channel, samples) in mix.iter_mut().zip(reflections) {
-                    add(
-                        &mut channel[index * SEGMENT..],
-                        &samples,
-                        self.voice_send[0] * CENTRE_GAIN,
-                    );
+                    add(&mut channel[index * SEGMENT..], &samples, early);
                 }
             }
         }
         drop(lead);
         for player in stems {
             let stage = player.stage;
-            let gain = stage.gain / 32768.0;
+            let [early, late] = stage.send.map(|gain| gain * self.wet_gain);
+            let gain = self.playback_gain(player) / 32768.0;
             let mut history = [[[0.; 2]; 1]; 2];
             for (index, block) in player.audio[WAV_HEADER..].chunks(SEGMENT * 4).enumerate() {
                 let start = index * SEGMENT;
@@ -725,7 +771,7 @@ impl Request {
                     dynamics::filter_from(channel, &self.band_filter, state);
                     apply(channel, &duck[control..], duck[control.saturating_sub(1)]);
                 }
-                let distant = player.distant;
+                let distant = player.kind == TrackKind::Distant;
                 let band_reflections = room.then(|| {
                     let mono: Vec<_> = band[0]
                         .iter()
@@ -757,8 +803,8 @@ impl Request {
                         if distant { 0.30 } else { 1. },
                     );
                     if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
-                        add(&mut channel[start..], &reflections[i], stage.send[0]);
-                        add(&mut sends[i][start..], &band[i], stage.send[1]);
+                        add(&mut channel[start..], &reflections[i], early);
+                        add(&mut sends[i][start..], &band[i], late);
                     }
                 }
             }

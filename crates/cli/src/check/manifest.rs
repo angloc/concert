@@ -1,6 +1,6 @@
 //! Native build identity. Resolve the same inputs again before reusing dry tracks.
 use super::*;
-use concert_engine::production::{self, Recording, Stage, Track};
+use concert_engine::production::{self, Recording, Stage, Track, TrackKind};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -166,7 +166,13 @@ impl Layout {
             tracks.push(Track {
                 audio: read(file)?,
                 angle,
-                distant: serde_json::from_value(meta["distant"].clone())?,
+                kind: if backing {
+                    TrackKind::Backing
+                } else if serde_json::from_value(meta["distant"].clone())? {
+                    TrackKind::Distant
+                } else {
+                    TrackKind::Instrument
+                },
                 stage: Stage {
                     position: if backing {
                         production::backing_position(angle)
@@ -224,7 +230,7 @@ impl Layout {
             let file = &slot.file;
             let stage = track.stage;
             saved["stage"][file] = json!({
-                "angle":track.angle, "distant":track.distant, "position":stage.position,
+                "angle":track.angle, "distant":track.kind == TrackKind::Distant, "position":stage.position,
                 "send":stage.send, "width":stage.width, "gain":stage.gain,
                 "recording_gain":stage.recording_gain
             });

@@ -39,7 +39,7 @@ fn envelope(samples: &[f64]) -> Vec<f64> {
         .collect()
 }
 
-fn db(level: f64) -> f64 {
+pub(super) fn db(level: f64) -> f64 {
     10.0_f64.powf(level / 20.0)
 }
 

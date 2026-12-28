@@ -13,7 +13,7 @@ use crate::{
     timing::{line_segments, rounded},
 };
 use concert_production::Direction;
-pub use concert_production::{Recording, Stage, Track, backing_position};
+pub use concert_production::{Recording, Stage, Track, TrackKind, backing_position};
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;
@@ -163,8 +163,20 @@ pub fn seat(mix: &Value, key: &str, group: &str) -> Result<f64, String> {
     }
 }
 
-fn room(mix: &Value) -> bool {
-    mix["room"].as_bool().unwrap_or(true)
+fn configure(mixer: &mut concert_production::Request, mix: &Value) -> Result<bool, String> {
+    let trim = |key: &str| match mix.get(key) {
+        None => Ok(0.),
+        Some(v) => v
+            .as_f64()
+            .ok_or_else(|| format!("mix.{key} must be a number")),
+    };
+    mixer.set_trims(trim("band_db")?, trim("wet_db")?)?;
+    match mix.get("room") {
+        None => Ok(true),
+        Some(v) => v
+            .as_bool()
+            .ok_or_else(|| "mix.room must be true or false".into()),
+    }
 }
 
 pub fn remix(
@@ -174,8 +186,9 @@ pub fn remix(
     mix: &Value,
     level: Option<f64>,
 ) -> Result<Recording, String> {
-    let mixer = concert_production::Request::for_remix(MASTER, MASTER_SEED, frames, level)?;
-    Ok(mixer.remix(voice, tracks, seat(mix, "voice", "voice")?, room(mix))?)
+    let mut mixer = concert_production::Request::for_remix(MASTER, MASTER_SEED, frames, level)?;
+    let room = configure(&mut mixer, mix)?;
+    Ok(mixer.remix(voice, tracks, seat(mix, "voice", "voice")?, room)?)
 }
 
 pub struct Plan {
@@ -449,6 +462,7 @@ impl Session {
         mix.0.extend(stem.0);
         mix.0.extend(band.0);
         let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
+        let room = configure(&mut mix, &request.mix)?;
         for (packet, angle) in others {
             mix.add_player(&packet.0, angle)?;
         }
@@ -479,7 +493,7 @@ impl Session {
         self.map = map;
         Ok(Plan {
             voice_angle,
-            room: room(&request.mix),
+            room,
             mix,
             events,
             reused,

@@ -58,7 +58,9 @@ Render the complete take in one command. Keep ties and slurs across bar lines, a
 
 Memory use grows with duration and the number of dry tracks. A four-minute test with one singer, reed pipes and footfalls used about 504 MiB. Allow more for larger casts.
 
-Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement, balance and room affect only the master.
+
+Use `mix.band_db` to adjust instruments and footfalls together. The lead and backing singers keep their own levels. Use `mix.wet_db` to adjust early reflections and the reverb tail for all performers. It has no effect when the room is off. Both settings default to 0 dB. Negative numbers reduce the level. The mixer applies these adjustments before mastering.
 
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Keep the [build manifest](#native-build-manifest) with the WAVs.
 
@@ -74,12 +76,12 @@ The `build` object uses version 1.
 | `descriptors` | SHA-256 digests of the original production and arrangement documents. Both can contain stage directions. |
 | `inputs` | Lead, transposition, resolved resources and cast, including compiled voices, selections, timing, loudness and variation. `inputs.files` maps each distinct input path to its SHA-256 digest. |
 | `order` | Stereo filenames in mixer order. The mono lead is separate. |
-| `stage` | Actual angle in degrees, reflection position in metres and early and late sends. Stereo tracks include width, recording gain, playback gain and distance treatment. The lead has a loudness target. |
+| `stage` | Actual angle in degrees, reflection position in metres and early and late sends. Gains and sends precede the adjustments in `audio.settings`. Stereo tracks include width, recording gain, playback gain and distance treatment. The lead has a loudness target. |
 | `room`, `target_lufs` | Room switch and master loudness target. |
 
 ### Native remix
 
-Edit `mix.room`, `mix.stage_degrees` or a cast member’s `stage_degrees` in the authored files. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
+Edit `mix.band_db`, `mix.wet_db`, `mix.room`, `mix.stage_degrees` or a cast member’s `stage_degrees` in the authored files. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
 
 Keep the original resources and WAVs in place. If you want to edit the master elsewhere, work on a copy. A changed or missing recording, a changed score or a new interpretation requires a fresh render. This includes changes to a performer’s loudness target, even for a backing singer.
 

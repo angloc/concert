@@ -28,7 +28,10 @@ pub(super) fn build(
     }
     let mix = production.get("mix").cloned().unwrap_or_else(|| json!({}));
     for (key, _) in fields(&mix) {
-        if !matches!(key.as_str(), "room" | "stage_degrees") {
+        if !matches!(
+            key.as_str(),
+            "room" | "stage_degrees" | "band_db" | "wet_db"
+        ) {
             return Err(format!("unsupported native mix.{key}").into());
         }
     }
