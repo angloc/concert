@@ -590,7 +590,10 @@ fn sources_and_errors() {
     write("song.json", directed);
     write(
         "player.json",
-        json!({"format_version":1,"players":{"Drum":{"lay_back_seconds":0.01},"Pipes":{
+        json!({"format_version":1,"footfalls":[
+            {"at_quarters":0,"weight":0.45},
+            {"at_quarters":"1/2","offset_seconds":0.013,"weight":0.8}
+        ],"players":{"Drum":{"lay_back_seconds":0.01},"Pipes":{
             "seed":9,"overrides":{"1:0:67":{"start":{"offset_seconds":0.01},"controls":{
                 "seed":17,"peak":0.85,"shape_quarters":[["1/8",0.7],[0.375,1],["5/8",0.2],["3/4",0]]
             }}}
@@ -618,7 +621,7 @@ fn sources_and_errors() {
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);
     let stems = &manifest["audio"]["stems"];
-    assert_eq!(stems.as_object().unwrap().len(), 9);
+    assert_eq!(stems.as_object().unwrap().len(), 10);
     let track = |role: &str| read(stems[role].as_str().unwrap());
     assert_eq!(track("lead"), voice);
     assert_eq!(track("player"), steel.0);
@@ -627,6 +630,27 @@ fn sources_and_errors() {
     assert_eq!(stems["drummer"], "stem_bodhran_drummer.wav");
     assert_eq!(stems["piper"], "stem_whistle_piper.wav");
     assert_eq!(stems["drones"], "stem_other_drones.wav");
+    // Python do_other: clipped heel, toe, then an overlapping opposite step.
+    assert_eq!(stems["footfalls"], "stem_other.wav");
+    let feet = track("footfalls");
+    check_samples(
+        &feet,
+        &[
+            (100, -477),
+            (1300, 553),
+            (7700, -325),
+            (9100, 341),
+            (15500, 44),
+            (15900, 175),
+            (17000, -2456),
+            (24100, -721),
+            (29800, 122),
+        ],
+    );
+    check_samples(
+        &feet[2..],
+        &[(100, -516), (9100, 370), (17000, -2282), (24100, -663)],
+    );
     // Python do_other: tied reeds share an authored swell, then a fresh
     // chord takes the written dynamic and the next player seed.
     let pipes = track("drones");

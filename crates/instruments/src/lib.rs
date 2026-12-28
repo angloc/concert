@@ -2,6 +2,7 @@
 
 mod bodhran;
 mod bow;
+mod footfalls;
 mod pipes;
 mod whistle;
 const BLOCK: usize = 100;
@@ -175,7 +176,7 @@ pub enum Family {
     Bowed,
     Bodhran,
     Whistle,
-    Pipes,
+    Other,
 }
 
 pub struct Request(Source);
@@ -185,12 +186,15 @@ enum Source {
     Drum(bodhran::Drum),
     Whistle(Box<whistle::Pipe>),
     Pipes(pipes::Drones),
+    Feet(Box<footfalls::Footfalls>),
 }
 
 impl Request {
     pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
         Ok(Self(if let Some(data) = bytes.strip_prefix(b"DRM1") {
             Source::Drum(bodhran::Drum::decode(Packet(data))?)
+        } else if let Some(data) = bytes.strip_prefix(b"FT01") {
+            Source::Feet(Box::new(footfalls::Footfalls::decode(Packet(data))?))
         } else if let Some(data) = bytes.strip_prefix(b"PIP1") {
             Source::Pipes(pipes::Drones::decode(Packet(data))?)
         } else if let Some(data) = bytes.strip_prefix(b"WHI1") {
@@ -199,9 +203,13 @@ impl Request {
             Source::Strings(Box::new(Strings::decode(bytes)?))
         }))
     }
+    pub fn is_footfalls(&self) -> bool {
+        matches!(self.0, Source::Feet(_))
+    }
+
     pub fn family(&self) -> Family {
         match &self.0 {
-            Source::Pipes(_) => Family::Pipes,
+            Source::Pipes(_) | Source::Feet(_) => Family::Other,
             Source::Whistle(_) => Family::Whistle,
             Source::Drum(_) => Family::Bodhran,
             Source::Strings(s) if s.bow.is_some() => Family::Bowed,
@@ -213,6 +221,7 @@ impl Request {
         match &self.0 {
             Source::Strings(s) => s.render(),
             Source::Pipes(p) => p.render(),
+            Source::Feet(f) => f.render(),
             Source::Whistle(w) => w.render(),
             Source::Drum(d) => d.render(),
         }
@@ -405,13 +414,20 @@ impl Strings {
 }
 
 fn add(channel: &mut [f64], force: &[f64], start: i32, gain: f64) {
+    // Instrument jobs return single-precision samples. Local effects retain doubles.
+    place(channel, force, start, |value| {
+        gain * f64::from(value as f32)
+    });
+}
+
+fn place(channel: &mut [f64], force: &[f64], start: i32, scale: impl Fn(f64) -> f64) {
     let offset = i64::from(start);
 
     let start = offset.max(0) as usize;
     let skip = (-offset).max(0) as usize;
     if let Some(destination) = channel.get_mut(start..) {
         for (sample, &value) in destination.iter_mut().zip(force.iter().skip(skip)) {
-            *sample += gain * f64::from(value as f32);
+            *sample += scale(value);
         }
     }
 }

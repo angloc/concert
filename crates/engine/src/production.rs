@@ -1,4 +1,5 @@
 //! Render a short vocal and instrumental production on the shared sample clock.
+mod footfalls;
 mod player;
 mod plucked;
 use crate::expression::{self, Line, Map};
@@ -362,6 +363,11 @@ impl Session {
         let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
         for (packet, angle) in others {
             mix.add_player(&packet.0, angle)?;
+        }
+        if let Some(steps) = request.performance.get("footfalls")
+            && let Some(packet) = footfalls::packet(steps, &map, frames)?
+        {
+            mix.add_player(&packet.0, seat("other")?)?;
         }
         self.phrases = next;
         self.map = map;

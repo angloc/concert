@@ -79,6 +79,20 @@ pub(super) fn build(
             "instrument_part":selected["part"],"instrument":model,"stem":stem
         }));
     }
+    if checked.performance["footfalls"]
+        .as_array()
+        .is_some_and(|steps| !steps.is_empty())
+    {
+        unused.remove("other");
+        let file = "stem_other.wav".to_owned();
+        if !files.contains(&file) {
+            if stems.get("footfalls").is_some() {
+                return Err("cast name footfalls conflicts with the effects stem".into());
+            }
+            stems["footfalls"] = json!(file);
+            files.push(file);
+        }
+    }
     if let Some(key) = unused.first() {
         return Err(format!("unknown native stage position {key}").into());
     }
@@ -99,6 +113,9 @@ pub(super) fn build(
     request["mix"] = mix.clone();
     let plan = Session::default().plan(serde_json::from_value(request)?)?;
     let audio = plan.record()?;
+    if audio.instruments.len() != files.len() {
+        return Err("instrument stem count does not match the manifest".into());
+    }
     report["audio"] = json!({
         "frames": audio.frames, "sample_rate": audio.sample_rate, "channels": 2,
         "mix": "mix.wav", "stems": stems,

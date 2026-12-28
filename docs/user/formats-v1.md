@@ -54,7 +54,7 @@ The table above describes the complete inputs for Python rendering. For native c
 
 `concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 16 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
 
-Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), each stereo instrument and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
 
@@ -72,6 +72,24 @@ To add two guitarists to Row Home, copy its production beside the original and a
 Both guitarists follow the written Harp part and its note overrides. Each uses its own instrument profile and seat. To give a player different notes, set `part` to another voice in the arrangement ABC. A family angle in `mix.stage_degrees` applies to everyone in that family without an individual seat.
 
 With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav`, `stem_whistle.wav`, `stem_other.wav` for pipes or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+
+### Footfalls
+
+Add `footfalls` to the shared performance file. This example puts a light step at the start and a heavier step 13 ms after the halfway point of the first quarter note.
+
+```json
+{
+  "format_version": 1,
+  "footfalls": [
+    {"at_quarters": 0, "weight": 0.45},
+    {"at_quarters": "1/2", "offset_seconds": 0.013, "weight": 0.8}
+  ]
+}
+```
+
+Measure `at_quarters` from the beginning of the score. Use a number or an exact fraction. The step follows performed tempo changes. Optional `offset_seconds` then moves it earlier (negative) or later (positive). Start with `weight` between 0 and 1. Steps alternate sides in list order. A zero weight keeps that foot’s place in the sequence.
+
+The native renderer writes `stem_other.wav` once. When the only instrumentalist plays reed pipes, the file contains both drones and steps under the pipe player’s cast ID. Otherwise look for `audio.stems.footfalls` in the manifest and keep the cast ID `footfalls` free. With several instrumentalists the pipes retain their own dry stem. Set `mix.stage_degrees.other` to place the steps in the master.
 
 ### Reed pipes
 

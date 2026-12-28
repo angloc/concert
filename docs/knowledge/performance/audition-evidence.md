@@ -78,6 +78,12 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Footfalls
+
+The [one-beat ensemble](../../../crates/cli/tests/check.rs) checks both channels against Python’s `do_other`. A heel starts 12 ms before the recording and its toe overlaps the tail of the heel. The next step has a fractional beat, a positive offset and greater weight. The [planner](../../../crates/engine/src/production/footfalls.rs) resolves these once per performance. The [renderer](../../../crates/instruments/src/footfalls.rs) uses the [shared ground modes and filters](../../../src/concert/band/footfalls.json), seed 900 plus the list index and alternating stereo gains. Local effects keep double precision until the mixer records the stem.
+
+Local comparisons matched Python exactly over 31,017 stereo frames for the ensemble, a guitar take with silent and out-of-range steps and a pipe take with a shared stem. The ensemble repeated exactly. Removing the steps restored the original master and all player stems. Switching on the room changed the master and preserved the dry effects. A ten-second vocal and guitar mix with four steps repeated exactly and matched between native and Wasm across 441,000 frames.
+
 ## Reed pipes
 
 The [one-beat test](../../../crates/cli/tests/check.rs) ties an unsorted chord across its pressure peak and follows it with a fresh chord at the written dynamic. The first written pitch selects the override. The [planner](../../../crates/engine/src/production/player/pipes.rs) sorts pitches for the profile, then samples pressure every 10 ms. The [renderer](../../../crates/instruments/src/pipes.rs) rotates the harmonics continuously, updates each reed’s drift every 50 ms and delays the right channel by 330 frames. Python and Rust share the [bore and filter data](../../../src/concert/band/pipes.json).

@@ -288,6 +288,13 @@ fn invalid_seat_and_bowed_profile_are_rejected_before_render() {
     };
     reject(&input, "stage angle");
     input["mix"] = json!({});
+    for hit in [
+        json!({"at_quarters":"1/0","weight":1}),
+        json!({"at_quarters":0}),
+    ] {
+        input["performance"] = json!({"format_version":1,"footfalls":[hit]});
+        reject(&input, "footfalls");
+    }
     input["instrument"] = parsed(include_str!("../../../instruments/reed-pipes/model.json"));
     let original = input["arrangement"].take();
     input["arrangement"] = json!("X:1\nM:3/4\nL:1/4\nV:H name=\"Harp\"\nK:C\n[V:H] [CEG]3 |]\n");

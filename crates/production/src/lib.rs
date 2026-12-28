@@ -227,8 +227,17 @@ impl Request {
             vec![(0, concert_instruments::Request::decode(bytes)?)]
         };
         let (_, instrument) = parts.first().ok_or("empty string section")?;
+        // The planner adds global effects last. A lone pipe player shares
+        // the other stem with them before recording gain and dither.
+        if instrument.is_footfalls()
+            && let [player] = self.players.as_mut_slice()
+            && player.parts[0].1.family() == Family::Other
+        {
+            player.parts.extend(parts);
+            return Ok(());
+        }
         let stage = match instrument.family() {
-            Family::Pipes => Stage {
+            Family::Other => Stage {
                 position: [6.6, 12., 1.5],
                 send: [0.30, 0.80],
                 gain: 0.55,
@@ -439,7 +448,7 @@ impl Request {
                 apply(channel, &duck, duck[0]);
             }
 
-            let distant = player.parts[0].1.family() == Family::Pipes;
+            let distant = player.parts[0].1.family() == Family::Other;
             let band_reflections = room.then(|| {
                 let mut mono: Vec<_> = band[0]
                     .iter()
