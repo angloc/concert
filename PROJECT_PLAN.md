@@ -5,7 +5,7 @@
 Benefit: An author can add an instrument within an existing physical model by supplying its profile alone.
 
 Deliver:
-- Extend timing and level overrides to the lead and instrumentalists and support deterministic variation. Preserve the shared clock, room and master across the cast. Complete the build manifest for `concert render`.
+- Support deterministic variation for individual performers. Preserve the shared clock, room and master across the cast. Complete the build manifest for `concert render`.
 - Keep instrument resonances, filters and register values in data.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md
@@ -15,7 +15,7 @@ Publishes: none
 Acceptance:
 - Compare seeded harp and steel-string passages with the original stems and across both Rust hosts. Cover attack, release, damping, body response and sympathetic resonance where applicable. Preserve the arco and pizzicato reference through the same body when extending section playing.
 - Reuse the [guitar switching check](docs/knowledge/performance/audition-evidence.md#guitar-profile-switching) for each further family. Select a second profile by resource name on the same written part without changing the engine, registry or schema. Verify distinct, repeatable sound, exact restoration on switching back and a field-specific error for an invalid profile.
-- Render a short ensemble from source without Python. Compare stems, cues, channel lengths, master, reports and manifest against the existing fixtures. Check [section selection](docs/knowledge/performance/audition-evidence.md#section-selection) for singers and players sharing a part. Exercise room on and off, positioning and a repeat render with the same seed. Confirm that an omitted performance and the version-only document also yield identical audio, including a bowed part without an explicit seat.
+- Render a short ensemble from source without Python. Compare stems, cues, channel lengths, master, reports and manifest against the existing fixtures. Check [timing and loudness](docs/knowledge/performance/audition-evidence.md#cast-overrides) and [section selection](docs/knowledge/performance/audition-evidence.md#section-selection) for singers and players sharing a part. Exercise room on and off, positioning and a repeat render with the same seed. Confirm that an omitted performance and the version-only document also yield identical audio, including a bowed part without an explicit seat.
 
 Read first: [instrument model](docs/knowledge/description/model.md#instrumental-performance), [shared engine](docs/knowledge/architecture.md#shared-application-engine), [production parity](docs/knowledge/production-parity.md), [room parity](docs/knowledge/room-parity.md)
 

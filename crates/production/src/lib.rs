@@ -98,7 +98,49 @@ struct Stage {
     recording_gain: f64,
 }
 
+#[derive(Default)]
+pub struct Direction {
+    offset: i32,
+    level: Option<f64>,
+    windows: Option<Vec<[f64; 2]>>,
+}
+impl Direction {
+    pub fn new(offset: i32, level: Option<f64>, windows: Option<&[[f64; 2]]>) -> Self {
+        // Membership uses the score clock. Meter the corresponding audio
+        // after shifting, including a delayed entry beyond the written end.
+        let shift = offset as f64 / RATE as f64;
+        let windows = if level.is_some() {
+            windows.map(|spans| spans.iter().map(|[a, b]| [a + shift, b + shift]).collect())
+        } else {
+            None
+        };
+        Self {
+            offset,
+            level,
+            windows,
+        }
+    }
+
+    fn shift(&self, stem: &mut Stereo) {
+        if self.offset == 0 {
+            return;
+        }
+        for samples in stem {
+            let n = (self.offset.unsigned_abs() as usize).min(samples.len());
+            let end = samples.len() - n;
+            if self.offset > 0 {
+                samples.copy_within(..end, n);
+                samples[..n].fill(0.);
+            } else {
+                samples.copy_within(n.., 0);
+                samples[end..].fill(0.);
+            }
+        }
+    }
+}
+
 struct Player {
+    direction: Direction,
     parts: Vec<(usize, concert_instruments::Request)>,
     stage: Stage,
     angle: f64,
@@ -121,6 +163,7 @@ struct Track {
 pub struct Request {
     frames: usize,
     voice: Vec<u8>,
+    pub lead: Direction,
     players: Vec<Player>,
     backing: Vec<Backing>,
     harp: Stage,
@@ -199,6 +242,7 @@ impl Request {
         let mut request = Self {
             frames,
             voice,
+            lead: Direction::default(),
             players: Vec::new(),
             backing: Vec::new(),
             random: Random::new(state, 624, None),
@@ -249,6 +293,18 @@ impl Request {
         Ok(())
     }
 
+    pub fn direct_player(
+        &mut self,
+        index: usize,
+        direction: Direction,
+    ) -> Result<(), &'static str> {
+        self.players
+            .get_mut(index)
+            .ok_or("missing instrumentalist")?
+            .direction = direction;
+        Ok(())
+    }
+
     pub fn add_player(&mut self, bytes: &[u8], angle: f64) -> Result<(), &'static str> {
         if !(-90.0..=90.).contains(&angle) {
             return Err("invalid stage angle");
@@ -275,6 +331,8 @@ impl Request {
         if instrument.is_footfalls()
             && let [player] = self.players.as_mut_slice()
             && player.parts[0].1.family() == Family::Other
+            && player.direction.offset == 0
+            && player.direction.level.is_none()
         {
             player.parts.extend(parts);
             return Ok(());
@@ -318,6 +376,7 @@ impl Request {
             Family::Harp => self.harp,
         };
         self.players.push(Player {
+            direction: Direction::default(),
             parts,
             stage,
             angle,
@@ -406,15 +465,26 @@ impl Request {
             })
             .collect();
         let voice = self.vocal(&self.voice, &edits)?;
-        let peak = voice.iter().map(|x| x.abs()).fold(0.0, f64::max);
-        let gain = 10.0_f64.powf(-3.0 / 20.0) / if peak == 0.0 { 1.0 } else { peak };
+        let gain = if let Some(level) = self.lead.level {
+            let (gain, headroom) = dynamics::recording_gain(
+                std::slice::from_ref(&voice),
+                &self.weighting,
+                level,
+                self.lead.windows.as_deref(),
+                false,
+            )?;
+            gain * headroom
+        } else {
+            let peak = voice.iter().map(|x| x.abs()).fold(0.0, f64::max);
+            10.0_f64.powf(-3.0 / 20.0) / if peak == 0.0 { 1.0 } else { peak }
+        };
         let lead: Vec<_> = voice
             .iter()
             .map(|&x| ((x * gain).clamp(-1.0, 1.0) * 32767.0).trunc() / 32768.0)
             .collect();
         let mut band = Vec::with_capacity(self.players.len() + self.backing.len());
         for player in &self.players {
-            let stem = if let [(0, part)] = player.parts.as_slice() {
+            let mut stem = if let [(0, part)] = player.parts.as_slice() {
                 part.render()
             } else {
                 let mut sum: Stereo = std::array::from_fn(|_| vec![0.; self.frames]);
@@ -425,41 +495,38 @@ impl Request {
                 }
                 sum
             };
+            let mut stage = player.stage;
+            let direction = &player.direction;
+            direction.shift(&mut stem);
+            if let Some(level) = direction.level {
+                let (gain, headroom) = dynamics::recording_gain(
+                    &stem,
+                    &self.weighting,
+                    level,
+                    direction.windows.as_deref(),
+                    false,
+                )?;
+                stage.recording_gain = gain * headroom;
+                stage.gain /= headroom;
+            }
             band.push(self.track(
                 stem,
-                player.stage,
+                stage,
                 player.angle,
                 player.parts[0].1.family() == Family::Other,
             )?);
         }
         for singer in &self.backing {
             let mut mono = self.vocal(&singer.packet, &[])?;
-            let active: Option<Vec<_>> = singer.windows.as_ref().map(|spans| {
-                spans
-                    .iter()
-                    .flat_map(|&[from, to]| {
-                        let frame = |t: f64| ((t * RATE as f64) as usize).min(mono.len());
-                        mono[frame(from)..frame(to)].iter().copied()
-                    })
-                    .collect()
-            });
-            let gain = dynamics::backing_gain(
-                active.as_ref().unwrap_or(&mono),
+            let (gain, headroom) = dynamics::recording_gain(
+                std::slice::from_ref(&mono),
                 &self.weighting,
                 singer.level,
-            );
-            if !gain.is_finite() || gain == 0. {
-                return Err("invalid backing level_lufs");
-            }
-            let mut peak = 0_f64;
+                singer.windows.as_deref(),
+                true,
+            )?;
             for sample in &mut mono {
                 *sample *= gain;
-                peak = peak.max(sample.abs());
-            }
-            // Leave headroom on disk and restore the requested level in the mix.
-            let headroom = (0.95 / peak.max(1e-9)).min(1.);
-            if headroom == 0. {
-                return Err("invalid backing level_lufs");
             }
             let angle = singer.angle.to_radians();
             let stage = Stage {
@@ -504,8 +571,14 @@ impl Request {
         filter(&mut sibilant, &self.ess_filter);
         let mut voice_presence = lead.to_vec();
         filter(&mut voice_presence, &self.presence);
-        let [voice, deess, duck] =
-            gains(lead, &sibilant, &weighted, &voice_presence, &band_presence);
+        let [voice, deess, duck] = gains(
+            lead,
+            &sibilant,
+            &weighted,
+            &voice_presence,
+            &band_presence,
+            self.lead.level.unwrap_or(-18.),
+        );
 
         let removed: Vec<_> = deess.iter().map(|v| 1.0 - v).collect();
         apply(&mut sibilant, &removed, removed[0]);

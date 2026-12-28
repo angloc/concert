@@ -94,7 +94,7 @@ build/editor-engine/release/concert-native render songs/row-home/production.json
 
 Listen to `take/mix.wav` or open the dry tracks separately. To compare steel and nylon strings, save two copies of the production beside the original. Replace `lever-harp` with `acoustic-guitar` in one and `nylon-guitar` in the other. Keep the written part name so [individual note overrides](formats-v1.md#plucked-strings) still apply. Use a fresh directory for each native render. Compare the two `stem_guitar.wav` files at the same playback gain. To hear them together, use the [ensemble example](formats-v1.md#plucked-ensemble). Open `manifest.json` to find each performer’s dry track.
 
-To add [backing singers](formats-v1.md#backing-singers), give each a cast name, a voice and a part. Two singers or instrumentalists can read the same part and still have separate tracks. To bring in a singer or player for the chorus alone, [select the chorus](formats-v1.md#selecting-sections) on that cast member. Listen to the master to hear their stage positions.
+To add [backing singers](formats-v1.md#backing-singers), give each a cast name, a voice and a part. Two singers or instrumentalists can read the same part and still have separate tracks. To bring in a singer or player for the chorus alone, [select the chorus](formats-v1.md#selecting-sections) on that cast member. Adjust [timing and loudness](formats-v1.md#timing-and-loudness) on the individual cast entry. Listen to the master to hear their stage positions.
 
 To add [footfalls](formats-v1.md#footfalls), put the steps in the shared performance file. You can vary their timing and weight without adding a player to the cast.
 

@@ -7,9 +7,9 @@ use serde_json::Value;
 #[derive(Default)]
 pub(crate) struct Packet(pub(crate) Vec<u8>);
 impl Packet {
-    pub(crate) fn stem(frames: u32, count: usize) -> Self {
+    pub(crate) fn stem(frames: u32, count: usize, offset: i32) -> Self {
         let mut stem = Self(b"STEM".to_vec());
-        stem.words(&[0, frames, count as u32, 0]);
+        stem.words(&[0, frames, count as u32, offset as u32]);
         stem
     }
 
@@ -318,7 +318,7 @@ pub(crate) fn synthesise(
     persona: &Value,
 ) -> Result<Vec<f64>, String> {
     let p = phrase(req, segments, notes, controls, index, persona)?;
-    let mut stem = Packet::stem((duration * 44100.) as u32, 1);
+    let mut stem = Packet::stem((duration * 44100.) as u32, 1, 0);
     stem.push_phrase(&p, req);
     let mut samples = render_stem(&stem.0)?.samples;
     for sample in &mut samples {

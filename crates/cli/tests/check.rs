@@ -583,8 +583,12 @@ fn sources_and_errors() {
     // on opposite sides. The harp reads a different line on the same clock.
     pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
     pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
-    // Both harmonies use the lead's written note. Only the answer enters late.
+    // The three voices share a written note but enter independently.
     pair["lead"] = json!("lead");
+    pair["cast"]["lead"]["offset_ms"] = json!(20);
+    pair["cast"]["lead"]["level_lufs"] = json!(-27);
+    pair["cast"]["second"]["offset_ms"] = json!(-40);
+    pair["cast"]["second"]["level_lufs"] = json!(-28);
     pair["cast"]["upper"] =
         json!({"part":"Voice","voice":"tenor","accent":"irish-performance","stage_degrees":-45});
     pair["cast"]["answer"] = json!({"part":"Voice","voice":"tenor-2","accent":"irish-performance","stage_degrees":65,"level_lufs":-21,"offset_ms":20,"performance":"answer.json"});
@@ -648,7 +652,41 @@ fn sources_and_errors() {
     assert_eq!(stage["voice_answer"], 65);
     assert_eq!(stems["answer"], "stem_voice_answer.wav");
     let track = |role: &str| read(stems[role].as_str().unwrap());
-    assert_eq!(track("lead"), voice);
+    assert_eq!(
+        manifest["structure"]["voices"]["lead"]["events"][0]["start"],
+        0.02
+    );
+    // The existing reference takes give the waveform before delay and gain.
+    for (role, original, delay, channels) in
+        [("lead", &voice, 882, 1), ("second", &nylon.0, 1764, 2)]
+    {
+        let dry = track(role);
+        // The lead enters late and can breathe before its first note.
+        // The guitarist enters early, leaving silence at the end.
+        let skip = delay * channels * 2;
+        let (before, after) = if role == "lead" {
+            (&original[44..], &dry[44 + skip..])
+        } else {
+            assert!(dry[dry.len() - skip..].iter().all(|&b| b == 0));
+            (&original[44 + skip..], &dry[44..])
+        };
+        let samples = |s: &[u8]| f64::from(i16::from_le_bytes([s[0], s[1]]));
+        let mut xx = 0.;
+        let mut xy = 0.;
+        let mut yy = 0.;
+        for (x, y) in before.chunks_exact(2).zip(after.chunks_exact(2)) {
+            let (x, y) = (samples(x), samples(y));
+            xx += x * x;
+            xy += x * y;
+            yy += y * y;
+        }
+        assert!(xy > 0.999 * (xx * yy).sqrt(), "{role}");
+        assert!(if role == "lead" {
+            yy < xx / 2.
+        } else {
+            yy > xx * 2.
+        });
+    }
     let upper = track("upper");
     let answer = track("answer");
     // Breathing precedes the delayed attack. Compare energy rather than silence.
@@ -665,7 +703,6 @@ fn sources_and_errors() {
         .unwrap();
     assert!((start - 0.23).abs() < 1e-8);
     assert_eq!(track("player"), steel.0);
-    assert_eq!(track("second"), nylon.0);
     assert_eq!(stems["bass"], "stem_harp_bass.wav");
     assert_eq!(stems["drummer"], "stem_bodhran_drummer.wav");
     assert_eq!(stems["piper"], "stem_whistle_piper.wav");

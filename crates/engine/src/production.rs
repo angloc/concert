@@ -12,6 +12,7 @@ use crate::{
     resolve_score,
     timing::{line_segments, rounded},
 };
+use concert_production::Direction;
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;
@@ -21,6 +22,11 @@ const MAX_SECONDS: f64 = concert_production::MAX_SECONDS as f64;
 const SR: f64 = 44100.;
 const CONTROL_BLOCK: u32 = 100;
 const CONTROL_RATE: f64 = SR / CONTROL_BLOCK as f64;
+
+/// Round cast timing once to the shared PCM clock.
+pub fn offset_frames(ms: Option<f64>) -> i32 {
+    (ms.unwrap_or_default() * SR / 1000.).round() as i32
+}
 
 fn midi_hz(pitch: f64) -> f64 {
     440. * 2f64.powf((pitch - 69.) / 12.)
@@ -102,6 +108,8 @@ fn filter(p: &mut Packet, [hz, q]: [f64; 2], sign: f64) -> Result<(), String> {
 pub struct Production {
     phrases: Vec<Preview>,
     arrangement: String,
+    lead_offset_ms: Option<f64>,
+    lead_level_lufs: Option<f64>,
     #[serde(flatten)]
     first_player: PlayerPart,
     #[serde(default)]
@@ -118,6 +126,8 @@ struct PlayerPart {
     instrument_part: String,
     instrument: Instrument,
     stem: Option<String>,
+    offset_ms: Option<f64>,
+    level_lufs: Option<f64>,
     windows: Option<Vec<[f64; 2]>>,
 }
 
@@ -154,7 +164,7 @@ impl Plan {
     ) -> Result<(), String> {
         let frames = self.mix.frames();
         let mut clock = Clock::new(frames as f64 / SR);
-        let mut stem = Packet::stem(frames as u32, singer.phrases.len());
+        let mut stem = Packet::stem(frames as u32, singer.phrases.len(), 0);
         let mut voice = crate::preview::Voice {
             profile,
             compiled,
@@ -371,7 +381,8 @@ impl Session {
             .collect::<Result<Vec<_>, _>>()?;
         let selection = lead.filter(|p| p.windows.is_some());
         let count = selection.map_or(request.phrases.len(), |p| p.phrases.len());
-        let mut stem = Packet::stem(frames, count);
+        let offset = offset_frames(request.lead_offset_ms);
+        let mut stem = Packet::stem(frames, count, offset);
         let mut state = State {
             timings: Random::seeded(11),
             delays: Random::seeded(23),
@@ -416,6 +427,24 @@ impl Session {
         let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
         for (packet, angle) in others {
             mix.add_player(&packet.0, angle)?;
+        }
+        mix.lead = Direction::new(
+            offset,
+            request.lead_level_lufs,
+            selection.and_then(|p| p.windows.as_deref()),
+        );
+        for (i, player) in std::iter::once(&request.first_player)
+            .chain(&request.additional_players)
+            .enumerate()
+        {
+            mix.direct_player(
+                i,
+                Direction::new(
+                    offset_frames(player.offset_ms),
+                    player.level_lufs,
+                    player.windows.as_deref(),
+                ),
+            )?;
         }
         if let Some(steps) = band_performance.get("footfalls")
             && let Some(packet) = footfalls::packet(steps, &map, frames)?

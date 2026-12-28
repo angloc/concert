@@ -60,7 +60,7 @@ The default Row Home voice, harp and master WAVs matched the earlier render byte
 
 ## Plucked ensemble
 
-The [source test](../../../crates/cli/tests/check.rs) adds one ensemble take to the same beat. Steel and nylon share the tied guitar strokes, with a harp on a separate bass line. The same take includes a fiddle section and solo cello on distinct parts with identical notes. Only nylon sits on the right. The right channel of the dry master must carry sound. The test reuses the earlier vocal and guitar WAVs as exact references and checks the manifest, frame count and channels for every take. An invalid resonance in a later player must fail before the directory is created.
+The [source test](../../../crates/cli/tests/check.rs) adds one ensemble take to the same beat. Steel and nylon share the tied guitar strokes, with a harp on a separate bass line. The same take includes a fiddle section and solo cello on distinct parts with identical notes. The right channel must carry sound. The test checks the manifest, frame count and channels for every take. An invalid resonance in a later player must fail before the directory is created.
 
 A local four-performer check also assigned all three instruments to the same part. Repeating the wet render and replacing an absent performance with a version-only file reproduced the same master and stems. Removing the room and moving the last right-hand player hard left changed only the master and silenced its right channel. Transposing up a semitone changed every stem. The original Row Home voice, harp and master matched their earlier WAVs byte for byte.
 
@@ -78,6 +78,12 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Cast overrides
+
+The [mixer](../../../crates/production/src/lib.rs) places the lead using the vocal packet offset and shifts each instrumental track before quantisation. The [meter](../../../crates/production/src/dynamics.rs) targets active audio across all channels. An explicit lead target also replaces the automatic −18 LUFS setting in balance.
+
+The existing ensemble test compares the lead 882 frames late and the nylon guitarist 1,764 frames early with their original waveforms at 44.1 kHz. In local comparisons the lead and eight instrumental tracks each measured within 0.003 LU of −28 LUFS. Editing one changed only that dry file and the master. The unedited take matched its previous bytes.
+
 ## Section selection
 
 The [cast planner](../../../crates/engine/src/performance.rs) resolves named selectors on the performed clock. Adjacent phrases matching one mood or verse form a single span including intervening rests. Explicit anchors distinguish a phrase release from the next onset. Overlapping spans merge before the backing loudness measurement.
@@ -90,7 +96,7 @@ The [ensemble test](../../../crates/cli/tests/check.rs) retains the active refer
 
 The [native recorder](../../../crates/cli/src/check/render.rs) reuses each backing singer’s checked pitches, diction and phrase timings on the lead clock. The [engine](../../../crates/engine/src/production.rs) applies the fitted voice and expression once. Each dry backing track goes through the existing accompaniment balance, seating and room path. The lead keeps its mono recording and foreground processing.
 
-The [ensemble test](../../../crates/cli/tests/check.rs) puts two tenors alongside a baritone on the same written note. A 210 ms syllable delay and 20 ms cast offset put the answer at 230 ms. Breathing can precede the note. The test compares early and sustained energy, checks seats and preserves the lead and both guitar recordings.
+The [ensemble test](../../../crates/cli/tests/check.rs) puts two tenors alongside a baritone on the same written note. A 210 ms syllable delay and 20 ms cast offset put the answer at 230 ms. Breathing can precede the note. The test compares early and sustained energy, checks seats and preserves the unedited steel guitar.
 
 A local repeat produced identical bytes for the master and all 12 dry files (three singers, eight instrumental roles and footfalls). The backing tracks measured within 0.01 LU of −23 and −21 LUFS. Changing one backing profile, phrasing, offset or level changed just that file and the master. Moving the singer with or without room reflections changed only the master. Removing both backing singers restored the previous single-singer recording byte for byte.
 

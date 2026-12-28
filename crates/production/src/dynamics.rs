@@ -94,6 +94,7 @@ pub fn gains(
     voice_k: &[f64],
     voice_presence: &[f64],
     band_presence: &[f64],
+    target: f64,
 ) -> [Vec<f64>; 3] {
     let step = (HOP as f64 / B as f64).round() as usize;
     let powers: Vec<_> = voice_k.chunks_exact(B).map(mean_energy).collect();
@@ -101,7 +102,7 @@ pub fn gains(
         .chunks_exact(step)
         .map(|x| x.iter().sum::<f64>() / step as f64)
         .collect();
-    let g = db(-18.0 - integrated(&sub));
+    let g = db(target - integrated(&sub));
     let wide = envelope(voice);
     let ess = follower(envelope(sibilant).into_iter().map(|x| x * g), 0.002, 0.035);
     let full = follower(wide.iter().map(|x| x * g), 0.004, 0.09);
@@ -197,9 +198,43 @@ fn meter(channels: &[Vec<f64>], k: &[Filter; 2]) -> Vec<f64> {
     energy
 }
 
-pub fn backing_gain(samples: &Vec<f64>, weighting: &[Filter; 2], level: f64) -> f64 {
-    let measured = integrated(&meter(std::slice::from_ref(samples), weighting));
-    db(level - measured) / std::f64::consts::SQRT_2
+// Match the active part of a dry recording. A mono backing voice is
+// duplicated across two channels after metering.
+pub fn recording_gain(
+    channels: &[Vec<f64>],
+    weighting: &[Filter; 2],
+    level: f64,
+    windows: Option<&[[f64; 2]]>,
+    duplicate: bool,
+) -> Result<(f64, f64), &'static str> {
+    let selected: Option<Vec<Vec<f64>>> = windows.map(|spans| {
+        channels
+            .iter()
+            .map(|samples| {
+                let frame = |t: f64| ((t * RATE as f64) as usize).min(samples.len());
+                spans
+                    .iter()
+                    .flat_map(|&[from, to]| samples[frame(from)..frame(to)].iter().copied())
+                    .collect()
+            })
+            .collect()
+    });
+    let measured = integrated(&meter(selected.as_deref().unwrap_or(channels), weighting));
+    let mut gain = db(level - measured);
+    if duplicate {
+        gain /= std::f64::consts::SQRT_2;
+    }
+    let peak = channels
+        .iter()
+        .flatten()
+        .map(|x| x.abs())
+        .fold(0., f64::max)
+        * gain;
+    let headroom = (0.95 / peak.max(1e-9)).min(1.);
+    if !gain.is_finite() || gain == 0. || headroom == 0. {
+        return Err("invalid level_lufs");
+    }
+    Ok((gain, headroom))
 }
 
 fn peak(channels: &Stereo, kernels: &[[f64; 24]; 3]) -> f64 {

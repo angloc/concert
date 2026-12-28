@@ -1,6 +1,6 @@
 //! Adapt a resolved cast to the same whole-part request as the offline mixer.
 use super::*;
-use concert_engine::production::Session;
+use concert_engine::production::{Session, offset_frames};
 use std::{error::Error, io::Write};
 
 pub(super) fn build(
@@ -47,11 +47,8 @@ pub(super) fn build(
     for (role, selected) in fields(cast) {
         let member = &docs["members"][role];
         let harmony = role != lead && selected.get("voice").is_some();
-        for key in ["offset_ms", "level_lufs", "variation"] {
-            if member.get(key).is_some() && !(harmony && matches!(key, "offset_ms" | "level_lufs"))
-            {
-                return Err(format!("unsupported native cast.{role}.{key}").into());
-            }
+        if member.get("variation").is_some() {
+            return Err(format!("unsupported native cast.{role}.variation").into());
         }
         if selected.get("voice").is_some() {
             let key = if harmony {
@@ -67,9 +64,7 @@ pub(super) fn build(
                 let angle = mix["stage_degrees"]
                     .get(&key)
                     .map_or(Ok(0.), |v| v.as_f64().ok_or("invalid backing stage angle"))?;
-                let level = member
-                    .get("level_lufs")
-                    .map_or(Ok(-23.), |v| v.as_f64().ok_or("invalid backing level_lufs"))?;
+                let level = member["level_lufs"].as_f64().unwrap_or(-23.);
                 backing.push((role, key, angle, level));
             }
             continue;
@@ -82,7 +77,11 @@ pub(super) fn build(
             _ => return Err(unsupported.into()),
         };
         unused.remove(family);
-        let stem = if individual {
+        // A directed pipe track must leave the global footfalls untouched.
+        let separate = family == "other"
+            && (offset_frames(member["offset_ms"].as_f64()) != 0
+                || member.get("level_lufs").is_some());
+        let stem = if individual || separate {
             format!("{family}_{role}")
         } else {
             family.to_owned()
@@ -94,7 +93,8 @@ pub(super) fn build(
         stems[role] = json!(file);
         files.push(file);
         players.push(json!({
-            "instrument_part":selected["part"],"instrument":model,"stem":stem,"windows":checked.windows.get(role)
+            "instrument_part":selected["part"],"instrument":model,"stem":stem,"windows":checked.windows.get(role),
+            "offset_ms":member["offset_ms"],"level_lufs":member["level_lufs"]
         }));
     }
     if checked
@@ -135,6 +135,8 @@ pub(super) fn build(
         request["band_performance"] = performance.clone();
     }
     request["mix"] = mix.clone();
+    request["lead_offset_ms"] = docs["members"][lead]["offset_ms"].clone();
+    request["lead_level_lufs"] = docs["members"][lead]["level_lufs"].clone();
     let mut plan = Session::default().plan_cast(
         serde_json::from_value(request)?,
         Some(&checked.voices[lead]),

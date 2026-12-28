@@ -52,7 +52,7 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides, production-wide variation or cast offsets and levels for the lead and instrumentalists.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides or production-wide variation.
 
 Render the complete take in one command. Keep ties and slurs across bar lines, and write each pressure curve or step once. The mixer carries ringing strings, continuing breaths and room reflections across its internal boundaries. Include enough rest at the end of the score for the last sound to decay. The files end on the performance clock.
 
@@ -81,7 +81,20 @@ For a harmony, select its written part instead. To give the singer independent p
 
 The example places the singer on the right and delays their entry by 20 ms. Backing singers default to zero offset and −23 LUFS. Set the angle on the member or use `mix.stage_degrees.voice_answer`.
 
-Look up each role in `manifest.json` under `audio.stems`. The example produces `stem_voice_answer.wav`. Each instrumental cast member also has a dry track, even when two play the same part. A bowed section within one member shares that track. When reed pipes are the only instrument, footfalls share the pipes’ track.
+Look up each role in `manifest.json` under `audio.stems`. The example produces `stem_voice_answer.wav`. Each instrumental cast member also has a dry track, even when two play the same part. A bowed section within one member shares that track.
+
+### Timing and loudness
+
+For a native recording, set `offset_ms` and `level_lufs` independently on any cast entry. For example, to bring the lead in 20 ms late and the nylon guitarist in 40 ms early, use these entries inside `cast`.
+
+```json
+"lead": {"part": "Voice", "voice": "baritone", "accent": "irish-performance", "offset_ms": 20, "level_lufs": -20},
+"nylon": {"part": "Harp", "instrument": "nylon-guitar", "offset_ms": -40, "level_lufs": -28}
+```
+
+Offsets default to zero. They move the performer’s sound on the shared clock. A lead offset also moves word cues. The bar positions and other performers stay put. Leave space for pickups and releases because the recording keeps its original duration.
+
+`level_lufs` sets an integrated loudness target for the dry track, measured over the selected sections when specified. A less negative number is louder. Concert leaves peak headroom on disk when needed. The master still applies stage gain, dynamics and room sound. Omit the target to keep the instrument’s usual gain, the lead’s −3 dBFS peak and −18 LUFS mix target, or the backing singer’s −23 LUFS target.
 
 ### Selecting sections
 
@@ -113,7 +126,7 @@ To add two guitarists to Row Home, copy its production beside the original and a
 
 Both guitarists follow the written Harp part and its note overrides. Each uses its own instrument profile and seat. To give a player different notes, set `part` to another voice in the arrangement ABC. A family angle in `mix.stage_degrees` applies to everyone in that family without an individual seat.
 
-With one instrumentalist, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav`, `stem_whistle.wav`, `stem_other.wav` for pipes or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+With one instrumentalist and default timing and loudness, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav`, `stem_whistle.wav`, `stem_other.wav` for pipes or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
 
 ### Footfalls
 
@@ -131,7 +144,7 @@ Add `footfalls` to the shared performance file. This example puts a light step a
 
 Measure `at_quarters` from the beginning of the score. Use a number or an exact fraction. The step follows performed tempo changes. Optional `offset_seconds` then moves it earlier (negative) or later (positive). Start with `weight` between 0 and 1. Steps alternate sides in list order. A zero weight keeps that foot’s place in the sequence.
 
-The native renderer writes `stem_other.wav` once. When the only instrumentalist plays reed pipes, the file contains both drones and steps under the pipe player’s cast ID. Otherwise look for `audio.stems.footfalls` in the manifest and keep the cast ID `footfalls` free. With several instrumentalists the pipes retain their own dry stem. Set `mix.stage_degrees.other` to place the steps in the master.
+The native renderer writes `stem_other.wav` once. A lone piper shares this file with the steps by default. With a non-zero offset in samples or a loudness target, the piper gets `stem_other_<cast ID>.wav` so the steps stay independent. With several instrumentalists the pipes always retain their own dry stem. For a separate effects track, look for `audio.stems.footfalls` in the manifest and keep the cast ID `footfalls` free. Set `mix.stage_degrees.other` to place the steps in the master.
 
 ### Reed pipes
 
