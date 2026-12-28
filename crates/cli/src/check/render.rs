@@ -47,7 +47,7 @@ pub(super) fn build(
     for (role, selected) in fields(cast) {
         let member = &docs["members"][role];
         let harmony = role != lead && selected.get("voice").is_some();
-        for key in ["sections", "offset_ms", "level_lufs", "variation"] {
+        for key in ["offset_ms", "level_lufs", "variation"] {
             if member.get(key).is_some() && !(harmony && matches!(key, "offset_ms" | "level_lufs"))
             {
                 return Err(format!("unsupported native cast.{role}.{key}").into());
@@ -94,7 +94,7 @@ pub(super) fn build(
         stems[role] = json!(file);
         files.push(file);
         players.push(json!({
-            "instrument_part":selected["part"],"instrument":model,"stem":stem
+            "instrument_part":selected["part"],"instrument":model,"stem":stem,"windows":checked.windows.get(role)
         }));
     }
     if checked
@@ -135,7 +135,10 @@ pub(super) fn build(
         request["band_performance"] = performance.clone();
     }
     request["mix"] = mix.clone();
-    let mut plan = Session::default().plan(serde_json::from_value(request)?)?;
+    let mut plan = Session::default().plan_cast(
+        serde_json::from_value(request)?,
+        Some(&checked.voices[lead]),
+    )?;
     for (role, key, angle, level) in backing {
         let (profile, compiled) = calibration(&cast[role])?;
         plan.add_backing(&checked.voices[role], profile, compiled, angle, level)

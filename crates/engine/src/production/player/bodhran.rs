@@ -15,6 +15,7 @@ pub(super) fn packet(
     player: &Player,
     frames: u32,
     resonance: f64,
+    windows: Option<&[[f64; 2]]>,
 ) -> Result<Packet, String> {
     static SKIN: std::sync::LazyLock<Skin> = std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!("../../../../../src/concert/band/bodhran.json"))
@@ -54,7 +55,11 @@ pub(super) fn packet(
         if matches!(note.tie, Some(Link::Continue | Link::Stop)) {
             continue;
         }
-        let time = map.at(part.clock.time(note.position)?.as_f64()) + player.lay_back_seconds;
+        let attack = map.at(part.clock.time(note.position)?.as_f64());
+        if !super::active(windows, attack) {
+            continue;
+        }
+        let time = attack + player.lay_back_seconds;
         let velocity = if accent {
             (level * 1.32).min(1.)
         } else {

@@ -78,6 +78,14 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Section selection
+
+The [cast planner](../../../crates/engine/src/performance.rs) resolves named selectors on the performed clock. Adjacent phrases matching one mood or verse form a single span including intervening rests. Explicit anchors distinguish a phrase release from the next onset. Overlapping spans merge before the backing loudness measurement.
+
+The lead keeps the full tempo map when sitting out. Each singer uses their own phrases. The [players](../../../crates/engine/src/production/player.rs) select attacks after start overrides and before strum delays or lay-back. Both endpoints use the same picosecond rounding as attack times. The end is exclusive. Releases, resonance and the room continue.
+
+The [ensemble test](../../../crates/cli/tests/check.rs) retains the active reference tracks alongside a silent singer and guitarist. In a local four-bar take at 90 bpm the lead sang the verse, one guitar played throughout, and the other seven instrumentalists and two backing singers joined for the chorus. The attack at 4/3 seconds survived rounding, the harp rang into the rest, and repeating the selection with overlapping names left every file byte-identical.
+
 ## Backing singers
 
 The [native recorder](../../../crates/cli/src/check/render.rs) reuses each backing singer’s checked pitches, diction and phrase timings on the lead clock. The [engine](../../../crates/engine/src/production.rs) applies the fitted voice and expression once. Each dry backing track goes through the existing accompaniment balance, seating and room path. The lead keeps its mono recording and foreground processing.

@@ -118,6 +118,7 @@ struct PlayerPart {
     instrument_part: String,
     instrument: Instrument,
     stem: Option<String>,
+    windows: Option<Vec<[f64; 2]>>,
 }
 
 fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
@@ -174,7 +175,9 @@ impl Plan {
             )?;
             stem.push_phrase(&packet, &voice);
         }
-        Ok(self.mix.add_backing(stem.0, angle, level)?)
+        Ok(self
+            .mix
+            .add_backing(stem.0, angle, level, singer.windows.clone())?)
     }
 
     pub fn record(&self) -> Result<concert_production::Recording, String> {
@@ -258,7 +261,14 @@ impl Production {
 }
 
 impl Session {
-    pub fn plan(&mut self, mut request: Production) -> Result<Plan, String> {
+    pub fn plan(&mut self, request: Production) -> Result<Plan, String> {
+        self.plan_cast(request, None)
+    }
+    pub fn plan_cast(
+        &mut self,
+        mut request: Production,
+        lead: Option<&crate::audition::VocalPlan>,
+    ) -> Result<Plan, String> {
         let first = request.phrases.first().ok_or("no vocal phrases")?;
         let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
         let part = score
@@ -359,7 +369,9 @@ impl Session {
             .iter()
             .map(prepare)
             .collect::<Result<Vec<_>, _>>()?;
-        let mut stem = Packet::stem(frames, request.phrases.len());
+        let selection = lead.filter(|p| p.windows.is_some());
+        let count = selection.map_or(request.phrases.len(), |p| p.phrases.len());
+        let mut stem = Packet::stem(frames, count);
         let mut state = State {
             timings: Random::seeded(11),
             delays: Random::seeded(23),
@@ -371,6 +383,9 @@ impl Session {
         let mut events = Vec::new();
         let mut reused = 0;
         for (i, phrase) in request.phrases.iter_mut().enumerate() {
+            if selection.is_some_and(|p| !p.phrases.contains_key(&i)) {
+                continue;
+            }
             let line = lines
                 .iter()
                 .find(|line| {

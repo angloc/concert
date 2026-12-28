@@ -478,13 +478,15 @@ fn sources_and_errors() {
             .as_object()
             .unwrap()
             .iter()
-            .map(|(role, file)| (file, if role == "lead" { 1 } else { 2 }));
-        for (file, channels) in files.chain([(&audio["mix"], 2)]) {
+            .map(|(role, file)| (role.as_str(), file));
+        for (role, file) in files.chain([("master", &audio["mix"])]) {
+            let channels = if role == "lead" { 1 } else { 2 };
             let bytes = read(file.as_str().unwrap());
             assert_eq!(&bytes[..4], b"RIFF");
             assert_eq!(bytes.len(), 44 + frames * channels * 2);
             assert_eq!(bytes[22] as usize, channels);
-            assert!(bytes[44..].iter().any(|&x| x != 0));
+            let silent = report["cast"][role]["sections"] == json!([]);
+            assert_eq!(bytes[44..].iter().all(|&x| x == 0), silent, "{role}");
         }
         report
     };
@@ -598,6 +600,15 @@ fn sources_and_errors() {
     pair["cast"]["drummer"] = json!({"part":"Drum","instrument":"bodhran"});
     pair["cast"]["cello"] = json!({"part":"Strings","instrument":"cello"});
     pair["cast"]["fiddle"] = json!({"part":"Section","instrument":"fiddle"});
+    directed["sections"] = json!({"entry":[["1:0","1:0@end"]]});
+    for name in [
+        "lead", "answer", "second", "drones", "fiddle", "drummer", "piper",
+    ] {
+        pair["cast"][name]["sections"] = json!(["entry"]);
+    }
+    pair["cast"]["resting"] = json!({"part":"Harp","instrument":"acoustic-guitar","sections":[]});
+    pair["cast"]["silent"] =
+        json!({"part":"Voice","voice":"tenor","accent":"irish-performance","sections":[]});
     write("song.json", directed);
     write(
         "player.json",
@@ -632,7 +643,7 @@ fn sources_and_errors() {
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);
     let stems = &manifest["audio"]["stems"];
-    assert_eq!(stems.as_object().unwrap().len(), 12);
+    assert_eq!(stems.as_object().unwrap().len(), 14);
     assert_eq!(stage["voice_upper"], -45);
     assert_eq!(stage["voice_answer"], 65);
     assert_eq!(stems["answer"], "stem_voice_answer.wav");

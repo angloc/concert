@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 
 pub struct VocalPlan {
     pub events: Vec<Value>,
+    pub(crate) windows: Option<Vec<[f64; 2]>>,
     pub(crate) phrases: BTreeMap<usize, Phrase>,
 }
 pub(crate) struct Phrase {
@@ -287,7 +288,11 @@ impl VocalPlan {
                 },
             );
         }
-        Ok(Self { events, phrases })
+        Ok(Self {
+            events,
+            phrases,
+            windows: None,
+        })
     }
 
     pub fn audition(

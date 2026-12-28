@@ -52,7 +52,7 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Separate pronunciation guides, section filters, production-wide variation and lead or instrumental offsets and levels at cast level require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides, production-wide variation or cast offsets and levels for the lead and instrumentalists.
 
 Render the complete take in one command. Keep ties and slurs across bar lines, and write each pressure curve or step once. The mixer carries ringing strings, continuing breaths and room reflections across its internal boundaries. Include enough rest at the end of the score for the last sound to decay. The files end on the performance clock.
 
@@ -82,6 +82,23 @@ For a harmony, select its written part instead. To give the singer independent p
 The example places the singer on the right and delays their entry by 20 ms. Backing singers default to zero offset and −23 LUFS. Set the angle on the member or use `mix.stage_degrees.voice_answer`.
 
 Look up each role in `manifest.json` under `audio.stems`. The example produces `stem_voice_answer.wav`. Each instrumental cast member also has a dry track, even when two play the same part. A bowed section within one member shares that track. When reed pipes are the only instrument, footfalls share the pipes’ track.
+
+### Selecting sections
+
+To have a backing singer and guitarist join only for the choruses, add a named selection to the song descriptor. This example uses the mood assigned to each phrase in the performance file.
+
+```json
+"sections": {
+  "refrain": [{"mood": "chorus"}],
+  "first-verse": [{"mood": "verse", "verse": 1}]
+}
+```
+
+Add `"sections": ["refrain"]` inside each of the two cast entries. To include the first verse as well, use `["first-verse", "refrain"]`. Overlapping selections play once. Omit `sections` to perform throughout or use `[]` to sit out the entire take. The dry track keeps its full duration.
+
+You can also select by phrase start. For example, `"opening": [["1:0", "5:0"]]` includes the first phrase and stops just before the phrase at bar five. Use `"5:0@end"` to include that phrase through its release. Both anchors must identify phrase starts.
+
+Singers use their own phrases, including the lead. Instrumentalists use the lead’s phrase boundaries, even when the lead sits out. An attack at the start counts and one at the end belongs to the next section. Sound can ring on after the last selected attack. Breaths can precede an entry. Footfalls follow the song performance independently.
 
 ### Plucked ensemble
 

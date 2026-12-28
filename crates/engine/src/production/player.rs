@@ -41,6 +41,25 @@ struct Edge {
     offset_seconds: f64,
 }
 
+// Compare both edges at the same precision as authored attack offsets.
+fn seconds(t: f64) -> f64 {
+    (t * 1e12).round() / 1e12
+}
+fn active(windows: Option<&[[f64; 2]]>, time: f64) -> bool {
+    windows.is_none_or(|spans| {
+        let t = seconds(time);
+        spans
+            .iter()
+            .any(|&[start, end]| seconds(start) <= t && t < seconds(end))
+    })
+}
+#[test]
+fn attacks_at_fractional_section_boundaries() {
+    let spans = [[4. / 3., 8. / 3.]];
+    assert!(active(Some(&spans), seconds(4. / 3.)));
+    assert!(!active(Some(&spans), seconds(8. / 3.)));
+    assert!(!active(Some(&spans), 4. / 3. - 1e-6));
+}
 impl Edge {
     fn at(&self, map: &Map, beat: f64) -> Result<f64, String> {
         let offset = if self.offset_quarters.is_null() {
@@ -48,8 +67,7 @@ impl Edge {
         } else {
             quarters(&self.offset_quarters)?.ok_or("invalid offset_quarters")?
         };
-        let seconds = map.at(beat + offset);
-        Ok((seconds * 1e12).round() / 1e12 + self.offset_seconds)
+        Ok(seconds(map.at(beat + offset)) + self.offset_seconds)
     }
 }
 
@@ -169,7 +187,14 @@ pub(super) fn packet(
         None => Player::default(),
     };
     if let Family::Bodhran { resonance_hz } = request.instrument.family {
-        return bodhran::packet(part, map, &player, frames, resonance_hz);
+        return bodhran::packet(
+            part,
+            map,
+            &player,
+            frames,
+            resonance_hz,
+            request.windows.as_deref(),
+        );
     }
     let mut drones = match &request.instrument.family {
         Family::Pipes { voices } => Some(pipes::Drones::new(
@@ -286,6 +311,12 @@ pub(super) fn packet(
                 .start
                 .at(map, beat)
                 .map_err(|e| format!("{key}.start: {e}"))?;
+            if !active(request.windows.as_deref(), start) {
+                if drones.is_some() {
+                    break;
+                }
+                continue;
+            }
             let end = match spec.end.as_ref() {
                 Some(edge) => edge
                     .at(map, beat + beats)

@@ -108,6 +108,7 @@ struct Backing {
     packet: Vec<u8>,
     angle: f64,
     level: f64,
+    windows: Option<Vec<[f64; 2]>>,
 }
 
 struct Track {
@@ -234,6 +235,7 @@ impl Request {
         packet: Vec<u8>,
         angle: f64,
         level: f64,
+        windows: Option<Vec<[f64; 2]>>,
     ) -> Result<(), &'static str> {
         if !(-90.0..=90.).contains(&angle) {
             return Err("invalid stage angle");
@@ -242,6 +244,7 @@ impl Request {
             packet,
             angle,
             level,
+            windows,
         });
         Ok(())
     }
@@ -431,7 +434,20 @@ impl Request {
         }
         for singer in &self.backing {
             let mut mono = self.vocal(&singer.packet, &[])?;
-            let gain = dynamics::backing_gain(&mono, &self.weighting, singer.level);
+            let active: Option<Vec<_>> = singer.windows.as_ref().map(|spans| {
+                spans
+                    .iter()
+                    .flat_map(|&[from, to]| {
+                        let frame = |t: f64| ((t * RATE as f64) as usize).min(mono.len());
+                        mono[frame(from)..frame(to)].iter().copied()
+                    })
+                    .collect()
+            });
+            let gain = dynamics::backing_gain(
+                active.as_ref().unwrap_or(&mono),
+                &self.weighting,
+                singer.level,
+            );
             if !gain.is_finite() || gain == 0. {
                 return Err("invalid backing level_lufs");
             }

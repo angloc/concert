@@ -208,6 +208,7 @@ pub(super) struct Plan {
     pub docs: Value,
     pub structure: Value,
     pub voices: BTreeMap<String, concert_engine::audition::VocalPlan>,
+    pub windows: BTreeMap<String, Vec<[f64; 2]>>,
     pub start: Option<Position>,
     pub performance: Value,
     pub band_performance: Option<Value>,
@@ -221,6 +222,7 @@ pub(super) fn check(
     output: &mut Vec<Value>,
     structure: bool,
 ) -> Checked<Plan> {
+    let mut windows = BTreeMap::new();
     let mut cast_plans = BTreeMap::new();
     let resources = &report["resources"];
     let production = &docs["production"];
@@ -428,6 +430,18 @@ pub(super) fn check(
                     timeline = Some(Timeline::new(&plan, &lines, perf).map_err(fail)?);
                 }
                 let time = timeline.as_ref().unwrap();
+                if k == lead {
+                    for (role, member) in fields(cast) {
+                        if member.get("instrument").is_some()
+                            && let Some(names) = member.get("sections")
+                        {
+                            windows.insert(
+                                role.clone(),
+                                time.windows(phrases, &lines, names).map_err(fail)?,
+                            );
+                        }
+                    }
+                }
                 let (accent, choices) = &readings[k];
                 let offset = docs["members"][k]["offset_ms"].as_f64().unwrap_or_default() / 1000.;
                 let singer = Singer {
@@ -464,6 +478,7 @@ pub(super) fn check(
         docs,
         structure: plan,
         voices: cast_plans,
+        windows,
         start,
         band_performance: (resources["band_performance"] != cast[lead]["performance"])
             .then(|| take_performance(&resources["band_performance"])),
