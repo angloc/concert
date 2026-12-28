@@ -908,6 +908,102 @@ fn sources_and_errors() {
     assert!(width(25500, 29500) > 10);
     let master = read("mix.wav");
     assert!(master[44..].chunks_exact(4).any(|f| f[2..] != [0, 0]));
+    // Reuse the existing take. Only the master and manifest may change.
+    let remix = || {
+        native()
+            .args(["remix", "--build"])
+            .arg(&build)
+            .output()
+            .unwrap()
+    };
+    let published = || {
+        let out = remix();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            report,
+            serde_json::from_slice::<Value>(&read("manifest.json")).unwrap()
+        );
+        assert_eq!(
+            report["build"]["files"]["mix.wav"],
+            format!("{:x}", Sha256::digest(read("mix.wav")))
+        );
+        for file in stems.as_object().unwrap().values() {
+            let name = file.as_str().unwrap();
+            assert_eq!(
+                saved["files"][name],
+                format!("{:x}", Sha256::digest(read(name)))
+            );
+        }
+        report
+    };
+    let mut wet = pair.clone();
+    wet["mix"]["room"] = json!(true);
+    wet["mix"]["stage_degrees"]["harp"] = json!(23);
+    wet["cast"]["answer"]["stage_degrees"] = json!(-55);
+    write("production.json", wet);
+    let changed = published();
+    assert_ne!(master, read("mix.wav"));
+    assert_eq!(changed["build"]["room"], true);
+    assert_eq!(
+        changed["build"]["stage"]["stem_voice_answer.wav"]["angle"],
+        -55.
+    );
+    assert_eq!(
+        changed["build"]["stage"]["stem_harp_bass.wav"]["angle"],
+        23.
+    );
+    write("production.json", pair.clone());
+    assert_eq!(published(), manifest);
+    assert_eq!(read("mix.wav"), master);
+    let reject = |message: &str| {
+        let before = read("manifest.json");
+        let out = remix();
+        assert!(!out.status.success());
+        let error = String::from_utf8_lossy(&out.stderr);
+        assert!(error.contains(message), "{error}");
+        assert_eq!(read("mix.wav"), master);
+        assert_eq!(read("manifest.json"), before);
+    };
+    let mut stale = pair.clone();
+    stale["cast"]["answer"]["level_lufs"] = json!(-19);
+    write("production.json", stale);
+    reject("inputs");
+    write("production.json", pair.clone());
+    let corrupt = |pointer: &str, value: Value, message: &str| {
+        let mut invalid = manifest.clone();
+        *invalid.pointer_mut(pointer).unwrap() = value;
+        fs::write(build.join("manifest.json"), invalid.to_string()).unwrap();
+        reject(message);
+    };
+    corrupt("/build/version", json!(2), "unsupported");
+    corrupt(
+        "/build/resource_paths",
+        json!(["relative"]),
+        "resource paths",
+    );
+    corrupt("/build/order/0", json!("../other.wav"), "track");
+    corrupt("/audio/frames", json!(1), "clock");
+    corrupt("/build/files/mix.wav", json!("wrong"), "mix.wav");
+    fs::write(build.join("manifest.json"), manifest.to_string()).unwrap();
+    let mut damaged = read("voice.wav");
+    damaged[44] ^= 1;
+    fs::write(build.join("voice.wav"), damaged).unwrap();
+    reject("voice.wav");
+    damaged = read("voice.wav");
+    damaged[22] = 2;
+    fs::write(build.join("voice.wav"), &damaged).unwrap();
+    corrupt(
+        "/build/files/voice.wav",
+        json!(format!("{:x}", Sha256::digest(&damaged))),
+        "WAV",
+    );
+    fs::remove_file(build.join("voice.wav")).unwrap();
+    reject("voice.wav");
     fs::remove_dir_all(&build).unwrap();
     let mut model: Value = serde_json::from_slice(
         &fs::read(root().join("instruments/nylon-guitar/model.json")).unwrap(),

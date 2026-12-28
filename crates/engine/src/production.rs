@@ -13,12 +13,14 @@ use crate::{
     timing::{line_segments, rounded},
 };
 use concert_production::Direction;
-pub use concert_production::Recording;
+pub use concert_production::{Recording, Stage, Track, backing_position};
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;
 use serde_json::Value;
 
+const MASTER: &[u8] = include_bytes!("../model/master.bin");
+const MASTER_SEED: u32 = 1;
 const MAX_SECONDS: f64 = concert_production::MAX_SECONDS as f64;
 const SR: f64 = 44100.;
 const CONTROL_BLOCK: u32 = 100;
@@ -144,6 +146,36 @@ fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
 }
 pub fn render(request: Production) -> Result<[Vec<f64>; 2], String> {
     Session::default().plan(request)?.render()
+}
+
+pub fn frame_count(duration: f64) -> usize {
+    (duration * SR).round() as usize
+}
+
+pub fn seat(mix: &Value, key: &str, group: &str) -> Result<f64, String> {
+    let angles = &mix["stage_degrees"];
+    match angles.get(key).or_else(|| angles.get(group)) {
+        Some(value) => value
+            .as_f64()
+            .filter(|a| (-90.0..=90.).contains(a))
+            .ok_or_else(|| "invalid stage angle".into()),
+        None => Ok(0.),
+    }
+}
+
+fn room(mix: &Value) -> bool {
+    mix["room"].as_bool().unwrap_or(true)
+}
+
+pub fn remix(
+    frames: usize,
+    voice: Vec<u8>,
+    tracks: Vec<Track>,
+    mix: &Value,
+    level: Option<f64>,
+) -> Result<Recording, String> {
+    let mixer = concert_production::Request::for_remix(MASTER, MASTER_SEED, frames, level)?;
+    Ok(mixer.remix(voice, tracks, seat(mix, "voice", "voice")?, room(mix))?)
 }
 
 pub struct Plan {
@@ -331,17 +363,8 @@ impl Session {
             }
         }
         let first = &request.phrases[0];
-        let frames = (duration * SR).round() as u32;
-        let seat = |key: &str| -> Result<f64, String> {
-            match request.mix["stage_degrees"].get(key) {
-                Some(value) => value
-                    .as_f64()
-                    .filter(|a| (-90.0..=90.).contains(a))
-                    .ok_or_else(|| "invalid stage angle".into()),
-                None => Ok(0.),
-            }
-        };
-        let voice_angle = seat("voice")?;
+        let frames = frame_count(duration) as u32;
+        let voice_angle = seat(&request.mix, "voice", "voice")?;
         let mut arrangement = crate::score::read_abc("arrangement.abc", &request.arrangement)?;
         for part in &mut arrangement.parts {
             player::fold_ties(part)?;
@@ -359,12 +382,11 @@ impl Session {
                 Family::Bowed(_) => "strings",
                 Family::Harp { .. } => "harp",
             };
-            let key = player
-                .stem
-                .as_deref()
-                .filter(|k| request.mix["stage_degrees"].get(k).is_some())
-                .unwrap_or(family);
-            let angle = seat(key)?;
+            let angle = seat(
+                &request.mix,
+                player.stem.as_deref().unwrap_or(family),
+                family,
+            )?;
             let packet = player::packet(
                 player,
                 &arrangement,
@@ -422,8 +444,8 @@ impl Session {
         }
         let mut mix = Packet(b"CP01".to_vec());
         mix.words(&[frames, stem.0.len() as u32, band.0.len() as u32]);
-        mix.words(&Random::seed_state(1));
-        mix.0.extend(include_bytes!("../model/master.bin"));
+        mix.words(&Random::seed_state(MASTER_SEED));
+        mix.0.extend(MASTER);
         mix.0.extend(stem.0);
         mix.0.extend(band.0);
         let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
@@ -451,13 +473,13 @@ impl Session {
         if let Some(steps) = band_performance.get("footfalls")
             && let Some(packet) = footfalls::packet(steps, &map, frames)?
         {
-            mix.add_player(&packet.0, seat("other")?)?;
+            mix.add_player(&packet.0, seat(&request.mix, "other", "other")?)?;
         }
         self.phrases = next;
         self.map = map;
         Ok(Plan {
             voice_angle,
-            room: request.mix["room"].as_bool().unwrap_or(true),
+            room: room(&request.mix),
             mix,
             events,
             reused,

@@ -1,6 +1,6 @@
 //! Adapt a resolved cast to the same whole-part request as the offline mixer.
 use super::*;
-use concert_engine::production::{Session, offset_frames};
+use concert_engine::production::{Session, offset_frames, seat};
 use std::error::Error;
 
 pub(super) fn build(
@@ -8,8 +8,9 @@ pub(super) fn build(
     checked: &music::Plan,
     roots: &[PathBuf],
     out: &Path,
+    previous: Option<&Value>,
 ) -> Result<String, Box<dyn Error>> {
-    if out.try_exists()? {
+    if previous.is_none() && out.try_exists()? {
         return Err(format!("build already exists: {}", out.display()).into());
     }
     let docs = &checked.docs;
@@ -25,7 +26,7 @@ pub(super) fn build(
     if resources.get("pronunciation_guide").is_some() {
         return Err("native render requires no external guide".into());
     }
-    let mut mix = production.get("mix").cloned().unwrap_or_else(|| json!({}));
+    let mix = production.get("mix").cloned().unwrap_or_else(|| json!({}));
     for (key, _) in fields(&mix) {
         if !matches!(key.as_str(), "room" | "stage_degrees") {
             return Err(format!("unsupported native mix.{key}").into());
@@ -35,8 +36,7 @@ pub(super) fn build(
         return Err("mix.stage_degrees must map stem names to angles".into());
     }
     let mut players = Vec::new();
-    let mut files = Vec::new();
-    let mut stems = json!({(lead):"voice.wav"});
+
     let mut unused: std::collections::BTreeSet<_> = fields(&mix["stage_degrees"])
         .map(|(key, _)| key.clone())
         .collect();
@@ -44,6 +44,7 @@ pub(super) fn build(
         .filter(|(_, m)| m.get("instrument").is_some())
         .count()
         > 1;
+    let mut layout = manifest::Layout::new(lead, mix);
     let mut backing = Vec::new();
     for (role, selected) in fields(cast) {
         let member = &docs["members"][role];
@@ -56,12 +57,10 @@ pub(super) fn build(
             };
             unused.remove(&key);
             if let Some(angle) = member.get("stage_degrees") {
-                mix["stage_degrees"][&key] = angle.clone();
+                layout.mix["stage_degrees"][&key] = angle.clone();
             }
             if harmony {
-                let angle = mix["stage_degrees"]
-                    .get(&key)
-                    .map_or(Ok(0.), |v| v.as_f64().ok_or("invalid backing stage angle"))?;
+                let angle = seat(&layout.mix, &key, &key)?;
                 let level = member["level_lufs"].as_f64().unwrap_or(-23.);
                 backing.push((role, key, angle, level));
             }
@@ -85,11 +84,9 @@ pub(super) fn build(
             family.to_owned()
         };
         if let Some(angle) = member.get("stage_degrees") {
-            mix["stage_degrees"][&stem] = angle.clone();
+            layout.mix["stage_degrees"][&stem] = angle.clone();
         }
-        let file = format!("stem_{stem}.wav");
-        stems[role] = json!(file);
-        files.push(file);
+        layout.add(role, &stem, seat(&layout.mix, &stem, family)?, false)?;
         players.push(json!({
             "instrument_part":selected["part"],"instrument":model,"stem":stem,"windows":checked.windows.get(role),
             "variation":member["variation"],"offset_ms":member["offset_ms"],"level_lufs":member["level_lufs"]
@@ -103,17 +100,23 @@ pub(super) fn build(
         .is_some_and(|steps| !steps.is_empty())
     {
         unused.remove("other");
-        let file = "stem_other.wav".to_owned();
-        if !files.contains(&file) {
-            if stems.get("footfalls").is_some() {
-                return Err("cast name footfalls conflicts with the effects stem".into());
-            }
-            stems["footfalls"] = json!(file);
-            files.push(file);
-        }
+        layout.add(
+            "footfalls",
+            "other",
+            seat(&layout.mix, "other", "other")?,
+            false,
+        )?;
     }
     if let Some(key) = unused.first() {
         return Err(format!("unknown native stage position {key}").into());
+    }
+    for (role, key, angle, _) in &backing {
+        layout.add(role, key, *angle, true)?;
+    }
+    let saved = manifest::snapshot(report, checked, roots)?;
+    if let Some(previous) = previous {
+        let audio = layout.reuse(out, previous, &saved, report)?;
+        return layout.publish(out, report, saved, audio, Some(&previous["build"]["files"]));
     }
     let mut players = players.into_iter();
     let mut request = players.next().ok_or(unsupported)?;
@@ -132,21 +135,17 @@ pub(super) fn build(
     if let Some(performance) = &checked.band_performance {
         request["band_performance"] = performance.clone();
     }
-    request["mix"] = mix.clone();
+    request["mix"] = layout.mix.clone();
     request["lead_offset_ms"] = docs["members"][lead]["offset_ms"].clone();
     request["lead_level_lufs"] = docs["members"][lead]["level_lufs"].clone();
     let mut plan = Session::default().plan_cast(
         serde_json::from_value(request)?,
         Some(&checked.voices[lead]),
     )?;
-    for (role, key, angle, level) in backing {
+    for (role, _, angle, level) in backing {
         let (profile, compiled) = calibration(&cast[role])?;
         plan.add_backing(&checked.voices[role], profile, compiled, angle, level)
             .map_err(|e| format!("cast.{role}: {e}"))?;
-        let file = format!("stem_{key}.wav");
-        stems[role] = json!(file);
-        files.push(file);
     }
-    let saved = manifest::snapshot(report, checked, roots)?;
-    manifest::publish(out, report, saved, plan.record()?, files, stems, mix)
+    layout.publish(out, report, saved, plan.record()?, None)
 }

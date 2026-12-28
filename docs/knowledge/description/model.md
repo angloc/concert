@@ -77,7 +77,7 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 ### The production build
 
-`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes and mixer settings. Python rendering saves the master, timeline, dry tracks and `production-build.json`. Python remix verifies the production and stems before reapplying the mix. Export encodes the current master as lossless FLAC.
+`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes and mixer settings. Native [remix](../../user/formats-v1.md#native-remix) reuses dry tracks only when the effective recording inputs and WAV hashes match. Python rendering saves the master, timeline, dry tracks and `production-build.json`. Python remix verifies the production and stems before reapplying the mix. Export encodes the current master as lossless FLAC.
 
 ### New song and accent
 

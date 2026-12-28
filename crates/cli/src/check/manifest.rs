@@ -1,6 +1,6 @@
 //! Native build identity. Resolve the same inputs again before reusing dry tracks.
 use super::*;
-use concert_engine::production::Recording;
+use concert_engine::production::{self, Recording, Stage, Track};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -69,54 +69,211 @@ pub(super) fn snapshot(
     }))
 }
 
-pub(super) fn publish(
-    out: &Path,
-    report: &mut Value,
-    mut saved: Value,
-    audio: Recording,
-    files: Vec<String>,
+struct Slot {
+    file: String,
+    angle: f64,
+    backing: bool,
+}
+
+pub(super) struct Layout {
+    tracks: Vec<Slot>,
     stems: Value,
-    mix: Value,
-) -> Result<String, Box<dyn Error>> {
-    if audio.stems.len() != files.len() {
-        return Err("stem count does not match the manifest".into());
+    pub mix: Value,
+}
+
+impl Layout {
+    pub fn new(lead: &str, mix: Value) -> Self {
+        Self {
+            tracks: Vec::new(),
+            stems: json!({(lead):"voice.wav"}),
+            mix,
+        }
     }
-    report["audio"] = json!({
-        "frames": audio.frames, "sample_rate": audio.sample_rate, "channels": 2,
-        "mix": "mix.wav", "stems": stems,
-        "settings": mix
-    });
-    saved["room"] = json!(audio.room);
-    saved["target_lufs"] = json!(audio.target_lufs);
-    saved["order"] = json!(files);
-    saved["stage"]["voice.wav"] = json!({
-        "angle":audio.voice_angle, "position":audio.voice_position,
-        "send":audio.voice_send, "target_lufs":audio.voice_target_lufs
-    });
-    // Hash the exact WAV buffers while writing them. Publish only a complete report.
-    fs::create_dir(out)?;
-    let write = |name: &str, data: &[u8]| fs::File::create_new(out.join(name))?.write_all(data);
-    let mut hashes = json!({});
-    let mut save = |name: &str, data: Vec<u8>| -> io::Result<()> {
-        write(name, &data)?;
-        hashes[name] = json!(digest(&data));
-        Ok(())
-    };
-    save("voice.wav", audio.voice)?;
-    for (file, track) in files.iter().zip(audio.stems) {
-        let stage = track.stage;
-        saved["stage"][file] = json!({
-            "angle":track.angle, "distant":track.distant, "position":stage.position,
-            "send":stage.send, "width":stage.width, "gain":stage.gain,
-            "recording_gain":stage.recording_gain
+
+    pub fn add(&mut self, role: &str, key: &str, angle: f64, backing: bool) -> Result<(), String> {
+        let file = format!("stem_{key}.wav");
+        // The lone undirected piper and footfalls share one physical stem.
+        if self.tracks.iter().any(|slot| slot.file == file) {
+            return Ok(());
+        }
+        if self.stems.get(role).is_some() {
+            return Err(format!("cast name {role} conflicts with the effects stem"));
+        }
+        self.stems[role] = json!(file);
+        self.tracks.push(Slot {
+            file,
+            angle,
+            backing,
         });
-        save(file, track.audio)?;
+        Ok(())
     }
-    save("mix.wav", audio.mix)?;
-    saved["files"] = hashes;
-    report["build"] = saved;
-    let text = serde_json::to_string_pretty(report)?;
-    write(".manifest.tmp", text.as_bytes())?;
-    fs::rename(out.join(".manifest.tmp"), out.join("manifest.json"))?;
-    Ok(text)
+
+    fn order(&self) -> Value {
+        self.tracks.iter().map(|slot| json!(slot.file)).collect()
+    }
+
+    pub fn reuse(
+        &self,
+        out: &Path,
+        previous: &Value,
+        saved: &Value,
+        report: &Value,
+    ) -> Result<Recording, Box<dyn Error>> {
+        let old = &previous["build"];
+        if old["inputs"] != saved["inputs"] {
+            return Err("recording inputs changed. Run concert render".into());
+        }
+        // Use names derived from the current cast for all file access.
+        let audio = &previous["audio"];
+        if old["order"] != self.order()
+            || audio["stems"] != self.stems
+            || audio["mix"] != "mix.wav"
+            || fields(&old["files"]).count() != self.tracks.len() + 2
+            || fields(&old["stage"]).count() != self.tracks.len() + 1
+        {
+            return Err("invalid build track list".into());
+        }
+        let frames = production::frame_count(
+            report["structure"]["performed"]["seconds"]
+                .as_f64()
+                .ok_or("missing clock")?,
+        );
+        if audio["frames"] != frames || audio["sample_rate"] != 44100 || audio["channels"] != 2 {
+            return Err("invalid recording clock".into());
+        }
+        let read = |name: &str| -> Result<Vec<u8>, Box<dyn Error>> {
+            let file = out.join(name);
+            if !file.symlink_metadata().is_ok_and(|m| m.is_file()) {
+                return Err(format!("missing recording {name}").into());
+            }
+            let bytes = fs::read(file)?;
+            if old["files"][name] != digest(&bytes) {
+                return Err(format!("recording changed: {name}. Run concert render").into());
+            }
+            Ok(bytes)
+        };
+        // Protect an externally edited master before committing a replacement.
+        read("mix.wav")?;
+        let voice = read("voice.wav")?;
+        let mut tracks = Vec::with_capacity(self.tracks.len());
+        for &Slot {
+            ref file,
+            angle,
+            backing,
+        } in &self.tracks
+        {
+            let meta = &old["stage"][file];
+            tracks.push(Track {
+                audio: read(file)?,
+                angle,
+                distant: serde_json::from_value(meta["distant"].clone())?,
+                stage: Stage {
+                    position: if backing {
+                        production::backing_position(angle)
+                    } else {
+                        serde_json::from_value(meta["position"].clone())?
+                    },
+                    send: serde_json::from_value(meta["send"].clone())?,
+                    width: serde_json::from_value(meta["width"].clone())?,
+                    gain: serde_json::from_value(meta["gain"].clone())?,
+                    recording_gain: serde_json::from_value(meta["recording_gain"].clone())?,
+                },
+            });
+        }
+        let lead = string(&saved["inputs"]["lead"]);
+        let level = saved["inputs"]["cast"][lead]["level_lufs"].as_f64();
+        Ok(production::remix(frames, voice, tracks, &self.mix, level)?)
+    }
+
+    pub fn publish(
+        self,
+        out: &Path,
+        report: &mut Value,
+        mut saved: Value,
+        audio: Recording,
+        original: Option<&Value>,
+    ) -> Result<String, Box<dyn Error>> {
+        if audio.stems.len() != self.tracks.len() {
+            return Err("stem count does not match the manifest".into());
+        }
+        report["audio"] = json!({
+            "frames": audio.frames, "sample_rate": audio.sample_rate, "channels": 2,
+            "mix": "mix.wav", "stems": self.stems,
+            "settings": self.mix
+        });
+        saved["room"] = json!(audio.room);
+        saved["target_lufs"] = json!(audio.target_lufs);
+        saved["order"] = self.order();
+        saved["stage"]["voice.wav"] = json!({
+            "angle":audio.voice_angle, "position":audio.voice_position,
+            "send":audio.voice_send, "target_lufs":audio.voice_target_lufs
+        });
+        if original.is_none() {
+            fs::create_dir(out)?;
+        }
+        let mut hashes = original.cloned().unwrap_or_else(|| json!({}));
+        let mut save = |name: &str, data: Vec<u8>| -> io::Result<()> {
+            if original.is_none() {
+                write(&out.join(name), &data)?;
+                hashes[name] = json!(digest(&data));
+            }
+            Ok(())
+        };
+        save("voice.wav", audio.voice)?;
+        for (slot, track) in self.tracks.iter().zip(audio.stems) {
+            let file = &slot.file;
+            let stage = track.stage;
+            saved["stage"][file] = json!({
+                "angle":track.angle, "distant":track.distant, "position":stage.position,
+                "send":stage.send, "width":stage.width, "gain":stage.gain,
+                "recording_gain":stage.recording_gain
+            });
+            save(file, track.audio)?;
+        }
+        hashes["mix.wav"] = json!(digest(&audio.mix));
+        saved["files"] = hashes;
+        report["build"] = saved;
+        let text = serde_json::to_string_pretty(report)?;
+        if original.is_some() {
+            replace(out, &audio.mix, text.as_bytes())?;
+        } else {
+            write(&out.join("mix.wav"), &audio.mix)?;
+            write(&out.join(".manifest.tmp"), text.as_bytes())?;
+            fs::rename(out.join(".manifest.tmp"), out.join("manifest.json"))?;
+        }
+        Ok(text)
+    }
+}
+
+fn write(path: &Path, data: &[u8]) -> io::Result<()> {
+    fs::File::create_new(path)?.write_all(data)
+}
+
+// Stage both files on the destination filesystem. Preserve the previous
+// master until the new manifest is in place.
+fn replace(out: &Path, mix: &[u8], report: &[u8]) -> io::Result<()> {
+    let temp = out.join(".remix");
+    fs::create_dir(&temp)?;
+    let master = out.join("mix.wav");
+    let backup = temp.join("previous.wav");
+    let mut keep_backup = false;
+    let result = (|| {
+        write(&temp.join("mix.wav"), mix)?;
+        write(&temp.join("manifest.json"), report)?;
+        if fs::hard_link(&master, &backup).is_err() {
+            fs::copy(&master, &backup)?;
+        }
+        fs::rename(temp.join("mix.wav"), &master)?;
+        if let Err(error) = fs::rename(temp.join("manifest.json"), out.join("manifest.json")) {
+            keep_backup = true;
+            fs::rename(&backup, &master)?;
+            keep_backup = false;
+            return Err(error);
+        }
+        Ok(())
+    })();
+    if !keep_backup {
+        let _ = fs::remove_dir_all(temp);
+    }
+    result
 }
