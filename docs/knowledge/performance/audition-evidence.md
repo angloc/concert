@@ -142,6 +142,8 @@ Locally, all 31,017 stereo frames matched Python exactly at 135 and 175 Hz. Swit
 
 ## Guitar profile switching
 
-The native source test plays the same tied and damped strokes with steel, nylon, nylon and steel in succession. Only the instrument resource name changes. The singer stays byte-identical. Repeating nylon and restoring steel reproduce the respective dry stem and master exactly. Setting the first nylon resonance’s quality factor to zero must report `body.modes[0]` before creating the take directory.
+The source test switches steel, nylon, nylon and steel on tied and damped strokes. Repeats restore the WAVs and manifest. Zero resonance quality reports `body.modes[0]` before creating the take.
 
-The test divides the sum of squared differences between adjacent left-channel samples by the sum of squared samples. This measures high-frequency emphasis independently of gain. The nylon result must be below 80% of steel. The local values were 0.00346 and 0.00658 respectively. Left-channel RMS levels differed by 0.51 dB on the short strokes and 0.57 dB on Row Home. The profile is a voicing choice. These measurements establish a tonal difference without establishing perceptual realism.
+The one-beat ensemble also passed local switches by resource name for harp, guitar, cello, whistle, pipes and bodhrán. Only the selected WAV and master changed. Repeats and restores were exact. Invalid profiles named the field. With room enabled and no seats, omitted and version-only performances matched byte for byte.
+
+Left-channel squared difference energy divided by signal energy was 0.00346 for nylon and 0.00658 for steel, below the 80% ratio limit. RMS levels differed by 0.51 dB on the strokes and 0.57 dB on Row Home. These measures establish tonal difference only.

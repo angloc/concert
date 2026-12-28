@@ -1,24 +1,5 @@
 # Project plan
 
-## I32e: Render productions with reusable instrument models
-
-Benefit: An author can add an instrument within an existing physical model by supplying its profile alone.
-
-Deliver:
-- Preserve the shared clock, room and master across the cast.
-- Keep instrument resonances, filters and register values in data.
-
-Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md
-
-Publishes: none
-
-Acceptance:
-- Compare seeded harp and steel-string passages with the original stems and across both Rust hosts. Cover attack, release, damping, body response and sympathetic resonance where applicable. Preserve the arco and pizzicato reference through the same body when extending section playing.
-- Reuse the [guitar switching check](docs/knowledge/performance/audition-evidence.md#guitar-profile-switching) for each further family. Select a second profile by resource name on the same written part without changing the engine, registry or schema. Verify distinct, repeatable sound, exact restoration on switching back and a field-specific error for an invalid profile.
-- Render a short ensemble from source without Python. Compare stems, cues, channel lengths, master and reports against existing fixtures. Check [manifest](docs/user/formats-v1.md#native-build-manifest) hashes against the files and restore the same metadata on switching back. Check [timing and loudness](docs/knowledge/performance/audition-evidence.md#cast-overrides) and [section selection](docs/knowledge/performance/audition-evidence.md#section-selection) for singers and players sharing a part. Exercise room on and off, positioning and a repeat render with the same seeds. Changing one seed should change only that dry track and the master. Confirm that an omitted performance and the version-only document also yield identical audio, including a bowed part without an explicit seat.
-
-Read first: [instrument model](docs/knowledge/description/model.md#instrumental-performance), [shared engine](docs/knowledge/architecture.md#shared-application-engine), [production parity](docs/knowledge/production-parity.md), [room parity](docs/knowledge/room-parity.md)
-
 ## I32f: Complete remix and export and retire the Python application
 
 Benefit: The complete native production workflow runs from authored files on a machine without Python.
@@ -43,7 +24,7 @@ Read first: [Rust application runtime](docs/decisions/0034-rust-application-runt
 
 Repeat the [articulation checks](docs/knowledge/production-parity.md#articulation-checks) on a physical touchscreen before and after resuming a named performance. Check second-finger cancellation on a vowel endpoint, separation of neighbours, stability below gain and the sound of Apply and Undo. Record differences from the browser checks. Keep the historical repertoire signatures pending wider listening review.
 
-[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. I32e instrument work and I32f export can proceed without research results. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
+[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. I32f export can proceed without research results. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
 
 ### I20: Video production
 Benefit: a film can use a production's shared musical cues or its own elapsed timing.
