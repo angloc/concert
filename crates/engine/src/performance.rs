@@ -282,6 +282,7 @@ pub struct Singer<'a> {
     pub choices: &'a [Selection],
     pub shift: f64,
     pub offset: f64,
+    pub variation: Option<crate::variation::Variation>,
     pub editor: Option<(usize, &'a Settings)>,
 }
 impl Singer<'_> {
@@ -421,6 +422,14 @@ impl Singer<'_> {
                     "start":start,"end":stop,"phones":phones,"articulation":art,
                     "weak":weak,"permissions":permissions,"notes":notes
                 }));
+            }
+        }
+        if let Some(variation) = self.variation {
+            let mut rest = events.as_mut_slice();
+            for (&line, syllables) in &mut sung {
+                let (current, next) = rest.split_at_mut(syllables.len());
+                variation.sing(line, syllables, Some(current));
+                rest = next;
             }
         }
         let mut plan = VocalPlan::new(

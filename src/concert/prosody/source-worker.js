@@ -33,6 +33,7 @@ function backing(open) {
   const arrangement = JSON.parse(files[arrangementPath]);
   return {
     instrument_part: arrangement.cast[part].part,
+    variation: role.variation ?? arrangement.cast[part].variation,
     instrument: model,
     arrangement: files[relative(arrangementPath, arrangement.score)],
     performance: JSON.parse(
@@ -72,6 +73,7 @@ self.onmessage = async ({ data }) => {
       const { voice, files, compiled } = data.open;
       selection = {
         guide: voice.guide,
+        variation: voice.variation,
         abc: files[voice.score],
         voice: voice.part,
         lexicon: files[voice.lexicon],

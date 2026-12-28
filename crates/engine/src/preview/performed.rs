@@ -141,6 +141,7 @@ impl Context {
             choices,
             shift: req.voice.transpose,
             offset: self.offset_ms / 1000.,
+            variation: req.variation,
             editor: active.as_ref().map(|a| (index, a)),
         };
         let vocal = singer.plan(&time, &lex, &lines, phrases, &self.sections)?;

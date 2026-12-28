@@ -446,6 +446,8 @@ pub(super) fn check(
                 let offset = docs["members"][k]["offset_ms"].as_f64().unwrap_or_default() / 1000.;
                 let singer = Singer {
                     editor: None,
+                    variation: serde_json::from_value(docs["members"][k]["variation"].clone())
+                        .map_err(|e| fail(format!("cast.{k}.variation: {e}")))?,
                     part,
                     accent,
                     choices,

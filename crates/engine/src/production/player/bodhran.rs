@@ -15,7 +15,7 @@ pub(super) fn packet(
     player: &Player,
     frames: u32,
     resonance: f64,
-    windows: Option<&[[f64; 2]]>,
+    request: &super::PlayerPart,
 ) -> Result<Packet, String> {
     static SKIN: std::sync::LazyLock<Skin> = std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!("../../../../../src/concert/band/bodhran.json"))
@@ -23,7 +23,9 @@ pub(super) fn packet(
     });
     let mut packet = Packet(b"DRM1".to_vec());
     packet.words(&[frames]);
-    packet.numbers(&[resonance]);
+    let variation = request.variation.unwrap_or_default();
+    // One drumhead for the take. The existing skin model varies each hit.
+    packet.numbers(&[resonance * 2f64.powf(variation.pitch("skin") / 1200.)]);
     packet.words(&[SKIN.modes.len() as u32]);
     for mode in &SKIN.modes {
         packet.numbers(mode);
@@ -55,11 +57,17 @@ pub(super) fn packet(
         if matches!(note.tie, Some(Link::Continue | Link::Stop)) {
             continue;
         }
-        let attack = map.at(part.clock.time(note.position)?.as_f64());
-        if !super::active(windows, attack) {
+        let beat = part.clock.time(note.position)?.as_f64();
+        let attack = map.at(beat);
+        if !super::active(request.windows.as_deref(), attack) {
             continue;
         }
-        let time = attack + player.lay_back_seconds;
+        let time = attack
+            + player.lay_back_seconds
+            + variation.timing(
+                part.clock.anchor(note.position)?,
+                map.at(beat + note.duration.as_f64()) - attack,
+            );
         let velocity = if accent {
             (level * 1.32).min(1.)
         } else {

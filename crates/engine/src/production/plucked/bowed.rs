@@ -121,7 +121,7 @@ impl Profile {
 }
 
 fn frequency(e: &Event, shift: f64) -> f64 {
-    midi_hz(f64::from(e.midi) + shift)
+    midi_hz(f64::from(e.midi) + shift + e.detune)
 }
 
 impl Bow {

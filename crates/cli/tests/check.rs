@@ -641,6 +641,9 @@ fn sources_and_errors() {
     pair["mix"]["stage_degrees"]["whistle"] = json!(-90);
     pair["mix"]["stage_degrees"]["bodhran"] = json!(-90);
     pair["mix"]["stage_degrees"]["strings"] = json!(-90);
+    for role in ["upper", "bass"] {
+        pair["cast"][role]["variation"] = json!({"seed":77,"pitch_cents":8,"timing_ms":6});
+    }
     write("production.json", pair.clone());
     let manifest = checked_take();
     let stage = &manifest["audio"]["settings"]["stage_degrees"];
@@ -704,6 +707,7 @@ fn sources_and_errors() {
     assert!((start - 0.23).abs() < 1e-8);
     assert_eq!(track("player"), steel.0);
     assert_eq!(stems["bass"], "stem_harp_bass.wav");
+    check_samples(&track("bass"), &[(500, 89), (5000, -672), (10000, -686)]);
     assert_eq!(stems["drummer"], "stem_bodhran_drummer.wav");
     assert_eq!(stems["piper"], "stem_whistle_piper.wav");
     assert_eq!(stems["drones"], "stem_other_drones.wav");
@@ -1131,6 +1135,13 @@ fn written_structure() {
             assert!(cues["fade-end"].as_f64().unwrap() < performed["seconds"].as_f64().unwrap());
         }
         if song.ends_with("ensemble") {
+            // Python vary_singer, seed 6103. Each dimension has its own draw.
+            let events = &s["voices"]["lead"]["events"];
+            let cents = events[0]["notes"][0]["pitch_error_cents"].as_f64().unwrap();
+            assert!((cents - 3.701503125171631).abs() < 1e-10);
+            let delta = events[1]["start"].as_f64().unwrap()
+                - events[1]["notes"][0]["start"].as_f64().unwrap();
+            assert!((delta - 0.01233723601624323).abs() < 1e-9, "{delta}");
             assert_eq!(s["voices"].as_object().unwrap().len(), 4);
             for voice in s["voices"].as_object().unwrap().values() {
                 assert_eq!(voice["phrases"].as_array().unwrap().len(), 32);

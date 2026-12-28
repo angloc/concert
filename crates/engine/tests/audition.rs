@@ -282,6 +282,17 @@ fn automatic_performance_and_sparse_overrides() {
     let changed = plan(&input);
     assert_eq!(automatic.events[0], changed.events[0]);
     assert_ne!(automatic.events[1], changed.events[1]);
+    input["phrases"][0]["variation"] = json!({"seed":77,"pitch_cents":8,"timing_ms":6});
+    let varied = plan(&input);
+    assert_eq!(varied.events, plan(&input).events);
+    assert_ne!(varied.events[0], changed.events[0]);
+    assert_eq!(varied.events[1], changed.events[1]);
+    input["phrases"][0]["variation"]["seed"] = json!(78);
+    assert_ne!(varied.events[0], plan(&input).events[0]);
+    for invalid in [json!({"pitch_cents":1201}), json!({"timing_ms":-1})] {
+        input["phrases"][0]["variation"] = invalid;
+        assert!(serde_json::from_value::<production::Production>(input.clone()).is_err());
+    }
     assert!(
         changed.events[1]
             .iter()

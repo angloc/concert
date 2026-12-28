@@ -250,6 +250,8 @@ pub(super) struct Event {
     pub stroke: Option<Stroke>,
     pub time: f64,
     pub midi: i16,
+    pub displacement: f64,
+    pub detune: f64,
     pub velocity: f64,
     pub harmonic: bool,
     pub duration: f64,
@@ -273,7 +275,7 @@ impl Event {
         instrument: &Instrument,
         pick: &Pluck,
     ) {
-        let tuning = instrument.tuning_cents;
+        let tuning = instrument.tuning_cents + self.detune * 100.;
         let r = instrument.register();
         let split = f64::from(r.split);
         let [reference, bass_scale, treble_scale] = r.level_reference;

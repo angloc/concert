@@ -124,6 +124,7 @@ pub struct Production {
 struct PlayerPart {
     #[serde(alias = "harp_part")]
     instrument_part: String,
+    variation: Option<crate::variation::Variation>,
     instrument: Instrument,
     stem: Option<String>,
     offset_ms: Option<f64>,
@@ -535,6 +536,9 @@ impl State {
             performed.push(end);
             target.push(end);
             crate::timing::warp_spans(&mut syllables, &performed, &target, 0.)?;
+        }
+        if let Some(variation) = phrase.variation {
+            variation.sing(i, &mut syllables, None);
         }
         let mut notes = Vec::new();
         for (index, s) in syllables.iter().enumerate() {

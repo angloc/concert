@@ -52,7 +52,7 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides or production-wide variation.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides.
 
 Render the complete take in one command. Keep ties and slurs across bar lines, and write each pressure curve or step once. The mixer carries ringing strings, continuing breaths and room reflections across its internal boundaries. Include enough rest at the end of the score for the last sound to decay. The files end on the performance clock.
 
@@ -95,6 +95,18 @@ For a native recording, set `offset_ms` and `level_lufs` independently on any ca
 Offsets default to zero. They move the performer’s sound on the shared clock. A lead offset also moves word cues. The bar positions and other performers stay put. Leave space for pickups and releases because the recording keeps its original duration.
 
 `level_lufs` sets an integrated loudness target for the dry track, measured over the selected sections when specified. A less negative number is louder. Concert leaves peak headroom on disk when needed. The master still applies stage gain, dynamics and room sound. Omit the target to keep the instrument’s usual gain, the lead’s −3 dBFS peak and −18 LUFS mix target, or the backing singer’s −23 LUFS target.
+
+### Seeded variation
+
+In a native recording, add this field to any singer or instrumentalist in the cast.
+
+```json
+"variation": {"seed": 6103, "pitch_cents": 8, "timing_ms": 6}
+```
+
+Give doubles different integer seeds. The same seed repeats the same draws at the same written positions, even if you reorder the cast. Pitch and timing use independent draws. The spreads are standard deviations before timing limits. Use non-negative values up to 1,200 cents for pitch. Omitted values default to zero. A seed alone leaves the sound unchanged.
+
+Singers vary each note and move inner syllable boundaries by at most a fifth of the shorter adjacent note. Phrase endpoints stay fixed. Players vary written attacks while keeping ties continuous and moving chord notes together before the roll or strum. Pipe reeds keep their tuning intervals. The bodhrán varies its skin resonance once per take and its timing per stroke. These changes combine with the player’s existing settings and leave the shared clock intact.
 
 ### Selecting sections
 

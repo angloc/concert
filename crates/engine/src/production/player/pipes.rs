@@ -74,6 +74,7 @@ impl<'a> Drones<'a> {
         [start, end]: [f64; 2],
         level: f64,
         data: Option<Value>,
+        [displacement, detune_chord]: [f64; 2],
     ) -> Result<(), String> {
         let controls: Controls = data
             .map(serde_json::from_value)
@@ -109,7 +110,7 @@ impl<'a> Drones<'a> {
         }
         let count = (duration * SR) as u32;
         self.packet.words(&[
-            (start * SR) as i32 as u32,
+            ((start + displacement) * SR) as i32 as u32,
             count,
             controls.seed.unwrap_or(self.seed),
         ]);
@@ -120,7 +121,7 @@ impl<'a> Drones<'a> {
             let midi = notes
                 .get(rank)
                 .ok_or_else(|| format!("voices[{i}] needs chord pitch {rank}"))?;
-            let hz = midi_hz(f64::from(*midi) + detune + self.shift);
+            let hz = midi_hz(f64::from(*midi) + detune + self.shift + detune_chord);
             if !(0. < hz && hz <= MODEL.limit_hz) || gain < 0. {
                 return Err(format!("invalid pipe voices[{i}]"));
             }

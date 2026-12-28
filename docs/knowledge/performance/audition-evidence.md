@@ -84,6 +84,8 @@ The [mixer](../../../crates/production/src/lib.rs) places the lead using the voc
 
 The existing ensemble test compares the lead 882 frames late and the nylon guitarist 1,764 frames early with their original waveforms at 44.1 kHz. In local comparisons the lead and eight instrumental tracks each measured within 0.003 LU of −28 LUFS. Editing one changed only that dry file and the master. The unedited take matched its previous bytes.
 
+With [variation](../../user/formats-v1.md#seeded-variation), repeated takes matched byte for byte. Changing each of 11 seeds in turn changed only that track and the master. The choir test checks Python’s pitch and timing draws.
+
 ## Section selection
 
 The [cast planner](../../../crates/engine/src/performance.rs) resolves named selectors on the performed clock. Adjacent phrases matching one mood or verse form a single span including intervening rests. Explicit anchors distinguish a phrase release from the next onset. Overlapping spans merge before the backing loudness measurement.

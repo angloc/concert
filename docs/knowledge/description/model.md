@@ -43,7 +43,7 @@ The [coordinate reference](coordinates.md) defines the position syntax used by c
 
 ## Production timeline
 
-A production names a song and optionally an arrangement. The song descriptor owns the melody score, pronunciation lexicon, performance interpretation and cues. Arrangement descriptors add written vocal or instrumental parts and cast defaults. A production assigns a voice and accent or an instrument to each performer. Each performer can specify a stage angle and the sections in which they appear. Voice performers can also set a timing offset and seeded variation. The loader also accepts definitions with the original `audio` object.
+A production names a song and optionally an arrangement. The song descriptor owns the melody score, pronunciation lexicon, performance interpretation and cues. Arrangement descriptors add written vocal or instrumental parts and cast defaults. A production assigns a voice and accent or an instrument to each performer. Each performer can set stage angle, sections, timing, loudness and [variation](../../user/formats-v1.md#seeded-variation). The loader also accepts definitions with the original `audio` object.
 
 Named resources are looked up in the order of repeatable `--resource-path` options, then the roots in `CONCERT_PATH` (using the system path separator), then the bundled resources. A root can contain `songs/<name>/song.json`, `accents/<name>.json`, `singers/<name>/profile.json` and `instruments/<name>/model.json`. A named arrangement is a JSON file in the selected song's `arrangements/` directory. An explicit file path is relative to the descriptor that declares it.
 

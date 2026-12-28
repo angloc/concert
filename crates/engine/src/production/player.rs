@@ -187,14 +187,7 @@ pub(super) fn packet(
         None => Player::default(),
     };
     if let Family::Bodhran { resonance_hz } = request.instrument.family {
-        return bodhran::packet(
-            part,
-            map,
-            &player,
-            frames,
-            resonance_hz,
-            request.windows.as_deref(),
-        );
+        return bodhran::packet(part, map, &player, frames, resonance_hz, request);
     }
     let mut drones = match &request.instrument.family {
         Family::Pipes { voices } => Some(pipes::Drones::new(
@@ -210,6 +203,8 @@ pub(super) fn packet(
     let sustained = bowed || whistle;
     let automatic = !sustained && !guitar && !crate::interpretation::complete_phrases(performance);
     let mut phrases = vec![Passage::default()];
+    let variation = request.variation.unwrap_or_default();
+    let mut previous = f64::NEG_INFINITY;
     let mut level = 0.42;
     let mut pizz = false;
     let mut slur_end = None;
@@ -281,16 +276,29 @@ pub(super) fn packet(
         if whistle && pitches.len() > 1 {
             return Err(format!("{anchor}: use one whistle line per player"));
         }
-        if sustained
-            && !pitches.is_empty()
-            && let Some(settings) = player.phrases.remove(&anchor)
-        {
+        if pitches.is_empty() {
+            continue;
+        }
+        if sustained && let Some(settings) = player.phrases.remove(&anchor) {
             let previous = phrases.last().unwrap();
             if !previous.strings.is_empty() || !previous.wind.is_empty() {
                 phrases.push(Passage::default());
             }
             phrases.last_mut().unwrap().settings = settings;
         }
+        // All strings of a chord share one displacement before the roll.
+        // Resolve it on written anchors so section filters cannot reseed it.
+        let displacement = if variation.has_timing() {
+            let at = map.at(beat);
+            let shortest = pitches
+                .iter()
+                .map(|(_, d)| map.at(beat + d) - at)
+                .fold(at - previous, f64::min);
+            previous = at;
+            variation.timing(&anchor, shortest)
+        } else {
+            0.
+        };
         let passage = phrases.last_mut().unwrap();
         if guitar {
             pitches.sort_by_key(|&(pitch, _)| if up { -pitch } else { pitch });
@@ -324,17 +332,32 @@ pub(super) fn packet(
                 None if drones.is_some() => Edge::default().at(map, beat + beats)?,
                 None => map.at(beat + beats),
             };
+            let detune = variation.pitch(&key) / 100.;
             if let Some(drone) = &mut drones {
                 // The first written note controls the entire chord, even
                 // when the profile assigns reeds in a different order.
                 drone
-                    .chord(&pitches, beat, [start, end], level, spec.controls)
+                    .chord(
+                        &pitches,
+                        beat,
+                        [start, end],
+                        level,
+                        spec.controls,
+                        [displacement, detune],
+                    )
                     .map_err(|e| format!("{key}: {e}"))?;
                 break;
             }
             if whistle {
-                let note = whistle::Note::new(start, end, midi, level, stroke.slur, spec)
-                    .map_err(|e| format!("{key}: {e}"))?;
+                let note = whistle::Note::new(
+                    start + displacement,
+                    end + displacement,
+                    f64::from(midi) + detune,
+                    level,
+                    stroke.slur,
+                    spec,
+                )
+                .map_err(|e| format!("{key}: {e}"))?;
                 passage.wind.push(note);
                 continue;
             }
@@ -394,6 +417,8 @@ pub(super) fn packet(
             let event = Event {
                 stroke: (bowed && !pluck).then_some(stroke),
                 time: start + player.lay_back_seconds + delay,
+                displacement,
+                detune,
                 midi,
                 velocity: spec
                     .velocity
@@ -495,7 +520,7 @@ fn perform(
             let mut notes = Vec::with_capacity(pending.len());
             let mut timing = Vec::new();
             for &(_, mut event, final_velocity) in &pending {
-                let shift = random.normal() * spread;
+                let shift = random.normal() * spread + event.displacement;
                 let velocity = if guitar && velocity_spread == 0. {
                     event.velocity
                 } else {
@@ -504,14 +529,19 @@ fn perform(
                 event.velocity = final_velocity
                     .unwrap_or(velocity)
                     .clamp(0.08, if guitar { 1. } else { 0.95 });
-                if section {
-                    timing.push((event, shift, random.normal() * spread * 1.5));
+                if section || (bowed && request.variation.is_some_and(|v| v.has_timing())) {
+                    let release = if section {
+                        random.normal() * spread * 1.5
+                    } else {
+                        0.
+                    };
+                    timing.push((event, shift, release));
                     continue;
                 }
                 event.time += shift;
                 notes.push(event);
             }
-            if section {
+            if !timing.is_empty() {
                 section_timing(&mut timing, &mut notes);
             } else if bowed {
                 notes.sort_by(|a, b| a.time.total_cmp(&b.time));
@@ -637,6 +667,8 @@ fn section_keeps_fast_slurs_connected() {
             ..Default::default()
         }),
         midi: 60,
+        displacement: 0.,
+        detune: 0.,
         velocity: 0.5,
         harmonic: false,
     };

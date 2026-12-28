@@ -76,6 +76,7 @@ def build(
                     .as_posix(),
                     "sections": member.get("sections"),
                     "offset_ms": member.get("offset_ms", 0),
+                    "variation": member.get("variation"),
                     "selectors": production.sections,
                     "score": selected.path("score").relative_to(root).as_posix(),
                     "lexicon": selected.path("lexicon").relative_to(root).as_posix(),

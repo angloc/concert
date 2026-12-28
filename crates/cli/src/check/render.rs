@@ -47,9 +47,6 @@ pub(super) fn build(
     for (role, selected) in fields(cast) {
         let member = &docs["members"][role];
         let harmony = role != lead && selected.get("voice").is_some();
-        if member.get("variation").is_some() {
-            return Err(format!("unsupported native cast.{role}.variation").into());
-        }
         if selected.get("voice").is_some() {
             let key = if harmony {
                 format!("voice_{role}")
@@ -94,7 +91,7 @@ pub(super) fn build(
         files.push(file);
         players.push(json!({
             "instrument_part":selected["part"],"instrument":model,"stem":stem,"windows":checked.windows.get(role),
-            "offset_ms":member["offset_ms"],"level_lufs":member["level_lufs"]
+            "variation":member["variation"],"offset_ms":member["offset_ms"],"level_lufs":member["level_lufs"]
         }));
     }
     if checked
@@ -127,7 +124,7 @@ pub(super) fn build(
         "voice":vocal["part"],"lexicon":checked.lexicon,
         "accent":read(&vocal["accent"])?,"profile":profile,"compiled":compiled,
         "start":[start.bar + 1, start.beat.as_f64()],
-        "transpose":checked.shift,"syllable_count":0
+        "variation":docs["members"][lead]["variation"],"transpose":checked.shift,"syllable_count":0
     }]);
     request["arrangement"] = json!(fs::read_to_string(path(&resources["instrumental_score"]))?);
     request["performance"] = checked.performance.clone();

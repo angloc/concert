@@ -42,7 +42,7 @@ impl Note {
     pub(super) fn new(
         start: f64,
         end: f64,
-        midi: i16,
+        pitch: f64,
         level: f64,
         slur: bool,
         spec: Direction,
@@ -77,7 +77,7 @@ impl Note {
         Ok(Self {
             start,
             duration,
-            pitch: f64::from(midi),
+            pitch,
             breath,
             tongue: controls.tongue.unwrap_or(!slur),
             controls,
