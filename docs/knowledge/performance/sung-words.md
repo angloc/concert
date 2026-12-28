@@ -8,7 +8,7 @@ description: How lyric alignment, pronunciation, stress, emphasis and musical ac
 
 Native and offline phrase requests can opt into articulation. The [songwriter controls](../../i33-specification.md#songwriter-controls-for-stress-and-pronunciation) in the offline editor apply to individual occurrences. The editor asks the same phrase planner for note counts, stress sources and vowel durations before accepting a reading. [Decision 0037](../../decisions/0037-sung-word-stress.md) applies to both native and offline performances.
 
-The bundled editor overlays [delivery choices](../../user/formats-v1.md#offline-pronunciation-edits) on a copy of the selected phrase before planning the cast member. A joined sound reports the same note count and vowel times at both written positions. The accent supplies the list of eligible vowel targets. The short mixer consumes the written phrase’s random draws before substituting the edited vocal events so later phrases keep their timing.
+The bundled editor overlays [delivery choices](../../user/formats-v1.md#offline-pronunciation-edits) on a copy of the selected phrase before planning the cast member. A joined sound reports the same note count and vowel times at both written positions. The accent supplies the list of eligible vowel targets. The mixer consumes the written phrase’s random draws before substituting the edited vocal events so later phrases keep their timing.
 
 The proposed [performance map](performance-map.md) is not yet built. It allows a change in sung count through an explicit reassignment. The following guide and phrase rules describe existing assignments.
 

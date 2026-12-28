@@ -24,6 +24,15 @@ impl Random {
 
     /// CPython's MT19937 initialisation for a single unsigned seed word.
     pub fn seed_state(seed: u32) -> [u32; 624] {
+        Self::initialise(&[seed])
+    }
+
+    pub fn from_words(words: &[u32]) -> Self {
+        Self::new(Self::initialise(words), 624, None)
+    }
+
+    fn initialise(words: &[u32]) -> [u32; 624] {
+        assert!(!words.is_empty());
         let mut state = [0u32; 624];
         state[0] = 19650218;
         for i in 1..624 {
@@ -33,7 +42,9 @@ impl Random {
                 .wrapping_add(i as u32);
         }
         let mut i = 1;
-        for _ in 0..624 {
+        for k in 0..624.max(words.len()) {
+            let j = k % words.len();
+            let seed = words[j].wrapping_add(j as u32);
             let prev = state[i - 1];
             state[i] = (state[i] ^ (prev ^ (prev >> 30)).wrapping_mul(1664525)).wrapping_add(seed);
             i += 1;

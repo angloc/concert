@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf, process::Command};
 
 fn root() -> PathBuf {
@@ -7,14 +8,18 @@ fn root() -> PathBuf {
         .canonicalize()
         .unwrap()
 }
-fn check() -> Command {
+fn native() -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_concert-native"));
-    cmd.env_clear()
-        .current_dir(std::env::temp_dir())
-        .arg("check");
+    cmd.env_clear().current_dir(std::env::temp_dir());
     if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
         cmd.env("LLVM_PROFILE_FILE", profile);
     }
+    cmd
+}
+
+fn check() -> Command {
+    let mut cmd = native();
+    cmd.arg("check");
     cmd
 }
 
@@ -402,6 +407,521 @@ fn sources_and_errors() {
         fs::write(dir.join("lexicon.txt"), lex).unwrap();
         bad(code, "")
     }
+    // Keep the instrumented run short. With both seats hard left, a dry
+    // master has a silent right channel even though the harp stem is stereo.
+    let mut pair = production;
+    pair["arrangement"] = json!("band.json");
+    pair["cast"]["player"] = json!({"instrument":"lever-harp"});
+    pair["mix"] = json!({"room":false,"stage_degrees":{"voice":-90}});
+    write("production.json", pair.clone());
+    write(
+        "band.json",
+        json!({"score":"band.abc","cast":{"player":{"part":"Harp","stage_degrees":-90}}}),
+    );
+    let part = |file: &str, name: &str, notes: &str| {
+        fs::write(
+            dir.join(file),
+            format!("X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"{name}\"\nK:C\n[V:V] {notes}\n"),
+        )
+        .unwrap();
+    };
+    part("score.abc", "Voice", "E |]\nw: Row");
+    part("band.abc", "Harp", "!arpeggio![C,CE] |]");
+    let bare = json!({"score":"score.abc","lexicon":"lexicon.txt"});
+    let mut directed = bare.clone();
+    directed["performance"] = json!("player.json");
+    write("song.json", directed.clone());
+    write(
+        "player.json",
+        json!({"format_version":1,"players":{"Harp":{
+            "seed":21,"roll_centre":0.35,"lay_back_seconds":0.04,
+            "timing_spread_seconds":0.007,"velocity_spread":0.022,
+            "overrides":{"1:0:60":{"order":0,"velocity":0.45},"1:0:64":{"order":1},
+            "1:0:48":{"order":2,
+                "start":{"offset_quarters":0.25,"offset_seconds":0.02},
+                "ring_seconds":0.2,"kind":"harm","final_velocity":0.6
+            }}
+        }}}),
+    );
+    let build = dir.join("take");
+    let render = || {
+        native()
+            .arg("render")
+            .arg(&file)
+            .arg("--build")
+            .arg(&build)
+            .output()
+            .unwrap()
+    };
+    let read = |file: &str| fs::read(build.join(file)).unwrap();
+    let checked_take = || {
+        let out = render();
+        assert!(
+            out.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&out.stderr),
+            String::from_utf8_lossy(&out.stdout)
+        );
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&read("manifest.json")).unwrap(),
+            report
+        );
+        let saved = &report["build"];
+        assert_eq!(saved["version"], 1);
+        assert!(
+            saved["resource_paths"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(root()))
+        );
+        let inputs = &saved["inputs"];
+        let compiled = PathBuf::from(report["cast"]["lead"]["voice"].as_str().unwrap())
+            .with_file_name("compiled.voice");
+        assert_eq!(inputs["cast"]["lead"]["compiled"], json!(compiled));
+        for path in [
+            compiled,
+            dir.join("band.abc"),
+            PathBuf::from(report["cast"]["player"]["instrument"].as_str().unwrap()),
+        ] {
+            assert_eq!(
+                inputs["files"][path.to_str().unwrap()],
+                format!("{:x}", Sha256::digest(fs::read(&path).unwrap()))
+            );
+        }
+        assert!(inputs["cast"]["player"].get("stage_degrees").is_none());
+        let audio = &report["audio"];
+        assert_eq!(saved["stage"]["voice.wav"]["angle"], -90.);
+        assert_eq!(saved["room"], false);
+        let count = audio["stems"].as_object().unwrap().len();
+        assert_eq!(saved["stage"].as_object().unwrap().len(), count);
+        assert_eq!(saved["files"].as_object().unwrap().len(), count + 1);
+        let frames = (report["structure"]["performed"]["seconds"]
+            .as_f64()
+            .unwrap()
+            * 44100.)
+            .round() as usize;
+        assert_eq!(audio["frames"], frames);
+        assert_eq!(audio["sample_rate"], 44100);
+        let files = audio["stems"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(role, file)| (role.as_str(), file));
+        for (role, file) in files.chain([("master", &audio["mix"])]) {
+            let channels = if role == "lead" { 1 } else { 2 };
+            let bytes = read(file.as_str().unwrap());
+            assert_eq!(
+                saved["files"][file.as_str().unwrap()],
+                format!("{:x}", Sha256::digest(&bytes))
+            );
+            assert_eq!(&bytes[..4], b"RIFF");
+            assert_eq!(bytes.len(), 44 + frames * channels * 2);
+            assert_eq!(bytes[22] as usize, channels);
+            let silent = report["cast"][role]["sections"] == json!([]);
+            assert_eq!(bytes[44..].iter().all(|&x| x == 0), silent, "{role}");
+        }
+        report
+    };
+    checked_take();
+    let harp = read("stem_harp.wav");
+    // Python do_harp and do_guitar, left channel, one PCM step for rounding.
+    let check_samples = |stem: &[u8], samples: &[(usize, i16)]| {
+        for &(frame, reference) in samples {
+            let offset = 44 + 4 * frame;
+            let value = i16::from_le_bytes([stem[offset], stem[offset + 1]]);
+            assert!(value.abs_diff(reference) <= 1, "frame {frame}: {value}");
+        }
+    };
+    check_samples(
+        &harp,
+        &[
+            (8000, -1901),
+            (9000, 4507),
+            (11500, 471),
+            (15800, 203),
+            (18000, -1695),
+            (21000, -1802),
+            (24500, 1095),
+            (30000, 2275),
+        ],
+    );
+    write("song.json", bare);
+    let original = read("mix.wav");
+    assert!(
+        original[44..]
+            .chunks_exact(4)
+            .all(|frame| frame[2..] == [0, 0])
+    );
+    assert!(!render().status.success());
+    assert_eq!(original, read("mix.wav"));
+
+    let voice = read("voice.wav");
+    fs::write(
+        dir.join("band.abc"),
+        format!(concat!(
+            "X:1\nM:1/4\nL:1/4\nQ:1/4=90\nV:V name=\"Harp\"\nV:B name=\"Bass\"\nV:S name=\"Strings\"\nV:F name=\"Section\"\nV:D name=\"Drum\" clef=perc\nV:W name=\"Whistle\"\nV:P name=\"Pipes\"\nK:C\n",
+            "[V:V] v!arpeggio![CEG]/4-[CEG]/4 u!arpeggio!.[CEG]/ |]\n[V:B] C, |]\n",
+            "[V:S] {0}\n[V:F] {0}\n[V:D] !mf!!accent!C/4-C/4 z/4 .C/4 |]\n[V:W] !mf!(D/4E/4) z/4 G/4 |]\n[V:P] !mf![GC,C]/4-[GC,C]/2 [D,AD]/4 |]\n"
+        ), r#""^pizz."E/8 F/8 "^arco."v(C/4D/4) uF/4 |]"#
+        ),
+    )
+    .unwrap();
+    let guitar = |instrument: &str| {
+        fs::remove_dir_all(&build).unwrap();
+        let mut take = pair.clone();
+        take["cast"]["player"]["instrument"] = json!(instrument);
+        write("production.json", take);
+        let mut manifest = checked_take();
+        assert_eq!(manifest["audio"]["stems"]["player"], "stem_guitar.wav");
+        assert_eq!(voice, read("voice.wav"));
+        assert!(!build.join("stem_harp.wav").exists());
+        (
+            read("stem_guitar.wav"),
+            read("mix.wav"),
+            manifest["build"].take(),
+        )
+    };
+    let steel = guitar("acoustic-guitar");
+    // The tie must not excite a second attack.
+    check_samples(
+        &steel.0,
+        &[
+            (500, 532),
+            (7000, 77),
+            (14000, 178),
+            (17000, -252),
+            (19500, -138),
+            (25000, -2),
+        ],
+    );
+    assert_ne!(original, steel.1);
+    let nylon = guitar("nylon-guitar");
+    // Compare high-frequency emphasis independently of playback gain.
+    // Use the first channel of the stereo PCM16 stems.
+    let brightness = |wav: &[u8]| {
+        let (mut energy, mut change, mut previous) = (0., 0., 0.);
+        for frame in wav[44..].chunks_exact(4) {
+            let x = f64::from(i16::from_le_bytes([frame[0], frame[1]]));
+            energy += x * x;
+            change += (x - previous) * (x - previous);
+            previous = x;
+        }
+        assert!(energy > 0.);
+        change / energy
+    };
+    assert!(brightness(&nylon.0) < 0.8 * brightness(&steel.0));
+    assert!(steel.1 != nylon.1);
+    assert_ne!(steel.2["inputs"], nylon.2["inputs"]);
+    assert!(nylon == guitar("nylon-guitar"), "nylon repeat changed");
+    assert!(steel == guitar("acoustic-guitar"), "steel did not restore");
+
+    fs::remove_dir_all(&build).unwrap();
+    // Reuse both dry references. The two guitars share a part but sit
+    // on opposite sides. The harp reads a different line on the same clock.
+    pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
+    pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
+    // The three voices share a written note but enter independently.
+    pair["lead"] = json!("lead");
+    pair["cast"]["lead"]["offset_ms"] = json!(20);
+    pair["cast"]["lead"]["level_lufs"] = json!(-27);
+    pair["cast"]["second"]["offset_ms"] = json!(-40);
+    pair["cast"]["second"]["level_lufs"] = json!(-28);
+    pair["cast"]["upper"] =
+        json!({"part":"Voice","voice":"tenor","accent":"irish-performance","stage_degrees":-45});
+    pair["cast"]["answer"] = json!({"part":"Voice","voice":"tenor-2","accent":"irish-performance","stage_degrees":65,"level_lufs":-21,"offset_ms":20,"performance":"answer.json"});
+    write(
+        "answer.json",
+        json!({"format_version":1,"colour":{"plain":[0.4,0.5]},
+            "phrases":[{"start":"1:0","verse":1,"mood":"plain","syllables":{"1:0":{"late_seconds":0.21}}}]
+        }),
+    );
+    pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
+    pair["cast"]["drones"] = json!({"part":"Pipes","instrument":"reed-pipes"});
+    pair["cast"]["piper"] = json!({"part":"Whistle","instrument":"low-whistle"});
+    pair["cast"]["drummer"] = json!({"part":"Drum","instrument":"bodhran"});
+    pair["cast"]["cello"] = json!({"part":"Strings","instrument":"cello"});
+    pair["cast"]["fiddle"] = json!({"part":"Section","instrument":"fiddle"});
+    directed["sections"] = json!({"entry":[["1:0","1:0@end"]]});
+    for name in [
+        "lead", "answer", "second", "drones", "fiddle", "drummer", "piper",
+    ] {
+        pair["cast"][name]["sections"] = json!(["entry"]);
+    }
+    pair["cast"]["resting"] = json!({"part":"Harp","instrument":"acoustic-guitar","sections":[]});
+    pair["cast"]["silent"] =
+        json!({"part":"Voice","voice":"tenor","accent":"irish-performance","sections":[]});
+    write("song.json", directed);
+    write(
+        "player.json",
+        json!({"format_version":1,"footfalls":[
+            {"at_quarters":0,"weight":0.45},
+            {"at_quarters":"1/2","offset_seconds":0.013,"weight":0.8}
+        ],"players":{"Drum":{"lay_back_seconds":0.01},"Pipes":{
+            "seed":9,"overrides":{"1:0:67":{"start":{"offset_seconds":0.01},"controls":{
+                "seed":17,"peak":0.85,"shape_quarters":[["1/8",0.7],[0.375,1],["5/8",0.2],["3/4",0]]
+            }}}
+        },"Whistle":{
+            "phrases":{"1:3/4":{}},
+            "overrides":{
+                "1:0:62":{"controls":{"b":[0.4,0.58,0.58],"slide":-70,"st":0.16}},
+                "1:1/4:64":{"controls":{"cut":2},"duration_precision":4},
+                "1:3/4:67":{"controls":{"rel":0.07}}
+            }
+        },"Section":{
+            "players":2,"seed":17,
+            "phrases":{"1:1/4":{"players":1,"gain":0.8,"order":3},"1:3/4":{"players":3}},
+            "overrides":{"1:1/4:60":{"controls":{"dyn":[0.2,0.5,0.4],"att":0.03}}}
+        }}}),
+    );
+    pair["mix"]["stage_degrees"]["harp"] = json!(-90);
+    pair["mix"]["stage_degrees"]["other"] = json!(-90);
+    pair["mix"]["stage_degrees"]["whistle"] = json!(-90);
+    pair["mix"]["stage_degrees"]["bodhran"] = json!(-90);
+    pair["mix"]["stage_degrees"]["strings"] = json!(-90);
+    for role in ["upper", "bass"] {
+        pair["cast"][role]["variation"] = json!({"seed":77,"pitch_cents":8,"timing_ms":6});
+    }
+    write("production.json", pair.clone());
+    let manifest = checked_take();
+    let saved = &manifest["build"];
+    assert_eq!(saved["stage"]["stem_guitar_second.wav"]["angle"], 90.);
+    assert_eq!(
+        saved["stage"]["stem_voice_answer.wav"]["send"],
+        json!([0.42, 0.42])
+    );
+    assert_eq!(saved["stage"]["voice.wav"]["target_lufs"], -27.);
+    assert_eq!(saved["inputs"]["cast"]["answer"]["level_lufs"], -21);
+    assert_eq!(saved["inputs"]["cast"]["bass"]["variation"]["seed"], 77);
+    assert_eq!(saved["inputs"]["cast"]["second"]["offset_ms"], -40);
+    let stage = &manifest["audio"]["settings"]["stage_degrees"];
+    assert_eq!(stage["guitar_player"], -90);
+    assert_eq!(stage["guitar_second"], 90);
+    let stems = &manifest["audio"]["stems"];
+    assert_eq!(stems.as_object().unwrap().len(), 14);
+    assert_eq!(stage["voice_upper"], -45);
+    assert_eq!(stage["voice_answer"], 65);
+    assert_eq!(stems["answer"], "stem_voice_answer.wav");
+    let track = |role: &str| read(stems[role].as_str().unwrap());
+    assert_eq!(
+        manifest["structure"]["voices"]["lead"]["events"][0]["start"],
+        0.02
+    );
+    // The existing reference takes give the waveform before delay and gain.
+    for (role, original, delay, channels) in
+        [("lead", &voice, 882, 1), ("second", &nylon.0, 1764, 2)]
+    {
+        let dry = track(role);
+        // The lead enters late and can breathe before its first note.
+        // The guitarist enters early, leaving silence at the end.
+        let skip = delay * channels * 2;
+        let (before, after) = if role == "lead" {
+            (&original[44..], &dry[44 + skip..])
+        } else {
+            assert!(dry[dry.len() - skip..].iter().all(|&b| b == 0));
+            (&original[44 + skip..], &dry[44..])
+        };
+        let samples = |s: &[u8]| f64::from(i16::from_le_bytes([s[0], s[1]]));
+        let mut xx = 0.;
+        let mut xy = 0.;
+        let mut yy = 0.;
+        for (x, y) in before.chunks_exact(2).zip(after.chunks_exact(2)) {
+            let (x, y) = (samples(x), samples(y));
+            xx += x * x;
+            xy += x * y;
+            yy += y * y;
+        }
+        assert!(xy > 0.999 * (xx * yy).sqrt(), "{role}");
+        assert!(if role == "lead" {
+            yy < xx / 2.
+        } else {
+            yy > xx * 2.
+        });
+    }
+    let upper = track("upper");
+    let answer = track("answer");
+    // Breathing precedes the delayed attack. Compare energy rather than silence.
+    let energy = |wav: &[u8], start: usize| {
+        wav[44 + 4 * start..44 + 4 * (start + 4000)]
+            .chunks_exact(4)
+            .map(|f| i64::from(i16::from_le_bytes([f[0], f[1]])).pow(2))
+            .sum::<i64>()
+    };
+    assert!(energy(&upper, 0) > 100 * energy(&answer, 0));
+    assert!(energy(&answer, 16000) > energy(&upper, 16000));
+    let start = manifest["structure"]["voices"]["answer"]["events"][0]["start"]
+        .as_f64()
+        .unwrap();
+    assert!((start - 0.23).abs() < 1e-8);
+    assert_eq!(track("player"), steel.0);
+    assert_eq!(stems["bass"], "stem_harp_bass.wav");
+    check_samples(&track("bass"), &[(500, 89), (5000, -672), (10000, -686)]);
+    assert_eq!(stems["drummer"], "stem_bodhran_drummer.wav");
+    assert_eq!(stems["piper"], "stem_whistle_piper.wav");
+    assert_eq!(stems["drones"], "stem_other_drones.wav");
+    // Python do_other: clipped heel, toe, then an overlapping opposite step.
+    assert_eq!(stems["footfalls"], "stem_other.wav");
+    let feet = track("footfalls");
+    check_samples(
+        &feet,
+        &[
+            (100, -477),
+            (1300, 553),
+            (7700, -325),
+            (9100, 341),
+            (15500, 44),
+            (15900, 175),
+            (17000, -2456),
+            (24100, -721),
+            (29800, 122),
+        ],
+    );
+    check_samples(
+        &feet[2..],
+        &[(100, -516), (9100, 370), (17000, -2282), (24100, -663)],
+    );
+    // Python do_other: tied reeds share an authored swell, then a fresh
+    // chord takes the written dynamic and the next player seed.
+    let pipes = track("drones");
+    check_samples(
+        &pipes,
+        &[
+            (800, 0),
+            (1350, 25),
+            (3100, 98),
+            (6300, 89),
+            (7700, 413),
+            (9800, 264),
+            (12200, 101),
+            (15500, -262),
+            (18800, 47),
+            (21300, -13),
+            (23250, -2),
+            (23750, -35),
+            (25100, 37),
+            (27700, -15),
+            (29900, -1),
+            (30900, 4),
+        ],
+    );
+    // The distant right channel arrives 330 frames later.
+    assert!(
+        pipes[44..]
+            .chunks_exact(4)
+            .take(441 + 441 + 330)
+            .all(|f| f[2..] == [0, 0])
+    );
+    // Python do_whistle, including the slide, slurred cut, tail and fresh breath.
+    check_samples(
+        &track("piper"),
+        &[
+            (60, 3),
+            (500, -25),
+            (1300, -59),
+            (3800, -383),
+            (7200, 595),
+            (7900, 1299),
+            (8700, -781),
+            (11200, 1178),
+            (14600, -205),
+            (16800, -111),
+            (21900, 1),
+            (23600, 4),
+            (26100, -261),
+            (28800, -834),
+            (30900, 533),
+        ],
+    );
+    let drum = track("drummer");
+    // Python bodhran.strike, seeds 791 and 792. The tied hit rings over
+    // its continuation, then a rest separates the hand-damped stroke.
+    check_samples(
+        &drum,
+        &[
+            (440, 0),
+            (444, 310),
+            (498, 3015),
+            (729, -877),
+            (1441, 418),
+            (2941, -828),
+            (5641, 506),
+            (8941, 192),
+        ],
+    );
+    let frames = &drum[44..];
+    // Three quarters of the performed beat, plus 10 ms of lay-back.
+    let onset = frames.len() / 4 * 3 / 4 + 441;
+    assert!(frames[16400 * 4..onset * 4].iter().all(|&v| v == 0));
+    check_samples(
+        &drum,
+        &[
+            (onset + 3, 308),
+            (onset + 57, 2059),
+            (onset + 288, -217),
+            (onset + 1000, 380),
+            (onset + 2500, -270),
+            (onset + 5200, -30),
+        ],
+    );
+    assert!(frames[(onset + 6100) * 4..].iter().all(|&v| v == 0));
+    let cello = track("cello");
+    let fiddle = track("fiddle");
+    assert_eq!(stems["cello"], "stem_strings_cello.wav");
+    // Python harp.pluck and bow_string with the same controls, summed
+    // before bowed.radiate. Probe both plucks, the slur and the upstroke.
+    check_samples(
+        &cello,
+        &[
+            (500, 360),
+            (1800, -190),
+            (3000, -252),
+            (4500, 1049),
+            (5500, 580),
+            (6600, -406),
+            (8800, 304),
+            (13000, 1651),
+            (17200, -960),
+            (21000, -767),
+            (26800, -1117),
+            (30300, -91),
+        ],
+    );
+    for range in [2000..6800, 8600..14000, 15800..21900, 24900..29500] {
+        let samples = 44 + 4 * range.start..44 + 4 * range.end;
+        assert_ne!(&cello[samples.clone()], &fiddle[samples.clone()]);
+        for stem in [&cello, &fiddle] {
+            assert!(stem[samples.clone()].iter().any(|&v| v != 0));
+        }
+    }
+    // The section widens on either side of the centred solo phrase.
+    let width = |start: usize, end: usize| {
+        fiddle[44 + start * 4..44 + end * 4]
+            .chunks_exact(4)
+            .map(|f| {
+                i16::from_le_bytes([f[0], f[1]]).abs_diff(i16::from_le_bytes([f[2], f[3]])) as usize
+            })
+            .sum::<usize>()
+            / (end - start)
+    };
+    assert!(width(1000, 6000) > 10);
+    assert!(width(19500, 22000) < 5);
+    assert!(width(25500, 29500) > 10);
+    let master = read("mix.wav");
+    assert!(master[44..].chunks_exact(4).any(|f| f[2..] != [0, 0]));
+    fs::remove_dir_all(&build).unwrap();
+    let mut model: Value = serde_json::from_slice(
+        &fs::read(root().join("instruments/nylon-guitar/model.json")).unwrap(),
+    )
+    .unwrap();
+    model["body"]["modes"][0][1] = json!(0);
+    write("bad.json", model);
+    pair["cast"]["player"]["instrument"] = json!("bad.json");
+    write("production.json", pair);
+    let bad_body = render();
+    assert!(!bad_body.status.success());
+    assert!(String::from_utf8_lossy(&bad_body.stderr).contains("body.modes[0]"));
+    assert!(!build.exists());
+
     write("production.json", json!({"format_version":1}));
     let out = check().arg(file).output().unwrap();
     assert!(String::from_utf8_lossy(&out.stderr).contains("#/song: error [invalid-setting]"));
@@ -663,6 +1183,13 @@ fn written_structure() {
             assert!(cues["fade-end"].as_f64().unwrap() < performed["seconds"].as_f64().unwrap());
         }
         if song.ends_with("ensemble") {
+            // Python vary_singer, seed 6103. Each dimension has its own draw.
+            let events = &s["voices"]["lead"]["events"];
+            let cents = events[0]["notes"][0]["pitch_error_cents"].as_f64().unwrap();
+            assert!((cents - 3.701503125171631).abs() < 1e-10);
+            let delta = events[1]["start"].as_f64().unwrap()
+                - events[1]["notes"][0]["start"].as_f64().unwrap();
+            assert!((delta - 0.01233723601624323).abs() < 1e-9, "{delta}");
             assert_eq!(s["voices"].as_object().unwrap().len(), 4);
             for voice in s["voices"].as_object().unwrap().values() {
                 assert_eq!(voice["phrases"].as_array().unwrap().len(), 32);

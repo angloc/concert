@@ -32,15 +32,15 @@ flowchart TD
   Production --> Mix[Stage and room]
 ```
 
-The two hosts share score interpretation and rendering through the engine.
+Both hosts use one engine for scores and audio.
 
 | Module | Responsibility and interface |
 | --- | --- |
-| [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Translate command arguments and files or worker messages and buffers into the same engine requests. Return diagnostics, plans and audio to the host. |
-| [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or short voice and harp mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
+| [Native command](../../crates/cli/) and [Wasm adapter](../../crates/wasm/) | Adapt host requests to the shared engine. Native [manifest publication](../../crates/cli/src/check/manifest.rs) records mixer settings and hashes WAV buffers before publishing the report. |
+| [Engine](../../crates/engine/) | Resolve phrases, fit singers and render previews or ensemble mixes. A session reuses a phrase packet only when its inputs, position, performance, tempo and incoming random streams match. It restores the outgoing streams before continuing. |
 | [Engine score module](../../crates/engine/src/score/) | `read_score` maps [ABC](../../crates/engine/src/score/abc/) and [MusicXML or MXL](../../crates/engine/src/score/musicxml/) to exact parts and lyrics ([design](../decisions/0036-native-score-readers.md)). |
-| [Production](../../crates/production/) | Assemble voice and instrument stems, mix them on the stage and apply the room. Keep packet encodings at the host boundary. |
-| `crates/instruments` (not yet built) | Compose excitation, vibrating elements and resonators. A profile supplies physical parameters. Notation and player settings supply gestures. Plucking a cello changes the excitation while retaining its body. |
+| [Production](../../crates/production/) | Mix [cast tracks](performance/audition-evidence.md#cast-overrides) with shared gain, room and master. |
+| [Instruments](../../crates/instruments/) | Two string polarisations drive body resonances. Strings, [drum](../../crates/instruments/src/bodhran.rs), [whistle](../../crates/instruments/src/whistle.rs), [reeds](../../crates/instruments/src/pipes.rs) and [footfalls](../../crates/instruments/src/footfalls.rs) share filters and sample placement. |
 
 Keep the existing voice, fitting and room libraries. Introduce each new crate when its first caller needs the boundary. During migration the Python implementation supplies comparison results until its callers switch and fixtures preserve the evidence.
 
@@ -116,7 +116,7 @@ Native [production checking](production-parity.md#authored-requests) and the edi
 
 ### Production
 
-`concert` exposes the production workflow through `check`, `plan`, `audition`, `render`, `remix` and `export`. The production planner supplies resolved vocal and instrumental controls before synthesis. A short audition synthesises one selected phrase and can mix verified excerpts of unchanged stems. `make audio` calls the same renderer through `concert-render`. The production build records the resources and tracks needed for remix and export. The production loader resolves named resources and the cast assigns performers to parts on a shared clock. The authoring checks validate settings against the versioned schema, attach source locations to cross-file findings and report resolved resources and cast in the terminal or JSON. Code: [src/concert/performance/](../../src/concert/performance/). The audio renderer plans the lead, renders each selected performer and passes their stems and stage positions to the mix. The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+`concert` exposes the production workflow through `check`, `plan`, `audition`, `render`, `remix` and `export`. The planner applies [seeded variation](../../crates/engine/src/variation.rs) before synthesis. A short audition synthesises one selected phrase and can mix verified excerpts of unchanged stems. `make audio` calls the same renderer through `concert-render`. The production build records the resources and tracks needed for remix and export. The production loader resolves named resources and the cast assigns performers to parts on a shared clock. The authoring checks validate settings against the versioned schema, attach source locations to cross-file findings and report resolved resources and cast in the terminal or JSON. Code: [src/concert/performance/](../../src/concert/performance/). The audio renderer plans the lead, renders each selected performer and passes their stems and stage positions to the mix. The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
 
 ### Tempo map
 
@@ -152,7 +152,7 @@ The [Rust vocal renderer](../../crates/voice/) runs the audio-rate source, waveg
 
 Hides how instruments play and sound. The band reads the declared parts through the score module. The player models resolve dynamics, attacks, rolls and performance overrides against the shared tempo map. Reusable instrument instances supply tuning, body or resonator parameters to the physical models. The band renderer takes a timed arrangement, a pitch shift and an output directory. `concert-band` reads the production definition and the timing in `build/score.json` and writes stems and cue events into `build/`. The [description model](description/model.md) explains the inputs. Code: [src/concert/band/](../../src/concert/band/). Decision: [0019](../decisions/0019-performance-rules.md).
 
-The [Rust harp renderer](../../crates/harp/) takes prepared note timings, string displacements, release-noise excitation and resonator coefficients. It synthesises both string polarisations, models soundboard radiation and sympathetic strings, and places the stereo output on the production clock. The native and browser hosts reproduce the Row Home harp stem. The standard production command still uses the Python band renderer.
+The [player](../../crates/engine/src/production/player.rs) folds ties, plans bow and whistle at 441 Hz and pipe pressure at 100 Hz. Native and Wasm share [profiles](../../crates/engine/src/production/plucked.rs). [Bow](../../crates/instruments/src/bow.rs) and pluck share a bridge per musician. The [mixer](../../crates/production/) sums tails by role before placement, room and mastering. The [harp host](../../crates/harp/) accepts legacy packets and stereo hand positions.
 
 ### Mix
 

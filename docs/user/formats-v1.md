@@ -50,6 +50,284 @@ For a compressed `.mxl` file, use stored or DEFLATE compression. The container m
 
 The table above describes the complete inputs for Python rendering. For native checking, a song can start with just `score` and `lexicon`. Omit `cues` when nothing needs a cue. Omit `performance` or supply a file containing `{"format_version": 1}` for automatic interpretation. An explicit file must exist. An empty object is invalid. A sparse file can specify just the exceptions, for example `{"format_version": 1, "phrases": [{"start": "4:0", "tempo": {"final_stretch": 1}}]}`. The start must be a sung onset. Word and syllable settings must point to their own onsets within that phrase. A complete performance with colour, mood and verse but no rules retains explicit timing. A named instrumental section still needs a declaration.
 
+### Native recording
+
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides.
+
+Render the complete take in one command. Keep ties and slurs across bar lines, and write each pressure curve or step once. The mixer carries ringing strings, continuing breaths and room reflections across its internal boundaries. Include enough rest at the end of the score for the last sound to decay. The files end on the performance clock.
+
+Memory use grows with duration and the number of dry tracks. A four-minute test with one singer, reed pipes and footfalls used about 504 MiB. Allow more for larger casts.
+
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+
+Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Keep the [build manifest](#native-build-manifest) with the WAVs.
+
+### Native build manifest
+
+Open `manifest.json` and look up a performer in `audio.stems`. Use that filename to find the track’s entry in `build.stage` and its SHA-256 digest in `build.files`. The digest covers the whole WAV including its header. The master has a digest too. A directory without the manifest is incomplete.
+
+The `build` object uses version 1.
+
+| Field | Contents |
+| --- | --- |
+| `resource_paths` | Absolute search directories in lookup order. |
+| `descriptors` | SHA-256 digests of the original production and arrangement documents. Both can contain stage directions. |
+| `inputs` | Lead, transposition, resolved resources and cast, including compiled voices, selections, timing, loudness and variation. `inputs.files` maps each distinct input path to its SHA-256 digest. |
+| `order` | Stereo filenames in mixer order. The mono lead is separate. |
+| `stage` | Actual angle in degrees, reflection position in metres and early and late sends. Stereo tracks include width, recording gain, playback gain and distance treatment. The lead has a loudness target. |
+| `room`, `target_lufs` | Room switch and master loudness target. |
+
+Room and angle edits can reuse recorded tracks. A performer’s loudness target affects the dry WAV, including for a backing singer. Python remix and export still require their own `production-build.json`.
+
+### Backing singers
+
+Set `lead` to the lead singer’s cast name. To double the melody in Row Home, keep the existing cast and add this entry inside `cast`.
+
+```json
+"answer": {
+  "part": "Voice",
+  "voice": "tenor-2",
+  "accent": "irish-performance",
+  "offset_ms": 20,
+  "level_lufs": -21,
+  "stage_degrees": 65
+}
+```
+
+For a harmony, select its written part instead. To give the singer independent phrasing, set their `performance` to a separate performance file. The lead sets the clock. The song’s performance still directs the instruments and footfalls.
+
+The example places the singer on the right and delays their entry by 20 ms. Backing singers default to zero offset and −23 LUFS. Set the angle on the member or use `mix.stage_degrees.voice_answer`.
+
+Look up each role in `manifest.json` under `audio.stems`. The example produces `stem_voice_answer.wav`. Each instrumental cast member also has a dry track, even when two play the same part. A bowed section within one member shares that track.
+
+### Timing and loudness
+
+For a native recording, set `offset_ms` and `level_lufs` independently on any cast entry. For example, to bring the lead in 20 ms late and the nylon guitarist in 40 ms early, use these entries inside `cast`.
+
+```json
+"lead": {"part": "Voice", "voice": "baritone", "accent": "irish-performance", "offset_ms": 20, "level_lufs": -20},
+"nylon": {"part": "Harp", "instrument": "nylon-guitar", "offset_ms": -40, "level_lufs": -28}
+```
+
+Offsets default to zero. They move the performer’s sound on the shared clock. A lead offset also moves word cues. The bar positions and other performers stay put. Leave space for pickups and releases because the recording keeps its original duration.
+
+`level_lufs` sets an integrated loudness target for the dry track, measured over the selected sections when specified. A less negative number is louder. Concert leaves peak headroom on disk when needed. The master still applies stage gain, dynamics and room sound. Omit the target to keep the instrument’s usual gain, the lead’s −3 dBFS peak and −18 LUFS mix target, or the backing singer’s −23 LUFS target.
+
+### Seeded variation
+
+In a native recording, add this field to any singer or instrumentalist in the cast.
+
+```json
+"variation": {"seed": 6103, "pitch_cents": 8, "timing_ms": 6}
+```
+
+Give doubles different integer seeds. The same seed repeats the same draws at the same written positions, even if you reorder the cast. Pitch and timing use independent draws. The spreads are standard deviations before timing limits. Use non-negative values up to 1,200 cents for pitch. Omitted values default to zero. A seed alone leaves the sound unchanged.
+
+Singers vary each note and move inner syllable boundaries by at most a fifth of the shorter adjacent note. Phrase endpoints stay fixed. Players vary written attacks while keeping ties continuous and moving chord notes together before the roll or strum. Pipe reeds keep their tuning intervals. The bodhrán varies its skin resonance once per take and its timing per stroke. These changes combine with the player’s existing settings and leave the shared clock intact.
+
+### Selecting sections
+
+To have a backing singer and guitarist join only for the choruses, add a named selection to the song descriptor. This example uses the mood assigned to each phrase in the performance file.
+
+```json
+"sections": {
+  "refrain": [{"mood": "chorus"}],
+  "first-verse": [{"mood": "verse", "verse": 1}]
+}
+```
+
+Add `"sections": ["refrain"]` inside each of the two cast entries. To include the first verse as well, use `["first-verse", "refrain"]`. Overlapping selections play once. Omit `sections` to perform throughout or use `[]` to sit out the entire take. The dry track keeps its full duration.
+
+You can also select by phrase start. For example, `"opening": [["1:0", "5:0"]]` includes the first phrase and stops just before the phrase at bar five. Use `"5:0@end"` to include that phrase through its release. Both anchors must identify phrase starts.
+
+Singers use their own phrases, including the lead. Instrumentalists use the lead’s phrase boundaries, even when the lead sits out. An attack at the start counts and one at the end belongs to the next section. Sound can ring on after the last selected attack. Breaths can precede an entry. Footfalls follow the song performance independently.
+
+### Plucked ensemble
+
+To add two guitarists to Row Home, copy its production beside the original and add these entries inside `cast`, keeping the lead and harp.
+
+```json
+{
+  "steel": {"part": "Harp", "instrument": "acoustic-guitar", "stage_degrees": -35},
+  "nylon": {"part": "Harp", "instrument": "nylon-guitar", "stage_degrees": 35}
+}
+```
+
+Both guitarists follow the written Harp part and its note overrides. Each uses its own instrument profile and seat. To give a player different notes, set `part` to another voice in the arrangement ABC. A family angle in `mix.stage_degrees` applies to everyone in that family without an individual seat.
+
+With one instrumentalist and default timing and loudness, the dry file is `stem_harp.wav`, `stem_guitar.wav`, `stem_strings.wav`, `stem_whistle.wav`, `stem_other.wav` for pipes or `stem_bodhran.wav`. With several, Concert includes the cast ID in each name, for example `stem_guitar_steel.wav`. Use `audio.stems` in the manifest to look up files by cast ID.
+
+### Footfalls
+
+Add `footfalls` to the shared performance file. This example puts a light step at the start and a heavier step 13 ms after the halfway point of the first quarter note.
+
+```json
+{
+  "format_version": 1,
+  "footfalls": [
+    {"at_quarters": 0, "weight": 0.45},
+    {"at_quarters": "1/2", "offset_seconds": 0.013, "weight": 0.8}
+  ]
+}
+```
+
+Measure `at_quarters` from the beginning of the score. Use a number or an exact fraction. The step follows performed tempo changes. Optional `offset_seconds` then moves it earlier (negative) or later (positive). Start with `weight` between 0 and 1. Steps alternate sides in list order. A zero weight keeps that foot’s place in the sequence.
+
+The native renderer writes `stem_other.wav` once. A lone piper shares this file with the steps by default. With a non-zero offset in samples or a loudness target, the piper gets `stem_other_<cast ID>.wav` so the steps stay independent. With several instrumentalists the pipes always retain their own dry stem. For a separate effects track, look for `audio.stems.footfalls` in the manifest and keep the cast ID `footfalls` free. Set `mix.stage_degrees.other` to place the steps in the master.
+
+### Reed pipes
+
+Assign `{"part": "Pipes", "instrument": "reed-pipes"}` to a cast member. With `L:1/4`, this example sustains one drone for four quarter notes across two bars of 2/4. The tie keeps the reeds sounding without a second attack.
+
+```abc
+V:P name="Pipes"
+K:C
+[V:P] !mf![C,CG]2- | [C,CG]2 |]
+```
+
+By default, pressure rises from zero to the written dynamic a quarter of the way through the drone and falls to zero at the end. To move the peak to the middle, use this performance file.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Pipes": {
+      "overrides": {
+        "1:0:48": {
+          "controls": {
+            "seed": 17,
+            "peak": 0.85,
+            "shape_quarters": [[1, 0.7], [2, 1], [3, 0.2], [4, 0]]
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Key the override by the first written note in the chord. It controls the whole drone. Each pair gives a quarter-note offset from the written attack and a fraction of `peak`. Pressure starts at zero at the performed onset. Use strictly increasing times after the performed onset. Set `peak` and each pressure level between 0 and 1. Concert interpolates between points and holds the last value, so end at zero for a release. The player’s `seed` defaults to zero and advances once per chord. A note seed applies to that chord alone.
+
+The [profile](../../instruments/reed-pipes/model.json) assigns four reeds to three pitches. Each `voices` row gives the pitch index (lowest is 0), detuning in semitones and linear gain. Two reeds sound the highest pitch 3.5 cents apart. For a thinner sound, copy the profile and remove one of those rows. Use `mix.stage_degrees.other` to position the pipes. Their distant stage setting keeps the direct sound at 30% even with the room disabled.
+
+### Low whistle
+
+Assign `{"part": "Whistle", "instrument": "low-whistle"}` to a cast member. The supplied instrument plays one line at a time, from MIDI 60 to 88. The following bar uses quarter notes in 4/4. The player tongues D, fingers E on the same breath, rests and tongues G.
+
+```abc
+V:W name="Whistle"
+K:C
+[V:W] !mf!(D E) z G |]
+```
+
+For a slide into D, a brief cut on E and a fresh breath on G, use this performance file.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Whistle": {
+      "phrases": {"1:3": {}},
+      "overrides": {
+        "1:0:62": {"controls": {"b": [0.4, 0.58, 0.58], "slide": -70, "st": 0.16}},
+        "1:1:64": {"controls": {"cut": 2}},
+        "1:3:67": {"controls": {"rel": 0.07}}
+      }
+    }
+  }
+}
+```
+
+A phrase starts on a written attack at `bar:quarter`. Append the written MIDI pitch for a note override. A tie continues one note. Use `start` and `end` for the same timing corrections as [plucked strings](#plucked-strings).
+
+The three values in `b` are breath pressure at the start, middle and end, each from 0 to 1. Without them, written dynamics shape the breath. Set `tongue` to override the slur reading. A `slide` starts the specified number of cents above or below the pitch and lasts `st` seconds. A `cut` shifts the opening 42 ms by the specified number of semitones. Set `vib` to zero to remove vibrato or adjust its strength from the default 1.8. Set `rel` in seconds for the release.
+
+To adjust the whole instrument, copy its profile and change `tuning_cents`. Both tuning and production transposition affect the sounding pitch. The written override keys stay the same.
+
+### Frame drum
+
+Assign `{"part": "Drum", "instrument": "bodhran"}` to a cast member. Put the voice declaration before the key in the arrangement ABC. With quarter notes as the unit in 4/4, this bar gives an accented open hit, a rest and two hand-damped strokes.
+
+```abc
+V:D name="Drum" clef=perc stafflines=1
+K:C
+[V:D] !mf!!accent!C z .C .C |]
+```
+
+The C marks a strike. Transposing the song leaves the drum unchanged. A tie continues the same stroke. Dynamics carry forward, while `!accent!` and the staccato dot affect only the marked hit. For a player 10 ms behind the beat, set `"players": {"Drum": {"lay_back_seconds": 0.01}}` in the performance.
+
+The supplied profile sets `resonance_hz` to 135. To hear another drum on the same part, save `{"family": "bodhran", "resonance_hz": 175}` beside the production and use its JSON filename as the instrument. The highest drumhead mode must stay below half the sample rate even with hand pressure and stroke variation.
+
+### Bowed strings
+
+Assign `fiddle`, `viola`, `cello` or `double-bass` to a cast member. Give each player a single arco line in the arrangement ABC. Write sounding pitches, including for the double bass. These two bars in C use quarter notes in 4/4.
+
+```abc
+v(C D) uE .F | "^pizz."G A "^arco."vG2 |]
+```
+
+The first two notes share a downstroke. E takes an upstroke and F is short. The player plucks G and A, then bows the final G. The technique persists until the next change. Use `!open!` to suppress vibrato on an open string. Both techniques use the same [body and scale](README.md#author-and-audition-a-bowed-string-instrument).
+
+To play the example as a section, name the written part `Strings` and add this to the performance file. Three musicians start together. One plays the two plucks and the full section returns on the last G.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Strings": {
+      "players": 3,
+      "seed": 17,
+      "phrases": {
+        "2:0": {"players": 1, "gain": 0.8},
+        "2:2": {"order": 2}
+      },
+      "overrides": {
+        "1:0:60": {"controls": {"dyn": [0.25, 0.55, 0.4], "att": 0.04}}
+      }
+    }
+  }
+}
+```
+
+Each phrase begins on a written attack at `bar:quarter` and starts a fresh bow. Set `players` from 1 to 16 (default 1) and linear `gain` from zero upwards (default 1). Omitted values revert to the part settings. Use `order` to fix the phrase’s random sequence when editing earlier phrases. It defaults to the phrase index, counting from zero.
+
+Each musician varies timing, intonation and bow motion independently. Reusing the same `seed` repeats the take. A section defaults to 12 ms onset spread and 18 ms duration spread. Set `timing_spread_seconds` to zero to align attacks and durations. A solo has no timing spread by default. The musicians spread around the part’s `seat` (`B`, `T`, `A` or `S`, centred if omitted) on one dry stem. Use `stage_degrees` to place it in the mix.
+
+Key note overrides by `bar:quarter:MIDI`. In `controls`, `dyn` gives starting, middle and ending levels. Set `att` and `rel` in seconds, `vib` in cents and `port` for the minimum pitch transition in seconds under a slur. Use `bow` −1 for down or 1 for up. The switches `slur`, `open_string` and `pizzicato` apply to that attack only.
+
+### Plucked strings
+
+Choose [lever-harp](../../instruments/lever-harp/model.json), [acoustic-guitar](../../instruments/acoustic-guitar/model.json) for steel strings or [nylon-guitar](../../instruments/nylon-guitar/model.json) for a softer attack. Both guitars use the same stage key and stem name. Use the native renderer to hear this difference. The older Python renderer uses fixed guitar settings.
+
+On guitar, `v!arpeggio![CEG]` strums upwards in pitch. The upstroke `u!arpeggio!.[CEG]` starts on the highest string and the dot shortens the ringing time to 40%. A tie carries the original attack across the join. Under `players` use the written part name. Set `lay_back_seconds` to delay the player and `strum_spread_seconds` to change the gap between strings (default 0.018 seconds). Harp rolls use `roll_spread_seconds` (default 0.055 seconds).
+
+In the performance file, address each attack by bar, quarter-note offset within the bar and written MIDI pitch. Use the first note of a tie. Transposition leaves these addresses unchanged. This example makes the low C of Row Home’s opening roll a short harmonic.
+
+```json
+{
+  "format_version": 1,
+  "players": {
+    "Harp": {
+      "roll_centre": 0.5,
+      "overrides": {
+        "1:0:48": {
+          "start": {"offset_quarters": 0.25, "offset_seconds": 0.02},
+          "kind": "harm", "ring_seconds": 0.2, "final_velocity": 0.6
+        }
+      }
+    }
+  }
+}
+```
+
+The native renderer moves `start` or `end` on the score clock before adding the seconds offset. Here the low C moves a quarter of a beat at quarter-note tempo plus 20 ms, before roll timing. A harp `roll_centre` of 0 puts the first string on the beat and 0.5 centres the roll. Set `kind` to `pluck` for a normal attack. A note’s `ring_seconds` takes precedence over the player’s setting. Either replaces the duration from the written guitar release, an explicit end or the harp register. Use a positive duration up to 16 seconds. Harp damping can still shorten the ring. Set `damp_pitch_classes` to pitch classes (C = 0) for extra damping across octaves near a semitone clash.
+
+Use `velocity` before seeded variation or `final_velocity` afterwards. The renderer limits the result to 0.08–0.95 for harp and 0.08–1 for guitar. Set `order` to change which attack receives each random draw, counting from zero across the part. The chord keeps its written roll direction.
+
+The native instrument profile sets `pluck.position` as a fraction of vibrating length from the bridge, greater than zero and below 0.5. Set `spread` to zero for a fixed pick position. Positive `release_scale` and `decay_scale` multiply the release width and decay times. The harp lists `sympathetic_strings` as MIDI pitches. Its `body.modes` rows give frequency in Hz, quality factor, left gain and right gain. Its filters use frequency in Hz and quality factor. The board, direct and sympathetic signals have separate gains. Under `register`, use ascending MIDI pitch and value pairs for `decay_seconds`, `treble_seconds` and `stiffness`. The renderer interpolates between pitches. The three ring times apply below the split, from the split upwards and to harmonics respectively.
+
+ The guitar uses `body.modes` rows of frequency in Hz, quality factor and gain. Its direct path uses the two cutoffs in `direct_hz` and a `direct_gain`. The two `channels` gains place the result in the stereo stem.
+
 ### Inspect the written clock
 
 Run `concert-native check --structure songs/row-home/production.json` to include `structure` in the JSON check report. The lead sets the tempo and the length of the score for the cast. Row Home lasts 15 quarter notes at 90 quarter notes per minute. The voice enters at quarter 3. The interlude starts at quarter 6 (four seconds), the singer returns at quarter 9 and the ending runs from quarter 12 to 15.

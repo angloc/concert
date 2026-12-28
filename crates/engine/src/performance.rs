@@ -42,6 +42,47 @@ pub fn normal(text: &str) -> String {
 
 pub fn section(phrases: &[Value], selectors: &Value) -> Result<Vec<usize>, String> {
     let mut selected = vec![false; phrases.len()];
+    for [start, end] in ranges(phrases, selectors)? {
+        selected[start.index()..end.index()].fill(true);
+    }
+    Ok(selected
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &yes)| yes.then_some(i))
+        .collect())
+}
+
+// A phrase release and the next onset select the same vocal lines but
+// differ for players attacking during the intervening rest.
+#[derive(Clone, Copy)]
+struct Edge {
+    line: usize,
+    end: bool,
+}
+impl Edge {
+    fn index(self) -> usize {
+        self.line + usize::from(self.end)
+    }
+    fn seconds(self, lines: &[Line], time: &Timeline) -> Result<f64, String> {
+        let syllables = &lines[self.line].syllables;
+        let s = if self.end {
+            syllables.last()
+        } else {
+            syllables.first()
+        }
+        .ok_or("empty phrase")?;
+        Ok(time.at(
+            if self.end {
+                s.quarter + s.duration
+            } else {
+                s.quarter
+            },
+            !self.end,
+        ))
+    }
+}
+fn ranges(phrases: &[Value], selectors: &Value) -> Result<Vec<[Edge; 2]>, String> {
+    let mut spans = Vec::new();
     for sel in selectors.as_array().into_iter().flatten() {
         if sel.is_array() {
             let index = |v: &Value| {
@@ -50,26 +91,40 @@ pub fn section(phrases: &[Value], selectors: &Value) -> Result<Vec<usize>, Strin
                 phrases
                     .iter()
                     .position(|p| p["start"] == start)
-                    .map(|i| i + usize::from(start != anchor))
+                    .map(|line| Edge {
+                        line,
+                        end: start != anchor,
+                    })
                     .ok_or_else(|| format!("Unknown section or phrase anchor '{anchor}'"))
             };
             let a = index(&sel[0])?;
             let b = index(&sel[1])?;
-            if a >= b {
+            if a.index() >= b.index() {
                 return Err("Section ends before it starts".into());
             }
-            selected[a..b].fill(true);
+            spans.push([a, b]);
         } else if let Some(fields) = sel.as_object() {
-            for (p, active) in phrases.iter().zip(&mut selected) {
-                *active |= fields.iter().all(|(k, v)| p[k] == *v);
+            let matches = |p: &Value| fields.iter().all(|(k, v)| p[k] == *v);
+            let mut first = 0;
+            for group in phrases.chunk_by(|a, b| matches(a) == matches(b)) {
+                let next = first + group.len();
+                if matches(&group[0]) {
+                    spans.push([
+                        Edge {
+                            line: first,
+                            end: false,
+                        },
+                        Edge {
+                            line: next - 1,
+                            end: true,
+                        },
+                    ]);
+                }
+                first = next;
             }
         }
     }
-    Ok(selected
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &yes)| yes.then_some(i))
-        .collect())
+    Ok(spans)
 }
 
 // Each insertion extends a short vocal rest up to the declared instrumental
@@ -142,6 +197,39 @@ impl Timeline {
     pub(crate) fn at(&self, q: f64, onset: bool) -> f64 {
         self.map.at(self.insertions.position(q, onset))
     }
+    pub fn windows(
+        &self,
+        phrases: &[Value],
+        lines: &[Line],
+        names: &Value,
+    ) -> Result<Vec<[f64; 2]>, String> {
+        if phrases.len() != lines.len() {
+            return Err("missing phrase settings".into());
+        }
+        let mut spans = Vec::new();
+        for name in names.as_array().ok_or("sections must be an array")? {
+            let key = name.as_str().ok_or("missing section name")?;
+            let selected = ranges(phrases, &self.selectors[key])?;
+            if selected.is_empty() {
+                return Err(format!("no vocal phrases in section {key}"));
+            }
+            for [start, end] in selected {
+                spans.push([start.seconds(lines, self)?, end.seconds(lines, self)?]);
+            }
+        }
+        spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut merged: Vec<[f64; 2]> = Vec::new();
+        for [start, end] in spans {
+            if let Some(last) = merged.last_mut()
+                && start <= last[1]
+            {
+                last[1] = last[1].max(end);
+            } else {
+                merged.push([start, end]);
+            }
+        }
+        Ok(merged)
+    }
     pub fn report(&self, part: &Part, clock: &Value, events: &[Value]) -> Result<Value, String> {
         let mut cues = json!({});
         let mut acoustic = json!({});
@@ -194,6 +282,7 @@ pub struct Singer<'a> {
     pub choices: &'a [Selection],
     pub shift: f64,
     pub offset: f64,
+    pub variation: Option<crate::variation::Variation>,
     pub editor: Option<(usize, &'a Settings)>,
 }
 impl Singer<'_> {
@@ -215,23 +304,21 @@ impl Singer<'_> {
             return Err("missing word readings".into());
         }
         let mut settings = std::collections::BTreeMap::new();
-        let mut active = std::collections::BTreeSet::new();
-        if let Some(names) = sections.as_array() {
-            for name in names {
-                let key = name.as_str().ok_or("missing section name")?;
-                let matched = section(phrases, &timeline.selectors[key])?;
-                if matched.is_empty() {
-                    return Err(format!("no vocal phrases in section {key}"));
-                }
-                active.extend(matched);
-            }
-        } else {
-            active.extend(0..lines.len())
-        }
         if phrases.len() != lines.len() {
             return Err("missing phrase settings".into());
         }
-        for line in active {
+        let windows = if sections.is_null() {
+            None
+        } else {
+            Some(timeline.windows(phrases, lines, sections)?)
+        };
+        for line in 0..lines.len() {
+            if let Some(spans) = &windows {
+                let start = Edge { line, end: false }.seconds(lines, timeline)?;
+                if !spans.iter().any(|&[a, b]| a <= start && start < b) {
+                    continue;
+                }
+            }
             for (i, s) in lines[line].syllables.iter().enumerate() {
                 settings.insert(&s.anchor, (line, s, i));
             }
@@ -337,7 +424,15 @@ impl Singer<'_> {
                 }));
             }
         }
-        VocalPlan::new(
+        if let Some(variation) = self.variation {
+            let mut rest = events.as_mut_slice();
+            for (&line, syllables) in &mut sung {
+                let (current, next) = rest.split_at_mut(syllables.len());
+                variation.sing(line, syllables, Some(current));
+                rest = next;
+            }
+        }
+        let mut plan = VocalPlan::new(
             events,
             sung,
             lines,
@@ -345,6 +440,8 @@ impl Singer<'_> {
             lex,
             self.accent,
             self.editor.map(|(i, s)| (i, &s.mappings[..], timeline)),
-        )
+        )?;
+        plan.windows = windows;
+        Ok(plan)
     }
 }

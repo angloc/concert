@@ -47,15 +47,34 @@ fn preview_applies_edits_and_rejects_damaged_calibration() {
 fn full_mix_uses_the_performed_clock_and_both_stereo_channels() {
     let mut first = phrase(2);
     first["edit"] = edit();
-    let request = json!({
+    let mut request = json!({
         "phrases":[first,phrase(4)],
         "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
         "harp_part":"Harp",
         "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
         "performance":parsed(include_str!("../../../songs/row-home/performance.json"))
     });
+    // Stretch only the interlude. The harp keeps ringing across the mix
+    // boundary and a step just before it continues into the final second.
+    request["performance"]["instrumental_sections"][1]["performed_quarters"] = json!("27/2");
+    request["performance"]["footfalls"] =
+        json!([{"at_quarters":"27/2","offset_seconds":-0.09,"weight":0.8}]);
     let [left, right] = production::render(serde_json::from_value(request).unwrap()).unwrap();
-    assert_eq!((left.len(), right.len()), (441000, 441000));
+    assert_eq!((left.len(), right.len()), (17 * 44100, 17 * 44100));
+    // Continuous reference at the join, in the early reflections and
+    // in the decay. Allow one PCM16 step for floating-point differences.
+    for (i, l, r) in [
+        (705_535, 0.00862626, 0.00139196),
+        (705_536, 0.00850697, 0.00112519),
+        (705_537, 0.00843335, 0.00087782),
+        (708_500, -0.03498948, -0.03475710),
+        (722_800, 0.04001557, 0.01619152),
+    ] {
+        assert!(
+            (left[i] - l).abs().max((right[i] - r).abs()) < 1. / 32768.,
+            "frame {i}"
+        );
+    }
     assert!(left.iter().chain(&right).all(|s| s.is_finite()));
     assert_ne!(left, right);
 }
@@ -231,6 +250,29 @@ fn automatic_performance_and_sparse_overrides() {
         line.as_object_mut().unwrap().remove("arc");
     }
     let automatic = plan(&input);
+    for (group, field) in [("body", "modes"), ("register", "decay_seconds")] {
+        let mut bad = input.clone();
+        bad["instrument"][group][field] = json!([]);
+        let error = production::Session::default()
+            .plan(serde_json::from_value(bad).unwrap())
+            .err()
+            .expect("empty profile table accepted");
+        assert!(error.contains(field), "{error}");
+    }
+    let mut stray = input.clone();
+    stray["performance"] =
+        json!({"format_version":1,"players":{"Harp":{"overrides":{"1:0:49":{"velocity":0.4}}}}});
+    assert!(
+        production::Session::default()
+            .plan(serde_json::from_value(stray).unwrap())
+            .err()
+            .unwrap()
+            .contains("1:0:49")
+    );
+    // Older saved harp requests predate explicit excitation settings.
+    for key in ["pluck", "register", "body"] {
+        input["instrument"].as_object_mut().unwrap().remove(key);
+    }
     input["performance"] = json!({"format_version":1});
     assert_eq!(automatic.events, plan(&input).events);
     input["performance"] = json!({"format_version":1,"rules":{"weights":{"phrase_arch":1.0,"final_ritard":0.055,"punctuation":0.012,"duration_contrast":0.008,"high_loud":0.18,"melodic_charge":0.12}}});
@@ -240,6 +282,17 @@ fn automatic_performance_and_sparse_overrides() {
     let changed = plan(&input);
     assert_eq!(automatic.events[0], changed.events[0]);
     assert_ne!(automatic.events[1], changed.events[1]);
+    input["phrases"][0]["variation"] = json!({"seed":77,"pitch_cents":8,"timing_ms":6});
+    let varied = plan(&input);
+    assert_eq!(varied.events, plan(&input).events);
+    assert_ne!(varied.events[0], changed.events[0]);
+    assert_eq!(varied.events[1], changed.events[1]);
+    input["phrases"][0]["variation"]["seed"] = json!(78);
+    assert_ne!(varied.events[0], plan(&input).events[0]);
+    for invalid in [json!({"pitch_cents":1201}), json!({"timing_ms":-1})] {
+        input["phrases"][0]["variation"] = invalid;
+        assert!(serde_json::from_value::<production::Production>(input.clone()).is_err());
+    }
     assert!(
         changed.events[1]
             .iter()
@@ -248,19 +301,89 @@ fn automatic_performance_and_sparse_overrides() {
 }
 
 #[test]
-fn invalid_seat_is_rejected_before_render() {
-    let input = json!({
+fn invalid_seat_and_bowed_profile_are_rejected_before_render() {
+    let mut input = json!({
         "phrases":[phrase(2),phrase(4)],
         "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
         "harp_part":"Harp",
         "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
         "mix":{"stage_degrees":{"voice":100}}
     });
-    assert!(
-        production::Session::default()
-            .plan(serde_json::from_value(input).unwrap())
-            .is_err()
-    );
+    let reject = |data: &Value, field: &str| {
+        let error = production::Session::default()
+            .plan(serde_json::from_value(data.clone()).unwrap())
+            .err()
+            .expect("invalid player accepted");
+        assert!(error.contains(field), "{error}");
+    };
+    reject(&input, "stage angle");
+    input["mix"] = json!({});
+    for hit in [
+        json!({"at_quarters":"1/0","weight":1}),
+        json!({"at_quarters":0}),
+    ] {
+        input["performance"] = json!({"format_version":1,"footfalls":[hit]});
+        reject(&input, "footfalls");
+    }
+    input["instrument"] = parsed(include_str!("../../../instruments/reed-pipes/model.json"));
+    let original = input["arrangement"].take();
+    input["arrangement"] = json!("X:1\nM:3/4\nL:1/4\nV:H name=\"Harp\"\nK:C\n[V:H] [CEG]3 |]\n");
+    for controls in [
+        json!({"shape_quarters":[[1,1],[0.5,0]]}),
+        json!({"shape_quarters":[[1,-0.1]]}),
+    ] {
+        input["performance"] = json!({"format_version":1,"players":{"Harp":{"overrides":{"1:0:60":{"controls":controls}}}}});
+        reject(&input, "shape_quarters");
+    }
+    input["performance"] = json!({"format_version":1});
+    input["instrument"]["voices"][0][0] = json!(3);
+    reject(&input, "voices[0]");
+    input["arrangement"] = original;
+    input["instrument"] = parsed(include_str!("../../../instruments/low-whistle/model.json"));
+    reject(&input, "one whistle line");
+    let harp = input["arrangement"].take();
+    input["arrangement"] = json!("X:1\nM:3/4\nL:1/4\nV:H name=\"Harp\"\nK:C\n[V:H] D E z |]\n");
+    for (controls, field) in [
+        (json!({"b":[0.4,-0.2,0.5]}), "breath"),
+        (json!({"st":0.0}), "whistle st"),
+        (json!({"rel":-0.1}), "rel"),
+    ] {
+        input["performance"] = json!({"format_version":1,"players":{"Harp":{"overrides":{"1:0:62":{"controls":controls}}}}});
+        reject(&input, field);
+    }
+    input["performance"] = json!({"format_version":1});
+    input["instrument"]["tuning_cents"] = json!(12000);
+    reject(&input, "tuning_cents");
+    input["arrangement"] = harp;
+    input["instrument"] = parsed(include_str!("../../../instruments/bodhran/model.json"));
+    reject(&input, "unpitched");
+    let arrangement = input["arrangement"].take();
+    input["arrangement"] =
+        json!("X:1\nM:3/4\nL:1/4\nV:H name=\"Harp\" clef=perc\nK:C\n[V:H] C .C z |]\n");
+    input["instrument"]["resonance_hz"] = json!(0);
+    reject(&input, "resonance_hz");
+    input["arrangement"] = arrangement;
+    input["instrument"] = parsed(include_str!("../../../instruments/double-bass/model.json"));
+    reject(&input, "one arco line");
+    input["arrangement"] = json!(include_str!(
+        "../../../songs/bowed-string-audition/double-bass-range.abc"
+    ));
+    input["harp_part"] = json!("Bowed string");
+    for (phrases, field) in [
+        (json!({"2:0":{"players":0}}), "players"),
+        (json!({"1:0":{"players":2}}), "1:0"),
+        (json!({"2:0":{"gain":-1}}), "gain"),
+    ] {
+        input["performance"] =
+            json!({"format_version":1,"players":{"Bowed string":{"phrases":phrases}}});
+        reject(&input, field);
+    }
+    input["performance"] = json!({"format_version":1});
+    input["instrument"]["body_scale"] = json!(0.);
+    reject(&input, "body_scale");
+    input["instrument"]["body_scale"] = json!(0.62);
+    input["instrument"]["bow"]["register_voicing"]["width_hz"] = json!(0.);
+    reject(&input, "register_voicing");
 }
 
 #[test]
@@ -278,10 +401,16 @@ fn shared_clock_accounts_for_a_stretched_interlude() {
             .unwrap()
     };
     let normal = plan(input.clone());
-    input["performance"]["instrumental_sections"][1]["performed_quarters"] = json!("9/2");
+    input["performance"]["instrumental_sections"][1]["performed_quarters"] = json!(21);
+    input["arrangement"] = json!(
+        "X:1\nM:3/4\nL:1/4\nV:P name=\"Pipes\"\nV:W name=\"Whistle\"\nK:C\n[V:P] [C,CG]3- | [C,CG]3- | [C,CG]3- | [C,CG]3- | [C,CG]3 |]\n[V:W] D3- | D3- | D3- | D3- | D3 |]"
+    );
+    input["harp_part"] = json!("Pipes");
+    input["instrument"] = parsed(include_str!("../../../instruments/reed-pipes/model.json"));
+    input["additional_players"] = json!([{"instrument_part":"Whistle","instrument":parsed(include_str!("../../../instruments/low-whistle/model.json"))}]);
     let longer = plan(input);
     assert_eq!(normal.events[0], longer.events[0]);
-    assert!((longer.events[1][0].t0 - normal.events[1][0].t0 - 1.).abs() < 1e-8);
+    assert!((longer.events[1][0].t0 - normal.events[1][0].t0 - 12.).abs() < 1e-8);
 }
 
 #[test]

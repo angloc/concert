@@ -1,5 +1,7 @@
-//! Render a short vocal and lever-harp production on the shared sample clock.
-mod harp;
+//! Render a vocal and instrumental production on the shared sample clock.
+mod footfalls;
+mod player;
+mod plucked;
 use crate::expression::{self, Line, Map};
 use crate::{
     preview::{
@@ -10,25 +12,125 @@ use crate::{
     resolve_score,
     timing::{line_segments, rounded},
 };
+use concert_production::Direction;
+pub use concert_production::Recording;
 use concert_voice::{Random, score::read_vocal_part};
+use plucked::{Family, Instrument};
 use serde::Deserialize;
 use serde_json::Value;
+
+const MAX_SECONDS: f64 = concert_production::MAX_SECONDS as f64;
+const SR: f64 = 44100.;
+const CONTROL_BLOCK: u32 = 100;
+const CONTROL_RATE: f64 = SR / CONTROL_BLOCK as f64;
+
+/// Round cast timing once to the shared PCM clock.
+pub fn offset_frames(ms: Option<f64>) -> i32 {
+    (ms.unwrap_or_default() * SR / 1000.).round() as i32
+}
+
+fn midi_hz(pitch: f64) -> f64 {
+    440. * 2f64.powf((pitch - 69.) / 12.)
+}
+
+fn interp(table: &[(f64, f64)], at: f64) -> f64 {
+    if at <= table[0].0 {
+        return table[0].1;
+    }
+    for pair in table.windows(2) {
+        let [(a, x), (b, y)] = [pair[0], pair[1]];
+        if at <= b {
+            return x + (y - x) * (at - a) / (b - a);
+        }
+    }
+    table.last().unwrap().1
+}
+
+fn smooth(x: f64) -> f64 {
+    let x = x.clamp(0., 1.);
+    x * x * (3. - 2. * x)
+}
+
+fn envelope([a, b, c]: [f64; 3], u: f64) -> f64 {
+    if u < 0.5 {
+        a + (b - a) * smooth(2. * u)
+    } else {
+        b + (c - b) * smooth(2. * u - 1.)
+    }
+}
+
+fn equalise(p: &mut Packet, [hz, q, db]: [f64; 3], shelf: bool) {
+    let w = std::f64::consts::TAU * hz / SR;
+    let c = w.cos();
+    let alpha = w.sin() / (2. * q);
+    let a = 10f64.powf(db / 40.);
+    let [b0, b1, b2, a0, a1, a2] = if shelf {
+        let (m, n, s) = (a - 1., a + 1., 2. * a.sqrt() * alpha);
+        [
+            a * (n - m * c + s),
+            2. * a * (m - n * c),
+            a * (n - m * c - s),
+            n + m * c + s,
+            -2. * (m + n * c),
+            n + m * c - s,
+        ]
+    } else {
+        [
+            1. + alpha * a,
+            -2. * c,
+            1. - alpha * a,
+            1. + alpha / a,
+            -2. * c,
+            1. - alpha / a,
+        ]
+    };
+    p.numbers(&[b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]);
+}
+
+/// Sign selects high-pass (-1), band-pass (0) or low-pass (1).
+fn filter(p: &mut Packet, [hz, q]: [f64; 2], sign: f64) -> Result<(), String> {
+    if hz <= 0. || hz >= SR / 2. || q <= 0. {
+        return Err("invalid body filter".into());
+    }
+    let w = std::f64::consts::TAU * hz / SR;
+    let alpha = w.sin() / (2. * q);
+    let a = 1. + alpha;
+    let [b0, b1, b2] = if sign == 0. {
+        [alpha / a, 0., -alpha / a]
+    } else {
+        let b = (1. - sign * w.cos()) / 2. / a;
+        [b, 2. * sign * b, b]
+    };
+    p.numbers(&[b0, b1, b2, -2. * w.cos() / a, (1. - alpha) / a]);
+    Ok(())
+}
 
 #[derive(Deserialize)]
 pub struct Production {
     phrases: Vec<Preview>,
     arrangement: String,
-    harp_part: String,
-    instrument: Instrument,
+    lead_offset_ms: Option<f64>,
+    lead_level_lufs: Option<f64>,
+    #[serde(flatten)]
+    first_player: PlayerPart,
+    #[serde(default)]
+    additional_players: Vec<PlayerPart>,
     #[serde(default)]
     performance: Value,
+    band_performance: Option<Value>,
     #[serde(default)]
     mix: Value,
 }
 #[derive(Deserialize)]
-struct Instrument {
-    sympathetic_strings: Vec<i16>,
-    tuning_cents: f64,
+struct PlayerPart {
+    #[serde(alias = "harp_part")]
+    instrument_part: String,
+    variation: Option<crate::variation::Variation>,
+    instrument: Instrument,
+    stem: Option<String>,
+    offset_ms: Option<f64>,
+    level_lufs: Option<f64>,
+    windows: Option<Vec<[f64; 2]>>,
 }
 
 fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
@@ -40,135 +142,62 @@ fn voice_id<'a>(abc: &'a str, name: &str) -> Result<&'a str, String> {
         })
         .ok_or_else(|| format!("unknown part: {name}"))
 }
-fn dynamic(mark: &str) -> Option<f64> {
-    Some(match mark {
-        "ppp" => 0.18,
-        "pp" => 0.24,
-        "p" => 0.30,
-        "mp" => 0.42,
-        "mf" => 0.55,
-        "f" => 0.72,
-        "ff" => 0.88,
-        "fff" => 1.,
-        _ => return None,
-    })
-}
-fn harp_events(request: &Production, map: &Map) -> Result<Vec<harp::Event>, String> {
-    let score = read_vocal_part(
-        &request.arrangement,
-        voice_id(&request.arrangement, &request.harp_part)?,
-    )?;
-    let player = &request.performance["players"][&request.harp_part];
-    let automatic = !crate::interpretation::complete_phrases(&request.performance);
-    let spread = |field: &str, default: f64| {
-        player[field]
-            .as_f64()
-            .unwrap_or(if automatic { default } else { 0. })
-    };
-    let timing = spread("timing_spread_seconds", 0.006);
-    let velocity_spread = spread("velocity_spread", 0.012);
-    let mut random = Random::seeded(player["seed"].as_u64().unwrap_or(0) as u32);
-    let mut events = Vec::new();
-    let mut level = 0.42;
-    let mut previous = None;
-    let mut rank = 0;
-    for note in &score.notes {
-        let Some(midi) = note.midi else { continue };
-        if previous == Some(note.start) {
-            rank += 1;
-        } else {
-            rank = 0;
-            previous = Some(note.start);
-        }
-        for mark in &note.decorations {
-            if let Some(value) = dynamic(mark) {
-                level = value;
-            }
-        }
-        let roll = if note.decorations.contains(&"arpeggio") {
-            player["roll_spread_seconds"].as_f64().unwrap_or(0.055)
-        } else {
-            0.
-        };
-        let time = (map.at(note.start) * 1e12).round() / 1e12
-            + player["lay_back_seconds"].as_f64().unwrap_or(0.)
-            + f64::from(rank) * roll
-            + random.normal() * timing;
-        let velocity = (level + random.normal() * velocity_spread).clamp(0.08, 0.95);
-        events.push(harp::Event {
-            time,
-            midi,
-            velocity,
-            harmonic: note.decorations.contains(&"harmonic"),
-            duration: 0.,
-        });
-    }
-    events.sort_by(|a, b| a.time.total_cmp(&b.time));
-    for i in 0..events.len() {
-        let note = &events[i];
-        let m = note.midi;
-        let mut d = if note.harmonic {
-            6.
-        } else if m < 63 {
-            5.5
-        } else {
-            5.
-        };
-        for other in &events[i + 1..] {
-            let x = other.time - note.time;
-            if x > d {
-                break;
-            }
-            if x < 0.10 {
-                continue;
-            }
-            if m == other.midi {
-                d = x - 0.012;
-                break;
-            }
-            if m <= 50 && other.midi <= 50 {
-                d = x + 0.05;
-                break;
-            }
-            if x > 0.28 && (m - other.midi).abs() == 1 {
-                d = x + 0.03;
-                break;
-            }
-            if x > 2.2 && (m - other.midi).abs() <= 2 && m < 72 {
-                d = x + 0.10;
-                break;
-            }
-        }
-        if m >= 51 && !note.harmonic {
-            for bass in events.iter().filter(|n| n.midi <= 50) {
-                if bass.time > note.time + 0.12
-                    && bass.time < note.time + d
-                    && matches!((m - bass.midi).rem_euclid(12), 1 | 11)
-                {
-                    d = bass.time - note.time + 0.06;
-                    break;
-                }
-            }
-        }
-        events[i].duration = d.max(0.10);
-    }
-    Ok(events)
-}
-
 pub fn render(request: Production) -> Result<[Vec<f64>; 2], String> {
     Session::default().plan(request)?.render()
 }
 
 pub struct Plan {
-    mix: Packet,
-    seats: [f64; 2],
+    mix: concert_production::Request,
+    voice_angle: f64,
+    room: bool,
     pub events: Vec<Vec<crate::timing::Segment>>,
     pub reused: usize,
 }
 
 impl Plan {
+    /// Backing parts already have pitches, diction and timing on the checked lead clock.
+    pub fn add_backing(
+        &mut self,
+        singer: &crate::audition::VocalPlan,
+        profile: Value,
+        compiled: Vec<u8>,
+        angle: f64,
+        level: f64,
+    ) -> Result<(), String> {
+        let frames = self.mix.frames();
+        let mut clock = Clock::new(frames as f64 / SR);
+        let mut stem = Packet::stem(frames as u32, singer.phrases.len(), 0);
+        let mut voice = crate::preview::Voice {
+            profile,
+            compiled,
+            transpose: 0.,
+            arc: [0.; 4],
+        };
+        for (&index, phrase) in &singer.phrases {
+            let line = &phrase.expression;
+            voice.arc.copy_from_slice(&line.arc[..4]);
+            let controls = clock.controls(&voice, &phrase.notes, &phrase.segments, Some(line))?;
+            let packet = packet::phrase(
+                &voice,
+                &phrase.segments,
+                &phrase.notes,
+                &controls,
+                index,
+                &line.persona,
+            )?;
+            stem.push_phrase(&packet, &voice);
+        }
+        Ok(self
+            .mix
+            .add_backing(stem.0, angle, level, singer.windows.clone())?)
+    }
+
+    pub fn record(&self) -> Result<Recording, String> {
+        Ok(self.mix.record(self.voice_angle, self.room)?)
+    }
+
     pub fn render(&self) -> Result<[Vec<f64>; 2], String> {
-        Ok(concert_production::Request::decode(&self.mix.0)?.render_seated(self.seats)?)
+        Ok(self.mix.render_seated(self.voice_angle, self.room)?)
     }
 }
 
@@ -244,16 +273,14 @@ impl Production {
 }
 
 impl Session {
-    pub fn plan(&mut self, mut request: Production) -> Result<Plan, String> {
-        let mut seats = [0.; 2];
-        for (angle, key) in seats.iter_mut().zip(["voice", "harp"]) {
-            if let Some(value) = request.mix["stage_degrees"].get(key) {
-                *angle = value
-                    .as_f64()
-                    .filter(|a| (-90.0..=90.).contains(a))
-                    .ok_or("invalid stage angle")?;
-            }
-        }
+    pub fn plan(&mut self, request: Production) -> Result<Plan, String> {
+        self.plan_cast(request, None)
+    }
+    pub fn plan_cast(
+        &mut self,
+        mut request: Production,
+        lead: Option<&crate::audition::VocalPlan>,
+    ) -> Result<Plan, String> {
         let first = request.phrases.first().ok_or("no vocal phrases")?;
         let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
         let part = score
@@ -281,7 +308,7 @@ impl Session {
         }
         let clock = crate::structure::lead(&score, part, &request.performance)?;
         if clock["tempo"].as_array().unwrap().len() != 1 {
-            return Err("short mixer needs a constant tempo".into());
+            return Err("production mixer needs a constant tempo".into());
         }
         let quarter = 60. / clock["tempo"][0]["bpm"].as_f64().unwrap();
         let structure = crate::structure::voice(&part.clock, part, &request.performance)?;
@@ -292,8 +319,10 @@ impl Session {
         )?;
         let map = Map::new(quarter, &lines, &clock["sections"], &request.performance)?;
         let duration = map.at(part.clock.duration().as_f64());
-        if !(0.1..=16.).contains(&duration) {
-            return Err("production exceeds the single-segment mixer".into());
+        if !(0.1..=MAX_SECONDS).contains(&duration) {
+            return Err(format!(
+                "production duration must be 0.1 to {MAX_SECONDS} seconds"
+            ));
         }
         request.divide_vocal(part, &lines)?;
         if !crate::interpretation::complete_phrases(&request.performance) {
@@ -302,16 +331,60 @@ impl Session {
             }
         }
         let first = &request.phrases[0];
-        let frames = (duration * 44100.).round() as u32;
-        let harp = harp::packet(
-            &harp_events(&request, &map)?,
-            &request.instrument.sympathetic_strings,
-            frames,
-            first.voice.transpose,
-            request.instrument.tuning_cents,
-        );
-        let mut stem = Packet(b"STEM".to_vec());
-        stem.words(&[0, frames, request.phrases.len() as u32, 0]);
+        let frames = (duration * SR).round() as u32;
+        let seat = |key: &str| -> Result<f64, String> {
+            match request.mix["stage_degrees"].get(key) {
+                Some(value) => value
+                    .as_f64()
+                    .filter(|a| (-90.0..=90.).contains(a))
+                    .ok_or_else(|| "invalid stage angle".into()),
+                None => Ok(0.),
+            }
+        };
+        let voice_angle = seat("voice")?;
+        let mut arrangement = crate::score::read_abc("arrangement.abc", &request.arrangement)?;
+        for part in &mut arrangement.parts {
+            player::fold_ties(part)?;
+        }
+        let band_performance = request
+            .band_performance
+            .as_ref()
+            .unwrap_or(&request.performance);
+        let prepare = |player: &PlayerPart| -> Result<_, String> {
+            let family = match player.instrument.family {
+                Family::Bodhran { .. } => "bodhran",
+                Family::Whistle => "whistle",
+                Family::Pipes { .. } => "other",
+                Family::Guitar { .. } => "guitar",
+                Family::Bowed(_) => "strings",
+                Family::Harp { .. } => "harp",
+            };
+            let key = player
+                .stem
+                .as_deref()
+                .filter(|k| request.mix["stage_degrees"].get(k).is_some())
+                .unwrap_or(family);
+            let angle = seat(key)?;
+            let packet = player::packet(
+                player,
+                &arrangement,
+                band_performance,
+                &map,
+                frames,
+                first.voice.transpose,
+            )?;
+            Ok((packet, angle))
+        };
+        let (band, angle) = prepare(&request.first_player)?;
+        let others = request
+            .additional_players
+            .iter()
+            .map(prepare)
+            .collect::<Result<Vec<_>, _>>()?;
+        let selection = lead.filter(|p| p.windows.is_some());
+        let count = selection.map_or(request.phrases.len(), |p| p.phrases.len());
+        let offset = offset_frames(request.lead_offset_ms);
+        let mut stem = Packet::stem(frames, count, offset);
         let mut state = State {
             timings: Random::seeded(11),
             delays: Random::seeded(23),
@@ -323,6 +396,9 @@ impl Session {
         let mut events = Vec::new();
         let mut reused = 0;
         for (i, phrase) in request.phrases.iter_mut().enumerate() {
+            if selection.is_some_and(|p| !p.phrases.contains_key(&i)) {
+                continue;
+            }
             let line = lines
                 .iter()
                 .find(|line| {
@@ -341,23 +417,47 @@ impl Session {
                 state.prepare(phrase, i, &map, line, &request.performance)?
             };
             events.push(cached.events.clone());
-            stem.words(&[
-                cached.packet.0.len() as u32,
-                phrase.voice.profile["mic"].as_u64().unwrap_or(0) as u32,
-            ]);
-            stem.0.extend_from_slice(&cached.packet.0);
+            stem.push_phrase(&cached.packet, &phrase.voice);
             next.push(cached);
         }
         let mut mix = Packet(b"CP01".to_vec());
-        mix.words(&[frames, stem.0.len() as u32, harp.0.len() as u32]);
+        mix.words(&[frames, stem.0.len() as u32, band.0.len() as u32]);
         mix.words(&Random::seed_state(1));
         mix.0.extend(include_bytes!("../model/master.bin"));
         mix.0.extend(stem.0);
-        mix.0.extend(harp.0);
+        mix.0.extend(band.0);
+        let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
+        for (packet, angle) in others {
+            mix.add_player(&packet.0, angle)?;
+        }
+        mix.lead = Direction::new(
+            offset,
+            request.lead_level_lufs,
+            selection.and_then(|p| p.windows.as_deref()),
+        );
+        for (i, player) in std::iter::once(&request.first_player)
+            .chain(&request.additional_players)
+            .enumerate()
+        {
+            mix.direct_player(
+                i,
+                Direction::new(
+                    offset_frames(player.offset_ms),
+                    player.level_lufs,
+                    player.windows.as_deref(),
+                ),
+            )?;
+        }
+        if let Some(steps) = band_performance.get("footfalls")
+            && let Some(packet) = footfalls::packet(steps, &map, frames)?
+        {
+            mix.add_player(&packet.0, seat("other")?)?;
+        }
         self.phrases = next;
         self.map = map;
         Ok(Plan {
-            seats,
+            voice_angle,
+            room: request.mix["room"].as_bool().unwrap_or(true),
             mix,
             events,
             reused,
@@ -437,6 +537,9 @@ impl State {
             performed.push(end);
             target.push(end);
             crate::timing::warp_spans(&mut syllables, &performed, &target, 0.)?;
+        }
+        if let Some(variation) = phrase.variation {
+            variation.sing(i, &mut syllables, None);
         }
         let mut notes = Vec::new();
         for (index, s) in syllables.iter().enumerate() {

@@ -11,6 +11,7 @@ pub mod production;
 pub mod score;
 pub mod structure;
 pub mod timing;
+pub mod variation;
 use concert_voice::score::{Note, VocalScore, read_vocal_part};
 use diction::{Accent, Lexicon, Syllable};
 use serde::{Deserialize, Serialize};

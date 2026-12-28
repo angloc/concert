@@ -1,34 +1,38 @@
-"""Generate the reusable harp soundboard and master filters from the Concert DSP models."""
+"""Generate the bowed bodies and master filters from the Concert DSP models."""
 
+import json
 import math
 from pathlib import Path
 from struct import pack
 
-from concert.band import dsp, harp
+from concert.band import bowed, dsp
 from concert.band.render import LEVEL
 from concert.mix import mix
 
 
 def write_models(folder: Path):
     folder.mkdir(exist_ok=True)
-    board = bytearray()
-    for kind, hz, q in (("hp", 165, 0.62), ("hp", 125, 0.6), ("lp", 5200, 0.6)):
-        board.extend(pack("<5d", *dsp.biquad_coefs(kind, hz, q)))
-    for frequency, q, left, right in harp.BOARD:
-        omega = dsp.TAU * frequency / dsp.SR
-        alpha = math.sin(omega) / (2 * q)
-        a0 = 1 + alpha
-        board.extend(
-            pack(
-                "<5d",
-                float(f"{alpha / a0:.9g}"),
-                float(f"{2 * math.cos(omega) / a0:.12g}"),
-                float(f"{(1 - alpha) / a0:.12g}"),
-                float(f"{left:.6g}"),
-                float(f"{right:.6g}"),
-            )
+    bodies = {}
+    for kind, seed, filters in [
+        ("cello", 50, [58, 180, 3200]),
+        ("viola", 70, [120, 260, 3800]),
+        ("violin", 80, [120, 260, 3800]),
+    ]:
+        bodies[kind] = {
+            "filters": filters,
+            "modes": [
+                [round(f, 10), round(q, 10), float(f"{gain:.6g}")]
+                for f, q, gain, _ in bowed.body(kind, seed)
+            ],
+        }
+    (folder / "bowed.json").write_text(
+        "{\n"
+        + ",\n".join(
+            f'  "{name}": ' + json.dumps(body).replace("], [", "],\n    [")
+            for name, body in bodies.items()
         )
-    (folder / "soundboard.bin").write_bytes(board)
+        + "\n}\n"
+    )
     master = bytearray()
     for row in (
         *mix.V_HP,

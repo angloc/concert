@@ -11,10 +11,11 @@ fn result(packet: &[u8]) -> &'static str {
 fn rejects_bad_header_and_clock() {
     assert_eq!(result(b"CP"), "invalid production packet");
     assert_eq!(result(b"CP01"), "truncated production packet");
-    assert_eq!(
-        result(b"CP01\0\0\0\0"),
-        "production requires one complete mix segment"
-    );
+    for frames in [0_u32, 240 * 44100 + 1] {
+        let mut packet = b"CP01".to_vec();
+        packet.extend(frames.to_le_bytes());
+        assert_eq!(result(&packet), "invalid production duration");
+    }
 }
 
 #[test]

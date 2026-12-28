@@ -2,14 +2,19 @@
 breath pressure), the breath itself is turbulence ringing in the same pipe modes (narrow resonators that follow the pitch), and every attack
 starts as chiff: turbulence hits the upper modes before the fundamental has locked."""
 
+import json
 import math
 import random
+from importlib.resources import files
 
 from concert.band.dsp import *
 
 CR = 441
 BLK = 100
-K2, K3, NZ, AIR = 0.07, 0.14, 0.55, 0.05
+_PIPE = json.loads(
+    files(__package__).joinpath("whistle.json").read_text(encoding="utf-8")
+)
+NZ, AIR = _PIPE["turbulence"], _PIPE["air"]
 
 
 def controls(notes: list[dict], t0: float, t1: float, seed: int) -> list[tuple]:
@@ -85,29 +90,19 @@ def play(ctl: list[tuple], seed: int) -> list[float]:
     """Synthesise one low-whistle phrase from control rows `ctl`; returns samples."""
     r = random.Random(seed)
     u = r.random
-    H = 8
-    lag = [
-        0.030,
-        0.016,
-        0.020,
-        0.012,
-        0.012,
-        0.010,
-        0.010,
-        0.010,
-    ]  # upper modes speak first
-    lv = [1.0, K2, K3, K3 * 0.4, 0.028, 0.012, 0.008, 0.005]
-    pw = [0.85, 1.7, 2.0, 2.4, 2.6, 2.8, 3, 3]
+    lag, lv, pw = zip(*_PIPE["harmonics"], strict=True)
+    H = len(lag)
     A = [0.0] * H
     ph = 0.0
     out = []
     ap = out.append
     # turbulence resonators (state)
-    R = 5
+    resonators = _PIPE["resonators"]
+    R = len(resonators)
     z1 = [0.0] * R
     z2 = [0.0] * R
     n1 = n2 = 0.0
-    cb = biquad_coefs("bp", 3100, 0.6)
+    cb = biquad_coefs("bp", *_PIPE["band_pass"])
     c1 = c2 = 0.0
     prevb = 0.0
     pf = ctl[0][0]
@@ -128,19 +123,13 @@ def play(ctl: list[tuple], seed: int) -> list[float]:
         for h in range(R):
             fr = f * (h + 1) * (1 + 0.002 * h)
             w = TAU * fr / SR
-            q = (14, 18, 20, 20, 20)[h]
+            q = resonators[h][0]
             al = math.sin(w) / (2 * q)
             a0 = 1 + al
             co.append((al / a0, 2 * math.cos(w) / a0, (1 - al) / a0))
         chiff = math.exp(-on / 0.028) if on < 0.25 else 0.0
         turb = NZ * (b**1.35) * (1 + 2.2 * chiff)
-        rg = (
-            0.60,
-            0.85,
-            0.62 * (1 + 1.5 * chiff),
-            0.42 * (1 + 2 * chiff),
-            0.30 * (1 + 2 * chiff),
-        )
+        rg = [gain * (1 + boost * chiff) for _, gain, boost in resonators]
         df = (f - pf) / BLK
         ff = pf
         db_ = (turb - prevb) / BLK
@@ -175,4 +164,9 @@ def play(ctl: list[tuple], seed: int) -> list[float]:
         A = newA[:]
         pf = f
         prevb = turb
-    return eq(out, ("peak", 1150, 1.1, 2.0), ("lp", 5200.0, 0.6), ("hp", 180.0, 0.7))
+    return eq(
+        out,
+        ("peak", *_PIPE["peak"]),
+        ("lp", *_PIPE["low_pass"]),
+        ("hp", *_PIPE["high_pass"]),
+    )

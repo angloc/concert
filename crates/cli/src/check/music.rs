@@ -203,12 +203,26 @@ impl Findings<'_> {
     }
 }
 
+#[derive(Default)]
+pub(super) struct Plan {
+    pub docs: Value,
+    pub structure: Value,
+    pub voices: BTreeMap<String, concert_engine::audition::VocalPlan>,
+    pub windows: BTreeMap<String, Vec<[f64; 2]>>,
+    pub start: Option<Position>,
+    pub performance: Value,
+    pub band_performance: Option<Value>,
+    pub lexicon: String,
+    pub shift: f64,
+}
+
 pub(super) fn check(
     report: &Value,
-    docs: &Value,
+    docs: Value,
     output: &mut Vec<Value>,
     structure: bool,
-) -> Checked<(Value, BTreeMap<String, concert_engine::audition::VocalPlan>)> {
+) -> Checked<Plan> {
+    let mut windows = BTreeMap::new();
     let mut cast_plans = BTreeMap::new();
     let resources = &report["resources"];
     let production = &docs["production"];
@@ -378,6 +392,7 @@ pub(super) fn check(
     output.extend(findings.into_iter().filter(|d| seen.insert(d.to_string())));
     let mut plan = Value::Null;
     let mut clock = None;
+    let mut start = None;
     let mut timeline = None;
     if !output.iter().any(|d| d["severity"] == "error") {
         guide.finish()?;
@@ -396,7 +411,7 @@ pub(super) fn check(
             let phrases = list(&vocal["phrases"]);
             references::sections(m, perf, phrases)?;
             if k == lead {
-                references::lead(part, resources, docs, perf, &cues, phrases)?;
+                references::lead(part, resources, &docs, perf, &cues, phrases)?;
             }
             if structure {
                 if k == lead {
@@ -407,16 +422,32 @@ pub(super) fn check(
                 let lines =
                     concert_engine::expression::resolve(part, perf, phrases).map_err(fail)?;
                 if k == lead {
+                    start = lines
+                        .first()
+                        .map(|line| part.clock.position(&line.start))
+                        .transpose()
+                        .map_err(fail)?;
                     timeline = Some(Timeline::new(&plan, &lines, perf).map_err(fail)?);
                 }
                 let time = timeline.as_ref().unwrap();
+                if k == lead {
+                    for (role, member) in fields(cast) {
+                        if member.get("instrument").is_some()
+                            && let Some(names) = member.get("sections")
+                        {
+                            windows.insert(
+                                role.clone(),
+                                time.windows(phrases, &lines, names).map_err(fail)?,
+                            );
+                        }
+                    }
+                }
                 let (accent, choices) = &readings[k];
-                let offset = production["cast"][k]["offset_ms"]
-                    .as_f64()
-                    .unwrap_or_default()
-                    / 1000.;
+                let offset = docs["members"][k]["offset_ms"].as_f64().unwrap_or_default() / 1000.;
                 let singer = Singer {
                     editor: None,
+                    variation: serde_json::from_value(docs["members"][k]["variation"].clone())
+                        .map_err(|e| fail(format!("cast.{k}.variation: {e}")))?,
                     part,
                     accent,
                     choices,
@@ -440,5 +471,21 @@ pub(super) fn check(
             }
         }
     }
-    Ok((plan, cast_plans))
+    let mut take_performance = |source: &Value| {
+        performances
+            .remove(string(source))
+            .unwrap_or_else(|| json!({"format_version": 1}))
+    };
+    Ok(Plan {
+        docs,
+        structure: plan,
+        voices: cast_plans,
+        windows,
+        start,
+        band_performance: (resources["band_performance"] != cast[lead]["performance"])
+            .then(|| take_performance(&resources["band_performance"])),
+        performance: take_performance(&cast[lead]["performance"]),
+        lexicon: text,
+        shift,
+    })
 }

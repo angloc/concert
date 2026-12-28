@@ -7,6 +7,20 @@ use serde_json::Value;
 #[derive(Default)]
 pub(crate) struct Packet(pub(crate) Vec<u8>);
 impl Packet {
+    pub(crate) fn stem(frames: u32, count: usize, offset: i32) -> Self {
+        let mut stem = Self(b"STEM".to_vec());
+        stem.words(&[0, frames, count as u32, offset as u32]);
+        stem
+    }
+
+    pub(crate) fn push_phrase(&mut self, phrase: &Self, voice: &Voice) {
+        self.words(&[
+            phrase.0.len() as u32,
+            voice.profile["mic"].as_u64().unwrap_or(0) as u32,
+        ]);
+        self.0.extend_from_slice(&phrase.0);
+    }
+
     pub(crate) fn words(&mut self, values: &[u32]) {
         for v in values {
             self.0.extend(v.to_le_bytes());
@@ -304,17 +318,8 @@ pub(crate) fn synthesise(
     persona: &Value,
 ) -> Result<Vec<f64>, String> {
     let p = phrase(req, segments, notes, controls, index, persona)?;
-    let source = &req.profile;
-    let mut stem = Packet(b"STEM".to_vec());
-    stem.words(&[
-        0,
-        (duration * 44100.) as u32,
-        1,
-        0,
-        p.0.len() as u32,
-        source["mic"].as_u64().unwrap_or(0) as u32,
-    ]);
-    stem.0.extend(p.0);
+    let mut stem = Packet::stem((duration * 44100.) as u32, 1, 0);
+    stem.push_phrase(&p, req);
     let mut samples = render_stem(&stem.0)?.samples;
     for sample in &mut samples {
         *sample = (*sample * 0.0000005).clamp(-1., 1.);

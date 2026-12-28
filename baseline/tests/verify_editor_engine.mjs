@@ -113,10 +113,15 @@ async function compareInferredMix(input, engine, writtenFrames) {
   const versionOnly = render({ format_version: 1 }, expressiveFrames);
   assert.equal(versionOnly.hash, automatic.hash);
   await compare("mix", versionOnly.raw, versionOnly.channels, engine);
-  render(
+  // Exercise the other plucked body in the existing straight-tempo render.
+  request.instrument = JSON.parse(
+    files["instruments/acoustic-guitar/model.json"],
+  );
+  const guitar = render(
     { format_version: 1, rules: { weights: { final_ritard: 0 } } },
     writtenFrames,
   );
+  await compare("mix", guitar.raw, guitar.channels, engine);
 }
 
 // Use the installed reference corpus only to supply bytes to the offline hosts.

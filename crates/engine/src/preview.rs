@@ -21,6 +21,7 @@ pub struct Preview {
     pub voice: Voice,
     pub syllable_count: usize,
     pub production: Option<performed::Context>,
+    pub variation: Option<crate::variation::Variation>,
     #[serde(default)]
     pub guide: Vec<crate::performance::Selection>,
 }

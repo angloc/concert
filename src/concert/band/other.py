@@ -1,12 +1,21 @@
 """other.py - far-off pipe drones (reed pulses through a bore, carried by wind) and footfalls on turf heard from below."""
 
+import json
 import math
 import random
 from collections.abc import Callable, Sequence
+from importlib.resources import files
 
 from concert.band.dsp import *
 
-LP, HPF, TILT = 2000.0, 190.0, -0.30
+
+def _model(name: str) -> dict:
+    return json.loads(files(__package__).joinpath(name).read_text(encoding="utf-8"))
+
+
+_PIPE = _model("pipes.json")
+_FOOT = _model("footfalls.json")
+LP, TILT = _PIPE["low_pass_hz"], _PIPE["tilt"]
 
 
 def drone(
@@ -19,10 +28,10 @@ def drone(
     r = random.Random(seed)
     n = int(dur * SR)
     out = [0.0] * n
-    form = [(430, 5, 1.0), (760, 5, 0.9), (1150, 5, 0.55), (1900, 4, 0.25)]
+    form = _PIPE["formants"]
     for mi, lev in notes:
         f0 = mtof(mi) * 2 ** (r.gauss(0, 1.0) / 1200)
-        H = min(40, int(3600 / f0))
+        H = min(_PIPE["partials"], int(_PIPE["limit_hz"] / f0))
         st = []
         for h in range(1, H + 1):
             f = f0 * h
@@ -30,7 +39,7 @@ def drone(
                 g / math.sqrt(1 + (q * (f / fc - fc / f)) ** 2) for fc, q, g in form
             )
             st.append([f, a * lev, r.uniform(0, TAU)])
-        # slow bag-pressure drift, shared by all partials of a reed, applied in 100 ms blocks through rotation of each oscillator
+        # slow bag-pressure drift, shared by all partials of a reed, applied in 50 ms blocks through rotation of each oscillator
         B = 2205
         dr = 0.0
         osc = [[math.cos(p), math.sin(p), f, a] for f, a, p in st]
@@ -77,7 +86,7 @@ def drone(
             y += a * (v * e - y)
             z += a * (y - z)
             ap(z)
-    return eq(res, ("hp", HPF, 0.7))
+    return eq(res, ("hp", *_PIPE["high_pass"]))
 
 
 def footfall(weight: float, seed: int) -> Sequence[float]:
@@ -85,12 +94,7 @@ def footfall(weight: float, seed: int) -> Sequence[float]:
     r = random.Random(seed)
     n = int(0.75 * SR)
     out = [0.0] * n
-    for at, f0, f1, dec, a in (
-        (0.0, 64, 47, 0.115, 1.0),
-        (0.012, 93, 80, 0.060, 0.40),
-        (0.175, 58, 46, 0.095, 0.42),
-        (0.185, 120, 105, 0.04, 0.10),
-    ):
+    for at, f0, f1, dec, a in _FOOT["modes"]:
         f0 *= r.uniform(0.95, 1.05)
         at += r.uniform(0, 0.012)
         ph = 0.0
@@ -99,7 +103,7 @@ def footfall(weight: float, seed: int) -> Sequence[float]:
             f = f1 + (f0 - f1) * math.exp(-t / 0.05)
             ph += TAU * f / SR
             out[i] += a * weight * math.sin(ph) * math.exp(-t / dec) * smooth(t / 0.024)
-    nz = eq([r.gauss(0, 1) for _ in range(n)], ("bp", 420, 0.7), ("lp", 900, 0.7))
+    nz = eq([r.gauss(0, 1) for _ in range(n)], *_FOOT["grass"])
     for i in range(n):
         t = i / SR
         out[i] += (
@@ -111,4 +115,4 @@ def footfall(weight: float, seed: int) -> Sequence[float]:
                 + 0.7 * smooth((t - 0.17) / 0.03) * math.exp(-max(0, t - 0.17) / 0.07)
             )
         )
-    return eq(out, ("lp", 240, 0.6), ("hp", 30, 0.7))
+    return eq(out, *_FOOT["soil"])

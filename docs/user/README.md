@@ -85,7 +85,26 @@ build/i31-production/release/concert-production --wav \
 
 ## Check, render and listen
 
-From the song folder, with `concert` on `PATH`:
+For a [native recording](formats-v1.md#native-recording) of up to four minutes, run these commands from the checkout. Choose a fresh directory for each take.
+
+```bash
+make native-engine
+build/editor-engine/release/concert-native render songs/row-home/production.json --build take
+```
+
+Listen to `take/mix.wav` or open the dry tracks separately. To compare steel and nylon strings, save two copies of the production beside the original. Replace `lever-harp` with `acoustic-guitar` in one and `nylon-guitar` in the other. Keep the written part name so [individual note overrides](formats-v1.md#plucked-strings) still apply. Use a fresh directory for each native render. Compare the two `stem_guitar.wav` files at the same playback gain. To hear them together, use the [ensemble example](formats-v1.md#plucked-ensemble). The [build manifest](formats-v1.md#native-build-manifest) lists each performer’s dry track, stage settings and file checksum.
+
+To add [backing singers](formats-v1.md#backing-singers), give each a cast name, a voice and a part. Two singers or instrumentalists can read the same part and still have separate tracks. To bring in a singer or player for the chorus alone, [select the chorus](formats-v1.md#selecting-sections) on that cast member. Adjust [timing and loudness](formats-v1.md#timing-and-loudness) on the individual cast entry. For a natural double, give the two performers different [variation seeds](formats-v1.md#seeded-variation) and small pitch and timing spreads. Listen to the master to hear their stage positions.
+
+To add [footfalls](formats-v1.md#footfalls), put the steps in the shared performance file. You can vary their timing and weight without adding a player to the cast.
+
+For a sustained [reed-pipe drone](formats-v1.md#reed-pipes), tie the chord across the bar line. Shape the swell and release with a single pressure curve on the first attack.
+
+To hear the [low whistle](formats-v1.md#low-whistle), give it a single melody line. Compare two separately tongued notes with the same pair under a slur, then try a slide into the first note.
+
+To add a [bodhrán](formats-v1.md#frame-drum), write a percussion voice in the arrangement. Compare an accented stroke with a hand-damped stroke on the dry track.
+
+For the full Python workflow including fitting and export, run these commands from the song folder with `concert` on `PATH`:
 
 ```bash
 concert check production.json
@@ -135,11 +154,13 @@ The rehearsal outputs include `audition.json` with the excerpt bounds and reused
 
 Create `instruments/<name>/model.json` under a resource root. Assign the name to an instrumental cast member's `instrument` field. Start with the [fiddle](../../instruments/fiddle/model.json), [viola](../../instruments/viola/model.json), [cello](../../instruments/cello/model.json) or versioned [double bass](../../instruments/double-bass/model.json) profile.
 
+For a native recording, follow the [bowing, plucking and section examples](formats-v1.md#bowed-strings). The longer range auditions below use the Python player.
+
 New bowed-string profiles declare `"format_version": 1` and `"family": "bowed"`. Concert checks versioned profiles when checking or rendering the instrument. Existing unversioned profiles still load.
 
 | Setting | Units and effect |
 | --- | --- |
-| `body` | Required. `cello` selects the lower body preset. `viola` and `violin` use the same upper body preset. |
+| `body` | Required. `cello` selects the lower body preset. `viola` and `violin` share an upper-register design with distinct native resonance tables. |
 | `pitch_range_midi` | Required. Inclusive low and high sounding MIDI note numbers, in ascending order from 0 to 127. Write the supplied double bass scores at sounding pitch. |
 | `body_scale` | Frequency multiplier from 0.5 to 1.5, default 1. Scales the preset's resonances and output filter frequencies without transposing the notes. |
 | `tuning_cents` | Pitch offset in cents, default 0. |
