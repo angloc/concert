@@ -210,6 +210,7 @@ pub(super) struct Plan {
     pub voices: BTreeMap<String, concert_engine::audition::VocalPlan>,
     pub start: Option<Position>,
     pub performance: Value,
+    pub band_performance: Option<Value>,
     pub lexicon: String,
     pub shift: f64,
 }
@@ -428,10 +429,7 @@ pub(super) fn check(
                 }
                 let time = timeline.as_ref().unwrap();
                 let (accent, choices) = &readings[k];
-                let offset = production["cast"][k]["offset_ms"]
-                    .as_f64()
-                    .unwrap_or_default()
-                    / 1000.;
+                let offset = docs["members"][k]["offset_ms"].as_f64().unwrap_or_default() / 1000.;
                 let singer = Singer {
                     editor: None,
                     part,
@@ -457,14 +455,19 @@ pub(super) fn check(
             }
         }
     }
+    let mut take_performance = |source: &Value| {
+        performances
+            .remove(string(source))
+            .unwrap_or_else(|| json!({"format_version": 1}))
+    };
     Ok(Plan {
         docs,
         structure: plan,
         voices: cast_plans,
         start,
-        performance: performances
-            .remove(string(&cast[lead]["performance"]))
-            .unwrap_or_else(|| json!({"format_version": 1})),
+        band_performance: (resources["band_performance"] != cast[lead]["performance"])
+            .then(|| take_performance(&resources["band_performance"])),
+        performance: take_performance(&cast[lead]["performance"]),
         lexicon: text,
         shift,
     })

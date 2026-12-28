@@ -16,15 +16,13 @@ pub(super) fn build(
     let lead = string(&report["lead"]);
     let cast = &report["cast"];
     let vocal = &cast[lead];
-    let unsupported = "native render requires one singer and at least one harp, guitar, bowed string, whistle, reed pipes or bodhrán";
+    let unsupported = "native render requires a lead singer and at least one harp, guitar, bowed string, whistle, reed pipes or bodhrán";
     let read = |source: &Value| -> Result<Value, Box<dyn Error>> {
         Ok(serde_json::from_slice(&fs::read(path(source))?)?)
     };
     let resources = &report["resources"];
-    if vocal["performance"] != resources["band_performance"]
-        || resources.get("pronunciation_guide").is_some()
-    {
-        return Err("native render requires shared performance and no external guide".into());
+    if resources.get("pronunciation_guide").is_some() {
+        return Err("native render requires no external guide".into());
     }
     let mut mix = production.get("mix").cloned().unwrap_or_else(|| json!({}));
     for (key, _) in fields(&mix) {
@@ -39,20 +37,40 @@ pub(super) fn build(
     let mut files = Vec::new();
     let mut stems = json!({(lead):"voice.wav"});
     let mut unused: std::collections::BTreeSet<_> = fields(&mix["stage_degrees"])
-        .filter(|(key, _)| *key != "voice")
         .map(|(key, _)| key.clone())
         .collect();
-    let individual = fields(cast).count() > 2;
+    let individual = fields(cast)
+        .filter(|(_, m)| m.get("instrument").is_some())
+        .count()
+        > 1;
+    let mut backing = Vec::new();
     for (role, selected) in fields(cast) {
         let member = &docs["members"][role];
+        let harmony = role != lead && selected.get("voice").is_some();
         for key in ["sections", "offset_ms", "level_lufs", "variation"] {
-            if member.get(key).is_some() {
+            if member.get(key).is_some() && !(harmony && matches!(key, "offset_ms" | "level_lufs"))
+            {
                 return Err(format!("unsupported native cast.{role}.{key}").into());
             }
         }
-        if role == lead {
+        if selected.get("voice").is_some() {
+            let key = if harmony {
+                format!("voice_{role}")
+            } else {
+                "voice".to_owned()
+            };
+            unused.remove(&key);
             if let Some(angle) = member.get("stage_degrees") {
-                mix["stage_degrees"]["voice"] = angle.clone();
+                mix["stage_degrees"][&key] = angle.clone();
+            }
+            if harmony {
+                let angle = mix["stage_degrees"]
+                    .get(&key)
+                    .map_or(Ok(0.), |v| v.as_f64().ok_or("invalid backing stage angle"))?;
+                let level = member
+                    .get("level_lufs")
+                    .map_or(Ok(-23.), |v| v.as_f64().ok_or("invalid backing level_lufs"))?;
+                backing.push((role, key, angle, level));
             }
             continue;
         }
@@ -79,7 +97,10 @@ pub(super) fn build(
             "instrument_part":selected["part"],"instrument":model,"stem":stem
         }));
     }
-    if checked.performance["footfalls"]
+    if checked
+        .band_performance
+        .as_ref()
+        .unwrap_or(&checked.performance)["footfalls"]
         .as_array()
         .is_some_and(|steps| !steps.is_empty())
     {
@@ -110,11 +131,22 @@ pub(super) fn build(
     }]);
     request["arrangement"] = json!(fs::read_to_string(path(&resources["instrumental_score"]))?);
     request["performance"] = checked.performance.clone();
+    if let Some(performance) = &checked.band_performance {
+        request["band_performance"] = performance.clone();
+    }
     request["mix"] = mix.clone();
-    let plan = Session::default().plan(serde_json::from_value(request)?)?;
+    let mut plan = Session::default().plan(serde_json::from_value(request)?)?;
+    for (role, key, angle, level) in backing {
+        let (profile, compiled) = calibration(&cast[role])?;
+        plan.add_backing(&checked.voices[role], profile, compiled, angle, level)
+            .map_err(|e| format!("cast.{role}: {e}"))?;
+        let file = format!("stem_{key}.wav");
+        stems[role] = json!(file);
+        files.push(file);
+    }
     let audio = plan.record()?;
-    if audio.instruments.len() != files.len() {
-        return Err("instrument stem count does not match the manifest".into());
+    if audio.stems.len() != files.len() {
+        return Err("stem count does not match the manifest".into());
     }
     report["audio"] = json!({
         "frames": audio.frames, "sample_rate": audio.sample_rate, "channels": 2,
@@ -125,7 +157,7 @@ pub(super) fn build(
     fs::create_dir(out)?;
     let write = |name: &str, data: Vec<u8>| fs::File::create_new(out.join(name))?.write_all(&data);
     write("voice.wav", audio.voice)?;
-    for (file, data) in files.iter().zip(audio.instruments) {
+    for (file, data) in files.iter().zip(audio.stems) {
         write(file, data)?;
     }
     write("mix.wav", audio.mix)?;

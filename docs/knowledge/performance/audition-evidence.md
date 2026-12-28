@@ -78,6 +78,14 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Backing singers
+
+The [native recorder](../../../crates/cli/src/check/render.rs) reuses each backing singer’s checked pitches, diction and phrase timings on the lead clock. The [engine](../../../crates/engine/src/production.rs) applies the fitted voice and expression once. Each dry backing track goes through the existing accompaniment balance, seating and room path. The lead keeps its mono recording and foreground processing.
+
+The [ensemble test](../../../crates/cli/tests/check.rs) puts two tenors alongside a baritone on the same written note. A 210 ms syllable delay and 20 ms cast offset put the answer at 230 ms. Breathing can precede the note. The test compares early and sustained energy, checks seats and preserves the lead and both guitar recordings.
+
+A local repeat produced identical bytes for the master and all 12 dry files (three singers, eight instrumental roles and footfalls). The backing tracks measured within 0.01 LU of −23 and −21 LUFS. Changing one backing profile, phrasing, offset or level changed just that file and the master. Moving the singer with or without room reflections changed only the master. Removing both backing singers restored the previous single-singer recording byte for byte.
+
 ## Segment continuity
 
 The [native mixer](../../../crates/production/src/lib.rs) places dry PCM in blocks of 705,536 frames at 44,100 Hz. The [gain plan](../../../crates/production/src/dynamics.rs) covers the whole take. Each block inherits the previous gain and filter state. Early reflections overlap the next block. A single [room feedback network](../../../crates/room/src/lib.rs) reuses its send buffers, then the mixer masters the recording once. The [harp](../../../crates/instruments/src/lib.rs) keeps its own 15-second blocks with up to five seconds of overlapping resonance. The performance clock sets the end of all tracks.

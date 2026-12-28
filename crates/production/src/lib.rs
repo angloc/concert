@@ -17,7 +17,6 @@ const SEGMENT: usize = 256 * 2756;
 const WAV_HEADER: usize = 44;
 
 pub type Stereo = [Vec<f64>; 2];
-type InstrumentStems = Vec<Vec<u8>>;
 
 // The reference mixer rounds the centre pan coefficient to four decimals.
 #[allow(clippy::approx_constant)]
@@ -61,7 +60,7 @@ pub struct Recording {
     pub sample_rate: usize,
     pub frames: usize,
     pub voice: Vec<u8>,
-    pub instruments: Vec<Vec<u8>>,
+    pub stems: Vec<Vec<u8>>,
     pub mix: Vec<u8>,
 }
 
@@ -105,10 +104,24 @@ struct Player {
     angle: f64,
 }
 
+struct Backing {
+    packet: Vec<u8>,
+    angle: f64,
+    level: f64,
+}
+
+struct Track {
+    audio: Vec<u8>,
+    stage: Stage,
+    angle: f64,
+    distant: bool,
+}
+
 pub struct Request {
     frames: usize,
     voice: Vec<u8>,
     players: Vec<Player>,
+    backing: Vec<Backing>,
     harp: Stage,
     random: Random,
     voice_filters: [Filter; 5],
@@ -186,6 +199,7 @@ impl Request {
             frames,
             voice,
             players: Vec::new(),
+            backing: Vec::new(),
             random: Random::new(state, 624, None),
             voice_filters,
             ess_filter,
@@ -209,6 +223,27 @@ impl Request {
         };
         request.add_player(band, angle)?;
         Ok(request)
+    }
+
+    pub fn frames(&self) -> usize {
+        self.frames
+    }
+
+    pub fn add_backing(
+        &mut self,
+        packet: Vec<u8>,
+        angle: f64,
+        level: f64,
+    ) -> Result<(), &'static str> {
+        if !(-90.0..=90.).contains(&angle) {
+            return Err("invalid stage angle");
+        }
+        self.backing.push(Backing {
+            packet,
+            angle,
+            level,
+        });
+        Ok(())
     }
 
     pub fn add_player(&mut self, bytes: &[u8], angle: f64) -> Result<(), &'static str> {
@@ -307,14 +342,14 @@ impl Request {
     }
 
     pub fn record(&self, voice_angle: f64, room: bool) -> Result<Recording, &'static str> {
-        let (lead, instruments) = self.stems()?;
+        let (lead, tracks) = self.stems()?;
         let voice = wav([&lead], 32768.);
-        let mix = self.master_wav(self.mix(lead, &instruments, voice_angle, room)?);
+        let mix = self.master_wav(self.mix(lead, &tracks, voice_angle, room)?);
         Ok(Recording {
             sample_rate: RATE,
             frames: self.frames,
             voice,
-            instruments,
+            stems: tracks.into_iter().map(|t| t.audio).collect(),
             mix,
         })
     }
@@ -329,7 +364,35 @@ impl Request {
         self.mix(lead, &band, voice_angle, room)
     }
 
-    fn stems(&self) -> Result<(Vec<f64>, InstrumentStems), &'static str> {
+    fn vocal(&self, packet: &[u8], edits: &[StemEdit<'_>]) -> Result<Vec<f64>, &'static str> {
+        let mut voice = render_stem_edited(packet, edits, self.edit_step)?;
+        if voice.first != 0 || voice.samples.len() < self.frames {
+            return Err("stem does not match the production clock");
+        }
+        voice.samples.truncate(self.frames);
+        Ok(voice.samples)
+    }
+
+    fn track(
+        &self,
+        mut stem: Stereo,
+        stage: Stage,
+        angle: f64,
+        distant: bool,
+    ) -> Result<Track, &'static str> {
+        if stem.iter().any(|c| c.len() != self.frames) {
+            return Err("stem does not match the production clock");
+        }
+        dither(&mut stem, stage.recording_gain, &mut self.random.clone());
+        Ok(Track {
+            audio: wav([&stem[0], &stem[1]], 1.),
+            stage,
+            angle,
+            distant,
+        })
+    }
+
+    fn stems(&self) -> Result<(Vec<f64>, Vec<Track>), &'static str> {
         let edits: Vec<_> = self
             .edits
             .iter()
@@ -339,19 +402,16 @@ impl Request {
                 controls,
             })
             .collect();
-        let voice = render_stem_edited(&self.voice, &edits, self.edit_step)?;
-        if voice.first != 0 || voice.samples.len() < self.frames {
-            return Err("stem does not match the production clock");
-        }
-        let peak = voice.samples.iter().map(|x| x.abs()).fold(0.0, f64::max);
+        let voice = self.vocal(&self.voice, &edits)?;
+        let peak = voice.iter().map(|x| x.abs()).fold(0.0, f64::max);
         let gain = 10.0_f64.powf(-3.0 / 20.0) / if peak == 0.0 { 1.0 } else { peak };
-        let lead: Vec<_> = voice.samples[..self.frames]
+        let lead: Vec<_> = voice
             .iter()
             .map(|&x| ((x * gain).clamp(-1.0, 1.0) * 32767.0).trunc() / 32768.0)
             .collect();
-        let mut band = Vec::with_capacity(self.players.len());
+        let mut band = Vec::with_capacity(self.players.len() + self.backing.len());
         for player in &self.players {
-            let mut stem = if let [(0, part)] = player.parts.as_slice() {
+            let stem = if let [(0, part)] = player.parts.as_slice() {
                 part.render()
             } else {
                 let mut sum: Stereo = std::array::from_fn(|_| vec![0.; self.frames]);
@@ -362,28 +422,53 @@ impl Request {
                 }
                 sum
             };
-            if stem[0].len() != self.frames {
-                return Err("stem does not match the production clock");
+            band.push(self.track(
+                stem,
+                player.stage,
+                player.angle,
+                player.parts[0].1.family() == Family::Other,
+            )?);
+        }
+        for singer in &self.backing {
+            let mut mono = self.vocal(&singer.packet, &[])?;
+            let gain = dynamics::backing_gain(&mono, &self.weighting, singer.level);
+            if !gain.is_finite() || gain == 0. {
+                return Err("invalid backing level_lufs");
             }
-            dither(
-                &mut stem,
-                player.stage.recording_gain,
-                &mut self.random.clone(),
-            );
-            // Keep only the PCM that the recorder will publish between passes.
-            band.push(wav([&stem[0], &stem[1]], 1.));
+            let mut peak = 0_f64;
+            for sample in &mut mono {
+                *sample *= gain;
+                peak = peak.max(sample.abs());
+            }
+            // Leave headroom on disk and restore the requested level in the mix.
+            let headroom = (0.95 / peak.max(1e-9)).min(1.);
+            if headroom == 0. {
+                return Err("invalid backing level_lufs");
+            }
+            let angle = singer.angle.to_radians();
+            let stage = Stage {
+                position: [4. + 2.8 * angle.sin(), 4.4 + 2.8 * angle.cos(), 1.6],
+                send: [0.42; 2],
+                width: 1.,
+                gain: 1. / headroom,
+                recording_gain: headroom,
+            };
+            band.push(self.track([mono.clone(), mono], stage, singer.angle, false)?);
         }
         Ok((lead, band))
     }
 
     // Plan on the whole take so look-ahead, levels and the gain followers
     // never restart at a block boundary. Only the ducking curve survives.
-    fn balance(&self, lead: &mut [f64], stems: &[Vec<u8>]) -> Vec<f64> {
+    fn balance(&self, lead: &mut [f64], stems: &[Track]) -> Vec<f64> {
         // One detector for the combined accompaniment, before seating.
         let mut band_presence = vec![0.; self.frames];
-        for (player, band) in self.players.iter().zip(stems) {
+        for player in stems {
             let gain = player.stage.gain * CENTRE_GAIN / 32768.;
-            for (out, [l, r]) in band_presence.iter_mut().zip(pcm(&band[WAV_HEADER..])) {
+            for (out, [l, r]) in band_presence
+                .iter_mut()
+                .zip(pcm(&player.audio[WAV_HEADER..]))
+            {
                 *out += gain * (l + r);
             }
         }
@@ -418,7 +503,7 @@ impl Request {
     fn mix(
         &self,
         mut lead: Vec<f64>,
-        stems: &[Vec<u8>],
+        stems: &[Track],
         voice_angle: f64,
         room: bool,
     ) -> Result<Stereo, &'static str> {
@@ -452,11 +537,11 @@ impl Request {
             }
         }
         drop(lead);
-        for (player, stem) in self.players.iter().zip(stems) {
+        for player in stems {
             let stage = player.stage;
             let gain = stage.gain / 32768.0;
             let mut history = [[[0.; 2]; 1]; 2];
-            for (index, block) in stem[WAV_HEADER..].chunks(SEGMENT * 4).enumerate() {
+            for (index, block) in player.audio[WAV_HEADER..].chunks(SEGMENT * 4).enumerate() {
                 let start = index * SEGMENT;
                 let control = start / B;
                 let mut band: Stereo = std::array::from_fn(|_| Vec::with_capacity(block.len() / 4));
@@ -469,7 +554,7 @@ impl Request {
                     dynamics::filter_from(channel, &self.band_filter, state);
                     apply(channel, &duck[control..], duck[control.saturating_sub(1)]);
                 }
-                let distant = player.parts[0].1.family() == Family::Other;
+                let distant = player.distant;
                 let band_reflections = room.then(|| {
                     let mono: Vec<_> = band[0]
                         .iter()

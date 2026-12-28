@@ -108,6 +108,7 @@ pub struct Production {
     additional_players: Vec<PlayerPart>,
     #[serde(default)]
     performance: Value,
+    band_performance: Option<Value>,
     #[serde(default)]
     mix: Value,
 }
@@ -141,6 +142,41 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Backing parts already have pitches, diction and timing on the checked lead clock.
+    pub fn add_backing(
+        &mut self,
+        singer: &crate::audition::VocalPlan,
+        profile: Value,
+        compiled: Vec<u8>,
+        angle: f64,
+        level: f64,
+    ) -> Result<(), String> {
+        let frames = self.mix.frames();
+        let mut clock = Clock::new(frames as f64 / SR);
+        let mut stem = Packet::stem(frames as u32, singer.phrases.len());
+        let mut voice = crate::preview::Voice {
+            profile,
+            compiled,
+            transpose: 0.,
+            arc: [0.; 4],
+        };
+        for (&index, phrase) in &singer.phrases {
+            let line = &phrase.expression;
+            voice.arc.copy_from_slice(&line.arc[..4]);
+            let controls = clock.controls(&voice, &phrase.notes, &phrase.segments, Some(line))?;
+            let packet = packet::phrase(
+                &voice,
+                &phrase.segments,
+                &phrase.notes,
+                &controls,
+                index,
+                &line.persona,
+            )?;
+            stem.push_phrase(&packet, &voice);
+        }
+        Ok(self.mix.add_backing(stem.0, angle, level)?)
+    }
+
     pub fn record(&self) -> Result<concert_production::Recording, String> {
         Ok(self.mix.record(self.voice_angle, self.room)?)
     }
@@ -288,6 +324,10 @@ impl Session {
         for part in &mut arrangement.parts {
             player::fold_ties(part)?;
         }
+        let band_performance = request
+            .band_performance
+            .as_ref()
+            .unwrap_or(&request.performance);
         let prepare = |player: &PlayerPart| -> Result<_, String> {
             let family = match player.instrument.family {
                 Family::Bodhran { .. } => "bodhran",
@@ -306,7 +346,7 @@ impl Session {
             let packet = player::packet(
                 player,
                 &arrangement,
-                &request.performance,
+                band_performance,
                 &map,
                 frames,
                 first.voice.transpose,
@@ -319,8 +359,7 @@ impl Session {
             .iter()
             .map(prepare)
             .collect::<Result<Vec<_>, _>>()?;
-        let mut stem = Packet(b"STEM".to_vec());
-        stem.words(&[0, frames, request.phrases.len() as u32, 0]);
+        let mut stem = Packet::stem(frames, request.phrases.len());
         let mut state = State {
             timings: Random::seeded(11),
             delays: Random::seeded(23),
@@ -350,11 +389,7 @@ impl Session {
                 state.prepare(phrase, i, &map, line, &request.performance)?
             };
             events.push(cached.events.clone());
-            stem.words(&[
-                cached.packet.0.len() as u32,
-                phrase.voice.profile["mic"].as_u64().unwrap_or(0) as u32,
-            ]);
-            stem.0.extend_from_slice(&cached.packet.0);
+            stem.push_phrase(&cached.packet, &phrase.voice);
             next.push(cached);
         }
         let mut mix = Packet(b"CP01".to_vec());
@@ -367,7 +402,7 @@ impl Session {
         for (packet, angle) in others {
             mix.add_player(&packet.0, angle)?;
         }
-        if let Some(steps) = request.performance.get("footfalls")
+        if let Some(steps) = band_performance.get("footfalls")
             && let Some(packet) = footfalls::packet(steps, &map, frames)?
         {
             mix.add_player(&packet.0, seat("other")?)?;

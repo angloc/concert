@@ -581,6 +581,17 @@ fn sources_and_errors() {
     // on opposite sides. The harp reads a different line on the same clock.
     pair["cast"]["player"]["instrument"] = json!("acoustic-guitar");
     pair["cast"]["second"] = json!({"part":"Harp","instrument":"nylon-guitar","stage_degrees":90});
+    // Both harmonies use the lead's written note. Only the answer enters late.
+    pair["lead"] = json!("lead");
+    pair["cast"]["upper"] =
+        json!({"part":"Voice","voice":"tenor","accent":"irish-performance","stage_degrees":-45});
+    pair["cast"]["answer"] = json!({"part":"Voice","voice":"tenor-2","accent":"irish-performance","stage_degrees":65,"level_lufs":-21,"offset_ms":20,"performance":"answer.json"});
+    write(
+        "answer.json",
+        json!({"format_version":1,"colour":{"plain":[0.4,0.5]},
+            "phrases":[{"start":"1:0","verse":1,"mood":"plain","syllables":{"1:0":{"late_seconds":0.21}}}]
+        }),
+    );
     pair["cast"]["bass"] = json!({"part":"Bass","instrument":"lever-harp"});
     pair["cast"]["drones"] = json!({"part":"Pipes","instrument":"reed-pipes"});
     pair["cast"]["piper"] = json!({"part":"Whistle","instrument":"low-whistle"});
@@ -621,9 +632,27 @@ fn sources_and_errors() {
     assert_eq!(stage["guitar_player"], -90);
     assert_eq!(stage["guitar_second"], 90);
     let stems = &manifest["audio"]["stems"];
-    assert_eq!(stems.as_object().unwrap().len(), 10);
+    assert_eq!(stems.as_object().unwrap().len(), 12);
+    assert_eq!(stage["voice_upper"], -45);
+    assert_eq!(stage["voice_answer"], 65);
+    assert_eq!(stems["answer"], "stem_voice_answer.wav");
     let track = |role: &str| read(stems[role].as_str().unwrap());
     assert_eq!(track("lead"), voice);
+    let upper = track("upper");
+    let answer = track("answer");
+    // Breathing precedes the delayed attack. Compare energy rather than silence.
+    let energy = |wav: &[u8], start: usize| {
+        wav[44 + 4 * start..44 + 4 * (start + 4000)]
+            .chunks_exact(4)
+            .map(|f| i64::from(i16::from_le_bytes([f[0], f[1]])).pow(2))
+            .sum::<i64>()
+    };
+    assert!(energy(&upper, 0) > 100 * energy(&answer, 0));
+    assert!(energy(&answer, 16000) > energy(&upper, 16000));
+    let start = manifest["structure"]["voices"]["answer"]["events"][0]["start"]
+        .as_f64()
+        .unwrap();
+    assert!((start - 0.23).abs() < 1e-8);
     assert_eq!(track("player"), steel.0);
     assert_eq!(track("second"), nylon.0);
     assert_eq!(stems["bass"], "stem_harp_bass.wav");

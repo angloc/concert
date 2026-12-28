@@ -5,7 +5,7 @@
 Benefit: An author can add an instrument within an existing physical model by supplying its profile alone.
 
 Deliver:
-- Extend the [native ensemble](docs/knowledge/performance/audition-evidence.md#segment-continuity) to multiple singers. Add section selection, per-performer timing, level and deterministic variation. Preserve the shared clock, room and master across the cast. Complete the build manifest for `concert render`.
+- The [native ensemble](docs/knowledge/performance/audition-evidence.md#backing-singers) now renders independently phrased singers. Add section selection, extend timing and level overrides to the remaining cast and support deterministic variation. Preserve the shared clock, room and master across the cast. Complete the build manifest for `concert render`.
 - Keep instrument resonances, filters and register values in data.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md

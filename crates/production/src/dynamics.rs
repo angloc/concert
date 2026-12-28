@@ -185,7 +185,7 @@ pub fn apply(samples: &mut [f64], gains: &[f64], mut previous: f64) {
     }
 }
 
-fn meter(channels: &Stereo, k: &[Filter; 2]) -> Vec<f64> {
+fn meter(channels: &[Vec<f64>], k: &[Filter; 2]) -> Vec<f64> {
     let mut energy = vec![0.0; channels[0].len() / HOP];
     for channel in channels {
         let mut signal = channel.clone();
@@ -195,6 +195,11 @@ fn meter(channels: &Stereo, k: &[Filter; 2]) -> Vec<f64> {
         }
     }
     energy
+}
+
+pub fn backing_gain(samples: &Vec<f64>, weighting: &[Filter; 2], level: f64) -> f64 {
+    let measured = integrated(&meter(std::slice::from_ref(samples), weighting));
+    db(level - measured) / std::f64::consts::SQRT_2
 }
 
 fn peak(channels: &Stereo, kernels: &[[f64; 24]; 3]) -> f64 {

@@ -52,7 +52,7 @@ The table above describes the complete inputs for Python rendering. For native c
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply one singer with a fitted `compiled.voice` beside the profile and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Use constant-tempo ABC, a shared performance or automatic interpretation, and a performed duration of 0.1 to 240 seconds. Separate pronunciation guides, section filters, production-wide variation and individual cast offsets and levels require the wider production workflow.
+`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Separate pronunciation guides, section filters, production-wide variation and lead or instrumental offsets and levels at cast level require the wider production workflow.
 
 Render the complete take in one command. Keep ties and slurs across bar lines, and write each pressure curve or step once. The mixer carries ringing strings, continuing breaths and room reflections across its internal boundaries. Include enough rest at the end of the score for the last sound to decay. The files end on the performance clock.
 
@@ -60,7 +60,28 @@ Memory use grows with duration and the number of dry tracks. A four-minute test 
 
 Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
 
-Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono singer (`voice.wav`), each stereo instrument and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Python remix and export require their own `production-build.json`.
+
+### Backing singers
+
+Set `lead` to the lead singer’s cast name. To double the melody in Row Home, keep the existing cast and add this entry inside `cast`.
+
+```json
+"answer": {
+  "part": "Voice",
+  "voice": "tenor-2",
+  "accent": "irish-performance",
+  "offset_ms": 20,
+  "level_lufs": -21,
+  "stage_degrees": 65
+}
+```
+
+For a harmony, select its written part instead. To give the singer independent phrasing, set their `performance` to a separate performance file. The lead sets the clock. The song’s performance still directs the instruments and footfalls.
+
+The example places the singer on the right and delays their entry by 20 ms. Backing singers default to zero offset and −23 LUFS. Set the angle on the member or use `mix.stage_degrees.voice_answer`.
+
+Look up each role in `manifest.json` under `audio.stems`. The example produces `stem_voice_answer.wav`. Each instrumental cast member also has a dry track, even when two play the same part. A bowed section within one member shares that track. When reed pipes are the only instrument, footfalls share the pipes’ track.
 
 ### Plucked ensemble
 
