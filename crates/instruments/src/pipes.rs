@@ -33,7 +33,7 @@ impl Drones {
         let partials = input.count()?;
         let modes = input.count()?;
         if frames == 0
-            || frames > super::SEGMENT + super::TAIL
+            || frames > super::MAX_FRAMES
             || voices == 0
             || modes == 0
             || !(1..=RATE / 2).contains(&partials)
@@ -50,7 +50,7 @@ impl Drones {
             let start = i32::from_le_bytes(input.take()?);
             let count = input.count()?;
             let seed = u32::from_le_bytes(input.take()?);
-            if count == 0 || count > super::SEGMENT + super::TAIL {
+            if count == 0 || count > super::MAX_FRAMES {
                 return Err("invalid drone duration");
             }
             let reeds = (0..voices)

@@ -1,4 +1,4 @@
-//! Render a short vocal and instrumental production on the shared sample clock.
+//! Render a vocal and instrumental production on the shared sample clock.
 mod footfalls;
 mod player;
 mod plucked;
@@ -17,6 +17,7 @@ use plucked::{Family, Instrument};
 use serde::Deserialize;
 use serde_json::Value;
 
+const MAX_SECONDS: f64 = concert_production::MAX_SECONDS as f64;
 const SR: f64 = 44100.;
 const CONTROL_BLOCK: u32 = 100;
 const CONTROL_RATE: f64 = SR / CONTROL_BLOCK as f64;
@@ -249,7 +250,7 @@ impl Session {
         }
         let clock = crate::structure::lead(&score, part, &request.performance)?;
         if clock["tempo"].as_array().unwrap().len() != 1 {
-            return Err("short mixer needs a constant tempo".into());
+            return Err("production mixer needs a constant tempo".into());
         }
         let quarter = 60. / clock["tempo"][0]["bpm"].as_f64().unwrap();
         let structure = crate::structure::voice(&part.clock, part, &request.performance)?;
@@ -260,8 +261,10 @@ impl Session {
         )?;
         let map = Map::new(quarter, &lines, &clock["sections"], &request.performance)?;
         let duration = map.at(part.clock.duration().as_f64());
-        if !(0.1..=16.).contains(&duration) {
-            return Err("production exceeds the single-segment mixer".into());
+        if !(0.1..=MAX_SECONDS).contains(&duration) {
+            return Err(format!(
+                "production duration must be 0.1 to {MAX_SECONDS} seconds"
+            ));
         }
         request.divide_vocal(part, &lines)?;
         if !crate::interpretation::complete_phrases(&request.performance) {

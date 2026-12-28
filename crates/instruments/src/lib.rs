@@ -8,6 +8,8 @@ mod whistle;
 const BLOCK: usize = 100;
 
 const RATE: usize = 44_100;
+pub const MAX_SECONDS: usize = 240;
+pub const MAX_FRAMES: usize = MAX_SECONDS * RATE;
 const SEGMENT: usize = 15 * RATE;
 const TAIL: usize = 5 * RATE;
 
@@ -347,14 +349,17 @@ impl Strings {
                     .iter()
                     .map(|&value| f64::from(value as f32))
                     .collect::<Vec<_>>();
-                input.resize(input.len() + TAIL, 0.0);
+                // Retain overlap into the next hand block, but never synthesise
+                // resonance beyond the recording.
+                let start = block * SEGMENT;
+                input.resize((input.len() + TAIL).min(self.frames - start), 0.0);
                 let stereo = self.body(&input);
                 for ((out, samples), gain) in output
                     .iter_mut()
                     .zip(stereo)
                     .zip([angle.cos() * self.gains[3], angle.sin() * self.gains[3]])
                 {
-                    for (sample, v) in out[block * SEGMENT..].iter_mut().zip(samples) {
+                    for (sample, v) in out[start..].iter_mut().zip(samples) {
                         *sample += gain * f64::from(v as f32);
                     }
                 }

@@ -47,15 +47,34 @@ fn preview_applies_edits_and_rejects_damaged_calibration() {
 fn full_mix_uses_the_performed_clock_and_both_stereo_channels() {
     let mut first = phrase(2);
     first["edit"] = edit();
-    let request = json!({
+    let mut request = json!({
         "phrases":[first,phrase(4)],
         "arrangement":include_str!("../../../songs/row-home/arrangement.abc"),
         "harp_part":"Harp",
         "instrument":parsed(include_str!("../../../instruments/lever-harp/model.json")),
         "performance":parsed(include_str!("../../../songs/row-home/performance.json"))
     });
+    // Stretch only the interlude. The harp keeps ringing across the mix
+    // boundary and a step just before it continues into the final second.
+    request["performance"]["instrumental_sections"][1]["performed_quarters"] = json!("27/2");
+    request["performance"]["footfalls"] =
+        json!([{"at_quarters":"27/2","offset_seconds":-0.09,"weight":0.8}]);
     let [left, right] = production::render(serde_json::from_value(request).unwrap()).unwrap();
-    assert_eq!((left.len(), right.len()), (441000, 441000));
+    assert_eq!((left.len(), right.len()), (17 * 44100, 17 * 44100));
+    // Continuous reference at the join, in the early reflections and
+    // in the decay. Allow one PCM16 step for floating-point differences.
+    for (i, l, r) in [
+        (705_535, 0.00862626, 0.00139196),
+        (705_536, 0.00850697, 0.00112519),
+        (705_537, 0.00843335, 0.00087782),
+        (708_500, -0.03498948, -0.03475710),
+        (722_800, 0.04001557, 0.01619152),
+    ] {
+        assert!(
+            (left[i] - l).abs().max((right[i] - r).abs()) < 1. / 32768.,
+            "frame {i}"
+        );
+    }
     assert!(left.iter().chain(&right).all(|s| s.is_finite()));
     assert_ne!(left, right);
 }
@@ -371,10 +390,16 @@ fn shared_clock_accounts_for_a_stretched_interlude() {
             .unwrap()
     };
     let normal = plan(input.clone());
-    input["performance"]["instrumental_sections"][1]["performed_quarters"] = json!("9/2");
+    input["performance"]["instrumental_sections"][1]["performed_quarters"] = json!(21);
+    input["arrangement"] = json!(
+        "X:1\nM:3/4\nL:1/4\nV:P name=\"Pipes\"\nV:W name=\"Whistle\"\nK:C\n[V:P] [C,CG]3- | [C,CG]3- | [C,CG]3- | [C,CG]3- | [C,CG]3 |]\n[V:W] D3- | D3- | D3- | D3- | D3 |]"
+    );
+    input["harp_part"] = json!("Pipes");
+    input["instrument"] = parsed(include_str!("../../../instruments/reed-pipes/model.json"));
+    input["additional_players"] = json!([{"instrument_part":"Whistle","instrument":parsed(include_str!("../../../instruments/low-whistle/model.json"))}]);
     let longer = plan(input);
     assert_eq!(normal.events[0], longer.events[0]);
-    assert!((longer.events[1][0].t0 - normal.events[1][0].t0 - 1.).abs() < 1e-8);
+    assert!((longer.events[1][0].t0 - normal.events[1][0].t0 - 12.).abs() < 1e-8);
 }
 
 #[test]

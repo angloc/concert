@@ -81,7 +81,7 @@ impl<'a> Drones<'a> {
             .map_err(|e| e.to_string())?
             .unwrap_or_default();
         let duration = end - start;
-        if !(1. / SR..=16.).contains(&duration) {
+        if !(1. / SR..=super::MAX_SECONDS).contains(&duration) {
             return Err("invalid drone duration".into());
         }
         let peak = controls.peak.unwrap_or(level);

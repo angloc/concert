@@ -5,8 +5,8 @@
 Benefit: An author can add an instrument within an existing physical model by supplying its profile alone.
 
 Deliver:
-- Extend the [short native ensemble](docs/knowledge/performance/audition-evidence.md#plucked-ensemble) to longer scores and multiple singers. Add section selection, per-performer timing, level and deterministic variation. Carry the shared clock, transposition, room and mastering across segment boundaries and complete the build manifest for `concert render`.
-- Keep [footfalls](docs/knowledge/performance/audition-evidence.md#footfalls) aligned across segment boundaries, including overlapping tails and alternating feet. Keep instrument resonances, filters and register values in data.
+- Extend the [native ensemble](docs/knowledge/performance/audition-evidence.md#segment-continuity) to multiple singers. Add section selection, per-performer timing, level and deterministic variation. Preserve the shared clock, room and master across the cast. Complete the build manifest for `concert render`.
+- Keep instrument resonances, filters and register values in data.
 
 Docs: change docs/user/README.md, change docs/user/formats-v1.md, change docs/knowledge/description/model.md, change docs/knowledge/architecture.md, change docs/knowledge/production-parity.md
 

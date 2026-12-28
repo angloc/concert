@@ -5,14 +5,19 @@ mod dynamics;
 mod wasm;
 
 use concert_instruments::Family;
-use concert_room::{Early, Late, early, late};
+pub use concert_instruments::MAX_SECONDS;
+use concert_room::{Early, Late, early, late_owned};
 use concert_voice::{Random, StemEdit, render_stem_edited};
 use dynamics::{Filter, apply, f32_round, filter, gains, master};
 
 const B: usize = 64;
 const RATE: usize = 44_100;
+// Match the reference mixer's control-block alignment.
 const SEGMENT: usize = 256 * 2756;
+const WAV_HEADER: usize = 44;
+
 pub type Stereo = [Vec<f64>; 2];
+type InstrumentStems = Vec<Vec<u8>>;
 
 // The reference mixer rounds the centre pan coefficient to four decimals.
 #[allow(clippy::approx_constant)]
@@ -64,7 +69,7 @@ fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
     let frames = channels[0].len();
     let stride = (N * 2) as u16;
     let bytes = frames as u32 * u32::from(stride);
-    let mut out = Vec::with_capacity(bytes as usize + 44);
+    let mut out = Vec::with_capacity(bytes as usize + WAV_HEADER);
     out.extend(b"RIFF");
     out.extend((bytes + 36).to_le_bytes());
     out.extend(b"WAVEfmt ");
@@ -132,8 +137,8 @@ impl Request {
                 .ok_or("invalid production packet")?,
         );
         let frames = input.word()? as usize;
-        if !(B..=SEGMENT).contains(&frames) {
-            return Err("production requires one complete mix segment");
+        if !(RATE / 10..=concert_instruments::MAX_FRAMES).contains(&frames) {
+            return Err("invalid production duration");
         }
         let voice_length = input.word()? as usize;
         let band_length = input.word()? as usize;
@@ -302,10 +307,9 @@ impl Request {
     }
 
     pub fn record(&self, voice_angle: f64, room: bool) -> Result<Recording, &'static str> {
-        let (lead, band) = self.stems()?;
+        let (lead, instruments) = self.stems()?;
         let voice = wav([&lead], 32768.);
-        let instruments = band.iter().map(|b| wav([&b[0], &b[1]], 1.)).collect();
-        let mix = self.master_wav(self.mix(lead, band, voice_angle, room)?);
+        let mix = self.master_wav(self.mix(lead, &instruments, voice_angle, room)?);
         Ok(Recording {
             sample_rate: RATE,
             frames: self.frames,
@@ -322,10 +326,10 @@ impl Request {
     /// Voice angle in degrees. Room returns retain their original positions.
     pub fn render_seated(&self, voice_angle: f64, room: bool) -> Result<Stereo, &'static str> {
         let (lead, band) = self.stems()?;
-        self.mix(lead, band, voice_angle, room)
+        self.mix(lead, &band, voice_angle, room)
     }
 
-    fn stems(&self) -> Result<(Vec<f64>, Vec<Stereo>), &'static str> {
+    fn stems(&self) -> Result<(Vec<f64>, InstrumentStems), &'static str> {
         let edits: Vec<_> = self
             .edits
             .iter()
@@ -366,15 +370,55 @@ impl Request {
                 player.stage.recording_gain,
                 &mut self.random.clone(),
             );
-            band.push(stem);
+            // Keep only the PCM that the recorder will publish between passes.
+            band.push(wav([&stem[0], &stem[1]], 1.));
         }
         Ok((lead, band))
+    }
+
+    // Plan on the whole take so look-ahead, levels and the gain followers
+    // never restart at a block boundary. Only the ducking curve survives.
+    fn balance(&self, lead: &mut [f64], stems: &[Vec<u8>]) -> Vec<f64> {
+        // One detector for the combined accompaniment, before seating.
+        let mut band_presence = vec![0.; self.frames];
+        for (player, band) in self.players.iter().zip(stems) {
+            let gain = player.stage.gain * CENTRE_GAIN / 32768.;
+            for (out, [l, r]) in band_presence.iter_mut().zip(pcm(&band[WAV_HEADER..])) {
+                *out += gain * (l + r);
+            }
+        }
+        filter(&mut band_presence, &self.presence);
+
+        filter(
+            lead,
+            <&[Filter; 2]>::try_from(&self.voice_filters[..2]).unwrap(),
+        );
+        let mut weighted = lead.to_vec();
+        filter(&mut weighted, &self.weighting);
+        filter(
+            lead,
+            <&[Filter; 3]>::try_from(&self.voice_filters[2..]).unwrap(),
+        );
+        let mut sibilant = lead.to_vec();
+        filter(&mut sibilant, &self.ess_filter);
+        let mut voice_presence = lead.to_vec();
+        filter(&mut voice_presence, &self.presence);
+        let [voice, deess, duck] =
+            gains(lead, &sibilant, &weighted, &voice_presence, &band_presence);
+
+        let removed: Vec<_> = deess.iter().map(|v| 1.0 - v).collect();
+        apply(&mut sibilant, &removed, removed[0]);
+        for (v, s) in lead.iter_mut().zip(sibilant) {
+            *v -= s;
+        }
+        apply(lead, &voice, voice[0]);
+        duck
     }
 
     fn mix(
         &self,
         mut lead: Vec<f64>,
-        stems: Vec<Stereo>,
+        stems: &[Vec<u8>],
         voice_angle: f64,
         room: bool,
     ) -> Result<Stereo, &'static str> {
@@ -386,39 +430,7 @@ impl Request {
             [(1. - pan).sqrt(), (1. + pan).sqrt()]
         };
         let vocal = pan(voice_angle);
-        // One detector for the combined accompaniment, before seating.
-        let mut band_presence = vec![0.; self.frames];
-        for (player, band) in self.players.iter().zip(&stems) {
-            let gain = player.stage.gain * CENTRE_GAIN / 32768.;
-            for ((out, l), r) in band_presence.iter_mut().zip(&band[0]).zip(&band[1]) {
-                *out += gain * (l + r);
-            }
-        }
-        filter(&mut band_presence, &self.presence);
-
-        filter(
-            &mut lead,
-            <&[Filter; 2]>::try_from(&self.voice_filters[..2]).unwrap(),
-        );
-        let mut weighted = lead.clone();
-        filter(&mut weighted, &self.weighting);
-        filter(
-            &mut lead,
-            <&[Filter; 3]>::try_from(&self.voice_filters[2..]).unwrap(),
-        );
-        let mut sibilant = lead.clone();
-        filter(&mut sibilant, &self.ess_filter);
-        let mut voice_presence = lead.clone();
-        filter(&mut voice_presence, &self.presence);
-        let [voice, deess, duck] =
-            gains(&lead, &sibilant, &weighted, &voice_presence, &band_presence);
-
-        let removed: Vec<_> = deess.iter().map(|v| 1.0 - v).collect();
-        apply(&mut sibilant, &removed, removed[0]);
-        for (v, s) in lead.iter_mut().zip(sibilant) {
-            *v -= s;
-        }
-        apply(&mut lead, &voice, voice[0]);
+        let duck = self.balance(&mut lead, stems);
         let mut mix = [vec![0.0; self.frames], vec![0.0; self.frames]];
         let mut sends = room.then(|| mix.clone());
         for (i, channel) in mix.iter_mut().enumerate() {
@@ -428,70 +440,82 @@ impl Request {
             for channel in sends {
                 add(channel, &lead, self.voice_send[1] * CENTRE_GAIN);
             }
-            lead.resize(self.frames + 4800, 0.);
-            let reflections = early(&lead, &reflection(self.voice_position, 0.014));
-            for (i, channel) in mix.iter_mut().enumerate() {
-                add(channel, &reflections[i], self.voice_send[0] * CENTRE_GAIN);
+            for (index, block) in lead.chunks(SEGMENT).enumerate() {
+                let reflections = reflect(block.to_vec(), reflection(self.voice_position, 0.014));
+                for (channel, samples) in mix.iter_mut().zip(reflections) {
+                    add(
+                        &mut channel[index * SEGMENT..],
+                        &samples,
+                        self.voice_send[0] * CENTRE_GAIN,
+                    );
+                }
             }
         }
-        for (player, mut band) in self.players.iter().zip(stems) {
+        drop(lead);
+        for (player, stem) in self.players.iter().zip(stems) {
             let stage = player.stage;
             let gain = stage.gain / 32768.0;
-            let [left, right] = &mut band;
-            for (l, r) in left.iter_mut().zip(right) {
-                let (p, q) = (*l * gain, *r * gain);
-                *l = 0.5 * ((p + q) + stage.width * (p - q));
-                *r = 0.5 * ((p + q) - stage.width * (p - q));
-            }
-            for channel in &mut band {
-                filter(channel, &self.band_filter);
-                apply(channel, &duck, duck[0]);
-            }
-
-            let distant = player.parts[0].1.family() == Family::Other;
-            let band_reflections = room.then(|| {
-                let mut mono: Vec<_> = band[0]
-                    .iter()
-                    .zip(&band[1])
-                    .map(|(p, q)| 0.5 * (p + q))
-                    .collect();
-                mono.resize(self.frames + 4800, 0.);
-                let mut settings = reflection(stage.position, 0.);
-                if distant {
-                    settings.order = 1;
+            let mut history = [[[0.; 2]; 1]; 2];
+            for (index, block) in stem[WAV_HEADER..].chunks(SEGMENT * 4).enumerate() {
+                let start = index * SEGMENT;
+                let control = start / B;
+                let mut band: Stereo = std::array::from_fn(|_| Vec::with_capacity(block.len() / 4));
+                for [l, r] in pcm(block) {
+                    let (p, q) = (l * gain, r * gain);
+                    band[0].push(0.5 * ((p + q) + stage.width * (p - q)));
+                    band[1].push(0.5 * ((p + q) - stage.width * (p - q)));
                 }
-                early(&mono, &settings)
-            });
-            if player.angle != 0. {
-                let [gl, gr] = pan(player.angle);
-                let side = gl.min(gr);
-                let [l, r] = &mut band;
-                for (p, q) in l.iter_mut().zip(r) {
-                    let mid = *p + *q;
-                    let difference = side * (*p - *q);
-                    *p = 0.5 * (gl * mid + difference);
-                    *q = 0.5 * (gr * mid - difference);
+                for (channel, state) in band.iter_mut().zip(&mut history) {
+                    dynamics::filter_from(channel, &self.band_filter, state);
+                    apply(channel, &duck[control..], duck[control.saturating_sub(1)]);
                 }
-            }
+                let distant = player.parts[0].1.family() == Family::Other;
+                let band_reflections = room.then(|| {
+                    let mono: Vec<_> = band[0]
+                        .iter()
+                        .zip(&band[1])
+                        .map(|(p, q)| 0.5 * (p + q))
+                        .collect();
+                    let mut settings = reflection(stage.position, 0.);
+                    if distant {
+                        settings.order = 1;
+                    }
+                    reflect(mono, settings)
+                });
+                if player.angle != 0. {
+                    let [gl, gr] = pan(player.angle);
+                    let side = gl.min(gr);
+                    let [l, r] = &mut band;
+                    for (p, q) in l.iter_mut().zip(r) {
+                        let mid = *p + *q;
+                        let difference = side * (*p - *q);
+                        *p = 0.5 * (gl * mid + difference);
+                        *q = 0.5 * (gr * mid - difference);
+                    }
+                }
 
-            for (i, channel) in mix.iter_mut().enumerate() {
-                add(channel, &band[i], if distant { 0.30 } else { 1. });
-                if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
-                    add(channel, &reflections[i], stage.send[0]);
-                    add(&mut sends[i], &band[i], stage.send[1]);
+                for (i, channel) in mix.iter_mut().enumerate() {
+                    add(
+                        &mut channel[start..],
+                        &band[i],
+                        if distant { 0.30 } else { 1. },
+                    );
+                    if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
+                        add(&mut channel[start..], &reflections[i], stage.send[0]);
+                        add(&mut sends[i][start..], &band[i], stage.send[1]);
+                    }
                 }
             }
         }
         if let Some(sends) = sends {
-            let tail = late(
-                &sends[0],
-                &sends[1],
+            let tail = late_owned(
+                sends,
                 &Late {
                     t60: 1.95,
                     t60_high: 0.80,
                     cutoff: 2600.0,
                     pre_delay: 0.025,
-                    tail: 5.0,
+                    tail: 0., // The performance clock already includes the outro.
                     low_cut: 170.0,
                     size: 1.0,
                 },
@@ -512,6 +536,19 @@ impl Request {
         );
         Ok(mix)
     }
+}
+
+fn pcm(bytes: &[u8]) -> impl Iterator<Item = [f64; 2]> + '_ {
+    bytes.chunks_exact(4).map(|frame| {
+        std::array::from_fn(|i| f64::from(i16::from_le_bytes([frame[2 * i], frame[2 * i + 1]])))
+    })
+}
+
+// Carry the delayed paths and their filter decay into the next block.
+// The longest wall path including pre-delay is under 4,400 frames.
+fn reflect(mut mono: Vec<f64>, settings: Early) -> Stereo {
+    mono.resize(mono.len() + 8192, 0.);
+    early(&mono, &settings)
 }
 
 fn reflection(source: [f64; 3], pre_delay: f64) -> Early {

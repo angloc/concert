@@ -3,7 +3,7 @@ mod bodhran;
 mod pipes;
 mod whistle;
 use super::{
-    Family, Map, Packet, PlayerPart,
+    Family, MAX_SECONDS, Map, Packet, PlayerPart,
     plucked::{self, Event, Stroke},
 };
 use crate::{
@@ -324,7 +324,7 @@ pub(super) fn packet(
                 };
                 let length = (end - start) * factor - delay;
                 if !length.is_finite()
-                    || (start < 0. || spec.end.is_some() || delay < 0.) && length > 16.
+                    || (start < 0. || spec.end.is_some() || delay < 0.) && length > MAX_SECONDS
                 {
                     return Err(format!("{key}: invalid playing duration"));
                 }

@@ -26,7 +26,7 @@ struct Phrase {
 impl Pipe {
     pub(super) fn decode(mut input: Packet<'_>) -> Result<Self, &'static str> {
         let frames = input.count()?;
-        if frames == 0 || frames > super::SEGMENT + super::TAIL {
+        if frames == 0 || frames > super::MAX_FRAMES {
             return Err("invalid whistle length");
         }
         let mut harmonics = [[0.; 3]; 8];
@@ -45,7 +45,7 @@ impl Pipe {
             let start = i32::from_le_bytes(input.take()?);
             let seed = u32::from_le_bytes(input.take()?);
             let count = input.count()?;
-            if count == 0 || count > (super::SEGMENT + super::TAIL) / BLOCK {
+            if count == 0 || count > (super::MAX_FRAMES + RATE) / BLOCK {
                 return Err("invalid whistle phrase");
             }
             let mut controls = Vec::with_capacity(count);

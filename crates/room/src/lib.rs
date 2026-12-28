@@ -141,15 +141,14 @@ const DELAYS: [usize; 12] = [
 const CHANNEL_SIGN: [f64; 12] = [1., -1., 1., 1., -1., 1., -1., -1., 1., -1., 1., 1.];
 
 fn diffuse(
-    input: &[f64],
+    filtered: &mut Vec<f64>,
     frames: usize,
     pre_delay: usize,
     low_cut: f64,
     delays: [usize; 4],
-) -> Vec<f64> {
-    let mut filtered = input.to_vec();
-    filter(&mut filtered, low_cut, true);
-    filter(&mut filtered, 6200.0, false);
+) {
+    filter(filtered, low_cut, true);
+    filter(filtered, 6200.0, false);
     // Diffusion is causal, so samples past the predelayed output need not be evaluated.
     filtered.resize(frames - pre_delay, 0.0);
     for delay in delays {
@@ -161,7 +160,8 @@ fn diffuse(
             *sample = y;
         }
     }
-    filtered
+    filtered.resize(frames, 0.);
+    filtered.rotate_right(pre_delay);
 }
 
 struct DelayLine {
@@ -215,33 +215,25 @@ impl DelayLine {
 
 /// Render the predelayed stereo reverb using a twelve-line feedback network.
 pub fn late(left: &[f64], right: &[f64], settings: &Late) -> Stereo {
-    let frames = left.len() + (settings.tail * SAMPLE_RATE) as usize;
-    let pre_delay = (settings.pre_delay * SAMPLE_RATE) as usize;
-    let a = diffuse(
-        left,
-        frames,
-        pre_delay,
-        settings.low_cut,
-        [211, 337, 523, 733],
-    );
-    let b = diffuse(
-        right,
-        frames,
-        pre_delay,
-        settings.low_cut,
-        [229, 353, 499, 761],
-    );
+    late_owned([left.to_vec(), right.to_vec()], settings)
+}
+
+/// Reuse the send buffers and keep one feedback network for the whole take.
+pub fn late_owned(mut output: Stereo, settings: &Late) -> Stereo {
+    let frames = output[0].len() + (settings.tail * SAMPLE_RATE) as usize;
+    let pre_delay = ((settings.pre_delay * SAMPLE_RATE) as usize).min(frames);
+    for (channel, delays) in output
+        .iter_mut()
+        .zip([[211, 337, 523, 733], [229, 353, 499, 761]])
+    {
+        diffuse(channel, frames, pre_delay, settings.low_cut, delays);
+    }
 
     let mut lines =
         DELAYS.map(|delay| DelayLine::new((delay as f64 * settings.size) as usize | 1, settings));
-    let mut output = [Vec::with_capacity(frames), Vec::with_capacity(frames)];
     let mut state = [0.0; DELAYS.len()];
     for frame in 0..frames {
-        let inputs = if frame >= pre_delay {
-            [a[frame - pre_delay], b[frame - pre_delay]]
-        } else {
-            [0.0, 0.0]
-        };
+        let inputs = [output[0][frame], output[1][frame]];
         for (sample, line) in state.iter_mut().zip(&mut lines) {
             *sample = line.read();
         }
@@ -265,7 +257,7 @@ pub fn late(left: &[f64], right: &[f64], settings: &Late) -> Stereo {
                 value +=
                     CHANNEL_SIGN[(index * stride + offset) % state.len()] * 0.35 * state[index];
             }
-            channel.push(value);
+            channel[frame] = value;
         }
     }
     output

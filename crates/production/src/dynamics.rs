@@ -8,14 +8,23 @@ const HOP: usize = 4410;
 pub type Filter = [f64; 5];
 
 pub fn filter<const N: usize>(samples: &mut [f64], bank: &[Filter; N]) {
-    for &[b0, b1, b2, a1, a2] in bank {
-        let (mut z1, mut z2) = (0.0, 0.0);
+    filter_from(samples, bank, &mut [[0.; 2]; N]);
+}
+
+pub fn filter_from<const N: usize>(
+    samples: &mut [f64],
+    bank: &[Filter; N],
+    state: &mut [[f64; 2]; N],
+) {
+    for (&[b0, b1, b2, a1, a2], history) in bank.iter().zip(state) {
+        let [mut z1, mut z2] = *history;
         for x in samples.iter_mut() {
             let y = b0 * *x + z1;
             z1 = b1 * *x - a1 * y + z2;
             z2 = b2 * *x - a2 * y;
             *x = y;
         }
+        *history = [z1, z2];
     }
 }
 

@@ -78,6 +78,16 @@ The same take gives the [fiddle section](../../user/formats-v1.md#bowed-strings)
 
 Locally, repeating seed 17 reproduced the stem exactly. Seed 22 changed it. Changing the last phrase to four musicians at gain 0.7 preserved the first 21,000 frames. Explicit and implicit solo settings matched. In a ten-second cello mix with two players plucking and three bowing, the peak absolute difference between native and Wasm was below 3.8 × 10⁻⁹. These checks establish reproducibility and separation. Perceived realism still needs listening.
 
+## Segment continuity
+
+The [native mixer](../../../crates/production/src/lib.rs) places dry PCM in blocks of 705,536 frames at 44,100 Hz. The [gain plan](../../../crates/production/src/dynamics.rs) covers the whole take. Each block inherits the previous gain and filter state. Early reflections overlap the next block. A single [room feedback network](../../../crates/room/src/lib.rs) reuses its send buffers, then the mixer masters the recording once. The [harp](../../../crates/instruments/src/lib.rs) keeps its own 15-second blocks with up to five seconds of overlapping resonance. The performance clock sets the end of all tracks.
+
+The [existing mix test](../../../crates/engine/tests/audition.rs) stretches one interlude to put a footfall and ringing harp across the join. It checks both channels against a continuous reference around frame 705,536. The clock test plans a 22-second tied whistle and drone without another audio render.
+
+Local comparisons used a continuous build with only the duration limits lifted. The 17-second take and a take ending one frame into the second block matched it exactly as stereo Float32. Native and Wasm differed by less than 2 × 10⁻⁹. For a 33-second take with a singer, sustained pipes and whistle, harp, drum and steps, all dry WAVs and the master matched the continuous build byte for byte with the room both on and off.
+
+A four-minute take with one vocal phrase, a tied pipe chord, steps and room produced 10,584,000 frames per track. Peak resident memory was 516,556 KiB on Linux. Dry files, the vocal gain analysis, room sends and the master still require memory proportional to duration. Keep the longer comparisons outside routine CI.
+
 ## Footfalls
 
 The [one-beat ensemble](../../../crates/cli/tests/check.rs) checks both channels against Python’s `do_other`. A heel starts 12 ms before the recording and its toe overlaps the tail of the heel. The next step has a fractional beat, a positive offset and greater weight. The [planner](../../../crates/engine/src/production/footfalls.rs) resolves these once per performance. The [renderer](../../../crates/instruments/src/footfalls.rs) uses the [shared ground modes and filters](../../../src/concert/band/footfalls.json), seed 900 plus the list index and alternating stereo gains. Local effects keep double precision until the mixer records the stem.

@@ -17,7 +17,7 @@ impl Drum {
         let frames = input.count()?;
         let hz = input.number()?;
         let count = input.count()?;
-        if frames == 0 || frames > super::SEGMENT + super::TAIL || count == 0 {
+        if frames == 0 || frames > super::MAX_FRAMES || count == 0 {
             return Err("invalid bodhran length or mode count");
         }
         let modes = (0..count)

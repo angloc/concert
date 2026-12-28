@@ -71,7 +71,7 @@ impl Note {
             let factor = 10f64.powi(i32::from(places));
             duration = (duration * factor).round_ties_even() / factor;
         }
-        if !(0. < duration && duration <= 16.) {
+        if !(0. < duration && duration <= super::MAX_SECONDS) {
             return Err("invalid whistle duration".into());
         }
         Ok(Self {
@@ -114,7 +114,7 @@ fn controls(p: &mut Packet, notes: &[Note], shift: f64, seed: u32) -> Result<(),
     let origin = notes[0].start - 0.25;
     let last = notes.last().unwrap();
     let span = last.start + last.duration + 0.2 - origin;
-    if !(0.45..=16.45).contains(&span)
+    if !(0.45..=super::MAX_SECONDS + 0.45).contains(&span)
         || notes.windows(2).any(|pair| pair[0].start >= pair[1].start)
     {
         return Err("invalid whistle phrase timing".into());

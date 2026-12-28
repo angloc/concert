@@ -16,7 +16,7 @@ pub(super) struct Footfalls {
 impl Footfalls {
     pub(super) fn decode(mut input: Packet<'_>) -> Result<Self, &'static str> {
         let frames = input.count()?;
-        if !(1..=super::SEGMENT + super::TAIL).contains(&frames) {
+        if !(1..=super::MAX_FRAMES).contains(&frames) {
             return Err("invalid footfall duration");
         }
         let mut modes = [[0.; 5]; 4];
