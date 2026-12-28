@@ -6,14 +6,14 @@
   "description": "Checks the built page's HTML, CSS and JavaScript against Baseline 2025.",
   "devDependencies": {
     "@eslint/css": "2.0.1",
-    "@html-eslint/eslint-plugin": "0.69.0",
-    "@html-eslint/parser": "0.69.0",
+    "@html-eslint/eslint-plugin": "0.70.0",
+    "@html-eslint/parser": "0.70.0",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
-    "eslint": "10.16.0",
-    "eslint-plugin-baseline-js": "0.7.7",
-    "playwright": "1.66.0",
-    "prettier": "3.10.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-baseline-js": "0.7.8",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
     "vitest": "5.1.2"
   }
 }
