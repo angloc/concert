@@ -5,7 +5,7 @@
 Benefit: The complete native production workflow runs from authored files on a machine without Python.
 
 Deliver:
-- Implement lossless FLAC export with safe replacement. Preserve the separate page encoder requirements before removing shared encoding code.
+- Preserve the page encoder’s size limit, requantisation and metadata when retiring the Python application.
 - Audit stage commands, Make recipes, scripts and editor assembly. Switch or retire each remaining application caller. Move shared schema and diction data out of retiring packages, web assets to `web/`, independent tools to `tools/` and shared evidence to `tests/fixtures/`. Keep timing experiments in `benchmarks/`.
 - Remove redundant application implementations, parity runners that require them, unused dependencies and stale documentation. Keep small reference fixtures, their provenance and independent build, packaging, capture and CI tooling. Retain Python where useful for those tasks.
 

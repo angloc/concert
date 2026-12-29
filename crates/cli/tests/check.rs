@@ -999,6 +999,48 @@ fn sources_and_errors() {
     write("production.json", pair.clone());
     assert_eq!(published(), manifest);
     assert_eq!(read("mix.wav"), master);
+    // Export this same take, then replace it without running another render.
+    let output = dir.join("exports/take.FLAC");
+    let export = |path: &std::path::Path| {
+        native()
+            .args(["export", "--build"])
+            .arg(&build)
+            .arg("--out")
+            .arg(path)
+            .output()
+            .unwrap()
+    };
+    let encode = || {
+        let out = export(&output);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let bytes = fs::read(&output).unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["bytes"], bytes.len());
+        assert_eq!(report["frames"], manifest["audio"]["frames"]);
+        bytes
+    };
+    let flac = encode();
+    let mut reader = claxon::FlacReader::new(flac.as_slice()).unwrap();
+    let info = reader.streaminfo();
+    assert_eq!(
+        (info.sample_rate, info.channels, info.bits_per_sample),
+        (44100, 2, 16)
+    );
+    assert_eq!(info.samples, manifest["audio"]["frames"].as_u64());
+    assert_ne!(info.md5sum, [0; 16]);
+    let pcm: Vec<_> = reader
+        .samples()
+        .flat_map(|s| i16::try_from(s.unwrap()).unwrap().to_le_bytes())
+        .collect();
+    assert_eq!(pcm, master[44..]);
+    fs::write(&output, b"previous export").unwrap();
+    assert_eq!(encode(), flac);
+    assert!(!export(&build.join("mix.wav")).status.success());
+    assert_eq!(read("mix.wav"), master);
     let reject = |message: &str| {
         let before = read("manifest.json");
         let out = remix();
@@ -1038,6 +1080,9 @@ fn sources_and_errors() {
     corrupt("/build/order/0", json!("../other.wav"), "track");
     corrupt("/audio/frames", json!(1), "clock");
     corrupt("/build/files/mix.wav", json!("wrong"), "mix.wav");
+    assert!(!export(&output).status.success());
+    assert_eq!(fs::read(&output).unwrap(), flac);
+    assert_eq!(fs::read_dir(output.parent().unwrap()).unwrap().count(), 1);
     fs::write(build.join("manifest.json"), manifest.to_string()).unwrap();
     let mut damaged = read("voice.wav");
     damaged[44] ^= 1;

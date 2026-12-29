@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or render FILE --build DIR [--resource-path DIR] or remix --build DIR or plan --production FILE or audition FILE CAST LINE OUTPUT or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or render FILE --build DIR [--resource-path DIR] or remix --build DIR or export --build DIR --out FILE.flac or plan --production FILE or audition FILE CAST LINE OUTPUT or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
 fn run() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -18,6 +18,15 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
     };
     if operation == "check" {
         return check::run(&args[1..], None);
+    }
+    if operation == "export" {
+        let [build, flag, output] = rest else {
+            return Err(USAGE.into());
+        };
+        if path != "--build" || flag != "--out" {
+            return Err(USAGE.into());
+        }
+        return check::export(build.as_ref(), output.as_ref());
     }
     if operation == "remix" {
         let [build] = rest else {

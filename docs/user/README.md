@@ -104,6 +104,14 @@ Listen to `take/mix.wav` again. To hear the singers more clearly, try setting `"
 
 To try a [cue-driven room change and fade](formats-v1.md#native-recording) in Row Home, use the example in the format guide and remix the take. Listen for the lead doubling just before the second “Row” and silence from the interlude onwards.
 
+To save the latest mix as [lossless FLAC](formats-v1.md#native-export), run
+
+```bash
+build/editor-engine/release/concert-native export --build take --out exports/take.flac
+```
+
+Repeat the command after a remix to replace the previous export.
+
 To add [backing singers](formats-v1.md#backing-singers), give each a cast name, a voice and a part. Two singers or instrumentalists can read the same part and still have separate tracks. To bring in a singer or player for the chorus alone, [select the chorus](formats-v1.md#selecting-sections) on that cast member. Adjust [timing and loudness](formats-v1.md#timing-and-loudness) on the individual cast entry. For a natural double, give the two performers different [variation seeds](formats-v1.md#seeded-variation) and small pitch and timing spreads. Listen to the master to hear their stage positions.
 
 To add [footfalls](formats-v1.md#footfalls), put the steps in the shared performance file. You can vary their timing and weight without adding a player to the cast.

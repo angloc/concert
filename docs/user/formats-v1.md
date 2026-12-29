@@ -103,6 +103,14 @@ Keep the original resources and WAVs in place. If you want to edit the master el
 
 Python remix and export still require their own `production-build.json`.
 
+### Native export
+
+`concert-native export --build take --out take.flac` reads only `manifest.json` and `mix.wav` from a completed native take. It checks the master’s SHA-256 digest, WAV format and duration. Edits to the production take effect after you remix or render again.
+
+The FLAC preserves every 16-bit stereo sample at 44.1 kHz. The command prints a JSON summary with the file size in bytes, frame count, sample rate, channel count, bit depth and FLAC’s MD5 checksum of the PCM.
+
+Choose a separate `.flac` file. Concert creates missing parent directories and refuses symbolic links or directories as the destination. It writes and syncs a temporary file in the destination directory before replacing the previous export in one rename.
+
 ### Backing singers
 
 Set `lead` to the lead singer’s cast name. To double the melody in Row Home, keep the existing cast and add this entry inside `cast`.

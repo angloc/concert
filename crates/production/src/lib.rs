@@ -89,6 +89,18 @@ fn header(frames: usize, channels: usize) -> Vec<u8> {
     out
 }
 
+/// Borrow the interleaved samples from a native recording after checking its clock and format.
+pub fn wav_pcm(bytes: &[u8], frames: usize, channels: usize) -> Result<&[u8], &'static str> {
+    Request::check_frames(frames)?;
+    if !(1..=2).contains(&channels)
+        || bytes.len() != WAV_HEADER + frames * channels * 2
+        || !bytes.starts_with(&header(frames, channels))
+    {
+        return Err("invalid WAV format or duration");
+    }
+    Ok(&bytes[WAV_HEADER..])
+}
+
 fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
     let frames = channels[0].len();
     let mut out = header(frames, N);
@@ -503,13 +515,10 @@ impl Request {
         room: bool,
     ) -> Result<Recording, &'static str> {
         let frames = self.frames;
-        let valid = |bytes: &[u8], n| {
-            bytes.len() == WAV_HEADER + frames * n * 2 && bytes.starts_with(&header(frames, n))
-        };
-        if !valid(&voice, 1) || tracks.iter().any(|t| !valid(&t.audio, 2)) {
-            return Err("invalid dry WAV format or duration");
+        for track in &tracks {
+            wav_pcm(&track.audio, frames, 2)?;
         }
-        let lead = voice[WAV_HEADER..]
+        let lead = wav_pcm(&voice, frames, 1)?
             .chunks_exact(2)
             .map(|b| f64::from(i16::from_le_bytes([b[0], b[1]])) / 32768.)
             .collect();

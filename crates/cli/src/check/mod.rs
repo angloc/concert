@@ -1,5 +1,6 @@
 //! Resolve declarations before checking scores. Only a complete cast is published.
 mod documents;
+mod export;
 mod guide;
 mod manifest;
 mod music;
@@ -8,6 +9,7 @@ mod render;
 mod resources;
 use concert_engine::score::{Part, Score};
 use documents::document;
+pub use export::export;
 use serde_json::{Value, json};
 use std::{
     env,
@@ -103,16 +105,7 @@ pub fn run(
 }
 
 pub fn remix(out: &Path) -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let previous: Value = serde_json::from_slice(
-        &fs::read(out.join("manifest.json"))
-            .map_err(|e| format!("cannot load completed build: {e}"))?,
-    )?;
-    if previous["format_version"] != 1
-        || previous["build"]["version"] != 1
-        || previous["ok"] != true
-    {
-        return Err("unsupported native build manifest. Run concert render".into());
-    }
+    let previous = manifest::load(out)?;
     let file = path(&previous["production"]);
     let roots: Vec<PathBuf> = serde_json::from_value(previous["build"]["resource_paths"].clone())?;
     if !file.is_absolute() || roots.is_empty() || roots.iter().any(|p| !p.is_absolute()) {

@@ -13,7 +13,7 @@ use crate::{
     timing::{line_segments, rounded},
 };
 use concert_production::{Direction, smooth};
-pub use concert_production::{Recording, Stage, Track, TrackKind, backing_position};
+pub use concert_production::{Recording, Stage, Track, TrackKind, backing_position, wav_pcm};
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;

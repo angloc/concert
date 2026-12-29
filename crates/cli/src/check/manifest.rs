@@ -12,6 +12,49 @@ fn digest(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
 
+pub(super) fn load(out: &Path) -> Result<Value, Box<dyn Error>> {
+    let previous: Value = serde_json::from_slice(
+        &fs::read(out.join("manifest.json"))
+            .map_err(|e| format!("cannot load completed build: {e}"))?,
+    )?;
+    if previous["format_version"] != 1
+        || previous["build"]["version"] != 1
+        || previous["ok"] != true
+    {
+        return Err("unsupported native build manifest. Run concert render".into());
+    }
+    Ok(previous)
+}
+
+pub(super) fn clock(previous: &Value, performed: &Value) -> Result<usize, Box<dyn Error>> {
+    let audio = &previous["audio"];
+    let frames = production::frame_count(performed["seconds"].as_f64().ok_or("missing clock")?);
+    if audio["mix"] != "mix.wav"
+        || audio["frames"] != frames
+        || audio["sample_rate"] != 44100
+        || audio["channels"] != 2
+    {
+        return Err("invalid recording clock".into());
+    }
+    Ok(frames)
+}
+
+pub(super) fn recording(
+    out: &Path,
+    previous: &Value,
+    name: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let file = out.join(name);
+    if !file.symlink_metadata().is_ok_and(|m| m.is_file()) {
+        return Err(format!("missing recording {name}").into());
+    }
+    let bytes = fs::read(file)?;
+    if previous["build"]["files"][name] != digest(&bytes) {
+        return Err(format!("recording changed: {name}. Run concert render").into());
+    }
+    Ok(bytes)
+}
+
 pub(super) fn snapshot(
     report: &Value,
     checked: &music::Plan,
@@ -127,31 +170,13 @@ impl Layout {
         let audio = &previous["audio"];
         if old["order"] != self.order()
             || audio["stems"] != self.stems
-            || audio["mix"] != "mix.wav"
             || fields(&old["files"]).count() != self.tracks.len() + 2
             || fields(&old["stage"]).count() != self.tracks.len() + 1
         {
             return Err("invalid build track list".into());
         }
-        let frames = production::frame_count(
-            report["structure"]["performed"]["seconds"]
-                .as_f64()
-                .ok_or("missing clock")?,
-        );
-        if audio["frames"] != frames || audio["sample_rate"] != 44100 || audio["channels"] != 2 {
-            return Err("invalid recording clock".into());
-        }
-        let read = |name: &str| -> Result<Vec<u8>, Box<dyn Error>> {
-            let file = out.join(name);
-            if !file.symlink_metadata().is_ok_and(|m| m.is_file()) {
-                return Err(format!("missing recording {name}").into());
-            }
-            let bytes = fs::read(file)?;
-            if old["files"][name] != digest(&bytes) {
-                return Err(format!("recording changed: {name}. Run concert render").into());
-            }
-            Ok(bytes)
-        };
+        let frames = clock(previous, &report["structure"]["performed"])?;
+        let read = |name: &str| recording(out, previous, name);
         // Protect an externally edited master before committing a replacement.
         read("mix.wav")?;
         let voice = read("voice.wav")?;
