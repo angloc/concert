@@ -30,7 +30,7 @@ pub(super) fn build(
     for (key, _) in fields(&mix) {
         if !matches!(
             key.as_str(),
-            "room" | "stage_degrees" | "band_db" | "wet_db"
+            "room" | "stage_degrees" | "band_db" | "wet_db" | "room_change" | "fade"
         ) {
             return Err(format!("unsupported native mix.{key}").into());
         }
@@ -144,6 +144,7 @@ pub(super) fn build(
     let mut plan = Session::default().plan_cast(
         serde_json::from_value(request)?,
         Some(&checked.voices[lead]),
+        &report["structure"]["performed"]["cues"],
     )?;
     for (role, _, angle, level) in backing {
         let (profile, compiled) = calibration(&cast[role])?;

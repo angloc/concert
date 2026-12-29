@@ -12,7 +12,7 @@ use crate::{
     resolve_score,
     timing::{line_segments, rounded},
 };
-use concert_production::Direction;
+use concert_production::{Direction, smooth};
 pub use concert_production::{Recording, Stage, Track, TrackKind, backing_position};
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
@@ -46,11 +46,6 @@ fn interp(table: &[(f64, f64)], at: f64) -> f64 {
         }
     }
     table.last().unwrap().1
-}
-
-fn smooth(x: f64) -> f64 {
-    let x = x.clamp(0., 1.);
-    x * x * (3. - 2. * x)
 }
 
 fn envelope([a, b, c]: [f64; 3], u: f64) -> f64 {
@@ -163,14 +158,41 @@ pub fn seat(mix: &Value, key: &str, group: &str) -> Result<f64, String> {
     }
 }
 
-fn configure(mixer: &mut concert_production::Request, mix: &Value) -> Result<bool, String> {
-    let trim = |key: &str| match mix.get(key) {
+fn configure(
+    mixer: &mut concert_production::Request,
+    mix: &Value,
+    cues: &Value,
+) -> Result<bool, String> {
+    let number = |settings: &Value, key: &str| match settings.get(key) {
         None => Ok(0.),
         Some(v) => v
             .as_f64()
             .ok_or_else(|| format!("mix.{key} must be a number")),
     };
-    mixer.set_trims(trim("band_db")?, trim("wet_db")?)?;
+    mixer.set_trims(number(mix, "band_db")?, number(mix, "wet_db")?)?;
+    // The lead's performed clock already resolves words, sections and score positions.
+    let seconds = |name: &Value| {
+        name.as_str()
+            .and_then(|key| cues.get(key))
+            .and_then(Value::as_f64)
+            .map(rounded)
+            .ok_or_else(|| format!("missing performed mix cue {name}"))
+    };
+    if let Some(change) = mix.get("room_change") {
+        mixer.room_change = Some(seconds(&change["cue"])? + number(change, "offset_seconds")?);
+    }
+    if let Some(fade) = mix.get("fade") {
+        let Some([a, b]) = fade.as_array().map(Vec::as_slice) else {
+            return Err("mix.fade requires two cues".into());
+        };
+        let start = seconds(a)?;
+        let end = seconds(b)?;
+        let frames = [start, end].map(|s| (s * SR) as usize);
+        if start < 0. || frames[0] >= frames[1] || frames[0] >= mixer.frames() {
+            return Err("mix.fade must start in the take and end later".into());
+        }
+        mixer.fade = Some(frames);
+    }
     match mix.get("room") {
         None => Ok(true),
         Some(v) => v
@@ -184,10 +206,11 @@ pub fn remix(
     voice: Vec<u8>,
     tracks: Vec<Track>,
     mix: &Value,
+    cues: &Value,
     level: Option<f64>,
 ) -> Result<Recording, String> {
     let mut mixer = concert_production::Request::for_remix(MASTER, MASTER_SEED, frames, level)?;
-    let room = configure(&mut mixer, mix)?;
+    let room = configure(&mut mixer, mix, cues)?;
     Ok(mixer.remix(voice, tracks, seat(mix, "voice", "voice")?, room)?)
 }
 
@@ -319,12 +342,13 @@ impl Production {
 
 impl Session {
     pub fn plan(&mut self, request: Production) -> Result<Plan, String> {
-        self.plan_cast(request, None)
+        self.plan_cast(request, None, &Value::Null)
     }
     pub fn plan_cast(
         &mut self,
         mut request: Production,
         lead: Option<&crate::audition::VocalPlan>,
+        cues: &Value,
     ) -> Result<Plan, String> {
         let first = request.phrases.first().ok_or("no vocal phrases")?;
         let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
@@ -462,7 +486,7 @@ impl Session {
         mix.0.extend(stem.0);
         mix.0.extend(band.0);
         let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
-        let room = configure(&mut mix, &request.mix)?;
+        let room = configure(&mut mix, &request.mix, cues)?;
         for (packet, angle) in others {
             mix.add_player(&packet.0, angle)?;
         }

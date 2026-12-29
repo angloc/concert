@@ -62,6 +62,22 @@ Set `mix.room` to false for direct sound. The default adds room reflections. Set
 
 Use `mix.band_db` to adjust instruments and footfalls together. The lead and backing singers keep their own levels. Use `mix.wet_db` to adjust early reflections and the reverb tail for all performers. It has no effect when the room is off. Both settings default to 0 dB. Negative numbers reduce the level. The mixer applies these adjustments before mastering.
 
+Use named cues from the lead’s performed clock for a room change or fade. For example, these settings use two cues already defined in Row Home.
+
+```json
+{
+  "mix": {
+    "room_change": {"cue": "second-row", "offset_seconds": -0.5},
+    "fade": ["second-row", "interlude"]
+  }
+}
+```
+
+- `room_change` adds two delayed copies of the lead and a longer reverb. The effect builds over 1.5 seconds and lasts to the end. The offset defaults to zero. A negative offset starts the change early. Turning the room off bypasses this effect.
+- `fade` reduces the entire stereo mix smoothly from the first cue to silence at the second, including any reverb. The first cue must fall within the take and the second must follow it. The fade also works with the room off.
+
+Inspect `structure.performed.cues` in the manifest for times in seconds. You can change which cues the mix uses and adjust the room offset during remix. Changing the cue definitions file requires a fresh recording.
+
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Keep the [build manifest](#native-build-manifest) with the WAVs.
 
 ### Native build manifest
@@ -81,7 +97,7 @@ The `build` object uses version 1.
 
 ### Native remix
 
-Edit `mix.band_db`, `mix.wet_db`, `mix.room`, `mix.stage_degrees` or a cast member’s `stage_degrees` in the authored files. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
+Edit the production’s `mix` settings or a cast member’s `stage_degrees`. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
 
 Keep the original resources and WAVs in place. If you want to edit the master elsewhere, work on a copy. A changed or missing recording, a changed score or a new interpretation requires a fresh render. This includes changes to a performer’s loudness target, even for a backing singer.
 

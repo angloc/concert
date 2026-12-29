@@ -142,4 +142,4 @@ A player’s `stage_degrees` overrides the family seat in `mix.stage_degrees`. P
 
 The mixer uses equal-power panning for the centre component of each configured stem and narrows the stereo spread towards the edges. Omitted stems use their existing placement. Stage angles affect direct sound. The chapel reflections use the room's own source positions.
 
-`mix.band_db` sets the band gain before vocal ducking and final loudness mastering. The default is 0 dB. The mixer's `--band` option overrides the production setting. `mix.room` defaults to `true`. Set it to `false` for dry playback, including at cues that would change the room. With the room enabled, `mix.wet_db` trims the room sends and `--wet` overrides that trim.
+`mix.band_db` sets the band gain before vocal ducking and final loudness mastering. The default is 0 dB. The mixer's `--band` option overrides the production setting. `mix.room` defaults to `true`. Set it to `false` for dry playback, including at cues that would change the room. `mix.wet_db` trims the normal room sends and `--wet` overrides it. [Room changes and fades](../../user/formats-v1.md#native-recording) follow performed cues.

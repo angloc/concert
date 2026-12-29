@@ -204,6 +204,8 @@ pub struct Request {
     target: f64,
     band_gain: f64,
     wet_gain: f64,
+    pub room_change: Option<f64>,
+    pub fade: Option<[usize; 2]>,
     edits: Vec<(usize, Vec<u8>, Vec<u8>)>,
     edit_step: u32,
 }
@@ -304,6 +306,8 @@ impl Request {
             target,
             band_gain: 1.,
             wet_gain: 1.,
+            room_change: None,
+            fade: None,
             edits: Vec::new(),
             edit_step: 2,
         })
@@ -733,8 +737,12 @@ impl Request {
         };
         let vocal = pan(voice_angle);
         let duck = self.balance(&mut lead, stems);
-        let mut mix = [vec![0.0; self.frames], vec![0.0; self.frames]];
-        let mut sends = room.then(|| mix.clone());
+        let silence = || std::array::from_fn(|_| vec![0.; self.frames]);
+        let mut mix = silence();
+        if room && let Some(onset) = self.room_change {
+            change_room(&mut mix, &lead, onset);
+        }
+        let mut sends = room.then(silence);
         for (i, channel) in mix.iter_mut().enumerate() {
             add(channel, &lead, CENTRE_GAIN * vocal[i]);
         }
@@ -835,8 +843,62 @@ impl Request {
             &self.weighting,
             &self.oversample,
             self.target,
+            self.fade,
         );
         Ok(mix)
+    }
+}
+
+pub fn smooth(x: f64) -> f64 {
+    let x = x.clamp(0., 1.);
+    x * x * (3. - 2. * x)
+}
+
+// Layer two moving doubles and a longer room over the lead. Read the original
+// take so the delays and modulation stay continuous across segment boundaries.
+fn change_room(mix: &mut Stereo, lead: &[f64], onset: f64) {
+    let sr = RATE as f64;
+    let start = ((onset * sr) as usize / B) * B;
+    if start >= lead.len() {
+        return;
+    }
+    let mut send = Vec::with_capacity(lead.len() - start);
+    for (block, samples) in lead[start..].chunks(B).enumerate() {
+        let frame = start + block * B;
+        let ramp = smooth((frame as f64 / sr - onset) / 1.5);
+        send.extend(samples.iter().map(|v| v * ramp * 0.55));
+        for (base, depth, rate, phase, pan) in [
+            (0.0125, 0.0011, 0.31, 0., [0.85, 0.35]),
+            (0.0178, 0.0014, 0.23, 2.1, [0.35, 0.85]),
+        ] {
+            let omega = std::f64::consts::TAU * rate / sr;
+            for i in frame..frame + samples.len() {
+                let pos = i as f64 - sr * (base + depth * (omega * i as f64 + phase).sin());
+                if pos < 0. {
+                    continue;
+                }
+                let j = pos as usize;
+                let v = lead[j] + (lead[j + 1] - lead[j]) * pos.fract();
+                for (channel, gain) in mix.iter_mut().zip(pan) {
+                    channel[i] += v * ramp * 0.50 * gain;
+                }
+            }
+        }
+    }
+    let tail = late_owned(
+        [send.clone(), send],
+        &Late {
+            t60: 4.6,
+            t60_high: 2.,
+            cutoff: 2900.,
+            pre_delay: 0.045,
+            tail: 0.,
+            low_cut: 170.,
+            size: 1.15,
+        },
+    );
+    for (channel, reverb) in mix.iter_mut().zip(tail) {
+        add(&mut channel[start..], &reverb, CENTRE_GAIN);
     }
 }
 

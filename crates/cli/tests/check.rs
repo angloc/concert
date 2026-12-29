@@ -651,6 +651,14 @@ fn sources_and_errors() {
     pair["cast"]["resting"] = json!({"part":"Harp","instrument":"acoustic-guitar","sections":[]});
     pair["cast"]["silent"] =
         json!({"part":"Voice","voice":"tenor","accent":"irish-performance","sections":[]});
+    directed["cues"] = json!("cues.json");
+    pair["mix"]["room_change"] = json!({"cue":"cut","offset_seconds":-0.5});
+    write(
+        "cues.json",
+        json!({"format_version":1,"cues":{
+            "entry":{"at":"1:0"}, "cut":{"elapsed_seconds":0.5}
+        }}),
+    );
     write("song.json", directed);
     write(
         "player.json",
@@ -942,6 +950,7 @@ fn sources_and_errors() {
         report
     };
     let mut wet = pair.clone();
+    wet["mix"].as_object_mut().unwrap().remove("room_change");
     wet["mix"]["room"] = json!(true);
     wet["mix"]["stage_degrees"]["harp"] = json!(23);
     wet["cast"]["answer"]["stage_degrees"] = json!(-55);
@@ -970,6 +979,23 @@ fn sources_and_errors() {
         changed["build"]["stage"]["stem_harp_bass.wav"]["angle"],
         23.
     );
+    let before_change = read("mix.wav");
+    wet["mix"]["room_change"] = pair["mix"]["room_change"].clone();
+    write("production.json", wet.clone());
+    let moved = published();
+    assert_eq!(
+        moved["audio"]["settings"]["room_change"],
+        wet["mix"]["room_change"]
+    );
+    assert_ne!(read("mix.wav"), before_change);
+    wet["mix"]["fade"] = json!(["entry", "cut"]);
+    write("production.json", wet.clone());
+    published();
+    let faded = read("mix.wav");
+    let cut = 44 + 22050 * 4;
+    assert!(faded[44..cut].iter().any(|&x| x != 0));
+    assert!(faded[cut..].iter().all(|&x| x == 0));
+    assert!(before_change[cut..].iter().any(|&x| x != 0));
     write("production.json", pair.clone());
     assert_eq!(published(), manifest);
     assert_eq!(read("mix.wav"), master);
@@ -982,6 +1008,10 @@ fn sources_and_errors() {
         assert_eq!(read("mix.wav"), master);
         assert_eq!(read("manifest.json"), before);
     };
+    let mut reversed = pair.clone();
+    reversed["mix"]["fade"] = json!(["cut", "entry"]);
+    write("production.json", reversed);
+    reject("fade");
     wet["mix"]["wet_db"] = json!(1000);
     write("production.json", wet.clone());
     reject("wet_db");

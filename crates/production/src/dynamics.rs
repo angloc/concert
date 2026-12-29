@@ -272,10 +272,19 @@ pub fn master(
     k: &[Filter; 2],
     kernels: &[[f64; 24]; 3],
     target: f64,
+    fade: Option<[usize; 2]>,
 ) {
     for channel in channels.iter_mut() {
         filter(channel, tone);
         f32_round(channel);
+        if let Some([start, end]) = fade {
+            let stop = end.min(channel.len());
+            for (i, sample) in channel[..stop].iter_mut().enumerate().skip(start) {
+                let remaining = (end - i) as f64 / (end - start) as f64;
+                *sample = f64::from((*sample * super::smooth(remaining)) as f32);
+            }
+            channel[stop..].fill(0.);
+        }
     }
     let energy = meter(channels, k);
     let initial = target - integrated(&energy);

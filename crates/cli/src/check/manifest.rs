@@ -188,7 +188,14 @@ impl Layout {
         }
         let lead = string(&saved["inputs"]["lead"]);
         let level = saved["inputs"]["cast"][lead]["level_lufs"].as_f64();
-        Ok(production::remix(frames, voice, tracks, &self.mix, level)?)
+        Ok(production::remix(
+            frames,
+            voice,
+            tracks,
+            &self.mix,
+            &report["structure"]["performed"]["cues"],
+            level,
+        )?)
     }
 
     pub fn publish(
