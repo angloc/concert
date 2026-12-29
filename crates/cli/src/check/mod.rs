@@ -44,6 +44,7 @@ fn absolute(p: &Path) -> PathBuf {
 pub enum Action<'a> {
     Audition(&'a str, usize, &'a Path),
     Render(&'a Path),
+    Remix(&'a Path, &'a Value),
 }
 
 fn compiled_path(member: &Value) -> PathBuf {
@@ -98,6 +99,41 @@ pub fn run(
         .find(|p| p.join("songs").is_dir())
         .unwrap_or_else(|| bin.into()),
     );
+    execute(file, roots, structure, json, action)
+}
+
+pub fn remix(out: &Path) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let previous: Value = serde_json::from_slice(
+        &fs::read(out.join("manifest.json"))
+            .map_err(|e| format!("cannot load completed build: {e}"))?,
+    )?;
+    if previous["format_version"] != 1
+        || previous["build"]["version"] != 1
+        || previous["ok"] != true
+    {
+        return Err("unsupported native build manifest. Run concert render".into());
+    }
+    let file = path(&previous["production"]);
+    let roots: Vec<PathBuf> = serde_json::from_value(previous["build"]["resource_paths"].clone())?;
+    if !file.is_absolute() || roots.is_empty() || roots.iter().any(|p| !p.is_absolute()) {
+        return Err("invalid production or resource paths".into());
+    }
+    execute(
+        file.to_owned(),
+        roots,
+        true,
+        false,
+        Some(Action::Remix(out, &previous)),
+    )
+}
+
+fn execute(
+    file: PathBuf,
+    roots: Vec<PathBuf>,
+    structure: bool,
+    json: bool,
+    action: Option<Action>,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut report =
         json!({"format_version":1,"production":file,"lead":null,"resources":{},"cast":{}});
     let mut findings = vec![];
@@ -121,9 +157,13 @@ pub fn run(
             use std::io::Write;
             fs::File::create_new(out)?.write_all(&super::pcm(&samples))?;
         }
-        Some(Action::Render(build)) => {
-            println!("{}", render::build(&mut report, &plan, &roots, build)?)
+        Some(Action::Render(out)) => {
+            println!("{}", render::build(&mut report, &plan, &roots, out, None)?)
         }
+        Some(Action::Remix(out, previous)) => println!(
+            "{}",
+            render::build(&mut report, &plan, &roots, out, Some(previous))?
+        ),
         None if json => println!("{}", serde_json::to_string_pretty(&report)?),
         None => print_report(&report, ok),
     }

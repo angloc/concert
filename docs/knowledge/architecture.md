@@ -116,7 +116,11 @@ Native [production checking](production-parity.md#authored-requests) and the edi
 
 ### Production
 
-`concert` exposes the production workflow through `check`, `plan`, `audition`, `render`, `remix` and `export`. The planner applies [seeded variation](../../crates/engine/src/variation.rs) before synthesis. A short audition synthesises one selected phrase and can mix verified excerpts of unchanged stems. `make audio` calls the same renderer through `concert-render`. The production build records the resources and tracks needed for remix and export. The production loader resolves named resources and the cast assigns performers to parts on a shared clock. The authoring checks validate settings against the versioned schema, attach source locations to cross-file findings and report resolved resources and cast in the terminal or JSON. Code: [src/concert/performance/](../../src/concert/performance/). The audio renderer plans the lead, renders each selected performer and passes their stems and stage positions to the mix. The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+The [Python application](../../src/concert/performance/) exposes `check`, `plan`, `audition`, `render`, `remix` and `export`. Checks resolve resources, validate settings and locate cross-file errors. Audition can mix one phrase with verified stem excerpts. `make audio` uses `concert-render`.
+
+The native planner applies [seeded variation](../../crates/engine/src/variation.rs) before synthesis. [Native remix](../../crates/cli/src/check/manifest.rs) resolves the cast using saved search paths, derives filenames from that cast and checks the recording inputs and WAV hashes. It feeds the dry PCM and new seats into the render mixer, stages both outputs and publishes the manifest last.
+
+The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
 
 ### Tempo map
 

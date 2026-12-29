@@ -77,7 +77,13 @@ The `build` object uses version 1.
 | `stage` | Actual angle in degrees, reflection position in metres and early and late sends. Stereo tracks include width, recording gain, playback gain and distance treatment. The lead has a loudness target. |
 | `room`, `target_lufs` | Room switch and master loudness target. |
 
-Room and angle edits can reuse recorded tracks. A performer’s loudness target affects the dry WAV, including for a backing singer. Python remix and export still require their own `production-build.json`.
+### Native remix
+
+Edit `mix.room`, `mix.stage_degrees` or a cast member’s `stage_degrees` in the authored files. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
+
+Keep the original resources and WAVs in place. If you want to edit the master elsewhere, work on a copy. A changed or missing recording, a changed score or a new interpretation requires a fresh render. This includes changes to a performer’s loudness target, even for a backing singer.
+
+Python remix and export still require their own `production-build.json`.
 
 ### Backing singers
 

@@ -94,6 +94,14 @@ build/editor-engine/release/concert-native render songs/row-home/production.json
 
 Listen to `take/mix.wav` or open the dry tracks separately. To compare steel and nylon strings, save two copies of the production beside the original. Replace `lever-harp` with `acoustic-guitar` in one and `nylon-guitar` in the other. Keep the written part name so [individual note overrides](formats-v1.md#plucked-strings) still apply. Use a fresh directory for each native render. Compare the two `stem_guitar.wav` files at the same playback gain. To hear them together, use the [ensemble example](formats-v1.md#plucked-ensemble). The [build manifest](formats-v1.md#native-build-manifest) lists each performer’s dry track, stage settings and file checksum.
 
+To move the lead to the left, set `"stage_degrees": -30` on the lead cast member in the production file. Save it and reuse the recorded tracks with [native remix](formats-v1.md#native-remix).
+
+```bash
+build/editor-engine/release/concert-native remix --build take
+```
+
+Listen to `take/mix.wav` again. Remove the angle you added and repeat the command to restore the original mix.
+
 To add [backing singers](formats-v1.md#backing-singers), give each a cast name, a voice and a part. Two singers or instrumentalists can read the same part and still have separate tracks. To bring in a singer or player for the chorus alone, [select the chorus](formats-v1.md#selecting-sections) on that cast member. Adjust [timing and loudness](formats-v1.md#timing-and-loudness) on the individual cast entry. For a natural double, give the two performers different [variation seeds](formats-v1.md#seeded-variation) and small pitch and timing spreads. Listen to the master to hear their stage positions.
 
 To add [footfalls](formats-v1.md#footfalls), put the steps in the shared performance file. You can vary their timing and weight without adding a player to the cast.

@@ -70,23 +70,29 @@ pub struct Recording {
     pub mix: Vec<u8>,
 }
 
-fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
-    let frames = channels[0].len();
-    let stride = (N * 2) as u16;
+fn header(frames: usize, channels: usize) -> Vec<u8> {
+    let stride = (channels * 2) as u16;
     let bytes = frames as u32 * u32::from(stride);
-    let mut out = Vec::with_capacity(bytes as usize + WAV_HEADER);
+    let mut out = Vec::with_capacity(WAV_HEADER);
     out.extend(b"RIFF");
     out.extend((bytes + 36).to_le_bytes());
     out.extend(b"WAVEfmt ");
     out.extend(16u32.to_le_bytes());
     out.extend(1u16.to_le_bytes());
-    out.extend((N as u16).to_le_bytes());
+    out.extend((channels as u16).to_le_bytes());
     out.extend((RATE as u32).to_le_bytes());
     out.extend((RATE as u32 * u32::from(stride)).to_le_bytes());
     out.extend(stride.to_le_bytes());
     out.extend(16u16.to_le_bytes());
     out.extend(b"data");
     out.extend(bytes.to_le_bytes());
+    out
+}
+
+fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
+    let frames = channels[0].len();
+    let mut out = header(frames, N);
+    out.reserve_exact(frames * N * 2);
     for i in 0..frames {
         for channel in &channels {
             out.extend(((channel[i] * scale) as i16).to_le_bytes());
@@ -145,6 +151,11 @@ impl Direction {
     }
 }
 
+pub fn backing_position(degrees: f64) -> [f64; 3] {
+    let angle = degrees.to_radians();
+    [4. + 2.8 * angle.sin(), 4.4 + 2.8 * angle.cos(), 1.6]
+}
+
 struct Player {
     direction: Direction,
     parts: Vec<(usize, concert_instruments::Request)>,
@@ -200,15 +211,52 @@ impl Request {
                 .ok_or("invalid production packet")?,
         );
         let frames = input.word()? as usize;
-        if !(RATE / 10..=concert_instruments::MAX_FRAMES).contains(&frames) {
-            return Err("invalid production duration");
-        }
+        Self::check_frames(frames)?;
         let voice_length = input.word()? as usize;
         let band_length = input.word()? as usize;
         let mut state = [0; 624];
         for word in &mut state {
             *word = input.word()?;
         }
+        let mut request = Self::mixer(frames, state, &mut input)?;
+        request.voice = input.read(voice_length)?.to_vec();
+        let band = input.read(band_length)?;
+        if !input.0.is_empty() {
+            if input.read(4)? != b"EDIT" {
+                return Err("unexpected data after production");
+            }
+            request.edit_step = input.word()?;
+            let count = input.word()?;
+            for _ in 0..count {
+                let line = input.word()? as usize;
+                let saved = input.word()? as usize;
+                let controls = input.word()? as usize;
+                request.edits.push((
+                    line,
+                    input.read(saved)?.to_vec(),
+                    input.read(controls)?.to_vec(),
+                ));
+            }
+            if !input.0.is_empty() {
+                return Err("unexpected data after production edits");
+            }
+        }
+        request.add_player(band, angle)?;
+        Ok(request)
+    }
+
+    fn check_frames(frames: usize) -> Result<(), &'static str> {
+        if !(RATE / 10..=concert_instruments::MAX_FRAMES).contains(&frames) {
+            return Err("invalid production duration");
+        }
+        Ok(())
+    }
+
+    fn mixer(
+        frames: usize,
+        state: [u32; 624],
+        input: &mut Reader<'_>,
+    ) -> Result<Self, &'static str> {
         let voice_filters = input.filters()?;
         let ess_filter = input.filters()?;
         let presence = input.filters()?;
@@ -221,33 +269,9 @@ impl Request {
         let voice_send = input.values()?;
         let band_send = input.values()?;
         let [band_gain, recording_gain, target] = input.values()?;
-        let voice = input.read(voice_length)?.to_vec();
-        let band = input.read(band_length)?;
-        let mut edits = Vec::new();
-        let mut edit_step = 2;
-        if !input.0.is_empty() {
-            if input.read(4)? != b"EDIT" {
-                return Err("unexpected data after production");
-            }
-            edit_step = input.word()?;
-            let count = input.word()?;
-            for _ in 0..count {
-                let line = input.word()? as usize;
-                let saved = input.word()? as usize;
-                let controls = input.word()? as usize;
-                edits.push((
-                    line,
-                    input.read(saved)?.to_vec(),
-                    input.read(controls)?.to_vec(),
-                ));
-            }
-            if !input.0.is_empty() {
-                return Err("unexpected data after production edits");
-            }
-        }
-        let mut request = Self {
+        Ok(Self {
             frames,
-            voice,
+            voice: Vec::new(),
             lead: Direction::default(),
             players: Vec::new(),
             backing: Vec::new(),
@@ -269,11 +293,9 @@ impl Request {
                 recording_gain,
             },
             target,
-            edits,
-            edit_step,
-        };
-        request.add_player(band, angle)?;
-        Ok(request)
+            edits: Vec::new(),
+            edit_step: 2,
+        })
     }
 
     pub fn frames(&self) -> usize {
@@ -416,6 +438,51 @@ impl Request {
     pub fn record(&self, voice_angle: f64, room: bool) -> Result<Recording, &'static str> {
         let (lead, tracks) = self.stems()?;
         let voice = wav([&lead], 32768.);
+        self.finish(lead, voice, tracks, voice_angle, room)
+    }
+
+    /// The dry files are already quantised and levelled. Never dither them twice.
+    pub fn for_remix(
+        model: &[u8],
+        seed: u32,
+        frames: usize,
+        level: Option<f64>,
+    ) -> Result<Self, &'static str> {
+        Self::check_frames(frames)?;
+        let mut mixer = Self::mixer(frames, Random::seed_state(seed), &mut Reader(model))?;
+        mixer.lead.level = level;
+        Ok(mixer)
+    }
+
+    pub fn remix(
+        &self,
+        voice: Vec<u8>,
+        tracks: Vec<Track>,
+        voice_angle: f64,
+        room: bool,
+    ) -> Result<Recording, &'static str> {
+        let frames = self.frames;
+        let valid = |bytes: &[u8], n| {
+            bytes.len() == WAV_HEADER + frames * n * 2 && bytes.starts_with(&header(frames, n))
+        };
+        if !valid(&voice, 1) || tracks.iter().any(|t| !valid(&t.audio, 2)) {
+            return Err("invalid dry WAV format or duration");
+        }
+        let lead = voice[WAV_HEADER..]
+            .chunks_exact(2)
+            .map(|b| f64::from(i16::from_le_bytes([b[0], b[1]])) / 32768.)
+            .collect();
+        self.finish(lead, voice, tracks, voice_angle, room)
+    }
+
+    fn finish(
+        &self,
+        lead: Vec<f64>,
+        voice: Vec<u8>,
+        tracks: Vec<Track>,
+        voice_angle: f64,
+        room: bool,
+    ) -> Result<Recording, &'static str> {
         let mix = self.master_wav(self.mix(lead, &tracks, voice_angle, room)?);
         Ok(Recording {
             sample_rate: RATE,
@@ -544,9 +611,8 @@ impl Request {
             for sample in &mut mono {
                 *sample *= gain;
             }
-            let angle = singer.angle.to_radians();
             let stage = Stage {
-                position: [4. + 2.8 * angle.sin(), 4.4 + 2.8 * angle.cos(), 1.6],
+                position: backing_position(singer.angle),
                 send: [0.42; 2],
                 width: 1.,
                 gain: 1. / headroom,
