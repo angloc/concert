@@ -14,7 +14,9 @@ use crate::{
     timing::{line_segments, rounded},
 };
 use concert_production::{Direction, smooth};
-pub use concert_production::{Recording, Stage, Track, TrackKind, backing_position, wav_pcm};
+pub use concert_production::{
+    Recording, Stage, Track, TrackKind, backing_position, mono_wav, wav_pcm,
+};
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;
@@ -215,7 +217,14 @@ pub fn remix(
     Ok(mixer.remix(voice, tracks, seat(mix, "voice", "voice")?, room)?)
 }
 
+#[derive(Default)]
+pub struct RenderOptions {
+    pub strict: bool,
+    pub film: Option<Vec<[f64; 2]>>,
+}
+
 pub struct Plan {
+    strict: bool,
     mix: concert_production::Request,
     voice_angle: f64,
     room: bool,
@@ -253,6 +262,7 @@ impl Plan {
                 &controls,
                 index,
                 &line.persona,
+                self.strict,
             )?;
             stem.push_phrase(&packet, &voice);
         }
@@ -343,13 +353,14 @@ impl Production {
 
 impl Session {
     pub fn plan(&mut self, request: Production) -> Result<Plan, String> {
-        self.plan_cast(request, None, &Value::Null)
+        self.plan_cast(request, None, &Value::Null, &mut RenderOptions::default())
     }
     pub fn plan_cast(
         &mut self,
         mut request: Production,
         lead: Option<&crate::audition::VocalPlan>,
         cues: &Value,
+        options: &mut RenderOptions,
     ) -> Result<Plan, String> {
         let first = request.phrases.first().ok_or("no vocal phrases")?;
         let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
@@ -450,7 +461,7 @@ impl Session {
             clock: Clock::new(duration),
         };
         let mut previous = std::mem::take(&mut self.phrases).into_iter();
-        let same = self.timeline == timeline;
+        let same = !options.strict && options.film.is_none() && self.timeline == timeline;
         let mut next = Vec::new();
         let mut events = Vec::new();
         let mut reused = 0;
@@ -473,7 +484,7 @@ impl Session {
                 state = old.after.clone();
                 old
             } else {
-                state.prepare(phrase, i, &timeline, line, &request.performance)?
+                state.prepare(phrase, i, &timeline, line, &request.performance, options)?
             };
             events.push(cached.events.clone());
             stem.push_phrase(&cached.packet, &phrase.voice);
@@ -516,6 +527,7 @@ impl Session {
         self.phrases = next;
         self.timeline = timeline;
         Ok(Plan {
+            strict: options.strict,
             voice_angle,
             room,
             mix,
@@ -533,6 +545,7 @@ impl State {
         timeline: &Timeline,
         line: &Line,
         performance: &Value,
+        options: &mut RenderOptions,
     ) -> Result<Cached, String> {
         let input = phrase.clone();
         let before = self.clone();
@@ -646,6 +659,15 @@ impl State {
         } else {
             clock.controls(&phrase.voice, &notes, &segments, Some(expression))
         }?;
+        // Retain just the lead pitch and level for film synchronisation.
+        if let Some(rows) = &mut options.film {
+            rows.resize(tracks.len(), [0., -60.]);
+            for (row, [pitch, db, _, _]) in rows.iter_mut().zip(&tracks) {
+                if *pitch > 0. {
+                    *row = [*pitch, *db];
+                }
+            }
+        }
         let packet = packet::phrase(
             &phrase.voice,
             &segments,
@@ -653,6 +675,7 @@ impl State {
             &tracks,
             i,
             &expression.persona,
+            options.strict,
         )?;
         Ok(Cached {
             expression: line.clone(),

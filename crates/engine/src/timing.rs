@@ -25,7 +25,7 @@ pub struct Segment {
 }
 
 // Nominal onset and coda lengths, in seconds, from performance/perform.py.
-fn lengths(phone: &str) -> Result<(f64, f64), String> {
+pub(crate) fn lengths(phone: &str) -> Result<(f64, f64), &'static str> {
     Ok(match phone {
         "P" => (0.115, 0.085),
         "B" => (0.085, 0.07),
@@ -55,7 +55,7 @@ fn lengths(phone: &str) -> Result<(f64, f64), String> {
         "D_DENTAL" => (0.07, 0.065),
         "X" => (0.11, 0.12),
         "WH" => (0.09, 0.07),
-        _ => return Err(format!("unknown consonant: {phone}")),
+        _ => return Err("unknown consonant"),
     })
 }
 

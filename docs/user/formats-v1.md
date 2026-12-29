@@ -80,6 +80,10 @@ Inspect `structure.performed.cues` in the manifest for times in seconds. You can
 
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Keep the [build manifest](#native-build-manifest) with the WAVs.
 
+The optional `--film` flag after `--build DIR` adds the written catalogue, actual lead phone spans by phrase, control rate (`cr`), pitch (`f0`, Hz) and level (`db`) to the render report. The film adapter accounts for the lead offset and uses the master’s duration. Remix preserves the film controls.
+
+Use `--strict` after `--film` or directly after the build directory to require a feasible reading from every active singer. The runtime checks the gestures produced by the compiled voice. It does not search alternative readings.
+
 ### Native build manifest
 
 Open `manifest.json` and look up a performer in `audio.stems`. Use that filename to find the track’s entry in `build.stage` and its SHA-256 digest in `build.files`. The digest covers the whole WAV including its header. The master has a digest too. A directory without the manifest is incomplete.

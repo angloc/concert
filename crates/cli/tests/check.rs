@@ -103,6 +103,55 @@ fn sparse_and_guided() {
         (report["structure"].clone(), audio)
     };
     let automatic = take();
+    let mut score = automatic.0["voices"]["a"]["catalogue"].clone();
+    score["production"] = json!("production.json");
+    let revision = format!(
+        "{:x}",
+        Sha256::digest(fs::read(song.join("score.abc")).unwrap())
+    );
+    let mut edit = json!({"version":4,"production":"production.json","score":score,
+        "cast":{"production.json":{"revision":revision}},
+        "lines":{"2:0":{"syllables":[{},{"beat":1.1,"level":"f"},{}]}}});
+    let preview = || {
+        native()
+            .arg("audition")
+            .arg(dir.join("production.json"))
+            .arg("--prosody")
+            .arg(dir.join("edit.json"))
+            .args(["--line", "1", "--out"])
+            .arg(dir.join("edited.wav"))
+            .output()
+            .unwrap()
+    };
+    write("edit.json", edit.clone());
+    let edited = preview();
+    assert!(
+        edited.status.success(),
+        "{}",
+        String::from_utf8_lossy(&edited.stderr)
+    );
+    let wav = fs::read(dir.join("edited.wav")).unwrap();
+    assert_eq!(&wav[..4], b"RIFF");
+    assert!(wav[44..].iter().any(|v| *v != 0));
+    assert_ne!(
+        wav[44..],
+        automatic
+            .1
+            .chunks_exact(4)
+            .flat_map(
+                |b| ((f32::from_le_bytes(b.try_into().unwrap()) * 32768.) as i16).to_le_bytes()
+            )
+            .collect::<Vec<_>>()
+    );
+    fs::remove_file(dir.join("edited.wav")).unwrap();
+    let mut stale = edit.clone();
+    stale["cast"]["production.json"]["revision"] = json!("stale");
+    write("edit.json", stale);
+    assert!(!preview().status.success());
+    edit["score"]["lines"][0]["text"] = json!("stale");
+    write("edit.json", edit);
+    assert!(!preview().status.success());
+    assert!(!dir.join("edited.wav").exists());
     doc["performance"] = json!("how.json");
     write("song.json", doc.clone());
     assert_eq!(run(false)["diagnostics"][0]["field"], "/performance");
@@ -444,12 +493,29 @@ fn sources_and_errors() {
         }}}),
     );
     let build = dir.join("take");
+    part("score.abc", "Voice", "E/16 z15/16 |]\nw: Row");
+    let rejected = native()
+        .arg("render")
+        .arg(&file)
+        .arg("--build")
+        .arg(&build)
+        .arg("--strict")
+        .output()
+        .unwrap();
+    let diagnostic = String::from_utf8_lossy(&rejected.stderr);
+    assert!(
+        !rejected.status.success() && diagnostic.contains("vocal shortfall"),
+        "{diagnostic}"
+    );
+    assert!(!build.exists());
+    part("score.abc", "Voice", "E |]\nw: Row");
     let render = || {
         native()
             .arg("render")
             .arg(&file)
             .arg("--build")
             .arg(&build)
+            .arg("--film")
             .output()
             .unwrap()
     };
@@ -523,8 +589,65 @@ fn sources_and_errors() {
         }
         report
     };
-    checked_take();
+    let first_take = checked_take();
+    let film = &first_take["film"];
+    assert_eq!(film["cr"], 200);
+    assert!(
+        film["f0"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_f64().unwrap() > 0.)
+    );
+    assert_eq!(
+        film["f0"].as_array().unwrap().len(),
+        film["db"].as_array().unwrap().len()
+    );
+    assert_eq!(film["phrases"][0][0]["ph"], "R");
+    let score = native()
+        .args(["plan", "--production"])
+        .arg(&file)
+        .arg("--editor")
+        .output()
+        .unwrap();
+    assert!(
+        score.status.success(),
+        "{}",
+        String::from_utf8_lossy(&score.stderr)
+    );
+    let mut edit: Value = serde_json::from_slice(&score.stdout).unwrap();
+    assert_eq!(edit["score"]["lines"][0]["text"], "Row");
+    edit["lines"]["1:0"] = json!({"syllables":[{"level":"f"}]});
+    write("line.json", edit);
+    let excerpt = dir.join("line.wav");
+    let with_band = || {
+        native()
+            .arg("audition")
+            .arg(&file)
+            .arg("--prosody")
+            .arg(dir.join("line.json"))
+            .args(["--line", "1", "--out"])
+            .arg(&excerpt)
+            .arg("--from-render")
+            .arg(&build)
+            .output()
+            .unwrap()
+    };
+    let result = with_band();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let stereo = fs::read(&excerpt).unwrap();
+    assert_eq!(stereo[22], 2);
+    assert!(stereo[44..].iter().any(|x| *x != 0));
+    fs::remove_file(&excerpt).unwrap();
     let harp = read("stem_harp.wav");
+    fs::write(build.join("stem_harp.wav"), b"changed").unwrap();
+    assert!(!with_band().status.success());
+    assert!(!excerpt.exists());
+    fs::write(build.join("stem_harp.wav"), &harp).unwrap();
     // Python do_harp and do_guitar, left channel, one PCM step for rounding.
     let check_samples = |stem: &[u8], samples: &[(usize, i16)]| {
         for &(frame, reference) in samples {

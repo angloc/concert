@@ -77,7 +77,7 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 ### The production build
 
-`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes, base gains and sends, and separate mix adjustments. Native [remix](../../user/formats-v1.md#native-remix) reuses dry tracks only when the effective recording inputs and WAV hashes match. `concert-reference` retains `production-build.json` for film and parity work. [Native export](../../user/formats-v1.md#native-export) verifies and encodes the saved master.
+`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes, base gains and sends, and separate mix adjustments. Native [remix](../../user/formats-v1.md#native-remix) reuses dry tracks only when the effective recording inputs and WAV hashes match. `concert-reference` retains `production-build.json` for parity work. [Native export](../../user/formats-v1.md#native-export) verifies and encodes the saved master.
 
 ### New song and accent
 

@@ -8,7 +8,7 @@ use std::{
     io::{self, Write},
 };
 
-fn digest(data: &[u8]) -> String {
+pub(super) fn digest(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
 }
 
@@ -161,6 +161,7 @@ impl Layout {
         previous: &Value,
         saved: &Value,
         report: &Value,
+        excerpt: Option<(f64, &[f64])>,
     ) -> Result<Recording, Box<dyn Error>> {
         let old = &previous["build"];
         if old["inputs"] != saved["inputs"] {
@@ -213,11 +214,24 @@ impl Layout {
         }
         let lead = string(&saved["inputs"]["lead"]);
         let level = saved["inputs"]["cast"][lead]["level_lufs"].as_f64();
+        let mut mix = self.mix.clone();
+        let (frames, voice) = if let Some((origin, samples)) = excerpt {
+            for track in &mut tracks {
+                track.excerpt(frames, origin, samples.len())?;
+            }
+            mix["room"] = json!(false);
+            for key in ["fade", "room_change"] {
+                mix.as_object_mut().unwrap().remove(key);
+            }
+            (samples.len(), production::mono_wav(samples))
+        } else {
+            (frames, voice)
+        };
         Ok(production::remix(
             frames,
             voice,
             tracks,
-            &self.mix,
+            &mix,
             &report["structure"]["performed"]["cues"],
             level,
         )?)

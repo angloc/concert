@@ -328,19 +328,46 @@ pub(super) struct Score {
     pub nuclei: Vec<[f64; 7]>,
 }
 
+fn read_gestures(packet: &mut Packet<'_>) -> Result<(Vec<Segment>, Voice, Rules), &'static str> {
+    let [flags, segment_count] = packet.u32s()?;
+    let segments = (0..segment_count)
+        .map(|_| Segment::decode(packet))
+        .collect::<Result<Vec<_>, _>>()?;
+    let [shape_count] = packet.u32s()?;
+    let voice = Voice::decode(packet, shape_count)?;
+    let rules = Rules::decode(flags);
+    Ok((segments, voice, rules))
+}
+
+/// Measure the supplied performance before audio synthesis. The saved-plan
+/// optimiser and the authored renderer use the same thresholds and trajectory.
+pub fn shortfalls(
+    bytes: &[u8],
+    rate: f64,
+    nominal: fn(&str, bool) -> Result<f64, &'static str>,
+) -> Result<Vec<f64>, &'static str> {
+    let mut packet = Packet(bytes);
+    let (performance, _) = Performance::decode(&mut packet, rate)?;
+    let (segments, voice, rules) = read_gestures(&mut packet)?;
+    let count = segments.len();
+    planner::feasibility::deficits(
+        &segments,
+        count,
+        |_| false,
+        nominal,
+        &voice,
+        rules,
+        &performance,
+    )
+}
+
 impl Score {
     pub(super) fn decode(
         packet: &mut Packet<'_>,
         performance: &Performance,
         replan: Option<(&[u8], &crate::edit::EditClock)>,
     ) -> Result<(Self, Option<Bounds>), &'static str> {
-        let [flags, segment_count] = packet.u32s()?;
-        let mut segments = (0..segment_count)
-            .map(|_| Segment::decode(packet))
-            .collect::<Result<Vec<_>, _>>()?;
-        let [shape_count] = packet.u32s()?;
-        let voice = Voice::decode(packet, shape_count)?;
-        let rules = Rules::decode(flags);
+        let (mut segments, voice, rules) = read_gestures(packet)?;
         let mut bounds = None;
         if let Some((bytes, clock)) = replan {
             let mut plan = Packet(bytes);

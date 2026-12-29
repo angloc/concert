@@ -1,6 +1,7 @@
 """Page assembly: one self-contained page that shows its version."""
 
 import base64
+import json
 import wave
 from html.parser import HTMLParser
 from io import BytesIO
@@ -8,6 +9,7 @@ from io import BytesIO
 import pytest
 
 from concert.page import build
+from concert.page import timeline as film
 from concert.page.offline import OfflinePage
 
 
@@ -48,7 +50,42 @@ def test_missing_song_uses_the_saved_clock_and_reports_missing_optional_assets(
     monkeypatch.setattr("concert.page.offline.ROOT", tmp_path)
     timeline = tmp_path / "build/timeline.json"
     timeline.parent.mkdir()
-    timeline.write_text('{"total": 0.25}')
+    data = film.project(
+        {
+            "audio": {"frames": 11025, "sample_rate": 44100},
+            "lead": "a",
+            "structure": {
+                "voices": {
+                    "a": {
+                        "catalogue": {
+                            "lines": [{"anchor": "2:0", "text": "Go", "verse": 1}]
+                        },
+                        "phrases": [{"start": "2:0", "mood": "plain"}],
+                        "events": [
+                            {
+                                "line": 0,
+                                "anchor": "2:0",
+                                "word": "go",
+                                "occurrence": 1,
+                                "start": 0,
+                                "end": 0.25,
+                            }
+                        ],
+                    }
+                }
+            },
+            "film": {
+                "cr": 200,
+                "phrases": [[{"ph": "OH", "syl": 0, "t0": 0.01, "t1": 0.24}]],
+                "f0": [220],
+                "db": [-12],
+            },
+        }
+    )
+    assert data["words"] == [{"line": 0, "w": "Go", "t0": 0.01, "t1": 0.24}]
+    assert data["level"] == [0.5] * 7
+    assert data["f0"] == [220] * 7
+    timeline.write_text(json.dumps(data))
     template = tmp_path / "film/index.src.html"
     template.parent.mkdir()
     template.write_text(
@@ -64,7 +101,7 @@ def test_missing_song_uses_the_saved_clock_and_reports_missing_optional_assets(
     with wave.open(BytesIO(wav)) as audio:
         assert audio.getnframes() / audio.getframerate() == 0.25
         assert audio.readframes(4) == b"\x80" * 4
-    assert 'BIDE.timeline={"total": 0.25}' in page
+    assert "BIDE.timeline=" + json.dumps(data) in page
     assert "silent placeholder" in capsys.readouterr().err
     assert "missing: film/not-built.js" in output.with_name("SIZES.txt").read_text()
 

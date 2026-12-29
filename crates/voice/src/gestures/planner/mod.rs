@@ -1,6 +1,6 @@
 //! Replan one phrase from the saved score and connected-speech catalogue.
 
-mod feasibility;
+pub(super) mod feasibility;
 mod rules;
 mod timing;
 

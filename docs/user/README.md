@@ -72,7 +72,7 @@ The preview follows the singer’s register and high-note vowel settings. It als
 
 The bundled editor saves locally after changes. Reopen the same file in the same browser profile and choose **Resume saved work**. **Work without saving** preserves the previous save. If storage is blocked, full or incompatible, or another window changed the save, download the current performance before closing. Browser storage can disappear when you clear site data, move the file or replace the editor.
 
-**Download JSON** and **Copy JSON** include every vocal part of one performance. Open the file or paste the JSON in another copy of the matching editor. It opens on the lead, without local history. Reopening an existing identity creates a separate copy. For the Python timing workflow, use **Download singer timing JSON** under **Audition the edited line**. This leaves out articulation and other singers.
+**Download JSON** and **Copy JSON** include every vocal part of one performance. Open the file or paste the JSON in another copy of the matching editor. It opens on the lead, without local history. Reopening an existing identity creates a separate copy. For a timing-only document, use **Download singer timing JSON** under **Audition the edited line**. This leaves out articulation and other singers.
 
 ### Build the offline editor
 
@@ -145,30 +145,22 @@ Pass `--resource-path PATH` to `check` or `render` to add a named resource root.
 
 Run `concert plan --production production.json` for the performed clock and each singer’s written catalogue. For a dry preview use `concert audition production.json lead 0 line.pcm` with the cast ID and a zero-based line number. Output is 44.1 kHz mono little-endian float32.
 
-For saved edits, fitting or accompanied auditions use the Python reference commands from the checkout’s virtual environment. Prepare a separate reference take with `concert-reference render production.json --fit --build reference`. Native takes and reference builds have different manifests.
+For a production outside the editor’s catalogue, save the lead score and open it with **Open JSON file**. For a bundled production start directly in the editor.
 
 ```bash
-concert-reference plan production.json --build rehearsal --from-render reference
-concert-reference plan production.json --build rehearsal --from-render reference --prosody edit.json
-concert-reference audition production.json --build rehearsal --from-render reference --prosody edit.json --out line.wav
+concert plan --production production.json --editor > score.json
 ```
 
-Open `rehearsal/prosody-score.json` in the offline editor if your production is absent from its score list. Select a line, change syllable timing or dynamics and download the edited document as `edit.json`. The current lead score must match the score in the export. The quarter-note positions use the performed tempo map, and the edit keeps the rest of the cast on its existing clock. A line edit supplies dynamics for the whole line.
-
-Inspect `rehearsal/resolved-plan.json` for the resolved timeline, instrumental controls and each performer's report. Instrumental findings cover written parts and arrangements. Vocal reports also cover feasibility and any unresolved syllables. `--strict` makes unresolved vocal shortfalls fail planning before synthesis. Add `--resource-path PATH` when your production uses a custom resource root.
-
-With one edited line, the audition selects it automatically. For another line or multiple edits, pass `--line N` using the one-based number shown in the editor. Without `--from-render`, auditions are dry vocal takes. Use `--performer ID` to hear another cast singer's line without a lead edit. With `--from-render`, the lead audition uses the matching take's unaffected backing and instrument stems, cut to the same time span with the room disabled. If the take's render inputs or stem files have changed, the audition fails so you can refresh the take or listen to the voice on its own.
-
-For repeated dry auditions of a single edited line, save an unedited plan once and write the audition to a separate directory.
+Apply the changes and use **Download JSON**. Save the file as `edit.json` beside the production. The editor displays the command for the selected singer and line. Line numbers here start at one and count only the singer’s active lines. Use a new WAV filename each time.
 
 ```bash
-concert-reference plan production.json --build rehearsal
-concert-reference audition production.json --from-plan rehearsal --build preview --prosody edit.json --out line.wav
+concert audition production.json --prosody edit.json --line 1 --out line.wav
+concert audition production.json --prosody edit.json --line 1 --out accompanied.wav --from-render take
 ```
 
-`--from-plan` reuses the fitted voice and previous phrase plans. The planner searches again for the edited phrase and any phrase whose feasibility search used pitch samples changed by the edit. The audition report lists those lead phrases in `replanned_lines`. Refresh the unedited plan after changing the production inputs or compromise rules. Keep the saved plan directory separate from the audition output.
+The first command writes a mono preview. For another singer in a whole-cast document append `--performer ID` using the production’s cast key. The second command mixes the edited lead with the corresponding stereo accompaniment from a native take, disabling the room and fade. It verifies recording inputs and stem hashes before reuse and leaves the take untouched. Reopen the current score and reapply your edits if the saved catalogue has changed.
 
-The rehearsal outputs include `audition.json` with the excerpt bounds and reused stem hashes. `stage-timings.json` records planning, fitted-shape reuse and time to WAV. A full render records its synthesis and mix timings in the same filename.
+Add `--strict` after the build directory in a native render to check the singers’ vowel opening time, vowel targets and consonant durations before synthesis. A shortfall stops the recording and identifies the phrase and syllable. For the separate experiment that searches for compromises and ranks remedies, run `concert-reference plan production.json --build rehearsal --fit` from the checkout environment. Reference plans and native manifests have different formats.
 
 ## Author and audition a bowed-string instrument
 

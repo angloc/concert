@@ -101,6 +101,37 @@ pub fn wav_pcm(bytes: &[u8], frames: usize, channels: usize) -> Result<&[u8], &'
     Ok(&bytes[WAV_HEADER..])
 }
 
+/// Encode a normalised mono take or dry audition at the production sample rate.
+pub fn mono_wav(samples: &[f64]) -> Vec<u8> {
+    wav([samples], 32768.)
+}
+
+impl Track {
+    /// Align a recorded stereo stem to a dry audition, padding outside the take.
+    pub fn excerpt(
+        &mut self,
+        frames: usize,
+        origin: f64,
+        length: usize,
+    ) -> Result<(), &'static str> {
+        let pcm = wav_pcm(&self.audio, frames, 2)?;
+        let start = (origin * RATE as f64).round() as isize;
+        let source = start.max(0) as usize;
+        let dest = start.saturating_neg().max(0) as usize;
+        let count = frames
+            .saturating_sub(source)
+            .min(length.saturating_sub(dest));
+        let mut out = header(length, 2);
+        out.resize(WAV_HEADER + length * 4, 0);
+        if count > 0 {
+            let at = WAV_HEADER + dest * 4;
+            out[at..at + count * 4].copy_from_slice(&pcm[source * 4..(source + count) * 4]);
+        }
+        self.audio = out;
+        Ok(())
+    }
+}
+
 fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
     let frames = channels[0].len();
     let mut out = header(frames, N);
@@ -490,7 +521,7 @@ impl Request {
 
     pub fn record(&self, voice_angle: f64, room: bool) -> Result<Recording, &'static str> {
         let (lead, tracks) = self.stems()?;
-        let voice = wav([&lead], 32768.);
+        let voice = mono_wav(&lead);
         self.finish(lead, voice, tracks, voice_angle, room)
     }
 

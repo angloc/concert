@@ -158,6 +158,7 @@ pub(crate) fn phrase(
     controls: &[[f64; 4]],
     line_index: usize,
     persona: &Value,
+    strict: bool,
 ) -> Result<Packet, String> {
     let mut p = Packet::default();
     let source = &req.profile;
@@ -236,6 +237,7 @@ pub(crate) fn phrase(
     let first = (start * 200.) as usize;
     let last = (((stop + 0.035) * 200.) as usize + 2).min(controls.len());
     let points = controls.get(first..last).ok_or("invalid phrase clock")?;
+    let performance = p.0.len();
     p.words(&[first as u32, points.len() as u32, 1]);
     for point in points {
         p.numbers(&singer.shape(*point));
@@ -305,6 +307,19 @@ pub(crate) fn phrase(
         p.numbers(&acoustic);
     }
     calibration.write(&mut p);
+    if strict {
+        let deficits = concert_voice::shortfalls(&p.0[performance..], 200., |phone, coda| {
+            let (on, off) = crate::timing::lengths(phone)?;
+            Ok(if coda { off } else { on })
+        })?;
+        if let Some(i) = deficits.iter().position(|d| *d > 0.) {
+            return Err(format!(
+                "vocal shortfall at line {}, syllable {}",
+                line_index + 1,
+                i + 1
+            ));
+        }
+    }
     Ok(p)
 }
 
@@ -317,7 +332,7 @@ pub(crate) fn synthesise(
     index: usize,
     persona: &Value,
 ) -> Result<Vec<f64>, String> {
-    let p = phrase(req, segments, notes, controls, index, persona)?;
+    let p = phrase(req, segments, notes, controls, index, persona, false)?;
     let mut stem = Packet::stem((duration * 44100.) as u32, 1, 0);
     stem.push_phrase(&p, req);
     let mut samples = render_stem(&stem.0)?.samples;

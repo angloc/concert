@@ -1,5 +1,6 @@
 //! Resolve declarations before checking scores. Only a complete cast is published.
 mod documents;
+mod edits;
 mod export;
 mod guide;
 mod manifest;
@@ -45,7 +46,9 @@ fn absolute(p: &Path) -> PathBuf {
 
 pub enum Action<'a> {
     Audition(&'a str, usize, &'a Path),
-    Render(&'a Path),
+    Editor,
+    Edited(Option<&'a str>, usize, &'a Path, &'a Path, Option<&'a Path>),
+    Render(&'a Path, concert_engine::production::RenderOptions),
     Remix(&'a Path, &'a Value),
 }
 
@@ -131,7 +134,20 @@ fn execute(
         json!({"format_version":1,"production":file,"lead":null,"resources":{},"cast":{}});
     let mut findings = vec![];
     let mut plan = resources::resolve(&file, &roots, &mut report)
-        .and_then(|docs| music::check(&report, docs, &mut findings, structure, action.is_none()))
+        .and_then(|docs| {
+            music::check(
+                &report,
+                docs,
+                &mut findings,
+                structure,
+                match &action {
+                    Some(Action::Remix(_, old)) => old.get("film").is_some(),
+                    Some(Action::Render(_, options)) => options.film.is_some(),
+                    Some(Action::Audition(..)) => false,
+                    Some(Action::Editor | Action::Edited(..)) | None => true,
+                },
+            )
+        })
         .unwrap_or_else(|e| {
             findings.push(e);
             music::Plan::default()
@@ -147,15 +163,43 @@ fn execute(
             let voice = plan.voices.get(name).ok_or("unknown vocal cast member")?;
             let (profile, compiled) = calibration(&report["cast"][name])?;
             let samples = voice.audition(line, profile, compiled)?;
-            use std::io::Write;
-            fs::File::create_new(out)?.write_all(&super::pcm(&samples))?;
+            write_preview(out, &super::pcm(&samples))?;
         }
-        Some(Action::Render(out)) => {
-            println!("{}", render::build(&mut report, &plan, &roots, out, None)?)
+        Some(Action::Editor) => {
+            let mut score =
+                report["structure"]["voices"][string(&report["lead"])]["catalogue"].clone();
+            score["production"] = json!(file);
+            println!(
+                "{}",
+                json!({"version":3,"production":file,"score":score,"lines":{}})
+            );
+        }
+        Some(Action::Edited(role, index, out, file, take)) => {
+            let name = role.unwrap_or_else(|| string(&report["lead"]));
+            let (origin, samples) = edits::audition(&report, &plan, name, index, file)?;
+            let wav = if let Some(dir) = take {
+                render::accompanied(&report, &plan, &roots, dir, origin, &samples)?
+            } else {
+                concert_engine::production::mono_wav(&samples)
+            };
+            write_preview(out, &wav)?;
+        }
+        Some(Action::Render(out, options)) => {
+            println!(
+                "{}",
+                render::build(&mut report, &plan, &roots, out, None, options)?
+            )
         }
         Some(Action::Remix(out, previous)) => println!(
             "{}",
-            render::build(&mut report, &plan, &roots, out, Some(previous))?
+            render::build(
+                &mut report,
+                &plan,
+                &roots,
+                out,
+                Some(previous),
+                Default::default()
+            )?
         ),
         None if json => println!("{}", serde_json::to_string_pretty(&report)?),
         None => print_report(&report, ok),
@@ -165,6 +209,11 @@ fn execute(
     } else {
         ExitCode::FAILURE
     })
+}
+
+fn write_preview(out: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    fs::File::create_new(out)?.write_all(bytes)
 }
 
 fn print_report(report: &Value, ok: bool) {

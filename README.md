@@ -71,7 +71,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make javascript-verify` | tests the packaged editor and JavaScript benchmark hosts using the package from `make test` and enforces 95% JavaScript statement coverage |
 | `make harp-build` | checks and builds the native and Wasm harp renderer |
 | `make voice-edit-sweep` | checks every edited line against the Python phoneme planner using the saved plan prepared for `make prosody-audition` |
-| `make test` | packages a ten-second production into `build/verification/`, then runs the full application test suite |
+| `make test` | packages the ten-second native production, builds one independent comparison take and runs the application tests |
 | `make verify-release` | builds the complete release into `dist/` once, then checks its checksums, structure and browser playback |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
 | `make fmt` | formats the Python code |
@@ -112,7 +112,7 @@ Use the [instrument-authoring guide](docs/user/README.md#author-and-audition-a-b
 
 To hear one rule in isolation, run `uv run concert-sing --audition-rule phrase_arch --lines 0 --out build/danny-arch.wav`. The command uses zero-based line numbers and writes WAVs ending in `-0x`, `-1x` and `-2x` at a common gain. Use `--audition-scale N` for a stronger comparison or `--production PATH` for another production. The reference build reports how many comparable phrase overrides the rules replace. The [performance settings](docs/knowledge/description/model.md#performance-rules) describe the weights and report.
 
-For the Python fitting and feasibility reports run `make reference-audio`. Rendering automatically tries permitted vocal adjustments and checks the resulting plan before synthesis. The build directory contains `reductions.json` for the adjustments applied and `plan-check.json` for unresolved syllables and ranked remedies. By default the render continues with warnings. Use `concert-reference render --strict` or `make audio STRICT_PREFLIGHT=1` to stop on unresolved shortfalls after the same adjustment pass.
+Use `make audio STRICT_PREFLIGHT=1` to reject unresolved vocal shortfalls before recording. The check evaluates the calibrated singer’s actual phrase. It leaves the interpretation unchanged. The Python reference experiment (`make reference-audio`) searches permitted adjustments and reports them in `reductions.json` with remaining shortfalls in `plan-check.json`.
 
 To check a production without synthesising it, run `uv run concert-perform --fit` with optional `--production PATH` and `--strict`. After a successful plan, `uv run concert-feasibility build` writes the measurements for every syllable to `build/feasibility.json`. See the [report fields](docs/knowledge/performance/feasibility.md#shortfall).
 
