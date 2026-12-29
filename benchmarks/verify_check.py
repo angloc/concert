@@ -19,8 +19,13 @@ def compare(binary: Path, folder: Path, production: Path, expected: bool) -> Non
             ok = run(production, (), as_json=bool(options))
         assert ok == expected, (production, stdout.getvalue(), stderr.getvalue())
         result = subprocess.run(
-            [binary, "check", production, *options],
-            env={"PATH": ""},
+            [
+                Path(sys.executable).with_name("concert") if options else binary,
+                "check",
+                production,
+                *options,
+            ],
+            env={"PATH": "", "CONCERT_NATIVE": str(binary)},
             cwd=folder,
             text=True,
             capture_output=True,

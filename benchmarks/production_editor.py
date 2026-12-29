@@ -10,8 +10,6 @@ from pathlib import Path
 
 from concert import ROOT
 from concert.page.offline import OfflinePage
-from concert.performance.production import Production
-from concert.prosody import catalogue
 
 
 def build(
@@ -41,50 +39,42 @@ def build(
             data = json.loads(files[name])
             if not isinstance(data, dict) or "song" not in data or "cast" not in data:
                 continue
-            production = Production.load(path)
             report = json.loads(
                 subprocess.check_output([native, "plan", "--production", path])
             )
             singers[name] = {}
-            for role, member in production.cast.items():
-                if "voice" not in member:
-                    continue
-                ref = name if role == production.lead else f"{name}#{role}"
-                singers[name][ref] = f"{role} ({member['voice']})"
-                selected = production.for_voice(role)
-                vocal = catalogue(selected, ref)
-                plan = report["structure"]["voices"][role]
-                active = {plan["phrases"][e["line"]]["start"] for e in plan["events"]}
-                vocal["lines"] = [
-                    line for line in vocal["lines"] if line["anchor"] in active
-                ]
-                if len(vocal["lines"]) != len(active):
-                    raise ValueError(
-                        f"{ref}: editor and performed phrase anchors differ"
-                    )
+            structure = report["structure"]
+            lead = report["lead"]
+            for role, plan in structure["voices"].items():
+                member = report["cast"][role]
+                singer = Path(member["voice"]).parent.name
+                ref = name if role == lead else f"{name}#{role}"
+                singers[name][ref] = f"{role} ({singer})"
+                catalogues.append({"production": ref, **plan["catalogue"]})
                 voices[ref] = {
-                    "seconds": report["structure"]["performed"]["seconds"],
+                    "seconds": structure["performed"]["seconds"],
                     "revision": hashlib.sha256(
-                        selected.path("score").read_bytes()
+                        Path(member["score"]).read_bytes()
                     ).hexdigest(),
-                    "cues": report["structure"].get("cues", {}),
+                    "cues": structure.get("cues", {}),
                     "guide": plan.get("guide", []),
                     "part": member["part"],
-                    "lead": production.cast[production.lead]["part"],
-                    "performance": selected.path("performance")
+                    "lead": report["cast"][lead]["part"],
+                    "performance": Path(member["performance"])
                     .relative_to(root)
                     .as_posix(),
                     "sections": member.get("sections"),
-                    "offset_ms": member.get("offset_ms", 0),
-                    "variation": member.get("variation"),
-                    "selectors": production.sections,
-                    "score": selected.path("score").relative_to(root).as_posix(),
-                    "lexicon": selected.path("lexicon").relative_to(root).as_posix(),
-                    "accent": selected.path("accent").relative_to(root).as_posix(),
-                    "voice": member["voice"],
-                    "transpose": selected.audio["transpose"],
+                    "offset_ms": plan["offset_ms"] or 0,
+                    "variation": plan["variation"],
+                    "selectors": structure["selectors"] or {},
+                    "score": Path(member["score"]).relative_to(root).as_posix(),
+                    "lexicon": Path(report["resources"]["lexicon"])
+                    .relative_to(root)
+                    .as_posix(),
+                    "accent": Path(member["accent"]).relative_to(root).as_posix(),
+                    "voice": singer,
+                    "transpose": structure["transpose"],
                 }
-                catalogues.append(vocal)
     OfflinePage().write(
         "src/concert/prosody/productions.html",
         output,

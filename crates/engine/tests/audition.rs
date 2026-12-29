@@ -401,6 +401,8 @@ fn shared_clock_accounts_for_a_stretched_interlude() {
             .unwrap()
     };
     let normal = plan(input.clone());
+    // The arrangement inserts a fourth quarter into the three-quarter vocal rest.
+    input["performance"]["instrumental_sections"][1]["duration_quarters"] = json!(4);
     input["performance"]["instrumental_sections"][1]["performed_quarters"] = json!(21);
     input["arrangement"] = json!(
         "X:1\nM:3/4\nL:1/4\nV:P name=\"Pipes\"\nV:W name=\"Whistle\"\nK:C\n[V:P] [C,CG]3- | [C,CG]3- | [C,CG]3- | [C,CG]3- | [C,CG]3 |]\n[V:W] D3- | D3- | D3- | D3- | D3 |]"

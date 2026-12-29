@@ -115,17 +115,27 @@ check-deliverables:
 	$(MAKE) docs-check
 
 # Build the selected audio production and its shared timing without film tooling.
-audio:
+TAKE ?= $(BUILD)/take
+.PHONY: reference-audio native-cli
+ifeq ($(STRICT_PREFLIGHT),1)
+audio: reference-audio
+else
+audio: native-cli
+	"$(NATIVE_ENGINE)" render "$(PRODUCTION)" --build "$(TAKE)"
+endif
+
+# Film timing, strict preflight and parity fixtures still need the Python build.
+reference-audio:
 	$(UV) $(if $(COVER_PACKAGE),coverage run -m,python -m) concert.performance.render --fit --production "$(PRODUCTION)" $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
 
 # The test build uses the same encoders and packagers with one short production.
 package:
 ifeq ($(FIXTURE_PACKAGE),1)
-	$(MAKE) audio PRODUCTION=songs/row-home/production.json
+	$(MAKE) reference-audio PRODUCTION=songs/row-home/production.json
 else
-	$(MAKE) audio PRODUCTION=songs/wild-rover/production.json
+	$(MAKE) reference-audio PRODUCTION=songs/wild-rover/production.json
 	mv $(BUILD)/mix.wav $(BUILD)/wild-rover.wav
-	$(MAKE) audio PRODUCTION=songs/danny-boy/production.json
+	$(MAKE) reference-audio PRODUCTION=songs/danny-boy/production.json
 endif
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
@@ -235,12 +245,12 @@ production-build:
 	cd crates/production && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)"
 
 production-editor: voice-build production-build
-	$(UV) concert plan songs/row-home/production.json $(if $(PRODUCTION_EDITOR_REFERENCE),--from-render "$(PRODUCTION_EDITOR_REFERENCE)") --build "$(RUST_REFERENCE_PLAN)"
+	$(UV) concert-reference plan songs/row-home/production.json $(if $(PRODUCTION_EDITOR_REFERENCE),--from-render "$(PRODUCTION_EDITOR_REFERENCE)") --build "$(RUST_REFERENCE_PLAN)"
 	$(UV) python benchmarks/i31_production_browser.py "$(RUST_REFERENCE_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(PRODUCTION_WASM)" "$(BUILD)/production-editor" "$(PRODUCTION_EDITOR)" --version "$(VERSION)"
 
 rust-verify: voice-build room-build harp-build production-build
-	$(UV) concert plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
-	$(UV) concert plan benchmarks/fixtures/vocal-edits/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_EDIT_PLAN)"
+	$(UV) concert-reference plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
+	$(UV) concert-reference plan benchmarks/fixtures/vocal-edits/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_EDIT_PLAN)"
 	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
 
 # Keep absolute checkout and dependency-cache paths out of the shipped binaries.
@@ -266,8 +276,10 @@ $(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.jso
 EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
 NATIVE_ENGINE := $(EDITOR_RUST_BUILD)/release/concert-native
 .PHONY: editor-diction-verify native-engine
-native-engine:
+native-engine: native-cli
 	cargo clippy --locked -p concert-cli -p concert-engine --all-targets -- -D warnings
+
+native-cli:
 	cargo build --locked -p concert-cli --release --target-dir "$(EDITOR_RUST_BUILD)"
 	ln -sf concert-native "$(EDITOR_RUST_BUILD)/release/concert"
 

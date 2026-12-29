@@ -116,11 +116,11 @@ Native [production checking](production-parity.md#authored-requests) and the edi
 
 ### Production
 
-The [Python application](../../src/concert/performance/) exposes `check`, `plan`, `audition`, `render`, `remix` and `export`. Checks resolve resources, validate settings and locate cross-file errors. Audition can mix one phrase with verified stem excerpts. `make audio` uses `concert-render`.
+The [native CLI](../../crates/cli/) drives `concert` and `make audio`. Planning supplies the editor’s active lines and notation. Planning and rendering share one timeline for inserted rests. Python assembles HTML and retains reference plans and film timing.
 
 The native planner applies [seeded variation](../../crates/engine/src/variation.rs) before synthesis. [Native remix](../../crates/cli/src/check/manifest.rs) resolves the cast from saved paths, verifies inputs and WAV hashes, mixes dry PCM and publishes the manifest last. [Export](../../crates/cli/src/check/export.rs) shares those checks for the master and stages the FLAC beside its destination. Each pass starts from the recorded stage. Band gain affects ducking and playback. Room gain scales early and late sends. The lead’s performed cues time the extra doubles and reverb, and the stereo fade before loudness measurement.
 
-The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+The film build resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
 
 ### Tempo map
 

@@ -221,6 +221,7 @@ pub(super) fn check(
     docs: Value,
     output: &mut Vec<Value>,
     structure: bool,
+    describe: bool,
 ) -> Checked<Plan> {
     let mut windows = BTreeMap::new();
     let mut cast_plans = BTreeMap::new();
@@ -351,7 +352,7 @@ pub(super) fn check(
                 )
             }
         }
-        readings.insert(k, (accent, choices));
+        readings.insert(k, (accent, choices, words));
         f.finish(&mut findings)
     }
     let band = resources.get("instrumental_score").map(path);
@@ -442,7 +443,7 @@ pub(super) fn check(
                         }
                     }
                 }
-                let (accent, choices) = &readings[k];
+                let (accent, choices, words) = &readings[k];
                 let offset = docs["members"][k]["offset_ms"].as_f64().unwrap_or_default() / 1000.;
                 let singer = Singer {
                     editor: None,
@@ -461,6 +462,15 @@ pub(super) fn check(
                 cast_plans.insert(k.to_string(), performance);
                 if k == lead {
                     plan["performed"] = time.report(part, &plan, &events).map_err(fail)?;
+                }
+                if describe {
+                    let entries = catalogue(part, words, phrases, &lines, &events).map_err(fail)?;
+                    vocal["catalogue"] =
+                        json!({"title":score.title,"bpm":plan["tempo"][0]["bpm"],"lines":entries});
+                    for field in ["variation", "offset_ms"] {
+                        vocal[field] = docs["members"][k][field].clone();
+                    }
+                    plan["transpose"] = json!(shift);
                 }
                 if resources.get("pronunciation_guide").is_some() {
                     vocal["guide"] = json!(choices);
@@ -488,4 +498,97 @@ pub(super) fn check(
         lexicon: text,
         shift,
     })
+}
+
+// Keep the ruler on written quarters even when a performance stretches a rest.
+fn catalogue(
+    part: &Part,
+    words: &[score::Word],
+    phrases: &[Value],
+    lines: &[concert_engine::expression::Line],
+    events: &[Value],
+) -> Result<Vec<Value>, String> {
+    let mut lyrics = BTreeMap::new();
+    for word in words {
+        for (i, syl) in word.syllables.iter().enumerate() {
+            let note = &part.notes[syl.notes[0]].value;
+            let mut label = syl
+                .text
+                .trim_matches([',', '.', ';', ':', '!', '?'])
+                .to_string();
+            if i + 1 < word.syllables.len() {
+                label.push('-');
+            }
+            lyrics.insert(
+                (part.clock.anchor(note.position)?, word.verse.as_str()),
+                (label, (i == 0).then_some(word.text.as_str()), note.staff),
+            );
+        }
+    }
+    let mut entries = Vec::new();
+    let mut previous = None;
+    for event in events {
+        let i = event["line"].as_u64().unwrap() as usize;
+        if previous == Some(i) {
+            continue;
+        }
+        previous = Some(i);
+        let line = &lines[i];
+        let phrase = &phrases[i];
+        let verse = string(&event["verse"]);
+        let pos = part.clock.position(&line.start)?;
+        let origin = part
+            .clock
+            .time(Position {
+                bar: pos.bar,
+                beat: Fraction::default(),
+            })?
+            .as_f64();
+        let mut syllables = vec![];
+        let mut text = vec![];
+        let mut starts = vec![];
+        let mut end = origin;
+        let mut staff = 0;
+        for s in &line.syllables {
+            let (label, word, voice_staff) = lyrics
+                .get(&(s.anchor.clone(), verse))
+                .ok_or_else(|| format!("missing lyric at {}", s.anchor))?;
+            if starts.is_empty() {
+                staff = *voice_staff;
+            }
+            syllables.push(label);
+            if let Some(w) = word {
+                text.push(phrase["display_spellings"][*w].as_str().unwrap_or(w));
+            }
+            starts.push(s.quarter - origin);
+            end = s.quarter + s.duration;
+        }
+        let mut bars = vec![];
+        for (bar, b) in part.clock.bars().iter().enumerate().skip(pos.bar) {
+            let at = Position {
+                bar,
+                beat: Fraction::default(),
+            };
+            let q = part.clock.time(at)?.as_f64();
+            if q >= end {
+                break;
+            }
+            let metre = part
+                .marks
+                .iter()
+                .map(|m| &m.value)
+                .filter(|m| {
+                    m.kind == "metre"
+                        && (m.staff == 0 || m.staff == staff)
+                        && (m.position.bar, m.position.beat) <= (bar, at.beat)
+                })
+                .max_by_key(|m| (m.position.bar, m.position.beat))
+                .map_or("", |m| m.value.as_str());
+            bars.push(json!([b.value.label, q - origin, metre]));
+        }
+        entries.push(json!({"anchor":line.start,"verse":phrase["verse"],"section":if line.mood=="chorus" {"Chorus"}else{"Verse"},
+            "text":text.join(" "),"syllables":syllables,"arc":&line.arc[..4],
+            "notation":{"beats":end-origin,"bars":bars,"starts":starts}}));
+    }
+    Ok(entries)
 }

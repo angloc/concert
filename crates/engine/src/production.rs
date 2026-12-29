@@ -3,6 +3,7 @@ mod footfalls;
 mod player;
 mod plucked;
 use crate::expression::{self, Line, Map};
+use crate::performance::Timeline;
 use crate::{
     preview::{
         Note, Preview,
@@ -289,7 +290,7 @@ struct Cached {
 
 #[derive(Default)]
 pub struct Session {
-    map: Map,
+    timeline: Timeline,
     phrases: Vec<Cached>,
 }
 
@@ -379,15 +380,14 @@ impl Session {
         if clock["tempo"].as_array().unwrap().len() != 1 {
             return Err("production mixer needs a constant tempo".into());
         }
-        let quarter = 60. / clock["tempo"][0]["bpm"].as_f64().unwrap();
         let structure = crate::structure::voice(&part.clock, part, &request.performance)?;
         let lines = expression::resolve(
             part,
             &request.performance,
             structure["phrases"].as_array().unwrap(),
         )?;
-        let map = Map::new(quarter, &lines, &clock["sections"], &request.performance)?;
-        let duration = map.at(part.clock.duration().as_f64());
+        let timeline = Timeline::new(&clock, &lines, &request.performance)?;
+        let duration = timeline.at(part.clock.duration().as_f64(), true);
         if !(0.1..=MAX_SECONDS).contains(&duration) {
             return Err(format!(
                 "production duration must be 0.1 to {MAX_SECONDS} seconds"
@@ -428,7 +428,7 @@ impl Session {
                 player,
                 &arrangement,
                 band_performance,
-                &map,
+                &timeline.map,
                 frames,
                 first.voice.transpose,
             )?;
@@ -450,7 +450,7 @@ impl Session {
             clock: Clock::new(duration),
         };
         let mut previous = std::mem::take(&mut self.phrases).into_iter();
-        let same = self.map == map;
+        let same = self.timeline == timeline;
         let mut next = Vec::new();
         let mut events = Vec::new();
         let mut reused = 0;
@@ -473,7 +473,7 @@ impl Session {
                 state = old.after.clone();
                 old
             } else {
-                state.prepare(phrase, i, &map, line, &request.performance)?
+                state.prepare(phrase, i, &timeline, line, &request.performance)?
             };
             events.push(cached.events.clone());
             stem.push_phrase(&cached.packet, &phrase.voice);
@@ -509,12 +509,12 @@ impl Session {
             )?;
         }
         if let Some(steps) = band_performance.get("footfalls")
-            && let Some(packet) = footfalls::packet(steps, &map, frames)?
+            && let Some(packet) = footfalls::packet(steps, &timeline.map, frames)?
         {
             mix.add_player(&packet.0, seat(&request.mix, "other", "other")?)?;
         }
         self.phrases = next;
-        self.map = map;
+        self.timeline = timeline;
         Ok(Plan {
             voice_angle,
             room,
@@ -530,7 +530,7 @@ impl State {
         &mut self,
         phrase: &mut Preview,
         i: usize,
-        map: &Map,
+        timeline: &Timeline,
         line: &Line,
         performance: &Value,
     ) -> Result<Cached, String> {
@@ -558,8 +558,8 @@ impl State {
             .collect();
         for s in &mut syllables {
             for n in &mut s.notes {
-                let at = map.at(n.start);
-                n.duration = rounded(map.at(n.start + n.duration) - at);
+                let at = timeline.at(n.start, true);
+                n.duration = rounded(timeline.at(n.start + n.duration, false) - at);
                 n.start = rounded(at);
             }
         }
@@ -589,7 +589,7 @@ impl State {
                 target.push(if onset.beat == written_beats[index] {
                     performed[index]
                 } else {
-                    rounded(map.at(origin + onset.beat))
+                    rounded(timeline.at(origin + onset.beat, true))
                 });
             }
             let last = syllables.last().unwrap().notes.last().unwrap();

@@ -1,6 +1,6 @@
 # Produce a song with Concert
 
-Use a configured Concert checkout. The [developer setup](../../README.md#developing) installs the command and synthesiser dependencies. Once the environment is ready, run the commands from your song directory with the checkout's virtual environment on `PATH`.
+Run `make native-cli` after [developer setup](../../README.md#developing). Put the checkout’s `build/editor-engine/release` directory on `PATH` to run `concert` from your song folder. The virtual environment’s `concert` command also launches this binary.
 
 [Making your lyrics sing](making-lyrics-sing.md) is a short listening exercise for songwriters. It introduces stress, joined vowels and emphasis, using the pronunciation controls in the offline editor.
 
@@ -32,7 +32,7 @@ cd /path/to/my-song
 "$checker" check production.json --resource-path /path/to/my-library --json
 ```
 
-The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). It uses the same resource search order and report format as the Python command. When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`. The commands below use the Python application for the complete rendering workflow.
+The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). It uses the same resource search order and report format as the Python command. When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`.
 
 ### Audition a singer from a production
 
@@ -122,12 +122,12 @@ To hear the [low whistle](formats-v1.md#low-whistle), give it a single melody li
 
 To add a [bodhrán](formats-v1.md#frame-drum), write a percussion voice in the arrangement. Compare an accented stroke with a hand-damped stroke on the dry track.
 
-For the full Python workflow including fitting and export, run these commands from the song folder with `concert` on `PATH`:
+Check and record from the song folder. Choose a new take directory each time.
 
 ```bash
 concert check production.json
 concert check production.json --json
-concert render production.json --build take --fit
+concert render production.json --build take
 concert export --build take --out take.flac
 ```
 
@@ -137,18 +137,20 @@ The check prints resolved file paths and cast parts. Verify these paths if you s
 
 A written score finding names a part and position. For example, `out-of-key` may mark an intentional accidental. Check whether `out-of-range` suits the cast voice or instrument before continuing. A file finding uses a JSON Pointer. For example, a cue at `/cues/entrance/word` needs a word that the lead sings at the requested occurrence. Re-run the check after changing the word or occurrence.
 
-Listen to `take/mix.wav` and inspect `take/plan-check.json` for vocal timing or articulation advisories. These are separate from written-score findings. For a mix-only change such as a stage angle or room level, use `concert remix --build take`, then run `concert export` again. Re-render after changes to the score, cast resources, cues or performance. Omit `--fit` when the same voice already has fitted shapes in the take directory. Keep the build directory with its stems and manifest if you intend to remix it.
+Listen to `take/mix.wav` and keep the stems and `manifest.json` together. For a mix-only change such as a stage angle or room level, use `concert remix --build take`, then export again. Record a fresh take after changes to the score, cast resources, cues or performance.
 
 Pass `--resource-path PATH` to `check` or `render` to add a named resource root. Repeat the option for more roots. The command searches those roots in order, then `CONCERT_PATH`, then bundled resources. See [resource lookup](../knowledge/description/model.md#production-timeline) for root layouts.
 
 ## Plan and audition a line
 
-Use a rehearsal build directory for plans and auditions. A full take can supply fitted shapes and accompaniment.
+Run `concert plan --production production.json` for the performed clock and each singer’s written catalogue. For a dry preview use `concert audition production.json lead 0 line.pcm` with the cast ID and a zero-based line number. Output is 44.1 kHz mono little-endian float32.
+
+For saved edits, fitting or accompanied auditions use the Python reference commands from the checkout’s virtual environment. Prepare a separate reference take with `concert-reference render production.json --fit --build reference`. Native takes and reference builds have different manifests.
 
 ```bash
-concert plan production.json --build rehearsal --from-render take
-concert plan production.json --build rehearsal --from-render take --prosody edit.json
-concert audition production.json --build rehearsal --from-render take --prosody edit.json --out line.wav
+concert-reference plan production.json --build rehearsal --from-render reference
+concert-reference plan production.json --build rehearsal --from-render reference --prosody edit.json
+concert-reference audition production.json --build rehearsal --from-render reference --prosody edit.json --out line.wav
 ```
 
 Open `rehearsal/prosody-score.json` in the offline editor if your production is absent from its score list. Select a line, change syllable timing or dynamics and download the edited document as `edit.json`. The current lead score must match the score in the export. The quarter-note positions use the performed tempo map, and the edit keeps the rest of the cast on its existing clock. A line edit supplies dynamics for the whole line.
@@ -160,8 +162,8 @@ With one edited line, the audition selects it automatically. For another line or
 For repeated dry auditions of a single edited line, save an unedited plan once and write the audition to a separate directory.
 
 ```bash
-concert plan production.json --build rehearsal
-concert audition production.json --from-plan rehearsal --build preview --prosody edit.json --out line.wav
+concert-reference plan production.json --build rehearsal
+concert-reference audition production.json --from-plan rehearsal --build preview --prosody edit.json --out line.wav
 ```
 
 `--from-plan` reuses the fitted voice and previous phrase plans. The planner searches again for the edited phrase and any phrase whose feasibility search used pitch samples changed by the edit. The audition report lists those lead phrases in `replanned_lines`. Refresh the unedited plan after changing the production inputs or compromise rules. Keep the saved plan directory separate from the audition output.

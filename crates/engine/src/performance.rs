@@ -129,7 +129,7 @@ fn ranges(phrases: &[Value], selectors: &Value) -> Result<Vec<[Edge; 2]>, String
 
 // Each insertion extends a short vocal rest up to the declared instrumental
 // length. The preceding release stays on the near side of the insertion.
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct Insertions(Vec<(f64, f64)>);
 impl Insertions {
     fn position(&self, q: f64, onset: bool) -> f64 {
@@ -141,8 +141,9 @@ impl Insertions {
             .sum::<f64>()
     }
 }
+#[derive(Default, PartialEq)]
 pub struct Timeline {
-    map: Map,
+    pub(crate) map: Map,
     insertions: Insertions,
     sections: Value,
     selectors: Value,

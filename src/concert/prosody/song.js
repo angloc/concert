@@ -326,7 +326,7 @@ class SongProsody extends HTMLElement {
         data.lines[line.anchor]?.syllables ? data.lines[line.anchor] : null,
       );
       this.querySelector("[data-audition-command]").textContent =
-        "concert audition production.json --build rehearsal --prosody edit.json " +
+        "concert-reference audition production.json --build rehearsal --prosody edit.json " +
         "--line " +
         (select.selectedIndex + 1) +
         " --out line.wav";

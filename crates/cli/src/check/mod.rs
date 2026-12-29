@@ -131,7 +131,7 @@ fn execute(
         json!({"format_version":1,"production":file,"lead":null,"resources":{},"cast":{}});
     let mut findings = vec![];
     let mut plan = resources::resolve(&file, &roots, &mut report)
-        .and_then(|docs| music::check(&report, docs, &mut findings, structure))
+        .and_then(|docs| music::check(&report, docs, &mut findings, structure, action.is_none()))
         .unwrap_or_else(|e| {
             findings.push(e);
             music::Plan::default()

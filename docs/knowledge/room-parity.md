@@ -23,8 +23,8 @@ These are numerical tolerances for a port of the same DSP. The absolute peak che
 Run from the repository root with the locked Python environment. Row Home is the complete ten-second production with voice and harp. The Danny Boy fixture is a dry lead-vocal audition passed through the chapel mixer on its own. Its fixture also exercises the longer room-change FDN with an onset explicitly set on the excerpt clock.
 
 ```sh
-uv run --locked concert render songs/row-home/production.json --fit --build build/i30-row-home
-uv run --locked concert audition songs/danny-boy/production.json --fit --line 12 \
+uv run --locked concert-reference render songs/row-home/production.json --fit --build build/i30-row-home
+uv run --locked concert-reference audition songs/danny-boy/production.json --fit --line 12 \
   --build build/i30-danny-boy --out build/i30-danny-boy/voice.wav
 uv run --locked python benchmarks/i30_room.py capture \
   build/i30-row-home build/i30-fixtures/row-home

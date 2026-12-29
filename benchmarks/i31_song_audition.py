@@ -47,7 +47,9 @@ def prepared_phrases(build: Path, catalogue: dict):
     """Yield each phrase's edit packet components and plain voice packet."""
     plan = read_json(build / "resolved-plan.json")
     if plan["edited_lines"] or not plan["ready"]:
-        raise ValueError("Prepare an unedited concert plan before building the editor")
+        raise ValueError(
+            "Prepare an unedited concert-reference plan before building the editor"
+        )
     production = Production.load(Path(plan["production"]))
     files = plan["performers"][plan["lead"]]
     score = read_json(build / files["score"])

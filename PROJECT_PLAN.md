@@ -4,9 +4,11 @@
 
 Benefit: The complete native production workflow runs from authored files on a machine without Python.
 
+I32f.5 switched the checkout command, default audio build and editor catalogues to native plans and rendering. The film still consumes Python timeline data. The I30/I31 experiments, parity checks, strict fitting and saved-edit auditions still consume reference builds. Keep these callers explicit until their outputs are covered.
+
 Deliver:
 - Preserve the page encoder’s size limit, requantisation and metadata when retiring the Python application.
-- Audit stage commands, Make recipes, scripts and editor assembly. Switch or retire each remaining application caller. Move shared schema and diction data out of retiring packages, web assets to `web/`, independent tools to `tools/` and shared evidence to `tests/fixtures/`. Keep timing experiments in `benchmarks/`.
+- Replace the remaining reference consumers before removing their stages. Move shared schema and diction data out of retiring packages, web assets to `web/`, independent tools to `tools/` and shared evidence to `tests/fixtures/`. Keep timing experiments in `benchmarks/`.
 - Remove redundant application implementations, parity runners that require them, unused dependencies and stale documentation. Keep small reference fixtures, their provenance and independent build, packaging, capture and CI tooling. Retain Python where useful for those tasks.
 
 Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/tech-stack.md

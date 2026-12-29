@@ -1313,8 +1313,8 @@ fn written_structure() {
         "leaving-of-liverpool/production",
         "wild-rover/production",
     ] {
-        let out = check()
-            .arg("--structure")
+        let out = native()
+            .args(["plan", "--production"])
             .arg(root().join(format!("songs/{song}.json")))
             .output()
             .unwrap();
@@ -1334,6 +1334,23 @@ fn written_structure() {
         for (name, voice) in s["voices"].as_object().unwrap() {
             let events = voice["events"].as_array().unwrap();
             assert!(!events.is_empty());
+            let lines = voice["catalogue"]["lines"]
+                .as_array()
+                .expect("native editor catalogue");
+            assert_eq!(
+                lines.len(),
+                events
+                    .iter()
+                    .map(|e| e["line"].as_u64().unwrap())
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len()
+            );
+            for line in lines {
+                assert_eq!(
+                    line["syllables"].as_array().unwrap().len(),
+                    line["notation"]["starts"].as_array().unwrap().len()
+                );
+            }
             for e in events {
                 assert!(e["end"].as_f64().unwrap() > e["start"].as_f64().unwrap());
                 if song.ends_with("ensemble") && name != "lead" {
@@ -1345,6 +1362,12 @@ fn written_structure() {
             }
         }
         if song.starts_with("row-home") {
+            let first = &s["voices"]["lead"]["catalogue"]["lines"][0];
+            assert_eq!(first["text"], "Row row home");
+            assert_eq!(
+                first["notation"],
+                json!({"bars":[["2",0.,"3/4"]],"beats":3.,"starts":[0.,1.,2.]})
+            );
             assert_eq!(performed["seconds"], 10.);
             assert_eq!(performed["cues"]["interlude"], 4.);
             assert!((performed["cues"]["second-row"].as_f64().unwrap() - 8. / 3.).abs() < 1e-9);
@@ -1363,6 +1386,9 @@ fn written_structure() {
             assert_eq!(lines[1]["syllables"][2]["stretch"], 1.0);
         }
         if song.starts_with("danny-boy") {
+            let entries = &s["voices"]["lead"]["catalogue"]["lines"];
+            assert_eq!(entries[0]["arc"][3], 0.44);
+            assert_eq!(entries[3]["arc"][3], 0.34);
             let cues = &performed["cues"];
             let last = s["voices"]["lead"]["events"]
                 .as_array()

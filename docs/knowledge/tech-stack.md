@@ -8,7 +8,7 @@ description: The language, runtime and tools chosen for each component of Concer
 
 | Component | Choice | Why |
 | --- | --- | --- |
-| Reference performance, voice, band and mix | Python 3.13, standard library only, one package (`concert`) with console scripts | The models are written from first principles; nothing sampled, no text-to-speech, no machine-learning model, so every sound can be traced to code |
+| Reference performance, voice, band and mix | Python 3.13, standard library | `concert-reference` preserves fitting, saved edits and parity plans. The film needs the reference timeline. |
 | Production, room, vocal and harp renderers | Rust in a root Cargo workspace, built natively and as WebAssembly in a browser worker | One DSP implementation runs on both hosts. The short reference checks cover the complete original and revised stereo mix, its individual stages and edited phrases. |
 | Native remix | Rust with the shared production mixer and SHA-256 | Verify inputs and reuse the recorded PCM with the same balance, cue-driven room changes, fades and mastering as a render. |
 | Native export | Rust `flacenc` with default features disabled, `tempfile` for atomic replacement and `claxon` for tests | Encode without Python or external executables. An independent decoder checks PCM and stream metadata. |
@@ -18,7 +18,7 @@ description: The language, runtime and tools chosen for each component of Concer
 | Review tooling (`concert-preflight`) | Python with numpy and scipy | Spectral measures over whole renders; review only, never part of the build |
 | Film and player | Plain JavaScript, WebGL2 and Canvas2D, in one HTML file | Runs offline in any current browser with nothing fetched |
 | Offline HTML assembly | Python and Jinja2 | Shared HTML layout and local resource inlining for the film and editor ([decision 0029](../decisions/0029-offline-html-assembly.md)) |
-| Song inside the page | FLAC, base64 in the HTML | Lossless, decodable by browsers, and the encoder is small enough to write in Python |
+| Song inside the page | Base64 FLAC | `concert-flac` tags the lossless download and requantises the embedded track to fit 9,000,000 bytes. Native export preserves master PCM. |
 | Capture tools (`concert-shot`, `concert-record`) | Python with Playwright driving headless Chromium | Draws the film frame by frame for stills and video, in the same language as the rest of the tooling ([decision 0021](../decisions/0021-capture-in-python.md)) |
 | Video encoding | FFmpeg, the static build that `imageio-ffmpeg` ships and the lock file pins | Runs on Linux and in CI, with libx264 and AAC ([decision 0011](../decisions/0011-ffmpeg-video-export.md)) |
 | Python environment | uv with a committed lock file | Python profile |

@@ -91,7 +91,7 @@ Preflight checks the completed vocal plan and writes `plan-check.json` even when
 - The applicable compromises the solver tried, the outcome of each, and why a shortfall remains.
 - The measured remedies that improve the syllable without worsening another. These are ordered by compromise cost, including the stacking premium, with ties broken by syllable and rule ID. Each remedy records the governing permission source and the deficits that would remain. A suggestion to change timing follows these remedies because the solver does not price moving a beat. Both a permission change and a timing change require consent.
 
-By default the audio build warns and uses the best plan the solver found. `concert render --strict` reports the same shortfalls and stops the build before synthesis ([decision 0004](../../decisions/0004-shortfall-default.md)).
+By default the audio build warns and uses the best plan the solver found. `concert-reference render --strict` reports the same shortfalls and stops the build before synthesis ([decision 0004](../../decisions/0004-shortfall-default.md)).
 
 ### Danny Boy acceptance
 
