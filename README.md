@@ -63,7 +63,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make prosody` | builds `build/production-prosody.html`, the unified offline production editor |
 | `make audio` | renders a native take in `build/take` with a master, dry tracks and manifest. Choose a fresh directory with `TAKE=path` for another render |
 | `make package` | builds the film, lossless audio and unified prosody editor in `dist/` with `SHA256SUMS` |
-| `make rust-verify` | checks the complete Row Home mix and its voice, harp and room stages against the Python reference from `make test`, tests edited phrases and enforces 95% native Rust line coverage |
+| `make rust-verify` | checks the complete Row Home mix and its voice, harp and room stages using [preserved parity fixtures](tests/fixtures/parity/README.md), tests edited phrases and enforces 95% native Rust line coverage |
 | `make production-editor` | builds the shared production engine and an internal prepared-packet Row Home parity fixture |
 | `make bundled-editor` | alias for `make prosody` |
 | `make verify-editor` | builds and verifies the offline editor against the reference PCM and compiled singers |
@@ -71,7 +71,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make javascript-verify` | tests the packaged editor and JavaScript benchmark hosts using the package from `make test` and enforces 95% JavaScript statement coverage |
 | `make harp-build` | checks and builds the native and Wasm harp renderer |
 | `make voice-edit-sweep` | checks every edited line against the Python phoneme planner using the saved plan prepared for `make prosody-audition` |
-| `make test` | packages the ten-second native production, builds one independent comparison take and runs the application tests |
+| `make test` | packages the ten-second native production and runs the application tests |
 | `make verify-release` | builds the complete release into `dist/` once, then checks its checksums, structure and browser playback |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
 | `make fmt` | formats the Python code |

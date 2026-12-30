@@ -112,9 +112,12 @@ def build_page(
     *,
     production: tuple[Path, Path] | None = None,
     version: str | None = None,
+    phrases=None,
 ) -> None:
     """Package saved phonemes for every line and measure its playback gain."""
     catalogue = read_json(build / "prosody-score.json")["score"]
+    if phrases is None:
+        phrases = prepared_phrases(build, catalogue)
     packets = []
     models = {}
     with TemporaryDirectory() as temporary:
@@ -122,7 +125,7 @@ def build_page(
         packet = directory / PACKET
         rendered = directory / "rendered"
         rendered.mkdir()
-        for anchor, payload, model, phrase in prepared_phrases(build, catalogue):
+        for anchor, payload, model, phrase in phrases:
             model_index = models.setdefault(model, len(models))
             packet.write_bytes(phrase)
             encoded = b64encode(gzip.compress(payload, compresslevel=4, mtime=0))

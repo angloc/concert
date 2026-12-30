@@ -20,7 +20,7 @@ Concert renders scores and lyrics with modelled voices and instruments. The Dann
 ## Commands
 - Render one line of the raw voice: `uv run concert-sing --lines 6 --out build/line6.wav`. Add `--persona` for the Danny Boy personas.
 - Experiment switches: set `BIDE_LEGATO` to a JSON object, for example `BIDE_LEGATO='{"keepcons": true}'`. See `src/concert/diction/opts.py`.
-- `make audio` renders a fresh native take in `build/take` or `TAKE`. `make native-cli` builds the binary for `uv run concert`. Use `render --build DIR --film` for film timing and `concert-flac` for tagging and size control. Keep the independent I30/I31 comparison on `make reference-audio` and `concert-reference`.
+- `make audio` renders a fresh native take in `build/take` or `TAKE`. `make native-cli` builds the binary for `uv run concert`. Use `render --build DIR --film` for film timing and `concert-flac` for tagging and size control. Replay [preserved parity fixtures](tests/fixtures/parity/README.md) in verification. Reserve `make reference-audio` and `concert-reference` for deliberate recapture and experiments.
 - Native voices use the calibrated `compiled.voice` beside each profile. `make verify-singers` compares these with fresh fits. The Python reference fitter uses `uv run concert-fit --singer <name> [sound ...]`.
 - Review a render: `uv run concert-preflight build`.
 - Capture stills: `uv run concert-shot --at 10,40 --out build/x.jpg`. Draw a test sheet: `--fn worldSheet --k 5`.

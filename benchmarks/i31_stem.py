@@ -21,8 +21,11 @@ def prepare(build: Path, packet: Path, reference: Path | None = None) -> None:
     plan = read_json(build / "resolved-plan.json")
     lead = plan["lead"]
     files = plan["performers"][lead]
-    production = Production.load(Path(plan["production"]))
-    offset = production.cast.get(lead, {}).get("offset_ms", 0)
+    if "offset_ms" in files:
+        offset = files["offset_ms"]
+    else:
+        production = Production.load(Path(plan["production"]))
+        offset = production.cast.get(lead, {}).get("offset_ms", 0)
     score = read_json(build / files["score"])
     perf = sing.prepare(read_json(build / files["controls"]), score)
     shapes = read_json(build / files["shapes"])

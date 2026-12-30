@@ -3,21 +3,20 @@
 import json
 import subprocess
 import sys
-from contextlib import redirect_stderr, redirect_stdout
 from difflib import unified_diff
-from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from concert.performance.check import run
+REPORTS = Path("tests/fixtures/parity/check.json")
 
 
-def compare(binary: Path, folder: Path, production: Path, expected: bool) -> None:
+def portable(text, folder):
+    return text.replace(str(folder), "$CASE").replace(str(Path.cwd()), "$ROOT")
+
+
+def compare(binary, folder, production, expected, reports):
     for options in ([], ["--json"]):
-        stdout, stderr = StringIO(), StringIO()
-        with redirect_stdout(stdout), redirect_stderr(stderr):
-            ok = run(production, (), as_json=bool(options))
-        assert ok == expected, (production, stdout.getvalue(), stderr.getvalue())
+        stdout, stderr = next(reports)
         result = subprocess.run(
             [
                 Path(sys.executable).with_name("concert") if options else binary,
@@ -32,21 +31,22 @@ def compare(binary: Path, folder: Path, production: Path, expected: bool) -> Non
             check=False,
         )
         for reference, actual in ((stdout, result.stdout), (stderr, result.stderr)):
-            if reference.getvalue() != actual:
+            actual = portable(actual, folder)
+            if reference != actual:
                 raise AssertionError(
                     "".join(
                         unified_diff(
-                            reference.getvalue().splitlines(True),
+                            reference.splitlines(True),
                             actual.splitlines(True),
                             "Python",
                             "native",
                         )
                     )
                 )
-        assert result.returncode == int(not ok)
+        assert result.returncode == int(not expected)
 
 
-def paired_scores(binary: Path, folder: Path) -> None:
+def paired_scores(folder: Path):
     """Exercise the same written and tied syllables through both readers."""
     cases = Path("benchmarks/score-readers/cases").resolve()
     production = folder / "production.json"
@@ -91,15 +91,15 @@ def paired_scores(binary: Path, folder: Path) -> None:
                     }
                 )
             )
-            compare(binary, folder, production, not overrides)
+            yield production, not overrides
 
 
-def verify(binary: Path, folder: Path) -> None:
-    paired_scores(binary, folder)
+def cases(folder: Path):
+    yield from paired_scores(folder)
     songs = Path("songs").resolve()
     for filename in ("production.json", "ensemble.json"):
         for production in sorted(songs.glob(f"*/{filename}")):
-            compare(binary, folder, production, True)
+            yield production, True
     production = folder / "production.json"
     data = json.loads((songs / "row-home/production.json").read_text())
     lead = data["cast"]["lead"]
@@ -115,14 +115,21 @@ def verify(binary: Path, folder: Path) -> None:
         initial = target.copy()
         target[key] = value
         production.write_text(json.dumps(data))
-        compare(binary, folder, production, False)
+        yield production, False
         target.clear()
         target.update(initial)
+
+
+def verify(binary: Path, folder: Path) -> None:
+    reports = iter(json.loads(REPORTS.read_text()))
+    for production, expected in cases(folder):
+        compare(binary, folder, production, expected, reports)
+    assert next(reports, None) is None
 
 
 if __name__ == "__main__":
     with TemporaryDirectory() as directory:
         verify(Path(sys.argv[1]).absolute(), Path(directory))
     print(
-        "Native check matched Python for ABC, MusicXML, bundled productions and invalid inputs."
+        "Native check matched preserved Python reports for ABC, MusicXML, bundled productions and invalid inputs."
     )

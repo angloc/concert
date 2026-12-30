@@ -11,13 +11,6 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from concert.diction import singer
-from concert.diction.lexicon import VOWEL_PHONES, stresses
-from concert.performance.perform import segments
-from concert.performance.production import Production
-from concert.performance.score import _set_phones, _vocal_syllables
-from concert.voice import persona
-
 SONGS = (
     "row-home/production",
     "danny-boy/production",
@@ -33,6 +26,10 @@ def coordinate(anchor):
 
 
 def cases(production):
+    from concert.diction.lexicon import VOWEL_PHONES, stresses
+    from concert.performance.perform import segments
+    from concert.performance.score import _set_phones, _vocal_syllables
+
     part = production.vocal_part
     abc = production.path("score").read_text()
     voice = re.search(
@@ -113,8 +110,36 @@ def cases(production):
         }
 
 
-def compare_personas(native, sources, full):
+def resolve(name, reading):
+    from concert.voice import persona
+
+    score = {
+        "singer": name,
+        "transpose": 0,
+        "lines": [{"t0": 0, "t1": 1, "persona": reading}],
+    }
+    settings = persona.line_cfg(score, 0)
+    tracks = {
+        "cr": 1,
+        "f0": [200],
+        "db": [0.0],
+        "tension": [0.5],
+        "breath": [0.0],
+    }
+    persona.shape_perf(tracks, score)
+    return {
+        "voice": settings,
+        "tracks": [
+            tracks["db"][0],
+            tracks["breath"][0],
+            round(tracks["tension"][0] - 0.5, 12),
+        ],
+    }
+
+
+def compare_personas(native, sources, saved):
     """Compare authored controls with Python-resolved source and track overrides."""
+    full = saved is None
     performance = json.loads(Path("songs/row-home/performance.json").read_text())
     personas = json.loads(Path("songs/danny-boy/performance.json").read_text())[
         "personas"
@@ -122,7 +147,7 @@ def compare_personas(native, sources, full):
     voices = (
         sorted(Path("singers").glob("*/profile.json"))
         if full
-        else [singer.profile_path("tenor")]
+        else [Path("singers/tenor/profile.json")]
     )
     with TemporaryDirectory() as folder:
         target = Path(folder) / "preview.f32"
@@ -154,29 +179,8 @@ def compare_personas(native, sources, full):
             plain = render({})
             for anchor in ["27:5/2", "29:5/2"] if full else ["29:5/2"]:
                 reading = personas[anchor]
-                score = {
-                    "singer": name,
-                    "transpose": 0,
-                    "lines": [{"t0": 0, "t1": 1, "persona": reading}],
-                }
-                settings = persona.line_cfg(score, 0)
-                tracks = {
-                    "cr": 1,
-                    "f0": [200],
-                    "db": [0.0],
-                    "tension": [0.5],
-                    "breath": [0.0],
-                }
-                persona.shape_perf(tracks, score)
                 expected = render(
-                    {
-                        "voice": settings,
-                        "tracks": [
-                            tracks["db"][0],
-                            tracks["breath"][0],
-                            round(tracks["tension"][0] - 0.5, 12),
-                        ],
-                    }
+                    saved if saved is not None else resolve(name, reading)
                 )
                 if np.array_equal(expected, plain):
                     raise ValueError(f"{name}: silent persona at {anchor}")
@@ -195,15 +199,21 @@ def main():
     parser.add_argument("wasm", type=Path)
     parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
-    examples = []
-    for path in SONGS if args.all else SONGS[:2]:
-        production = Production.load(Path("songs", path + ".json"))
-        for name, member in production.cast.items():
-            if "voice" in member:
-                phrases = cases(production.for_voice(name))
-                examples.extend(phrases if args.all else [next(phrases)])
+    if args.all:
+        from concert.performance.production import Production
+
+        examples = []
+        for path in SONGS:
+            production = Production.load(Path("songs", path + ".json"))
+            for name, member in production.cast.items():
+                if "voice" in member:
+                    examples.extend(cases(production.for_voice(name)))
+        saved = None
+    else:
+        evidence = json.loads(Path("tests/fixtures/parity/diction.json").read_text())
+        examples, saved = evidence["examples"], evidence["persona"]
     if native := os.environ.get("CONCERT_NATIVE"):
-        compare_personas(native, examples[0]["sources"], args.all)
+        compare_personas(native, examples[0]["sources"], saved)
     subprocess.run(
         ["node", "baseline/tests/verify_editor_diction.mjs", args.wasm],
         input=json.dumps(examples),

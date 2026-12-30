@@ -4,7 +4,7 @@
 
 Benefit: The complete native production workflow runs from authored files on a machine without Python.
 
-I32f.6 moved film recording, portable editor scores, saved-edit auditions and strict preflight onto the native runtime. The page still needs the tagged, size-limited encoder. Verification builds one independent Python take for I30/I31 comparisons. The reference optimiser, its diagnostics and historical prepared-plan experiments remain available for comparison.
+I32f.7 replaced the live Python take, plans, check reports and diction examples in verification with [preserved evidence](tests/fixtures/parity/README.md). The offline editor and Rust verification share the same prepared production. Isolate the remaining voice and room DSP comparisons and the historical experiments before removing the Python application. Keep the tagged page encoder and its size limit.
 
 Deliver:
 - Preserve the page encoder’s size limit, requantisation and metadata when retiring the Python application.
