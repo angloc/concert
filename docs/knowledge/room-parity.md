@@ -6,6 +6,8 @@ description: The room fixtures, numerical acceptance limits and native and brows
 
 # Room processor parity
 
+The historical commands below require the [last checkout with the Python application](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3).
+
 The reference boundary is the floating-point stereo output of each call to `early` (image-source reflections) or `fdn` (the late tail). The Python mixer supplies its actual preprocessed stem signals and resolved call settings. Compare each room result before the sends are summed into the mix and before mastering or PCM quantisation. This covers the samples that will later be returned to the mixer and keeps a quiet reflection or tail visible in the comparison.
 
 ## Acceptance

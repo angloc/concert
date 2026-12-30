@@ -16,4 +16,4 @@ When permission layers conflict, the accent's setting stands, then the singer's.
 
 ## Consequences
 
-The [permission resolver](../../src/concert/performance/permissions.py) applies this order. A careful singer cannot strip an accent's mandates, and a performance cannot override the singer.
+The [permission resolver](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/performance/permissions.py) applies this order. A careful singer cannot strip an accent's mandates, and a performance cannot override the singer.

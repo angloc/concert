@@ -15,15 +15,17 @@ The [runner](../../../benchmarks/rust_verify.py) compares every edited sample an
 
 ## Reproduce the evidence
 
+The historical commands below require the [last checkout with the Python application](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3).
+
 The DSP references came from the Python application at `d038c4c38d2568b08331fb72fd25c67f963f2a4d` using the locked environment and the existing `audio.tar.xz`. To recapture just these outputs with the I32f.9 scripts, leave `BIDE_LEGATO` unset and run the following from the repository root in a disposable checkout.
 
 ```sh
 PYTHONPATH=benchmarks uv run --locked python -c 'from capture_parity import capture_dsp; capture_dsp()'
 ```
 
-The [historical benchmarks](../../../benchmarks/reference.mk) still accept local plans and recordings. Neither these experiments nor fixture capture runs during Rust verification.
+The [historical benchmarks](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/benchmarks/reference.mk) accepted local plans and recordings. Neither these experiments nor fixture capture runs during Rust verification.
 
-For a complete recapture, use a clean checkout with the reference implementation and [capture script](../../../benchmarks/capture_parity.py) from this increment. Leave `BIDE_LEGATO` unset. Generate in a disposable checkout and review any differences before replacing fixtures.
+For a complete recapture, use a clean checkout with the reference implementation and [capture script](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/benchmarks/capture_parity.py) from this increment. Leave `BIDE_LEGATO` unset. Generate in a disposable checkout and review any differences before replacing fixtures.
 
 ```sh
 make reference-audio PRODUCTION=songs/row-home/production.json

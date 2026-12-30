@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Withdrawn
 
 ## Context
 
@@ -14,4 +14,4 @@ Accept this specific availability risk until 22 January 2027 at 00:00 UTC, subje
 
 ## Consequences
 
-The exception to [POLICY.md section 3](../../POLICY.md#3-reuse-before-building) covers only CVE-2026-137940 on Pillow 13.0.0 in the development environment. The [audit module](../../tools/repochecks/audit.py) checks one pip-audit result. Verification fails on expiry, a reported fix, any other finding, an incomplete audit or disappearance of the expected finding. When a fixed release is available, update the lock, restore the direct pip-audit command, remove the temporary module and tests, withdraw this decision and remove its exception links.
+The exception to [POLICY.md section 3](../../POLICY.md#3-reuse-before-building) covers only CVE-2026-137940 on Pillow 13.0.0 in the development environment. The [audit module](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/tools/repochecks/audit.py) checks one pip-audit result. Verification fails on expiry, a reported fix, any other finding, an incomplete audit or disappearance of the expected finding. When a fixed release is available, update the lock, restore the direct pip-audit command, remove the temporary module and tests, withdraw this decision and remove its exception links.

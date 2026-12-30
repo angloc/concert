@@ -1,6 +1,5 @@
 """Verify the complete production editor with the network disabled."""
 
-import argparse
 from base64 import b64decode
 from pathlib import Path
 
@@ -97,36 +96,3 @@ def verify(
             flush=True,
         )
         return edited
-
-
-def main() -> None:
-    from i31_production import prepare
-    from i31_song_audition import build_page
-
-    parser = argparse.ArgumentParser(description=__doc__)
-    for name in (
-        "plan",
-        "voice_wasm",
-        "voice_native",
-        "production_wasm",
-        "packet_dir",
-        "html",
-    ):
-        parser.add_argument(name, type=Path)
-    parser.add_argument("--reference", type=Path)
-    parser.add_argument("--version", default="0.0.0")
-    args = parser.parse_args()
-    build_page(
-        args.plan,
-        args.voice_wasm,
-        args.voice_native,
-        args.html,
-        production=(args.production_wasm, prepare(args.plan, args.packet_dir)),
-        version=args.version,
-    )
-    if args.reference:
-        verify(args.html, np.fromfile(args.reference, dtype="<f4").reshape(2, -1))
-
-
-if __name__ == "__main__":
-    main()

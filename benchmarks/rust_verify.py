@@ -185,7 +185,7 @@ def exercise(
     harp = work / "harp"
     (harp / "input").mkdir(parents=True)
     (harp / "input" / "harp.bin").write_bytes(plucks)
-    check_stem(harp, binaries["harp"], harp_wasm, frames, None, expected, gain)
+    check_stem(harp, binaries["harp"], harp_wasm, frames, expected, gain)
     production_parity(
         work,
         plan,

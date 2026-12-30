@@ -6,6 +6,8 @@ description: The owner's listening judgements on repertoire auditions, Danny Boy
 
 # Listening verdicts
 
+Historical Python commands at `a0a7c72`.
+
 Listening verdicts supply evidence for feasibility thresholds and compromise costs. The comparisons below pair recorded judgements with the measurements that can be reconstructed.
 
 Build and experiment labels (E1, E2, G1, G2, V1, `dbfix`, `dboh`) name renders made during the experiments.

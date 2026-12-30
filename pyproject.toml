@@ -6,7 +6,6 @@ license = "MIT"
 dynamic = ["version"]
 dependencies = [
     "jinja2==3.1.6",
-    "jsonschema==4.26.0",
     "markdown-it-py==4.3.0",
     "packaging==26.4",
     "pyyaml==6.0.4",
@@ -14,38 +13,26 @@ dependencies = [
 
 [project.scripts]
 concert = "concert_tools:main"
-concert-reference = "concert.performance.cli:main"
-concert-band = "concert.band.render:main"
-concert-feasibility = "concert.performance.feasibility:main"
-concert-fit = "concert.voice.fit:main"
 concert-flac = "concert_tools.flac:main"
-concert-mix = "concert.mix.mix:main"
 concert-page = "concert_tools.page.build:main"
-concert-perform = "concert.performance.perform:main"
-concert-preflight = "concert.review.preflight:main"
 concert-record = "concert_tools.capture.record:main"
-concert-render = "concert.performance.render:main"
-concert-score-check = "concert.score.check:main"
 concert-shot = "concert_tools.capture.shot:main"
-concert-sing = "concert.voice.sing:main"
 concert-timeline = "concert_tools.page.timeline:main"
 baselinecheck = "repochecks.baseline:main"
 doccheck = "repochecks.doccheck:main"
 tagcheck = "repochecks.tagcheck:main"
 
 [dependency-groups]
+research = ["scipy==1.18.1"]
 dev = [
     "coverage==7.18.0",
-    "defusedxml==0.7.1",
     "imageio-ffmpeg==0.8.2",
-    "music21==10.5.2",
     "numpy==2.5.5",
     "pip-audit==2.10.1",
     "playwright==1.66.0",
     "pytest==9.2.0",
     "pytest-timeout==2.4.0",
     "ruff==0.17.7",
-    "scipy==1.18.1",
 ]
 
 [build-system]
@@ -58,11 +45,10 @@ path = "tools/repochecks/tagcheck/version.py"
 expression = "PACKAGE_VERSION"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/concert", "tools/concert_tools", "tools/repochecks"]
+packages = ["tools/concert_tools", "tools/repochecks"]
 
 [tool.ruff]
-src = [".", "src", "tools"]
-extend-exclude = ["vendor/abc2xml"]
+src = [".", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -75,7 +61,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["concert", "concert_tools", "repochecks"]
+source = ["concert_tools", "repochecks"]
 core = "sysmon"
 concurrency = ["thread", "multiprocessing"]
 branch = false

@@ -10,7 +10,7 @@ Written positions use `bar:offset`, where `offset` is an integer or reduced frac
 
 Native checking resolves phrase starts against sung onsets and cue coordinates against the lead clock. An omitted performance supplies no author-defined section names. A [guide occurrence](../../user/formats-v1.md#native-production-input) counts whole words in the selected part, including words held across several notes only once.
 
-The relevant part is implicit in a performance file or a player entry. A note override appends the written MIDI pitch before transposition or `unpitched`, such as `3:5/2:63`. Use the position printed by `concert-score-check` directly in an edit or a cue for that part.
+The relevant part is implicit in a performance file or a player entry. A note override appends the written MIDI pitch before transposition or `unpitched`, such as `3:5/2:63`. Use the position printed by `concert check` directly in an edit or a cue for that part.
 
 The [Rust clock](../../../crates/engine/src/score/time.rs) stores a zero-based bar index and an exact offset. It reconstructs the qualified label for display. Bar starts accumulate actual durations, including the pickup. The [direct ABC reader](score-format.md#direct-abc-input) labels a short opening bar 0 and starts full bars at 1. It multiplies each written length by the unit length in quarters before advancing the clock. [Decision 0038](../../decisions/0038-exact-score-time.md) sets the arithmetic limits.
 

@@ -12,7 +12,7 @@ The [Rust score module](../../../crates/engine/src/score/) represents parts in d
 
 Callers retain the original document. Readers attach half-open byte ranges to events and lyrics. Ranges refer to the unpacked member for an archive. Source locations do not affect equality. The [sung words](../performance/sung-words.md) derive from written lyrics without changing the notation needed for export.
 
-The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) come from the Python production and export path. The [native checker](../../../crates/cli/src/check/) resolves each reference where written, merges arrangement defaults by performer and checks the cast against those parts. The [input contract](../../user/formats-v1.md#native-production-input) distinguishes automatic interpretation from a complete explicit performance. Bundled voices inherit guide choices. Portable edits carry the score and local overrides. Omitted beats follow the score. Other omissions inherit the performance.
+The [native command and Wasm catalogue](../production-parity.md#authored-requests) use the same reader for [ABC](score-format.md#direct-abc-input), [MusicXML and MXL](score-format.md#direct-musicxml-input). The [reference models](../../../benchmarks/score-readers/README.md#shared-score-model) were captured from the former Python production and export path. The [native checker](../../../crates/cli/src/check/) resolves each reference where written, merges arrangement defaults by performer and checks the cast against those parts. The [input contract](../../user/formats-v1.md#native-production-input) distinguishes automatic interpretation from a complete explicit performance. Bundled voices inherit guide choices. Portable edits carry the score and local overrides. Omitted beats follow the score. Other omissions inherit the performance.
 
 ## Aim
 
@@ -37,7 +37,7 @@ A word's phones come only from the lexicon through the accent. The score holds n
 
 ## Score
 
-Scores are written in ABC 2.1 by an AI, or arrive as MusicXML from a notation program. ABC is read through abc2xml into MusicXML, and MusicXML is read with music21, into one score model in metric time ([decision 0016](../../decisions/0016-score-format.md)). Chord symbols are kept as written and parsed by the project ([decision 0017](../../decisions/0017-chord-symbols.md)). The evidence is in [score format evidence](score-format.md).
+[Direct readers](../../../crates/engine/src/score/) resolve ABC, MusicXML and MXL into a shared metric score. Chord symbols are kept as written and parsed by the project ([decision 0017](../../decisions/0017-chord-symbols.md)). The evidence is in [score format evidence](score-format.md).
 
 The [coordinate reference](coordinates.md) defines the position syntax used by checks, performance edits and score cues.
 
@@ -77,7 +77,7 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 ### The production build
 
-`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes, base gains and sends, and separate mix adjustments. Native [remix](../../user/formats-v1.md#native-remix) reuses dry tracks only when the effective recording inputs and WAV hashes match. `concert-reference` retains `production-build.json` for parity work. [Native export](../../user/formats-v1.md#native-export) verifies and encodes the saved master.
+`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes, base gains and sends, and separate mix adjustments. Native [remix](../../user/formats-v1.md#native-remix) reuses dry tracks only when the effective recording inputs and WAV hashes match. [Native export](../../user/formats-v1.md#native-export) verifies and encodes the saved master.
 
 ### New song and accent
 
@@ -106,7 +106,7 @@ Danny Boy is migrated first with its current values as overrides. The reference 
 
 ## Checks
 
-`concert-score-check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part and the written `bar:offset` coordinate. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. A production check also reports notes outside the cast singer’s or instrument model’s declared range in sounding MIDI pitch. Range findings are advisories.
+`concert check` reports bar-length and lyric errors and pitch departures from the key signature or chord line. It compares each part with the chord line, taking the first part with chords if there is no separate chord-only part. Findings identify the part and the written `bar:offset` coordinate. Strict mode fails on bar-length and lyric errors. Key and chord departures are advisories. The audio build checks the production score before rendering and stops on score errors. A production check also reports notes outside the cast singer’s or instrument model’s declared range in sounding MIDI pitch. Range findings are advisories.
 
 ## Performance inputs
 

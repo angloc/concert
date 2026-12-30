@@ -5,12 +5,12 @@ Use [the JSON Schema](../../shared/schema/authored-v1.schema.json) with Draft 20
 | Schema definition | Fields for a first take | Optional additions |
 | --- | --- | --- |
 | `production` | `format_version: 1`, `song`, `cast` | `lead`, `arrangement`, `transpose_semitones`, `mix` |
-| `song` | `score`, `lexicon`, `performance`, `cues` | `format_version: 1`, named `sections` |
+| `song` | `score`, `lexicon` | `format_version: 1`, `performance`, `cues`, named `sections` |
 | `arrangement` | `score` for instrumental parts, `vocal_score` for separately written backing parts | `format_version: 1`, `song`, `cast` defaults, replacement `performance` and `cues` |
-| `performance` | `format_version: 1`, `phrases`, `colour`. Use `"rules": {}` for the default performance rules. | Mood presets, rule weights, instrumental spans and per-player controls |
+| `performance` | `format_version: 1` | Phrases, colour, rule weights, instrumental spans and per-player controls |
 | `cues` | `format_version: 1`, `cues` | Fill the cue map when something needs a named time |
 
-Each phrase gives a written `start`, `verse` and `mood`. For example, set `"colour": {"plain": [0.42, 0.32]}` in the performance and `"mood": "plain"` in each phrase. When adding a syllable or word override, use the written note position at its onset. See [performance settings](../knowledge/description/model.md#performance) and [score coordinates and units](../knowledge/description/coordinates.md) for exact positions and quantities.
+Each phrase gives a written `start` and can specify `verse` and `mood`. For example, set `"colour": {"plain": [0.42, 0.32]}` in the performance and `"mood": "plain"` in each phrase. When adding a syllable or word override, use the written note position at its onset. See [performance settings](../knowledge/description/model.md#performance) and [score coordinates and units](../knowledge/description/coordinates.md) for exact positions and quantities.
 
 A vocal cast member specifies `voice`, `accent` and the written `part`. An instrumental member specifies `instrument` and its written `part`. The arrangement can supply shared cast defaults. `lead` defaults to the first voice in the cast. The lead supplies the clock and sung words for cues. Member `sections` refer to names declared in the song descriptor.
 
@@ -22,7 +22,7 @@ A cue sheet can start with `{"format_version": 1, "cues": {}}`. A word cue such 
 
 The editor uses one prosody format, version 5. An authored production can omit its performance or use only `{"format_version":1}`. An editor save describes changes to that production. It carries a stable `performance` identifier, a `name`, the `production` and a single SHA-256 `revision` covering the lead, roles, written scores and catalogues. An untouched save has no musical fields. Only edited lines appear in `lines` for the lead or in `cast` under the corresponding production and role for another singer. Omitted roles inherit their production. Reopen with the matching bundle.
 
-The single-singer timing download includes the selected `score` instead of the bundle revision and performance identity. This lets a standalone editor open an unfamiliar score. It uses the same line edits and leaves out pronunciation and other roles. The Python reference accepts this timing subset.
+The single-singer timing download includes the selected `score` instead of the bundle revision and performance identity. This lets a standalone editor open an unfamiliar score. It uses the same line edits and leaves out pronunciation and other roles.
 
 Each line can carry timing and loudness in `syllables`, pronunciation in `articulation.syllables`, or both. Arrays follow written syllable order. A ruler `shift` is a signed integer in 12,000ths of the written span to the next syllable or line end. For example, `{"shift":1500}` delays entry by one eighth of that span. This scale represents halves, thirds, fifths and common subdivisions exactly. Omit a zero shift and leave out `level` to follow the performance. Keep an explicit cancellation where removing it would reinstate an inherited choice.
 
@@ -50,7 +50,7 @@ For a compressed `.mxl` file, use stored or DEFLATE compression. The container m
 
 ## Native production input
 
-The table above describes the complete inputs for Python rendering. For native checking, a song can start with just `score` and `lexicon`. Omit `cues` when nothing needs a cue. Omit `performance` or supply a file containing `{"format_version": 1}` for automatic interpretation. An explicit file must exist. An empty object is invalid. A sparse file can specify just the exceptions, for example `{"format_version": 1, "phrases": [{"start": "4:0", "tempo": {"final_stretch": 1}}]}`. The start must be a sung onset. Word and syllable settings must point to their own onsets within that phrase. A complete performance with colour, mood and verse but no rules retains explicit timing. A named instrumental section still needs a declaration.
+For native checking, a song can start with just `score` and `lexicon`. Omit `cues` when nothing needs a cue. Omit `performance` or supply a file containing `{"format_version": 1}` for automatic interpretation. An explicit file must exist. An empty object is invalid. A sparse file can specify just the exceptions, for example `{"format_version": 1, "phrases": [{"start": "4:0", "tempo": {"final_stretch": 1}}]}`. The start must be a sung onset. Word and syllable settings must point to their own onsets within that phrase. A complete performance with colour, mood and verse but no rules retains explicit timing. A named instrumental section still needs a declaration.
 
 ### Native recording
 
@@ -106,8 +106,6 @@ The `build` object uses version 1.
 Edit the production’s `mix` settings or a cast member’s `stage_degrees`. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
 
 Keep the original resources and WAVs in place. If you want to edit the master elsewhere, work on a copy. A changed or missing recording, a changed score or a new interpretation requires a fresh render. This includes changes to a performer’s loudness target, even for a backing singer.
-
-Python remix and export still require their own `production-build.json`.
 
 ### Native export
 
@@ -335,7 +333,7 @@ Key note overrides by `bar:quarter:MIDI`. In `controls`, `dyn` gives starting, m
 
 ### Plucked strings
 
-Choose [lever-harp](../../instruments/lever-harp/model.json), [acoustic-guitar](../../instruments/acoustic-guitar/model.json) for steel strings or [nylon-guitar](../../instruments/nylon-guitar/model.json) for a softer attack. Both guitars use the same stage key and stem name. Use the native renderer to hear this difference. The older Python renderer uses fixed guitar settings.
+Choose [lever-harp](../../instruments/lever-harp/model.json), [acoustic-guitar](../../instruments/acoustic-guitar/model.json) for steel strings or [nylon-guitar](../../instruments/nylon-guitar/model.json) for a softer attack. Both guitars use the same stage key and stem name. Use the native renderer to hear this difference.
 
 On guitar, `v!arpeggio![CEG]` strums upwards in pitch. The upstroke `u!arpeggio!.[CEG]` starts on the highest string and the dot shortens the ringing time to 40%. A tie carries the original attack across the join. Under `players` use the written part name. Set `lay_back_seconds` to delay the player and `strum_spread_seconds` to change the gap between strings (default 0.018 seconds). Harp rolls use `roll_spread_seconds` (default 0.055 seconds).
 
@@ -386,7 +384,7 @@ Read `phones.stress` for the lexical value and `articulation.stress` for the eff
 
 ### Sing two words together or two vowels on one note
 
-In a performance phrase, use the `syllables` entry at the written start of the sound. The native planner, solo audition and bundled editor use these controls. The earlier Python renderer does not reproduce the full reading.
+In a performance phrase, use the `syllables` entry at the written start of the sound. The native planner, solo audition and bundled editor use these controls.
 
 - `join_next_as` uses a one-syllable lexicon entry for two adjacent one-syllable words in the same phrase. The second must have no local settings. Both pitches remain. The event records `sung_as` and the `joined` source word. A cue for either word refers to the shared sound.
 - `late_seconds` can be negative. An early onset shortens the preceding pitch without deleting it. The score coordinates and written note spans remain available.
@@ -443,7 +441,7 @@ For an optional pronunciation guide, add `"pronunciation_guide": "guide.json"` t
 
 Match whole words in score order within each cast part. Occurrences start at 1. Omit the occurrence for all matches or the accent for all singers. The accent is the filename without its extension. An occurrence takes priority over a general word choice and an accent-specific entry takes priority within that scope. For an alternative lexicon entry give its key in `pronunciation`. The selected entry, hyphenated reading and score must agree on syllable count. A held note adds no syllable.
 
-Spell the word with hyphens between syllables. Acute and grave marks in the reading indicate primary and secondary stress. Mark at most one primary stress. Leave a vowel unmarked to inherit. The optional `stress` array accepts `"primary"`, `"secondary"`, `"unstressed"` or `null` per syllable. The `connection` array accepts `"glide"`, `"separate"` or `null`. Null inherits. Native checking validates the guide without changing the lyric or producing audio. Keep these additions out of Python render inputs.
+Spell the word with hyphens between syllables. Acute and grave marks in the reading indicate primary and secondary stress. Mark at most one primary stress. Leave a vowel unmarked to inherit. The optional `stress` array accepts `"primary"`, `"secondary"`, `"unstressed"` or `null` per syllable. The `connection` array accepts `"glide"`, `"separate"` or `null`. Null inherits. Native checking validates the guide without changing the lyric or producing audio.
 
 ## Check report
 

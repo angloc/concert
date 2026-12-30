@@ -56,9 +56,6 @@ class ProsodyAudition extends HTMLElement {
         script,
       ]),
     );
-    this.querySelector("[data-dynamics-comparison]")?.addEventListener("change", () => {
-      this.#stop();
-    });
     for (const button of [this.#button, this.#productionButton].filter(Boolean)) {
       button.addEventListener("click", () => {
         const same = this.#activeButton === button;
@@ -134,7 +131,7 @@ class ProsodyAudition extends HTMLElement {
     if (!this.#packet) return;
     const production = button === this.#productionButton;
     const label = production ? "production" : "line";
-    const step = Number(this.querySelector("[data-dynamics-comparison] :checked")?.value ?? 2);
+    const step = 2;
     const operation = new AbortController();
     this.#operation = operation;
     this.#activeButton = button;
