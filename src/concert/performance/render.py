@@ -16,7 +16,7 @@ from concert.band import render as band
 from concert.band.dsp import write_wav
 from concert.diction import connected
 from concert.mix import mix
-from concert.performance import formats, perform, remix
+from concert.performance import perform, remix
 from concert.performance import score as score_model
 from concert.performance.authoring import at_source
 from concert.performance.production import DEFAULT, Production
@@ -101,11 +101,9 @@ def validate_references(production: Production) -> BandPlan:
         "production", production.folder / "production.json"
     )
     cue_source = production.path("cues") if "cues" in production.audio else source
-    cues = production.data("cues") if "cues" in production.audio else {}
-    with at_source(cue_source, "format_version"):
-        coordinates = bool(formats.version(cues, cue_source))
+    cues = production.cues()
     with at_source(production.path("performance"), code="invalid-performance"):
-        lead = score_model.build(production=production, include_coordinates=coordinates)
+        lead = score_model.build(production=production, include_coordinates=True)
     names = perform.validate_cues(lead, cues, production.vocal_part, cue_source)
     settings = production.audio.get("mix", {})
     mix_cues = [(("fade", i), cue) for i, cue in enumerate(settings.get("fade") or ())]
@@ -270,7 +268,7 @@ def build_plan(
         (build / "prosody-score.json").write_text(
             json.dumps(
                 {
-                    "version": 2,
+                    "version": 5,
                     "production": ref,
                     "score": catalogue(production, ref),
                     "lines": {},

@@ -27,11 +27,6 @@ class Position:
         return f"{self.label}:{self.beat}"
 
     @property
-    def legacy_anchor(self) -> str:
-        """Return the coordinate spelling accepted by unversioned inputs."""
-        return f"{self.bar}{self.suffix}:{self.beat}"
-
-    @property
     def order_key(self) -> tuple[int, str, int, Fraction]:
         """Sort the occurrences of a bar before offsets within each occurrence."""
         return self.bar, self.suffix, self.occurrence, self.beat

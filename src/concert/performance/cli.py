@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> None:
     audition = commands.add_parser("audition", help="synthesise one vocal line")
     for command in (plan, audition):
         command.add_argument(
-            "--prosody", type=Path, help="version 2 prosody editor export"
+            "--prosody", type=Path, help="version 5 prosody editor export"
         )
         command.add_argument(
             "--from-render", type=Path, help="completed render with reusable inputs"

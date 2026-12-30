@@ -179,9 +179,10 @@ def test_production_check_uses_voice_and_instrument_cast(tmp_path):
     audio = dict(Production.load(source / "production.json").audio)
     (tmp_path / "harp.json").write_text(json.dumps({"pitch_range_midi": [100, 110]}))
     audio["instruments"] = {"Harp": "harp.json"}
-    audio["transpose"] = 12
+    del audio["transpose"]
+    audio["transpose_semitones"] = 12
     production = tmp_path / "production.json"
-    production.write_text(json.dumps({"audio": audio}))
+    production.write_text(json.dumps({"format_version": 1, "audio": audio}))
 
     result = subprocess.run(
         ["concert-score-check", "--production", str(production), "--strict"],

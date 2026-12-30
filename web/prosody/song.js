@@ -73,53 +73,15 @@ function validCatalogue(score) {
   return true;
 }
 
-function convertGuide(line, guide) {
-  const low = dynamics.indexOf(guide.soft);
-  const high = dynamics.indexOf(guide.loud);
-  if (low < 0 || high < low) return null;
-  const { starts, beats } = line.notation;
-  const peakIndex = guide.peakSyllable;
-  const hasPeak =
-    Number.isInteger(peakIndex) && peakIndex >= 0 && peakIndex < starts.length;
-  const boundaries = guide.boundaries;
-  const contour = guide.contour;
-  const validAlignment =
-    Array.isArray(boundaries) &&
-    boundaries.length === starts.length + 1 &&
-    boundaries.at(-1) === 1 &&
-    boundaries.every(
-      (value, i) =>
-        Number.isFinite(value) &&
-        value >= 0 &&
-        (i === 0 || value > boundaries[i - 1]),
-    );
-  const vocalEnd =
-    Array.isArray(contour) && contour.length
-      ? (contour.findLastIndex((value) => value >= 0.1) + 1) / contour.length
-      : 1;
-  const lastBoundary = validAlignment ? boundaries.at(-2) : 0;
-  const end = vocalEnd > lastBoundary ? vocalEnd : 1;
-  const fractions = validAlignment
-    ? boundaries
-        .slice(0, -1)
-        .map((at) => (at - boundaries[0]) / (end - boundaries[0]))
-    : starts.map((beat) => (beat - starts[0]) / (beats - starts[0]));
-  const peakAt = hasPeak ? fractions[peakIndex] : 0.5;
-  return fractions.map((fraction) => ({
-    beat: starts[0] + fraction * (beats - starts[0]),
-    level: dynamics[Math.round(phraseLevel(low, high, low, peakAt, fraction))],
-  }));
-}
-
-function readDocument(data, catalogues) {
+function readDocument(data, history = false) {
   if (
     !isObject(data) ||
-    ![1, 2, 3, 4].includes(data.version) ||
+    data.version !== prosodyVersion ||
     !isObject(data.lines)
   ) {
-    throw new Error("Expected a version 1, 2, 3 or 4 prosody document.");
+    throw new Error(`Expected a version ${prosodyVersion} prosody document.`);
   }
-  const catalogue = data.score ?? catalogues.get(data.production);
+  const catalogue = data.score;
   if (!validCatalogue(catalogue) || catalogue.production !== data.production) {
     throw new Error(
       "The document must include a valid score for this production.",
@@ -130,7 +92,7 @@ function readDocument(data, catalogues) {
     const line = catalogue.lines.find((item) => item.anchor === anchor);
     if (!line || !isObject(edit))
       throw new Error(`Invalid song line ${anchor}.`);
-    if (data.version >= 3 && "articulation" in edit) {
+    if ("articulation" in edit) {
       const a = edit.articulation;
       if (
         !isObject(a) ||
@@ -138,11 +100,7 @@ function readDocument(data, catalogues) {
           (key) =>
             key !== "syllables" &&
             !(key === "phrase" && isObject(a.phrase)) &&
-            !(
-              data.version === 4 &&
-              key === "mappings" &&
-              Array.isArray(a.mappings)
-            ),
+            !(key === "mappings" && Array.isArray(a.mappings)),
         ) ||
         !Array.isArray(a.syllables) ||
         a.syllables.length !== line.syllables.length ||
@@ -152,12 +110,21 @@ function readDocument(data, catalogues) {
       lines[anchor] = { articulation: a };
       if (!("syllables" in edit)) continue;
     }
-    let syllables =
-      data.version === 1 ? convertGuide(line, edit) : edit.syllables;
-    if (data.version >= 3 && Array.isArray(syllables))
-      syllables = syllables.map((item, i) =>
-        isObject(item) ? { beat: line.notation.starts[i], ...item } : item,
-      );
+    let syllables = edit.syllables;
+    if (!history && Array.isArray(syllables))
+      syllables = syllables.map((item, i) => {
+        if (
+          !isObject(item) ||
+          Object.keys(item).some((k) => k !== "shift" && k !== "level")
+        )
+          return null;
+        const { shift = 0, level } = item;
+        if (!Number.isSafeInteger(shift)) return null;
+        return {
+          beat: onset(line.notation, i, shift),
+          ...("level" in item ? { level } : {}),
+        };
+      });
     if (
       !Array.isArray(syllables) ||
       syllables.length !== line.syllables.length ||
@@ -166,16 +133,21 @@ function readDocument(data, catalogues) {
           isObject(item) &&
           Number.isFinite(item.beat) &&
           item.beat >= 0 &&
-          item.beat <= line.notation.beats &&
+          item.beat < line.notation.beats &&
           (i === 0 || item.beat > syllables[i - 1].beat) &&
-          ((data.version >= 3 && !("level" in item)) ||
-            dynamics.includes(item.level)),
+          (!("level" in item) || dynamics.includes(item.level)),
       )
     ) {
       throw new Error(
         `Invalid syllable timing or loudness for line ${anchor}.`,
       );
     }
+    if (
+      syllables.every(
+        ({ beat, level }, i) => beat === line.notation.starts[i] && !level,
+      )
+    )
+      continue;
     lines[anchor] = {
       ...lines[anchor],
       syllables: syllables.map(({ beat, level }) =>
@@ -183,7 +155,12 @@ function readDocument(data, catalogues) {
       ),
     };
   }
-  return { version: 2, production: data.production, score: catalogue, lines };
+  return {
+    version: prosodyVersion,
+    production: data.production,
+    score: catalogue,
+    lines,
+  };
 }
 
 function sparseLines(role) {
@@ -195,7 +172,9 @@ function sparseLines(role) {
     if (edit.syllables)
       lines[line.anchor].syllables = edit.syllables.map(
         ({ beat, level }, i) => ({
-          ...(beat === line.notation.starts[i] ? {} : { beat }),
+          ...(beat === line.notation.starts[i]
+            ? {}
+            : { shift: shiftTicks(line.notation, i, beat) }),
           ...(level ? { level } : {}),
         }),
       );
@@ -203,7 +182,7 @@ function sparseLines(role) {
   return lines;
 }
 
-/** Own the active performance and the legacy single-score editor. */
+/** Own the active performance and the standalone score editor. */
 class SongProsody extends HTMLElement {
   connectedCallback() {
     if (this.querySelector("[data-production] option")) return;
@@ -244,7 +223,7 @@ class SongProsody extends HTMLElement {
         Object.keys(groups[root]).map((ref) => [
           ref,
           {
-            version: 2,
+            version: prosodyVersion,
             production: ref,
             score: catalogues.get(ref),
             lines: Object.create(null),
@@ -337,7 +316,7 @@ class SongProsody extends HTMLElement {
     };
     const show = (score, edits) => {
       data = edits ?? {
-        version: 2,
+        version: prosodyVersion,
         production: score.production,
         score,
         lines: Object.create(null),
@@ -479,7 +458,10 @@ class SongProsody extends HTMLElement {
       try {
         const source = await read();
         const raw = JSON.parse(source);
-        if (raw?.version === 4) {
+        if (
+          isObject(raw) &&
+          ("performance" in raw || "revision" in raw || "cast" in raw)
+        ) {
           if (!library)
             throw Error("Open this performance in the bundled editor.");
           const take = await readPerformance(raw, catalogues, groups, voices);
@@ -496,7 +478,7 @@ class SongProsody extends HTMLElement {
             : "Opened JSON.";
           return;
         }
-        const candidate = readDocument(raw, catalogues);
+        const candidate = readDocument(raw);
         const score = candidate.score;
         if (Object.values(candidate.lines).some((edit) => edit.articulation)) {
           if (!diction)
@@ -536,20 +518,11 @@ class SongProsody extends HTMLElement {
           .filter(([, e]) => e.syllables)
           .map(([k, e]) => [k, { syllables: e.syllables }]),
       );
-      const sparse = Object.values(lines).some((e) =>
-        e.syllables.some((item) => !item.level),
-      );
-      return {
-        ...data,
-        version: sparse ? 3 : 2,
-        lines: sparse ? sparseLines({ ...data, lines }) : lines,
-      };
+      return { ...data, lines: sparseLines({ ...data, lines }) };
     };
     const json = (single = false) =>
       JSON.stringify(
         active && !single ? portablePerformance(active, voices) : timing(),
-        null,
-        2,
       ) + "\n";
     const goBack = () => restore(undo, redo, "before");
     const goForward = () => restore(redo, undo, "after");
@@ -607,20 +580,17 @@ class SongProsody extends HTMLElement {
       if (event.target !== editor) return;
       const edit = { ...data.lines[select.value] };
       const { syllables } = JSON.parse(editor.value);
-      if (diction) {
-        const defaults = writtenDefaults(catalogue.lines[select.selectedIndex]);
-        for (const [i, item] of syllables.entries())
-          if (item.level === defaults[i].level && !edit.syllables?.[i].level)
-            delete item.level;
-        if (
-          syllables.every(
-            (item, i) => !item.level && item.beat === defaults[i].beat,
-          )
-        ) {
-          delete edit.syllables;
-          commit(edit.articulation ? edit : null);
-          return;
-        }
+      const defaults = writtenDefaults(catalogue.lines[select.selectedIndex]);
+      for (const [i, item] of syllables.entries())
+        if (item.level === defaults[i].level) delete item.level;
+      if (
+        syllables.every(
+          (item, i) => !item.level && item.beat === defaults[i].beat,
+        )
+      ) {
+        delete edit.syllables;
+        commit(edit.articulation ? edit : null);
+        return;
       }
       commit({ ...edit, syllables });
     });
@@ -665,7 +635,7 @@ class SongProsody extends HTMLElement {
     });
     const example = this.querySelector("[data-prosody-example]");
     const initial = example
-      ? readDocument(JSON.parse(example.textContent), catalogues)
+      ? readDocument(JSON.parse(example.textContent))
       : undefined;
     if (library) activate(fresh(production.value), false);
     else show(catalogues.get(production.value), initial);

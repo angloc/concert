@@ -14,18 +14,20 @@ from concert.performance.production import Production
 @pytest.fixture
 def rule_production(tmp_path):
     source = Production.load(Path(ROOT, "songs", "row-home", "production.json"))
-    audio = source.audio | {
-        name: str(source.path(name))
-        for name in ("lexicon", "accent", "cues", "arrangement")
-    }
-    audio["instruments"] = {
-        part: str((source.folder / path).resolve())
-        for part, path in source.audio["instruments"].items()
-    }
     path = tmp_path / "production.json"
-    path.write_text(
+    definition = json.loads((source.folder / "production.json").read_text())
+    definition.update(
+        song="./song.json", arrangement=str(source.documents["arrangement"])
+    )
+    path.write_text(json.dumps(definition))
+    (tmp_path / "song.json").write_text(
         json.dumps(
-            {"audio": audio | {"score": "score.abc", "performance": "performance.json"}}
+            {
+                "score": "score.abc",
+                "performance": "performance.json",
+                "lexicon": str(source.path("lexicon")),
+                "cues": str(source.path("cues")),
+            }
         )
     )
 

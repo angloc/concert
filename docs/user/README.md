@@ -72,7 +72,7 @@ The preview follows the singer’s register and high-note vowel settings. It als
 
 The bundled editor saves locally after changes. Reopen the same file in the same browser profile and choose **Resume saved work**. **Work without saving** preserves the previous save. If storage is blocked, full or incompatible, or another window changed the save, download the current performance before closing. Browser storage can disappear when you clear site data, move the file or replace the editor.
 
-**Download JSON** and **Copy JSON** include every vocal part of one performance. Open the file or paste the JSON in another copy of the matching editor. It opens on the lead, without local history. Reopening an existing identity creates a separate copy. For a timing-only document, use **Download singer timing JSON** under **Audition the edited line**. This leaves out articulation and other singers.
+**Download JSON** and **Copy JSON** save changes across all singers, with a single revision to check the complete cast. Untouched scores and lines take no space in the edits. Open the file or paste the JSON in another copy of the matching editor. It opens on the lead, without local history. Reopening an existing identity creates a separate copy. For a timing-only document, use **Download singer timing JSON** under **Audition the edited line**. This includes the selected score for a standalone editor and leaves out articulation and other singers.
 
 ### Build the offline editor
 

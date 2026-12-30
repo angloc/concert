@@ -150,16 +150,11 @@ def build_page(
                 "Provide one dynamics marking per syllable on the opening line"
             )
         comparison = {
-            "version": 2,
+            "version": 5,
             "production": catalogue["production"],
             "score": catalogue,
             "lines": {
-                line["anchor"]: {
-                    "syllables": [
-                        {"beat": beat, "level": level}
-                        for beat, level in zip(starts, markings, strict=True)
-                    ]
-                }
+                line["anchor"]: {"syllables": [{"level": level} for level in markings]}
             },
         }
     OfflinePage().write(

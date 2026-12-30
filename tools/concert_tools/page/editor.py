@@ -1,7 +1,6 @@
 """Bundle authored productions, a shared engine and calibrated voices for offline editing."""
 
 import gzip
-import hashlib
 import json
 import subprocess
 import sys
@@ -53,9 +52,7 @@ def build(
                 catalogues.append({"production": ref, **plan["catalogue"]})
                 voices[ref] = {
                     "seconds": structure["performed"]["seconds"],
-                    "revision": hashlib.sha256(
-                        Path(member["score"]).read_bytes()
-                    ).hexdigest(),
+                    "revision": report["revision"],
                     "cues": structure.get("cues", {}),
                     "guide": plan.get("guide", []),
                     "part": member["part"],

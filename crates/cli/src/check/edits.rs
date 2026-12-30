@@ -17,6 +17,19 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
+// Bind all roles, including unedited singers, without embedding their scores.
+pub(super) fn revision(report: &Value) -> Result<String, Box<dyn Error>> {
+    let mut scores = std::collections::BTreeMap::new();
+    for (role, voice) in fields(&report["structure"]["voices"]) {
+        let digest = manifest::digest(&fs::read(path(&report["cast"][role]["score"]))?);
+        scores.insert(role, (digest, &voice["catalogue"]));
+    }
+    Ok(manifest::digest(&serde_json::to_vec(&(
+        &report["lead"],
+        scores,
+    ))?))
+}
+
 pub(super) fn audition(
     report: &Value,
     plan: &music::Plan,
@@ -46,31 +59,42 @@ pub(super) fn audition(
             &doc["cast"][reference(role)]
         }
     };
-    match version {
-        2 | 3 if name == lead => {}
-        4 if fields(&doc["cast"]).count() == fields(voices).count() => {}
-        _ => return Err("unsupported edit version or cast".into()),
+    if version != 5 {
+        return Err("unsupported edit version".into());
     }
-    for (role, v) in fields(voices).filter(|(k, _)| version == 4 || *k == lead) {
-        let key = reference(role);
-        if version == 4
-            && doc["cast"][&key]["revision"]
-                != manifest::digest(&fs::read(path(&report["cast"][role]["score"]))?)
-        {
+    let bundled = doc.get("revision").is_some();
+    if bundled {
+        if doc["revision"] != revision(report)? || doc.get("score").is_some() {
             return Err("score revision changed".into());
         }
-        let mut expected = v["catalogue"].clone();
-        expected["production"] = json!(key);
-        let data = source(role);
-        if !same(&expected, &data["score"]) {
+        if let Some(cast) = doc.get("cast") {
+            for key in cast.as_object().ok_or("invalid cast")?.keys() {
+                if !fields(voices).any(|(role, _)| role != lead && reference(role) == *key) {
+                    return Err("unknown edited role".into());
+                }
+            }
+        }
+    } else {
+        let mut expected = voices[lead]["catalogue"].clone();
+        expected["production"] = json!(root);
+        if name != lead || doc.get("cast").is_some() || !same(&expected, &doc["score"]) {
             return Err("saved score has changed".into());
+        }
+    }
+    for (role, v) in fields(voices) {
+        let data = source(role);
+        if role != lead && doc["cast"].get(reference(role)).is_none() {
+            continue;
+        }
+        if bundled && role == lead && data.get("lines").is_none() {
+            continue;
         }
         for anchor in data["lines"]
             .as_object()
             .ok_or("missing edited lines")?
             .keys()
         {
-            if !list(&expected["lines"])
+            if !list(&v["catalogue"]["lines"])
                 .iter()
                 .any(|l| l["anchor"] == *anchor)
             {
@@ -96,17 +120,22 @@ pub(super) fn audition(
             return Err("wrong syllable count".into());
         }
         let mut last = -1.;
-        for (item, start) in items.iter_mut().zip(starts) {
-            if !item.is_object()
-                || version == 2 && (item.get("level").is_none() || item.get("beat").is_none())
-            {
-                return Err("invalid syllable edit".into());
+        let end = line["notation"]["beats"].as_f64().unwrap();
+        for (i, item) in items.iter_mut().enumerate() {
+            let fields = item.as_object_mut().ok_or("invalid syllable edit")?;
+            let shift = fields
+                .remove("shift")
+                .unwrap_or(json!(0))
+                .as_i64()
+                .ok_or("invalid onset")?;
+            if fields.keys().any(|key| key != "level") {
+                return Err("unknown syllable edit".into());
             }
-            if item.get("beat").is_none() {
-                item["beat"] = start.clone();
-            }
-            let beat = item["beat"].as_f64().ok_or("invalid onset")?;
-            if beat < 0. || beat <= last || beat >= line["notation"]["beats"].as_f64().unwrap() {
+            let start = starts[i].as_f64().unwrap();
+            let next = starts.get(i + 1).and_then(Value::as_f64).unwrap_or(end);
+            let beat = start + (next - start) * shift as f64 / 12000.;
+            item["beat"] = json!(beat);
+            if beat < 0. || beat <= last || beat >= end {
                 return Err("invalid syllable timing".into());
             }
             last = beat;

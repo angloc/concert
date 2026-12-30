@@ -111,7 +111,7 @@ make prosody-audition
 uv run --locked python benchmarks/i31_song_verify.py build/leaving-of-liverpool-editor.html
 ```
 
-Open the resulting HTML locally. Choose a line with **Song line**, move a syllable or change its loudness, and use **Play line**. Line selection preserves edits in the current document. **Download JSON** saves one version 2 prosody document for the whole song. **Open JSON file** restores it. The same document works with `concert-reference plan --prosody`.
+Open the resulting HTML locally. Choose a line with **Song line**, move a syllable or change its loudness, and use **Play line**. Line selection preserves edits in the current document. **Download JSON** saves one version 5 prosody document for the whole song. **Open JSON file** restores it. The same document works with `concert-reference plan --prosody`.
 
 The preview packages resolved phoneme segments and the saved 200 Hz performance plan for each line. Lines with the same fitted voice and acoustic model share one copy of that model. The worker uses Rust to turn phonemes into vowel postures, consonant gestures and timed articulator moves, then samples those gestures on the variable-rate tract clock. Rust also generates seeded drift and flutter, applies formant correction and prepares the nasal, resampling and acoustic frames. The build retains the original pronunciation plan and fitted voice. For a timing edit, Rust schedules the phonemes again and runs the connected-speech and feasibility search for the selected line, applying the saved accent and permission rules. The worker uses the retimed reference pitch and performance tracks. The Python production planner still regenerates the production-wide tracks and checks whether later phrases need replanning.
 

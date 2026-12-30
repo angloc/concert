@@ -16,7 +16,7 @@ function auditionEdit(line, edit) {
   items.forEach(({ beat, level }, i) => {
     data.setFloat64(i * 24, beat, true);
     data.setFloat64(i * 24 + 8, dynamics.indexOf(defaults[i].level), true);
-    data.setFloat64(i * 24 + 16, dynamics.indexOf(level), true);
+    data.setFloat64(i * 24 + 16, dynamics.indexOf(level ?? defaults[i].level), true);
   });
   return data.buffer;
 }

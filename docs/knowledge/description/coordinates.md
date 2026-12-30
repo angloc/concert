@@ -18,7 +18,7 @@ The [MusicXML reader](score-format.md#direct-musicxml-input) measures durations 
 
 ## Cues
 
-Production definitions, arrangements with an alternate cue sheet, performance files and cue documents use `"format_version": 1`. Files without that field retain the original units and cue syntax. In a production, `transpose_semitones` shifts sounding pitch. The version applies independently to each document. A named production can reference an older performance file and vice versa. A versioned arrangement can name its own `cues` file relative to its descriptor when it supplies a different lead score. The Wild Rover ensemble uses this to address its chorus cues on the choir score.
+Production definitions, arrangements with an alternate cue sheet, performance files and cue documents use `"format_version": 1`. In a production, `transpose_semitones` shifts sounding pitch. The version applies independently to each document. A versioned arrangement can name its own `cues` file relative to its descriptor when it supplies a different lead score. The Wild Rover ensemble uses this to address its chorus cues on the choir score.
 
 A cue document holds its named entries under `cues`. Each entry selects one kind of target.
 
@@ -29,7 +29,7 @@ A cue document holds its named entries under `cues`. Each entry selects one kind
 | Sung word | `{"word": "oh", "occurrence": 1, "edge": "onset"}` | One-based occurrence in the lead, at `onset` or `end`. |
 | Elapsed time | `{"elapsed_seconds": 3.5}` | Seconds from the production origin. |
 
-In a written gap, a cue follows the performed span assigned to the gap. When an instrumental span is inserted at a written boundary, a cue at the boundary follows the later event and a section cue can address the inserted music. Legacy `beat` cues use a zero-based phrase index or an instrumental section and an offset in eighth notes. To migrate one, locate the written phrase start and add half the old offset in quarter notes, or keep the section name and halve its offset. Rename legacy `elapsed` to `elapsed_seconds`. See the [Danny Boy cues](../../../songs/danny-boy/cues.json).
+In a written gap, a cue follows the performed span assigned to the gap. When an instrumental span is inserted at a written boundary, a cue at the boundary follows the later event and a section cue can address the inserted music. See the [Danny Boy cues](../../../songs/danny-boy/cues.json).
 
 ## Sung boundaries
 

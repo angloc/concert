@@ -720,10 +720,13 @@ test("checks pronunciation before committing and preserves portable choices", as
   });
   action("copy");
   const prior = JSON.parse(docText());
-  prior.version = 3;
-  for (const key of ["cast", "performance", "name"]) delete prior[key];
+  const priorScore = JSON.parse(find("#catalogues").textContent).find(
+    (score) => score.production === prior.production,
+  );
+  prior.score = priorScore;
+  for (const key of ["revision", "performance", "name"]) delete prior[key];
   prior.lines["7:0"].syllables = Array.from({ length: 9 }, (_, i) =>
-    i ? {} : { beat: 0.0625 },
+    i ? {} : { shift: 750 },
   );
   find("textarea").value = JSON.stringify(prior);
   action("paste");
@@ -739,7 +742,7 @@ test("checks pronunciation before committing and preserves portable choices", as
   expect(
     saved.lines["7:0"].articulation.syllables[8].delivery.vowel_pair.turn,
   ).toBe(0.6);
-  expect(saved.lines["7:0"].syllables[0].beat).toBeGreaterThan(0);
+  expect(saved.lines["7:0"].syllables[0].shift).toBeGreaterThan(0);
   expect(saved.lines["7:0"].syllables[0]).not.toHaveProperty("level");
   expect(saved.lines["7:0"].syllables[1]).toEqual({});
   change("[data-piece]", "0");
@@ -747,14 +750,13 @@ test("checks pronunciation before committing and preserves portable choices", as
   action("copy");
   expect(JSON.parse(docText()).lines["7:0"].syllables).toBeUndefined();
   action("undo");
-  const legacy = JSON.parse(JSON.stringify(saved));
-  legacy.version = 3;
-  for (const key of ["cast", "performance", "name"]) delete legacy[key];
-  const oldChoices = legacy.lines["7:0"].articulation.syllables;
-  oldChoices[5].reading = "Càl-i-fór-nia";
-  delete oldChoices[5].stress;
-  delete oldChoices[7].stress;
-  find("textarea").value = JSON.stringify(legacy);
+  const readingDoc = JSON.parse(JSON.stringify(saved));
+  readingDoc.performance = "reading-test";
+  const choicesForReading = readingDoc.lines["7:0"].articulation.syllables;
+  choicesForReading[5].reading = "Càl-i-fór-nia";
+  delete choicesForReading[5].stress;
+  delete choicesForReading[7].stress;
+  find("textarea").value = JSON.stringify(readingDoc);
   action("reset");
   action("paste");
   await expect
@@ -798,7 +800,7 @@ test("checks pronunciation before committing and preserves portable choices", as
   apply.click();
   action("copy");
   const split = JSON.parse(docText());
-  expect(split.version).toBe(4);
+  expect(split.version).toBe(5);
   expect(split.lines["7:0"].articulation.mappings[0].division).toEqual([
     45, 100,
   ]);
@@ -845,7 +847,8 @@ test("checks pronunciation before committing and preserves portable choices", as
   apply.click();
   action("copy");
   const ensemble = JSON.parse(docText());
-  expect(Object.keys(ensemble.cast).length).toBeGreaterThan(1);
+  expect(ensemble.cast).toBeUndefined();
+  expect(ensemble.score).toBeUndefined();
   action("paste");
   await expect
     .poll(() => find("song-prosody > output").textContent, { timeout: 15000 })
@@ -854,31 +857,13 @@ test("checks pronunciation before committing and preserves portable choices", as
   const imported = JSON.parse(docText());
   expect(imported.performance).not.toBe(ensemble.performance);
   for (const bad of [
-    { ...ensemble, cast: {} },
+    { ...ensemble, revision: "stale" },
+    { ...ensemble, cast: { [ensemble.production]: { lines: {} } } },
     {
       ...ensemble,
-      cast: {
-        ...ensemble.cast,
-        [ensemble.production]: {
-          ...ensemble.cast[ensemble.production],
-          lines: {},
-        },
-      },
+      cast: { [ensemble.production + "#low"]: { lines: { stale: {} } } },
     },
-    {
-      ...ensemble,
-      cast: {
-        ...ensemble.cast,
-        [ensemble.production + "#low"]: {
-          ...ensemble.cast[ensemble.production + "#low"],
-          lines: { stale: {} },
-        },
-      },
-    },
-    {
-      ...ensemble,
-      cast: { ...ensemble.cast, [ensemble.production]: { revision: "old" } },
-    },
+    { ...ensemble, cast: { missing: { lines: {} } } },
   ]) {
     find("textarea").value = JSON.stringify(bad);
     action("paste");

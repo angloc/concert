@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import struct
 import subprocess
 import wave
 from pathlib import Path
@@ -16,7 +15,7 @@ from i30_room import check as check_room
 from i30_targets import browser, native
 from i30_targets import prepare as room_packets
 from i31_harp import check_stem
-from i31_plan_verify import compare_edits, phrase_packets, render
+from i31_plan_verify import compare_edits, phrase_packets
 from i31_production_browser import verify as verify_production_browser
 from i31_song_verify import verify as verify_browser
 from i31_targets import PACKET, check_hosts
@@ -68,24 +67,6 @@ def instrument(root: Path, env: dict[str, str]) -> tuple[dict, list]:
             )
             binaries[key] = target / "release" / name
     return binaries, objects
-
-
-def legacy_edits(fixture: Path, html: Path, voice: Path) -> None:
-    """Exercise edits to saved packets that predate the embedded phrase planner."""
-    saved = phrase_packets(html)[0]
-    count, knots = struct.unpack_from("<II", saved)
-    header_end = 104 + 16 * (count + knots)
-    beats = [struct.unpack_from("<d", saved, 104 + 16 * i)[0] for i in range(count)]
-    straight = struct.pack(f"<{count * 3}d", *(x for b in beats for x in (b, 2, 2)))
-    beats[1] += (beats[2] - beats[1]) / 4
-    moved = struct.pack(f"<{count * 3}d", *(x for b in beats for x in (b, 2, 3)))
-    for mode in ("control", "compact"):
-        packet = saved[:header_end] + (fixture / mode / PACKET).read_bytes()
-        clock, samples = render(voice, packet, straight)
-        assert len(samples) > 0 and np.isfinite(samples).all()
-        changed_clock, changed = render(voice, packet, moved)
-        assert len(changed) > 0 and np.isfinite(changed).all()
-        assert changed_clock != clock or not np.array_equal(changed, samples)
 
 
 def pcm(path: Path) -> np.ndarray:
@@ -195,7 +176,6 @@ def exercise(
         parity.edits(plan, "row"),
         reference_native,
     )
-    legacy_edits(fixture, html, binaries["voice"])
     verify_browser(html, None)
     stem, plucks, (frames, gain, expected) = parity.stems(plan)
     source = work / "stem-input"

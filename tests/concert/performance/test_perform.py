@@ -183,6 +183,7 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shape
     (tmp_path / "interpretation.json").write_text(
         json.dumps(
             {
+                "format_version": 1,
                 "colour": {"plain": [0.42, 0.32]},
                 "phrases": [
                     {
@@ -193,34 +194,49 @@ def test_perform_selects_the_declared_inputs_without_a_film(tmp_path, plan_shape
                         "dynamics": [0.4, 0.4],
                         "arc": [0.4, 0.5, 0.4, 0.5, 0, 0],
                         "tempo": {
-                            "pickup": 0,
+                            "pickup_quarters": 0,
                             "pickup_stretch": 1,
                             "body_stretch": 1,
                             "final_stretch": 1.5,
                         },
-                        "syllables": {"1:1": {"late": 0.12}},
+                        "syllables": {"1:1": {"late_seconds": 0.12}},
                     }
                 ],
             }
         )
     )
     (tmp_path / "cues.json").write_text(
-        '{"second": {"word": "go", "occurrence": 2, "edge": "onset"}}'
+        json.dumps(
+            {
+                "format_version": 1,
+                "cues": {"second": {"word": "go", "occurrence": 2, "edge": "onset"}},
+            }
+        )
+    )
+    (tmp_path / "song.json").write_text(
+        json.dumps(
+            {
+                "score": "example.abc",
+                "lexicon": "lexicon.txt",
+                "performance": "interpretation.json",
+                "cues": "cues.json",
+            }
+        )
     )
     production = tmp_path / "production.json"
     production.write_text(
         json.dumps(
             {
-                "audio": {
-                    "score": "example.abc",
-                    "voice_part": "Voice",
-                    "lexicon": "lexicon.txt",
-                    "accent": "accent.json",
-                    "singer": "baritone",
-                    "transpose": -2,
-                    "performance": "interpretation.json",
-                    "cues": "cues.json",
-                }
+                "format_version": 1,
+                "song": "./song.json",
+                "transpose_semitones": -2,
+                "cast": {
+                    "lead": {
+                        "voice": "baritone",
+                        "part": "Voice",
+                        "accent": "./accent.json",
+                    }
+                },
             }
         )
     )

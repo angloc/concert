@@ -82,11 +82,11 @@ def test_one_editor_opens_portable_score_documents(playwright, prosody_page):
             page.get_by_role("heading", name="Danny Boy", exact=True)
         ).to_be_visible()
         portable = json.loads(exported.read_text())
-        assert portable["version"] == 4
+        assert portable["version"] == 5
         with page.expect_download() as timing:
             page.locator("[data-action=role]").click()
         portable = json.loads(timing.value.path().read_text())
-        assert portable["version"] == 2
+        assert portable["version"] == 5
         portable["production"] = portable["score"]["production"] = "example/score"
         portable["score"]["title"] = "Portable example"
         portable["score"]["lines"][0]["text"] = "Portable first line"
@@ -96,8 +96,8 @@ def test_one_editor_opens_portable_score_documents(playwright, prosody_page):
         expect(page.get_by_role("heading", name="Portable first line")).to_be_visible()
 
 
-def test_legacy_prosody_opens_and_invalid_edits_preserve_it(playwright, prosody_page):
-    """Convert an aligned guide, then keep the document if a later import fails."""
+def test_sparse_prosody_survives_invalid_imports(playwright, prosody_page):
+    """Keep defaults implicit and preserve the active edit on failed imports."""
     with playwright.chromium.launch() as browser:
         page = browser.new_page(offline=True, accept_downloads=True)
         page.goto(prosody_page.as_uri())
@@ -108,48 +108,30 @@ def test_legacy_prosody_opens_and_invalid_edits_preserve_it(playwright, prosody_
             return json.loads(pending.value.path().read_text())
 
         original = download()
-        line = original["score"]["lines"][0]
+        assert not {"lines", "score", "cast"} & original.keys()
+        assert len(json.dumps(original)) < 300
+        line = page.evaluate(
+            "JSON.parse(document.querySelector('#catalogues').textContent)[0].lines[0]"
+        )
         anchor = line["anchor"]
-        count = len(line["syllables"])
-        guide = {
-            "soft": "p",
-            "loud": "ff",
-            "peakSyllable": 2,
-            "boundaries": [i / (count + 2) for i in range(count)] + [1],
-            "contour": [0.8] * count + [0.0],
-        }
-        legacy = {
-            "version": 1,
-            "production": original["production"],
-            "lines": {anchor: guide},
+        items = [{"level": "p"}] + [{} for _ in line["syllables"][1:]]
+        edited = original | {
+            "performance": "new",
+            "lines": {anchor: {"syllables": items}},
         }
         page.get_by_text("Paste JSON", exact=True).click()
         paste = page.get_by_label("Prosody JSON")
         open_paste = page.get_by_role("button", name="Open pasted JSON")
         status = page.locator("song-prosody > output")
-        paste.fill(json.dumps(legacy))
+        paste.fill(json.dumps(edited))
         open_paste.click()
         expect(status).to_have_text("Opened JSON.")
         converted = download()
-        assert converted["version"] == 4
-        syllables = converted["lines"][anchor]["syllables"]
-        assert len(syllables) == count
-        assert syllables[0]["level"] == "p"
-        assert syllables[2]["level"] == "ff"
-
+        assert converted["lines"] == edited["lines"]
         for bad, message in (
-            (
-                legacy | {"version": 5},
-                "Expected a version 1, 2, 3 or 4 prosody document.",
-            ),
-            (
-                legacy | {"production": "missing"},
-                "The document must include a valid score",
-            ),
-            (
-                legacy | {"lines": {anchor: guide | {"loud": "quiet"}}},
-                "Invalid syllable timing or loudness",
-            ),
+            (edited | {"revision": "stale"}, "score has changed"),
+            (edited | {"production": "missing"}, "performance identity"),
+            (edited | {"lines": {anchor: {"syllables": []}}}, "Invalid syllable"),
         ):
             paste.fill(json.dumps(bad))
             open_paste.click()
@@ -157,11 +139,11 @@ def test_legacy_prosody_opens_and_invalid_edits_preserve_it(playwright, prosody_
         assert download() == converted
 
         page.get_by_role("button", name="Reset line").click()
-        assert download()["lines"] == {}
+        assert "lines" not in download()
         page.get_by_role("button", name="Undo").click()
         assert download() == converted
         page.get_by_role("button", name="Redo").click()
-        assert download()["lines"] == {}
+        assert "lines" not in download()
 
 
 def test_packaged_editor_renders_an_edited_mix_offline(playwright, prosody_page):
@@ -388,7 +370,7 @@ def test_performance_recovery_and_portable_cast(playwright, prosody_page):
         path = pending.value.path()
         doc = json.loads(path.read_text())
         assert doc["performance"] == copy and doc["name"] == "Vienna"
-        assert doc["production"] == ensemble and len(doc["cast"]) == 4
+        assert doc["production"] == ensemble and set(doc["cast"]) == {ensemble + "#low"}
         assert (
             doc["cast"][ensemble + "#low"]["lines"][anchor]["articulation"][
                 "syllables"

@@ -15,8 +15,9 @@ from concert.tempo import TempoMap
 
 _EDIT_ITEM = {
     "type": "object",
+    "additionalProperties": False,
     "properties": {
-        "beat": {"type": "number", "minimum": 0},
+        "shift": {"type": "integer"},
         "level": {"enum": list(DYNAMICS)},
     },
 }
@@ -25,7 +26,7 @@ _SCHEMA = Draft202012Validator(
         "type": "object",
         "required": ["version", "production", "score", "lines"],
         "properties": {
-            "version": {"enum": [2, 3]},
+            "version": {"const": 5},
             "production": {"type": "string"},
             "score": {"type": "object"},
             "lines": {
@@ -76,16 +77,15 @@ def read(path: Path, source: Path, production: Production) -> dict[int, tuple]:
         i = anchors[anchor]
         notation = expected["lines"][i]["notation"]
         items = edit["syllables"]
-        if document["version"] == 2 and any(
-            "beat" not in item or "level" not in item for item in items
-        ):
-            raise ValueError(f"{path}: incomplete version 2 edit at {anchor}")
+        starts = notation["starts"]
         beats = [
-            item.get("beat", start)
-            for item, start in zip(items, notation["starts"], strict=False)
+            start + (end - start) * item.get("shift", 0) / 12000
+            for item, (start, end) in zip(
+                items, pairwise([*starts, notation["beats"]]), strict=False
+            )
         ]
         if len(items) != len(notation["starts"]) or not all(
-            beat < notation["beats"] for beat in beats
+            0 <= beat < notation["beats"] for beat in beats
         ):
             raise ValueError(f"{path}: invalid syllable timings at {anchor}")
         if any(a >= b for a, b in pairwise(beats)):

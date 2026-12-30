@@ -103,45 +103,49 @@ test("previews, reverses and imports edits to a prepared score", async () => {
   await expect.poll(status).toContain("JSON selected");
 
   const [first] = score.lines;
-  const length = first.syllables.length;
-  const guide = {
-    soft: "p",
-    loud: "ff",
-    peakSyllable: 1,
-    boundaries: Array.from({ length }, (_, i) => i / length).concat(1),
-    contour: [1, 1, 0],
-  };
+  const edit = { syllables: first.syllables.map(() => ({})) };
   const paste = find("textarea");
   const importDoc = async (doc, message) => {
     paste.value = JSON.stringify(doc);
     click("paste");
     await expect.poll(status).toContain(message);
   };
-  const legacy = {
-    version: 1,
+  const current = {
+    version: 5,
+    score,
     production: score.production,
-    lines: { [first.anchor]: guide },
+    lines: { [first.anchor]: edit },
   };
-  await importDoc(legacy, "Opened JSON.");
+  await importDoc(current, "Opened JSON.");
+  press(second(), "ArrowRight");
+  press(second(), "ArrowLeft");
+  expect(find('[data-action="reset"]').disabled).toBe(true);
+  for (const shift of [0.5, -24000]) {
+    const syllables = edit.syllables.slice();
+    syllables[0] = { shift };
+    await importDoc(
+      { ...current, lines: { [first.anchor]: { syllables } } },
+      "Invalid syllable",
+    );
+  }
   await importDoc(
-    { ...legacy, lines: { [first.anchor]: { soft: "p", loud: "ff" } } },
-    "Opened JSON.",
-  );
-  await importDoc(
-    { ...legacy, score: { ...score, lines: [null] } },
+    { ...current, score: { ...score, lines: [null] } },
     "valid score",
   );
   const invalidNotation = structuredClone(score);
   invalidNotation.lines[0].notation.starts = [];
-  await importDoc({ ...legacy, score: invalidNotation }, "valid score");
-  await importDoc({ ...legacy, version: 5 }, "Expected a version 1, 2, 3 or 4");
-  await importDoc({ ...legacy, production: "missing" }, "valid score");
+  await importDoc({ ...current, score: invalidNotation }, "valid score");
+  await importDoc({ ...current, version: 99 }, "Expected a version 5");
+  await importDoc({ ...current, production: "missing" }, "valid score");
   await importDoc(
-    { ...legacy, lines: { unknown: guide } },
+    { ...current, lines: { unknown: edit } },
     "Invalid song line",
   );
   await importDoc(
-    { ...legacy, lines: { [first.anchor]: { ...guide, loud: "quiet" } } },
+    {
+      ...current,
+      lines: { [first.anchor]: { syllables: [{ level: "quiet" }] } },
+    },
     "Invalid syllable",
   );
   const alternate = structuredClone(score);
@@ -154,7 +158,7 @@ test("previews, reverses and imports edits to a prepared score", async () => {
         JSON.stringify({
           score: alternate,
           production: alternate.production,
-          version: 2,
+          version: 5,
           lines: {},
         }),
       ],
