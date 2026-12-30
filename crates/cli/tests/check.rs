@@ -100,18 +100,18 @@ fn sparse_and_guided() {
         let audio = fs::read(&path).unwrap();
         fs::remove_file(path).unwrap();
         assert!(audio.iter().any(|&v| v != 0));
-        (report["structure"].clone(), audio)
+        (
+            report["structure"].clone(),
+            audio,
+            report["revision"].clone(),
+        )
     };
     let automatic = take();
     let mut score = automatic.0["voices"]["a"]["catalogue"].clone();
     score["production"] = json!("production.json");
-    let revision = format!(
-        "{:x}",
-        Sha256::digest(fs::read(song.join("score.abc")).unwrap())
-    );
-    let mut edit = json!({"version":4,"production":"production.json","score":score,
-        "cast":{"production.json":{"revision":revision}},
-        "lines":{"2:0":{"syllables":[{},{"beat":1.1,"level":"f"},{}]}}});
+    assert_eq!(automatic.2.as_str().unwrap().len(), 64);
+    let mut edit = json!({"version":5,"production":"production.json","revision":automatic.2,
+        "lines":{"2:0":{"syllables":[{},{"shift":1200,"level":"f"},{}]}}});
     let preview = || {
         native()
             .arg("audition")
@@ -145,9 +145,14 @@ fn sparse_and_guided() {
     );
     fs::remove_file(dir.join("edited.wav")).unwrap();
     let mut stale = edit.clone();
-    stale["cast"]["production.json"]["revision"] = json!("stale");
+    stale["revision"] = json!("stale");
     write("edit.json", stale);
     assert!(!preview().status.success());
+    edit.as_object_mut().unwrap().remove("revision");
+    edit["score"] = score;
+    write("edit.json", edit.clone());
+    assert!(preview().status.success());
+    fs::remove_file(dir.join("edited.wav")).unwrap();
     edit["score"]["lines"][0]["text"] = json!("stale");
     write("edit.json", edit);
     assert!(!preview().status.success());

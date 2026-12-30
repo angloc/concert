@@ -4,11 +4,11 @@
 
 Benefit: The complete native production workflow runs from authored files on a machine without Python.
 
-I32f.8 collects Rust coverage during initial singer calibration and runs the room unit tests once. The offline editor and Rust verification share [preserved evidence](tests/fixtures/parity/README.md). Isolate the remaining voice and room DSP comparisons and the historical experiments before removing the Python application. Keep the tagged page encoder and its size limit.
+I32f.10 separates shared data, browser assets and independent tooling from the Python reference application. Next, retire the remaining reference commands and their application-only dependencies. Retain the [preserved comparisons](tests/fixtures/parity/README.md), tagged page encoder and size limit.
 
 Deliver:
 - Preserve the page encoder’s size limit, requantisation and metadata when retiring the Python application.
-- Replace the remaining reference consumers before removing their stages. Move shared schema and diction data out of retiring packages, web assets to `web/`, independent tools to `tools/` and shared evidence to `tests/fixtures/`. Keep timing experiments in `benchmarks/`.
+- Keep the shared schema, diction catalogue and physical model parameters in `shared/`, offline templates and editor assets in `web/`, independent tools in `tools/` and evidence in `tests/fixtures/`. Keep independent timing experiments in `benchmarks/`.
 - Remove redundant application implementations, parity runners that require them, unused dependencies and stale documentation. Keep small reference fixtures, their provenance and independent build, packaging, capture and CI tooling. Retain Python where useful for those tasks.
 
 Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/tech-stack.md

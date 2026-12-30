@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 // Extend the checker's input contract without changing the Python renderer.
 static SCHEMAS: LazyLock<HashMap<&str, jsonschema::Validator>> = LazyLock::new(|| {
     let mut schema: Value = serde_json::from_str(include_str!(
-        "../../../../src/concert/performance/authored-v1.schema.json"
+        "../../../../shared/schema/authored-v1.schema.json"
     ))
     .unwrap();
     let defs = &mut schema["$defs"];

@@ -42,6 +42,7 @@ def test_external_named_production(tmp_path):
     write(env / "accents/irish.json", {"shadowed": True})
     instrument = write(tmp_path / "models/fiddle.json", {"family": "bowed"})
     data = {
+        "format_version": 1,
         "song": "demo",
         "arrangement": "band",
         "cast": {
@@ -147,6 +148,7 @@ def test_external_ensemble_renders_named_players_in_their_section(
     path = write(
         tmp_path / "production.json",
         {
+            "format_version": 1,
             "song": "accent-probe",
             "arrangement": "band",
             "mix": {"room": False},
@@ -276,12 +278,6 @@ def test_versioned_cues_share_score_coordinates_and_quarter_note_units(
     plan_shapes(build, "baritone")
     args = ["--production", str(path), "--out", str(build)]
     word_cue = {"word": "row", "occurrence": 2, "edge": "onset"}
-    write(
-        song / "cues.json",
-        {"interlude": {"beat": ["interlude", 0]}, "second-row": word_cue},
-    )
-    perform.main(args)
-    original = json.loads((build / "production-timeline.json").read_text())
     production = Production.load(path)
     diagnostics = check_score(
         production.score,
@@ -303,8 +299,8 @@ def test_versioned_cues_share_score_coordinates_and_quarter_note_units(
     write(song / "cues.json", {"format_version": 1, "cues": cues})
     perform.main(args)
     updated = json.loads((build / "production-timeline.json").read_text())
-    assert updated["cues"]["interlude"] == original["cues"]["interlude"]
-    assert updated["cues"]["second-row"] == original["cues"]["second-row"]
+    assert updated["cues"]["interlude"] < updated["cues"]["inside-interlude"]
+    assert updated["cues"]["second-row"] == updated["words"][1]["t0"]
     assert updated["cues"]["inside-interlude"] == updated["cues"]["written-interlude"]
     assert updated["cues"]["first-note"] == 2
     assert updated["cues"]["elapsed"] == 1.25
@@ -472,10 +468,7 @@ def test_versioned_bowed_instrument_settings(tmp_path, settings, field):
             **settings,
         },
     )
-    definition = write(
-        tmp_path / "production.json",
-        {"audio": {"instruments": {"Strings": "model.json"}}},
-    )
+    production = Production(tmp_path, {"instruments": {"Strings": "model.json"}})
     with pytest.raises(InputError) as error:
-        Production.load(definition).instrument("Strings")
+        production.instrument("Strings")
     assert (error.value.file, error.value.field) == (profile, field)

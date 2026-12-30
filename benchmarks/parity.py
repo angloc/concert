@@ -1,20 +1,22 @@
 """Replay the preserved application decisions in a private working directory."""
 
+import lzma
 import struct
 import tarfile
 from pathlib import Path
 
 import numpy as np
-from i30_room import INPUTS, PCM, digest, replay, write_json
+from i30_room import INPUTS, PCM, digest
 from i31_song_audition import build_page
 from i31_voice import read_json
 
 ROOT = Path("tests/fixtures/parity")
+VOICE_MODES = ("control", "compact", "curves", "phonemes", "expressive")
 
 
-def unpack(folder: Path):
+def unpack(folder: Path, name="audio"):
     """Read trusted repository evidence without ever writing back to it."""
-    with tarfile.open(ROOT / "audio.tar.xz") as archive:
+    with tarfile.open(ROOT / f"{name}.tar.xz") as archive:
         archive.extractall(folder, filter="data")
 
 
@@ -56,21 +58,28 @@ def editor(plan, wasm, native, html, production=None, version=None):
     )
 
 
-def harp(plan, work):
-    """Use the included harp request so the stem and mix exercise identical plucks."""
+def stems(plan):
+    """Read both requests and the harp gain from the same production packet."""
     packet = (plan / "production.bin").read_bytes()
-    magic, frames, _, size = struct.unpack_from("<4sIII", packet)
-    assert magic == b"CP01" and packet[-size:][:4] == b"HARP"
-    folder = work / "input"
-    folder.mkdir(parents=True)
-    (folder / "harp.bin").write_bytes(packet[-size:])
-    return frames, read_json(plan / "harp.json")["sha256"]
+    magic, frames, voice, harp = struct.unpack_from("<4sIII", packet)
+    start = len(packet) - harp - voice
+    assert (
+        magic == b"CP01"
+        and packet[start : start + 4] == b"STEM"
+        and packet[-harp:][:4] == b"HARP"
+    )
+    (gain,) = struct.unpack_from("<d", packet, start - 16)
+    return (
+        packet[start:-harp],
+        packet[-harp:],
+        (frames, gain, read_json(plan / "harp.json")["sha256"]),
+    )
 
 
-def room(plan, fixture):
+def room_inputs(plan, fixture):
     """Exercise the captured sends with deterministic broadband inputs and a silent decay."""
     calls = read_json(plan / "room.json")
-    fixture.mkdir()
+    fixture.mkdir(exist_ok=True)
     rng = np.random.default_rng(1)
     for i, call in enumerate(calls):
         kind = call["processor"]
@@ -83,15 +92,24 @@ def room(plan, fixture):
             samples[len(samples) // 2 :] = 0
             samples.astype(PCM).tofile(path)
             call["inputs"][key] = {"file": path.name, "sha256": digest(path)}
-    manifest = fixture / "room.json"
-    write_json(manifest, {"sample_rate_hz": 44100, "calls": calls})
+    return calls
+
+
+def room(plan, fixture):
+    """Replay the same input sequence and check against the saved binary64 outputs."""
+    calls = room_inputs(plan, fixture)
     expected = fixture / "expected"
-    replay(fixture, expected, 1)
-    for call in calls:
-        path = expected / call["output"]
-        call["sha256"] = digest(path)
-        call["frames"] = path.stat().st_size // (2 * PCM.itemsize)
-    write_json(manifest, {"sample_rate_hz": 44100, "calls": calls})
+    expected.mkdir()
+    for call, saved in zip(
+        calls, read_json(fixture / "room.json")["calls"], strict=True
+    ):
+        assert (
+            call["settings"] == saved["settings"] and call["inputs"] == saved["inputs"]
+        )
+        name = call["output"]
+        (expected / name).write_bytes(
+            lzma.decompress((ROOT / f"{name}.xz").read_bytes())
+        )
 
 
 if __name__ == "__main__":

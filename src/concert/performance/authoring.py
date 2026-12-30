@@ -11,6 +11,8 @@ from xml.etree.ElementTree import ParseError
 from defusedxml.common import DefusedXmlException
 from jsonschema import Draft202012Validator
 
+from concert import ROOT
+
 INPUT_ERRORS = (
     OSError,
     ValueError,
@@ -61,7 +63,7 @@ def at_source(
 
 @cache
 def _schema(kind: str) -> Draft202012Validator:
-    schema = json.loads(Path(__file__).with_name("authored-v1.schema.json").read_text())
+    schema = json.loads(Path(ROOT, "shared/schema/authored-v1.schema.json").read_text())
     return Draft202012Validator(schema | {"$ref": f"#/$defs/{kind}"})
 
 

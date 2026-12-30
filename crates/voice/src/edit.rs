@@ -1,6 +1,6 @@
 //! Apply a browser timing and dynamics edit to one saved phrase.
 
-use crate::{FRAME, Packet, Phrase, Request};
+use crate::{Packet, Phrase, Request};
 
 pub(crate) struct EditClock {
     pub original: Vec<f64>,
@@ -82,32 +82,20 @@ pub fn render(saved: &[u8], edits: &[u8], step: u32) -> Result<Phrase, &'static 
         return Err("Syllable timing overlaps another syllable or phrase");
     }
 
-    let plan = if saved.0.starts_with(b"PLAN") {
-        saved.0 = &saved.0[4..];
-        let [length] = saved.u32s()?;
-        let (plan, voice) = saved
-            .0
-            .split_at_checked(length as usize)
-            .ok_or("truncated phrase plan")?;
-        saved.0 = voice;
-        Some(plan)
-    } else {
-        None
-    };
+    saved.0 = saved.0.strip_prefix(b"PLAN").ok_or("missing phrase plan")?;
+    let [length] = saved.u32s()?;
+    let (plan, voice) = saved
+        .0
+        .split_at_checked(length as usize)
+        .ok_or("truncated phrase plan")?;
     let mut request = if target != original {
-        if let Some(plan) = plan {
-            let clock = EditClock {
-                original,
-                target: target.clone(),
-            };
-            Request::decode_with_plan(saved.0, Some((plan, &clock)))?
-        } else {
-            let mut request = Request::decode(saved.0)?;
-            retime(&mut request, &original, &target);
-            request
-        }
+        let clock = EditClock {
+            original,
+            target: target.clone(),
+        };
+        Request::decode_with_plan(voice, Some((plan, &clock)))?
     } else {
-        Request::decode(saved.0)?
+        Request::decode(voice)?
     };
     request.prepare();
     let mut phrase = request.render();
@@ -177,49 +165,6 @@ fn level_at(time: f64, target: &[f64], changes: &[f64]) -> f64 {
         return blend(index + 1, gain(index), gain(index + 1));
     }
     gain(index)
-}
-
-fn retime(request: &mut Request, original: &[f64], target: &[f64]) {
-    let forward = |time| map_time(original, target, time);
-    let mut frames = Vec::with_capacity(request.frames.len());
-    let mut coefficients = Vec::with_capacity(request.coefficients.len());
-    let mut constants = Vec::with_capacity(request.constants.len());
-    let mut articulation = Vec::new();
-    let mut time = forward(request.frames[0].time);
-    let end = forward(request.frames.last().unwrap().time);
-    loop {
-        let old_time = map_time(target, original, time);
-        let index = request
-            .frames
-            .partition_point(|frame| frame.time <= old_time)
-            .saturating_sub(1);
-        let mut frame = request.frames[index];
-        frame.time = time;
-        frames.push(frame);
-        if let Some(input) = &request.articulation {
-            articulation.push(input.rows[index]);
-        } else {
-            coefficients.push(request.coefficients[index]);
-            constants.push(request.constants[index]);
-        }
-        if time >= end {
-            break;
-        }
-        time = (time + FRAME as f64 * frame.period).min(end);
-    }
-    request.frames = frames;
-    if let Some(input) = &mut request.articulation {
-        input.rows = articulation;
-    }
-    request.coefficients = coefficients;
-    request.constants = constants;
-    request.settings.onset = forward(request.settings.onset);
-    request.settings.end = forward(request.settings.end);
-    request.settings.stop = forward(request.settings.stop);
-    for [start, end, _] in &mut request.nuclei {
-        *start = forward(*start);
-        *end = forward(*end);
-    }
 }
 
 #[cfg(test)]

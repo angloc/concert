@@ -14,8 +14,8 @@ import sys
 import zlib
 from pathlib import Path
 
-from concert import ROOT
-from concert.page.offline import OfflinePage
+from concert_tools import ROOT
+from concert_tools.page.offline import OfflinePage
 
 P = lambda *a: os.path.join(ROOT, *a)
 

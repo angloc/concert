@@ -1,20 +1,14 @@
 """other.py - far-off pipe drones (reed pulses through a bore, carried by wind) and footfalls on turf heard from below."""
 
-import json
 import math
 import random
 from collections.abc import Callable, Sequence
-from importlib.resources import files
 
+from concert.band import model
 from concert.band.dsp import *
 
-
-def _model(name: str) -> dict:
-    return json.loads(files(__package__).joinpath(name).read_text(encoding="utf-8"))
-
-
-_PIPE = _model("pipes.json")
-_FOOT = _model("footfalls.json")
+_PIPE = model("pipes.json")
+_FOOT = model("footfalls.json")
 LP, TILT = _PIPE["low_pass_hz"], _PIPE["tilt"]
 
 

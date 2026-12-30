@@ -27,8 +27,8 @@ def _edit_first_line(area, edit):
     first = document["score"]["lines"][0]
     document["lines"][first["anchor"]] = {
         "syllables": [
-            {"beat": beat + (0.125 if i == 1 else 0), "level": "mf"}
-            for i, beat in enumerate(first["notation"]["starts"])
+            {"shift": 1500, "level": "mf"} if i == 1 else {"level": "mf"}
+            for i, _ in enumerate(first["notation"]["starts"])
         ]
     }
     edit.write_text(json.dumps(document))
@@ -177,9 +177,8 @@ def test_sparse_ruler(row_home, tmp_path):
     edit = tmp_path / "edit.json"
     _edit_first_line(area, edit)
     document = json.loads(edit.read_text())
-    document["version"] = 3
     line = next(iter(document["lines"].values()))
-    line["syllables"] = [{"level": "p"}, {"beat": line["syllables"][1]["beat"]}, {}]
+    line["syllables"] = [{"level": "p"}, {"shift": 1500}, {}]
     edit.write_text(json.dumps(document))
     main(["plan", *args, "--prosody", str(edit)])
     line["articulation"] = {"syllables": [{}, {}, {}]}

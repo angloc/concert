@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from concert import ROOT
+from concert_tools import ROOT
 
 
 @pytest.fixture

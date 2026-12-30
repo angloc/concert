@@ -18,7 +18,7 @@ The singer is a woman, middle-aged in the first verse, ageing through the second
 | **singers, accent, song** | singer profiles, an Irish accent over lexical sets, the Danny Boy score, lexicon and production | `singers/`, `accents/`, `songs/` |
 | **performance** | melody, words, connected speech, breaths, vibrato, rubato, loudness | `src/concert/performance/`, `src/concert/diction/` |
 | **band** | a plucked-string harp, bowed strings, a low whistle and far-off pipes, all modelled | `src/concert/band/` |
-| **mix** | a stone room, ducking, loudness, and a FLAC encoder | `src/concert/mix/` |
+| **mix** | a stone room, ducking, loudness and the page FLAC encoder | `src/concert/mix/`, `tools/concert_tools/flac.py` |
 | **film** | a WebGL2 engine that repaints every sheet in pastel, pencil and graphite on toothy paper, 12 drawings a second | `film/engine.js` |
 | **people and places** | poseable drawings of a mother and her son across a lifetime; glens, weather, a cottage, a thorn tree, the red thread | `film/cast.js`, `film/world.js` |
 | **19 shots** | staged and timed to the sung words, lyrics handwritten as they are sung | `film/scenes/` |
@@ -45,7 +45,7 @@ The page shows its version in the bottom right-hand corner.
 
 ## Developing
 
-The root Cargo workspace and Python project share the Make interface. Rust packages live in `crates/`, Python packages in `src/` and reference scripts and fixtures in `benchmarks/`. Run `cargo test --locked --workspace` from the root for native Rust tests. Make builds each Wasm worker separately to keep its exports independent.
+The root Cargo workspace and Python project share the Make interface. Rust packages live in `crates/` and the Python reference application in `src/concert/`. The schema, diction catalogue and physical parameters live in `shared/`. The [offline editor](web/prosody/) and [build tools](tools/concert_tools/) use the [preserved comparisons](tests/fixtures/parity/README.md) for verification. The [historical experiments](benchmarks/reference.mk) still use the Python application on request. Run `cargo test --locked --workspace` from the root for native Rust tests. Make builds each Wasm worker separately to keep its exports independent.
 
 Run `make native-cli` to build `build/editor-engine/release/concert`. Use it directly or through `uv run concert` (set `CONCERT_NATIVE` to select another binary). Use `build/editor-engine/release/concert catalogue SCORE` to inspect ABC, MusicXML or MXL and `build/editor-engine/release/concert check PRODUCTION --json` to check the whole cast without Python. [Native recording](docs/user/formats-v1.md#native-recording) supports up to four minutes with [section selection](docs/user/formats-v1.md#selecting-sections), [seeded variation](docs/user/formats-v1.md#seeded-variation) and [timing and loudness](docs/user/formats-v1.md#timing-and-loudness) for each singer and instrumentalist. [Footfalls](docs/user/formats-v1.md#footfalls) follow the performance clock independently. Each native take includes a [build manifest](docs/user/formats-v1.md#native-build-manifest) with input and WAV checksums. Use [native remix](docs/user/formats-v1.md#native-remix) to adjust balance and seating, change the room at a cue or fade out without recording the performers again. [Native export](docs/user/formats-v1.md#native-export) saves the current master as lossless FLAC. See [inputs, outputs and verification](docs/knowledge/production-parity.md#authored-requests).
 

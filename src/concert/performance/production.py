@@ -48,10 +48,9 @@ class Production:
         data = read_document(path, "production", check=check_inputs)
         documents = {"production": path}
         with at_source(path, "format_version"):
-            versioned = formats.version(data, path)
-        if versioned:
-            with at_source(path, "transpose_semitones"):
-                formats.production_units(data.get("audio", data))
+            formats.check_version(data, path)
+        with at_source(path, "transpose_semitones"):
+            formats.production_units(data.get("audio", data))
         if "audio" in data:
             return cls(path.parent, data["audio"], documents=documents)
         roots = resource_roots(resource_paths, environ=environ)
@@ -102,7 +101,9 @@ class Production:
                 vocal_score = str(arrangement_folder / score)
             if interpretation := written.get("performance"):
                 audio["performance"] = str(arrangement_folder / interpretation)
-            if formats.version(written, arrangement) and (cues := written.get("cues")):
+            if "format_version" in written:
+                formats.check_version(written, arrangement)
+            if cues := written.get("cues"):
                 audio["cues"] = str(arrangement_folder / cues)
             written_cast = written.get("cast", {})
         cast = {}
@@ -240,15 +241,25 @@ class Production:
         """Read a named JSON input in its authored representation."""
         return json.loads(self.path(name).read_text())
 
+    def cues(self) -> dict:
+        """Use the current empty cue sheet when no file is selected."""
+        if "cues" not in self.audio:
+            return {"format_version": 1, "cues": {}}
+        path = self.path("cues")
+        data = self.data("cues")
+        with at_source(path, "format_version"):
+            formats.check_version(data, path)
+        return data
+
     def performance(self, name: str = "performance") -> dict:
         """Read an interpretation using the renderer's internal units."""
         path = self.path(name)
         data = json.loads(path.read_text())
-        if formats.version(data, path):
-            try:
-                formats.performance_units(data)
-            except (KeyError, ValueError) as error:
-                raise ValueError(f"{path}: invalid authored units ({error})") from error
+        formats.check_version(data, path)
+        try:
+            formats.performance_units(data)
+        except (KeyError, ValueError) as error:
+            raise ValueError(f"{path}: invalid authored units ({error})") from error
         return data
 
     def instrument(self, part: str) -> dict:

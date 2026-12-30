@@ -4,14 +4,14 @@ import array
 import cmath
 import itertools
 import math
-import random
 import struct
 import sys
 import wave
 import zlib
 from collections.abc import Callable, Iterable, MutableSequence, Sequence
 
-SR = 44100
+from concert_tools.wav import SR, write_wav  # noqa: F401 - re-export for the reference mixer
+
 TAU = 2 * math.pi
 
 
@@ -44,47 +44,6 @@ def read_wav(path: str) -> tuple[int, list[list[float]]]:
     else:
         raise ValueError(f"sample width {sw:d}")
     return sr, [vals[c::nc] for c in range(nc)]
-
-
-def write_wav(
-    path: str,
-    chans: Sequence[Sequence[float]],
-    gain: float = 1.0,
-    dither: bool = True,
-    seed: int = 1,
-) -> int:
-    """16-bit, TPDF dither (digital silence stays silent); works in blocks so long songs do not need gigabytes"""
-    n = len(chans[0])
-    nc = len(chans)
-    r = random.Random(seed).random
-    g = gain * 32767.0
-    clipped = 0
-    BL = 1 << 18
-    with wave.open(path, "wb") as w:
-        w.setnchannels(nc)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        for i in range(0, n, BL):
-            m = min(BL, n - i)
-            out = array.array("h", bytes(2 * m * nc))
-            for c, x in enumerate(chans):
-                seg = x[i : i + m]
-                y = (
-                    [
-                        math.floor(v * g + (r() - r()) * 0.5 + 0.5) if v else 0
-                        for v in seg
-                    ]
-                    if dither
-                    else [math.floor(v * g + 0.5) for v in seg]
-                )
-                if max(y) > 32767 or min(y) < -32768:
-                    clipped += sum(1 for v in y if v > 32767 or v < -32768)
-                    y = [min(32767, max(-32768, v)) for v in y]
-                out[c::nc] = array.array("h", y)
-            if sys.byteorder == "big":
-                out.byteswap()
-            w.writeframes(out.tobytes())
-    return clipped
 
 
 def read_pcm(path):

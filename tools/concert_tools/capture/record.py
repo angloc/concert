@@ -11,7 +11,7 @@ from pathlib import Path
 
 import imageio_ffmpeg
 
-from concert.capture.browser import DEV_PAGE, open_page
+from concert_tools.capture.browser import DEV_PAGE, open_page
 
 FPS = 12
 """Drawings per second; the video runs at twice this, each drawing held for two frames."""

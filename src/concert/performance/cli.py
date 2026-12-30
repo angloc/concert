@@ -5,12 +5,12 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from concert.mix import flac
 from concert.performance import audition as listen
 from concert.performance import check as checking
 from concert.performance import remix, render
 from concert.performance.production import Production
 from concert.performance.resources import resource_roots
+from concert_tools import flac
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -27,7 +27,7 @@ def main(argv: list[str] | None = None) -> None:
     audition = commands.add_parser("audition", help="synthesise one vocal line")
     for command in (plan, audition):
         command.add_argument(
-            "--prosody", type=Path, help="version 2 prosody editor export"
+            "--prosody", type=Path, help="version 5 prosody editor export"
         )
         command.add_argument(
             "--from-render", type=Path, help="completed render with reusable inputs"

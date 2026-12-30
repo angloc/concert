@@ -3,7 +3,6 @@
 import argparse
 import json
 import os
-import struct
 import subprocess
 import wave
 from pathlib import Path
@@ -16,15 +15,10 @@ from i30_room import check as check_room
 from i30_targets import browser, native
 from i30_targets import prepare as room_packets
 from i31_harp import check_stem
-from i31_plan_verify import compare_edits, phrase_packets, render
+from i31_plan_verify import compare_edits, phrase_packets
 from i31_production_browser import verify as verify_production_browser
 from i31_song_verify import verify as verify_browser
-from i31_stem import verify as verify_stem
-from i31_targets import PACKET
-from i31_targets import prepare as voice_packet
-from i31_targets import run as verify_voice
-from i31_voice import capture as capture_voice
-from i31_voice import freeze, read_json
+from i31_targets import PACKET, check_hosts
 
 RENDERERS = ("room", "voice", "harp", "production")
 MIN_LINE_COVERAGE = 95
@@ -73,59 +67,6 @@ def instrument(root: Path, env: dict[str, str]) -> tuple[dict, list]:
             )
             binaries[key] = target / "release" / name
     return binaries, objects
-
-
-def legacy_edits(fixture: Path, html: Path, voice: Path, output: Path) -> None:
-    """Exercise edits to saved packets that predate the embedded phrase planner."""
-    saved = phrase_packets(html)[0]
-    count, knots = struct.unpack_from("<II", saved)
-    header_end = 104 + 16 * (count + knots)
-    beats = [struct.unpack_from("<d", saved, 104 + 16 * i)[0] for i in range(count)]
-    straight = struct.pack(f"<{count * 3}d", *(x for b in beats for x in (b, 2, 2)))
-    beats[1] += (beats[2] - beats[1]) / 4
-    moved = struct.pack(f"<{count * 3}d", *(x for b in beats for x in (b, 2, 3)))
-    for compact in (False, True):
-        voice_packet(fixture, output, compact=compact)
-        packet = saved[:header_end] + (output / PACKET).read_bytes()
-        clock, samples = render(voice, packet, straight)
-        assert len(samples) > 0 and np.isfinite(samples).all()
-        changed_clock, changed = render(voice, packet, moved)
-        assert len(changed) > 0 and np.isfinite(changed).all()
-        assert changed_clock != clock or not np.array_equal(changed, samples)
-
-
-def expressive_phrase(fixture: Path, work: Path, voice: Path) -> None:
-    """Check internal inhalation and seeded vocal modulation against Python."""
-    inputs = read_json(fixture / "inputs.json")
-    controls = inputs["controls"]
-    onset = controls["segs"][0]["t0"]
-    controls["breaths"].append(
-        {
-            "line": inputs["line_index"],
-            "t0": onset + 0.12,
-            "t1": onset + 0.25,
-            "depth": 0.4,
-        }
-    )
-    inputs["voice"]["instability"] = [onset, 0.18, 6.0, 1.5, 0.1]
-    inputs["settings"].update(
-        xpose=2, xvib=0.05, flut=1.5, aflut=0.1, xam=0.1, ftune=1.5
-    )
-    freeze(inputs, work)
-    result = verify_voice(
-        argparse.Namespace(
-            host="native",
-            fixture=work,
-            output=work / "native",
-            binary=voice,
-            runs=1,
-            compact=False,
-            curves=False,
-            phonemes=True,
-        )
-    )
-    if result:
-        raise ValueError("Expressive phrase parity failed")
 
 
 def pcm(path: Path) -> np.ndarray:
@@ -207,7 +148,9 @@ def exercise(
         if result.returncode == 0 or "run count must be positive" not in result.stderr:
             raise ValueError(f"{executable.name} accepted zero render runs")
 
-    room_fixture = work / "room-fixture"
+    fixture = work / "dsp"
+    parity.unpack(fixture, "dsp")
+    room_fixture = fixture / "room"
     parity.room(plan, room_fixture)
     requests, room_output, room_browser = (
         work / name for name in ("room-requests", "room-native", "room-browser")
@@ -220,24 +163,11 @@ def exercise(
     browser(room_wasm, requests, room_browser, names, 1)
     assert check_room(room_fixture, room_browser)
 
-    fixture = work / "voice-fixture"
-    capture_voice(plan, fixture, 1)
-    for mode in ("control", "compact", "curves", "phonemes"):
-        result = verify_voice(
-            argparse.Namespace(
-                host="native",
-                fixture=fixture,
-                output=work / f"voice-{mode}",
-                binary=binaries["voice"],
-                runs=1,
-                compact=mode == "compact",
-                curves=mode == "curves",
-                phonemes=mode == "phonemes",
-            )
+    for mode in parity.VOICE_MODES:
+        reference = fixture / ("expressive" if mode == "expressive" else "voice")
+        check_hosts(
+            fixture / mode, reference, work / f"voice-{mode}", binaries["voice"]
         )
-        if result:
-            raise SystemExit(f"Voice parity failed for the {mode} packet")
-    expressive_phrase(fixture, work / "expressive", binaries["voice"])
     html = work / "editor.html"
     parity.editor(plan, voice_wasm, binaries["voice"], html)
     compare_edits(
@@ -246,12 +176,16 @@ def exercise(
         parity.edits(plan, "row"),
         reference_native,
     )
-    legacy_edits(fixture, html, binaries["voice"], work / "voice-control")
     verify_browser(html, None)
-    verify_stem(plan, work / "stem", binaries["voice"], voice_wasm)
+    stem, plucks, (frames, gain, expected) = parity.stems(plan)
+    source = work / "stem-input"
+    source.mkdir()
+    (source / PACKET).write_bytes(stem)
+    check_hosts(source, fixture / "stem", work / "stem", binaries["voice"], voice_wasm)
     harp = work / "harp"
-    frames, expected = parity.harp(plan, harp)
-    check_stem(harp, binaries["harp"], harp_wasm, frames, None, expected)
+    (harp / "input").mkdir(parents=True)
+    (harp / "input" / "harp.bin").write_bytes(plucks)
+    check_stem(harp, binaries["harp"], harp_wasm, frames, None, expected, gain)
     production_parity(
         work,
         plan,

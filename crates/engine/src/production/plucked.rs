@@ -22,7 +22,7 @@ pub(super) struct Instrument {
 pub(super) enum Family {
     Harp {
         sympathetic_strings: Vec<i16>,
-        body: Option<Box<Board>>,
+        body: Box<Board>,
     },
     Whistle,
     Pipes {
@@ -53,13 +53,11 @@ pub(super) struct Body {
     channels: [f64; 2],
 }
 
-// Existing guitars share the original string curves. Older saved harp
-// requests supplied only tuning and the list of sympathetic strings.
+// Guitars share the string curves and pizzicato shares the excitation.
 #[derive(Deserialize)]
 struct Defaults {
     pluck: Pluck,
     register: Register,
-    body: Board,
 }
 static DEFAULTS: std::sync::LazyLock<Defaults> = std::sync::LazyLock::new(|| {
     serde_json::from_str(include_str!(
@@ -410,11 +408,14 @@ fn single(
     shift: f64,
 ) -> Result<Packet, String> {
     let events = &playing.notes;
+    if matches!(instrument.family, Family::Harp { .. }) && instrument.register.is_none() {
+        return Err("missing harp register".into());
+    }
     let r = instrument.register();
     r.validate()?;
     let pick = match (&instrument.pluck, &instrument.family) {
         (Some(pick), _) => pick,
-        (None, Family::Harp { .. } | Family::Bowed(_)) => &DEFAULTS.pluck,
+        (None, Family::Bowed(_)) => &DEFAULTS.pluck,
         (None, _) => return Err("missing pluck".into()),
     };
     if pick.position <= 0. || pick.position >= 0.5 {
@@ -440,13 +441,12 @@ fn single(
         Family::Guitar { body } => body.write(&mut p, frames, events.len() as u32)?,
         Family::Harp {
             sympathetic_strings: strings,
-            body,
+            body: board,
         } => {
             if strings.iter().any(|note| !(0..=127).contains(note)) {
                 return Err("invalid sympathetic_strings pitch".into());
             }
             let tuning = instrument.tuning_cents;
-            let board = body.as_deref().unwrap_or_else(|| &DEFAULTS.body);
             board.write(&mut p, frames, events.len() as u32, strings.len() as u32)?;
             let mut random = Random::seeded(3);
             for (i, &note) in strings.iter().enumerate() {

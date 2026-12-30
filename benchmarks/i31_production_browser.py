@@ -5,8 +5,6 @@ from base64 import b64decode
 from pathlib import Path
 
 import numpy as np
-from i31_production import prepare
-from i31_song_audition import build_page
 from playwright.sync_api import expect, sync_playwright
 
 CAPTURE = """
@@ -102,6 +100,9 @@ def verify(
 
 
 def main() -> None:
+    from i31_production import prepare
+    from i31_song_audition import build_page
+
     parser = argparse.ArgumentParser(description=__doc__)
     for name in (
         "plan",

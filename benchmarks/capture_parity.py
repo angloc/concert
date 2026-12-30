@@ -2,6 +2,7 @@
 
 import io
 import json
+import lzma
 import subprocess
 import tarfile
 from contextlib import redirect_stderr, redirect_stdout
@@ -9,18 +10,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import imageio_ffmpeg
+import parity
 import verify_check
 import verify_diction
-from i30_room import capture
+from i30_room import PCM, capture, replay, write_json
 from i31_plan_verify import reference_edits
 from i31_production import prepare
 from i31_song_audition import prepared_phrases
-from i31_voice import digest, read_json
+from i31_stem import prepare as prepare_stem
+from i31_targets import PACKET
+from i31_targets import prepare as prepare_voice
+from i31_voice import capture as capture_voice
+from i31_voice import digest, freeze, read_json
 
 from concert.performance.check import run
 from concert.performance.production import Production
-
-ROOT = Path("tests/fixtures/parity")
 
 
 def capture_text():
@@ -50,7 +54,7 @@ def capture_text():
         "persona": verify_diction.resolve("tenor", reading),
     }
     for key, value in (("check", reports), ("diction", diction)):
-        (ROOT / f"{key}.json").write_text(
+        (parity.ROOT / f"{key}.json").write_text(
             json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n"
         )
 
@@ -101,13 +105,13 @@ def capture_audio(build: Path):
             "-map_metadata",
             "-1",
             "-bitexact",
-            ROOT / "mix.flac",
+            parity.ROOT / "mix.flac",
         ],
         check=True,
     )
     with (
         TemporaryDirectory() as directory,
-        tarfile.open(ROOT / "audio.tar.xz", "w:xz") as archive,
+        tarfile.open(parity.ROOT / "audio.tar.xz", "w:xz") as archive,
     ):
         work = Path(directory)
         packet = prepare(plan, work).read_bytes()
@@ -148,6 +152,71 @@ def capture_audio(build: Path):
         phrases(archive, build / "vocal-edits-plan", "edits")
 
 
+def expressive_phrase(fixture: Path, work: Path):
+    """Preserve the internal inhalation and seeded modulation case."""
+    inputs = read_json(fixture / "inputs.json")
+    controls = inputs["controls"]
+    onset = controls["segs"][0]["t0"]
+    controls["breaths"].append(
+        {
+            "line": inputs["line_index"],
+            "t0": onset + 0.12,
+            "t1": onset + 0.25,
+            "depth": 0.4,
+        }
+    )
+    inputs["voice"]["instability"] = [onset, 0.18, 6.0, 1.5, 0.1]
+    inputs["settings"].update(
+        xpose=2, xvib=0.05, flut=1.5, aflut=0.1, xam=0.1, ftune=1.5
+    )
+    freeze(inputs, work)
+
+
+def capture_dsp():
+    """Freeze the independent Python references from the preserved controls."""
+    with (
+        TemporaryDirectory() as directory,
+        tarfile.open(parity.ROOT / "dsp.tar.xz", "w:xz", preset=2) as archive,
+    ):
+        plan = Path(directory)
+        parity.unpack(plan)
+        room = plan / "room"
+        calls = parity.room_inputs(plan, room)
+        manifest = {"sample_rate_hz": 44100, "calls": calls}
+        write_json(room / "room.json", manifest)
+        expected = room / "expected"
+        replay(room, expected, 1)
+        for call in calls:
+            path = expected / call["output"]
+            call["sha256"] = digest(path)
+            call["frames"] = path.stat().st_size // (2 * PCM.itemsize)
+            (parity.ROOT / f"{path.name}.xz").write_bytes(
+                lzma.compress(path.read_bytes(), preset=2)
+            )
+        record(archive, "room/room.json", manifest)
+        voice = plan / "voice"
+        capture_voice(plan, voice, 1)
+        expressive_phrase(voice, plan / "expressive")
+        for mode in parity.VOICE_MODES:
+            fixture = plan / "expressive" if mode == "expressive" else voice
+            prepare_voice(
+                fixture,
+                plan,
+                compact=mode == "compact",
+                curves=mode == "curves",
+                phonemes=mode in ("phonemes", "expressive"),
+            )
+            record(archive, f"{mode}/{PACKET}", (plan / PACKET).read_bytes())
+        prepare_stem(plan, plan / PACKET, plan / "stem")
+        stem, _, _ = parity.stems(plan)
+        assert stem == (plan / PACKET).read_bytes()
+        for name in ("voice", "expressive", "stem"):
+            for file in ("mono.f64le", "voice.json"):
+                path = plan / name / file
+                record(archive, f"{name}/{file}", path.read_bytes())
+
+
 if __name__ == "__main__":
     capture_text()
     capture_audio(Path("build"))
+    capture_dsp()

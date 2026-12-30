@@ -18,7 +18,7 @@ pub(super) fn packet(
     request: &super::PlayerPart,
 ) -> Result<Packet, String> {
     static SKIN: std::sync::LazyLock<Skin> = std::sync::LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../../../src/concert/band/bodhran.json"))
+        serde_json::from_str(include_str!("../../../../../shared/band/bodhran.json"))
             .expect("bundled drumhead")
     });
     let mut packet = Packet(b"DRM1".to_vec());

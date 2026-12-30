@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from i31_targets import PACKET, WORKER, prepare
 
-from concert.page.offline import OfflinePage
+from concert_tools.page.offline import OfflinePage
 
 
 def main() -> None:

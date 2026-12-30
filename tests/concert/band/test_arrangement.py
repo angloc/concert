@@ -19,13 +19,14 @@ def test_plays_written_dynamics_roll_and_harmonic_on_the_shared_clock(tmp_path):
     (tmp_path / "performance.json").write_text(
         json.dumps(
             {
+                "format_version": 1,
                 "players": {
                     "Harp": {
-                        "lay_back": 0.02,
-                        "roll_spread": 0.1,
-                        "overrides": {"1:1:67": {"ring": 0.5}},
+                        "lay_back_seconds": 0.02,
+                        "roll_spread_seconds": 0.1,
+                        "overrides": {"1:1:67": {"ring_seconds": 0.5}},
                     }
-                }
+                },
             }
         )
     )
@@ -182,10 +183,14 @@ def test_plays_damped_strums_and_unpitched_hits(tmp_path):
     (tmp_path / "performance.json").write_text(
         json.dumps(
             {
+                "format_version": 1,
                 "players": {
-                    "Guitar": {"lay_back": 0.012, "strum_spread": 0.018},
-                    "Bodhran": {"lay_back": 0.01},
-                }
+                    "Guitar": {
+                        "lay_back_seconds": 0.012,
+                        "strum_spread_seconds": 0.018,
+                    },
+                    "Bodhran": {"lay_back_seconds": 0.01},
+                },
             }
         )
     )

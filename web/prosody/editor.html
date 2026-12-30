@@ -1,4 +1,4 @@
-{% extends "src/concert/page/base.html" %}
+{% extends "web/base.html" %}
 {% set language = "en-GB" %}
 {% set title = page_title | default("Concert prosody editor") %}
 {% block head %}
@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy"
   content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'">
 {% endif %}
-{{ stylesheet("src/concert/prosody/editor.css") }}
+{{ stylesheet("web/prosody/editor.css") }}
 {% endblock %}
 {% block body %}
     <main>
@@ -14,13 +14,13 @@
         <h1>Prosody editor</h1>
       </header>
       {% if version %}<p>Version {{ version }}</p>{% endif %}
-{% include "src/concert/prosody/song.html" %}
-{% include "src/concert/prosody/line.html" %}
+{% include "web/prosody/song.html" %}
+{% include "web/prosody/line.html" %}
       <script id="catalogues" type="application/json">{{ catalogues | tojson }}</script>
       {% if audition is defined %}
-      {{ script("src/concert/prosody/editor.js", "src/concert/prosody/audition.js", "src/concert/prosody/song.js", module=true) }}
+      {{ script("web/prosody/editor.js", "web/prosody/audition.js", "web/prosody/song.js", module=true) }}
       {% else %}
-      {{ script("src/concert/prosody/editor.js", "src/concert/prosody/song.js", module=true) }}
+      {{ script("web/prosody/editor.js", "web/prosody/song.js", module=true) }}
       {% endif %}
     </main>
 {% endblock %}

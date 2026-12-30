@@ -158,6 +158,9 @@ fn execute(
     let ok = !findings.iter().any(|d| d["severity"] == "error");
     report["diagnostics"] = Value::Array(findings);
     report["ok"] = json!(ok);
+    if structure && ok && action.is_none() {
+        report["revision"] = json!(edits::revision(&report)?);
+    }
     match action.filter(|_| ok) {
         Some(Action::Audition(name, line, out)) => {
             let voice = plan.voices.get(name).ok_or("unknown vocal cast member")?;
@@ -171,7 +174,7 @@ fn execute(
             score["production"] = json!(file);
             println!(
                 "{}",
-                json!({"version":3,"production":file,"score":score,"lines":{}})
+                json!({"version":5,"production":file,"score":score,"lines":{}})
             );
         }
         Some(Action::Edited(role, index, out, file, take)) => {

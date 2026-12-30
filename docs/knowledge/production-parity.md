@@ -90,7 +90,7 @@ In offline Chromium at 390 × 844 with emulated touch, repeat the following befo
 
 ## Authored requests
 
-The [engine](../../crates/engine/) owns request types. The [worker](../../src/concert/prosody/source-worker.js) assembles them from bundled resources. File inputs accept `-` for standard input where supported.
+The [engine](../../crates/engine/) owns request types. The [worker](../../web/prosody/source-worker.js) assembles them from bundled resources. File inputs accept `-` for standard input where supported.
 
 | Operation | Request | Result |
 | --- | --- | --- |

@@ -106,14 +106,7 @@ def build(
     eighth = 60.0 / bpm / 2.0
 
     syllables = _vocal_syllables(part)
-    versioned = "format_version" in perf
-
-    def authored_anchor(position: Position) -> str:
-        return position.anchor if versioned else position.legacy_anchor
-
-    starts = {
-        authored_anchor(note.position): i for i, (note, _) in enumerate(syllables)
-    }
+    starts = {note.position.anchor: i for i, (note, _) in enumerate(syllables)}
     phrases = perf["phrases"]
     indices = []
     source = production.path("performance")
@@ -121,8 +114,7 @@ def build(
         with at_source(source, "phrases", i, "start", code="invalid-phrase"):
             start = phrase["start"]
             if start not in starts:
-                if versioned:
-                    part.resolve_anchor(start)
+                part.resolve_anchor(start)
                 raise ValueError(
                     f"{part.name}: no sung syllable at phrase start {start!r}"
                 )
@@ -141,14 +133,13 @@ def build(
         section.get("before"): section
         for section in perf.get("instrumental_sections", [])
     }
-    if versioned:
-        phrase_starts = {phrase["start"] for phrase in phrases}
-        for i, section in enumerate(perf.get("instrumental_sections", ())):
-            if "before" in section and section["before"] not in phrase_starts:
-                with at_source(
-                    source, "instrumental_sections", i, "before", code="invalid-section"
-                ):
-                    raise ValueError(f"No phrase starts at {section['before']!r}")
+    phrase_starts = {phrase["start"] for phrase in phrases}
+    for i, section in enumerate(perf.get("instrumental_sections", ())):
+        if "before" in section and section["before"] not in phrase_starts:
+            with at_source(
+                source, "instrumental_sections", i, "before", code="invalid-section"
+            ):
+                raise ValueError(f"No phrase starts at {section['before']!r}")
     written_positions = {key: at * 2 for key, at in part.bar_starts.items()}
     coordinate_knots = [(0.0, 0.0)]
 
@@ -206,22 +197,21 @@ def build(
         first_bars.setdefault(verse, entries[0][0].position.bar)
         pieces = [syl for _, syl in entries]
         syllable_settings = phrase.get("syllables", {})
-        if versioned:
-            for anchor in sorted(
-                syllable_settings.keys() - {note.position.anchor for note, _ in entries}
+        for anchor in sorted(
+            syllable_settings.keys() - {note.position.anchor for note, _ in entries}
+        ):
+            with at_source(
+                source, "phrases", i, "syllables", anchor, code="invalid-syllable"
             ):
-                with at_source(
-                    source, "phrases", i, "syllables", anchor, code="invalid-syllable"
-                ):
-                    part.resolve_anchor(anchor)
-                    raise ValueError(
-                        f"{part.name}: no sung syllable at {anchor!r} in phrase {start}"
-                    )
+                part.resolve_anchor(anchor)
+                raise ValueError(
+                    f"{part.name}: no sung syllable at {anchor!r} in phrase {start}"
+                )
         text = _set_phones(pieces, lex, accent)
         elapsed = 0.0
         word_settings = dict(phrase.get("words", {}))
         for j, (written_note, syllable) in enumerate(entries):
-            anchor = authored_anchor(written_note.position)
+            anchor = written_note.position.anchor
             if (j == 0 or not pieces[j - 1]["word"].endswith("-")) and (
                 settings := word_settings.pop(anchor, None)
             ):

@@ -13,17 +13,8 @@ from random import Random
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from i31_curve_packet import pack_curves
 from i31_targets import PACKET
 from i31_voice import PCM, read_json
-
-from concert.diction import connected
-from concert.performance import feasibility, perform
-from concert.performance.compromises import choose
-from concert.performance.permissions import Permissions
-from concert.performance.production import Production
-from concert.prosody import edits
-from concert.voice import engine, sing
 
 
 def phrase_packets(html: Path) -> list[bytes]:
@@ -96,6 +87,16 @@ def render(native: Path, packet: bytes, edit: bytes | None = None):
 
 def reference_edits(build: Path, lines):
     """Yield the exact Python planner output and user edit for each line."""
+    from i31_curve_packet import pack_curves
+
+    from concert.diction import connected
+    from concert.performance import feasibility, perform
+    from concert.performance.compromises import choose
+    from concert.performance.permissions import Permissions
+    from concert.performance.production import Production
+    from concert.prosody import edits
+    from concert.voice import engine, sing
+
     plan = read_json(build / "resolved-plan.json")
     files = plan["performers"][plan["lead"]]
     production = Production.load(Path(plan["production"]))

@@ -62,9 +62,7 @@ class _Entry:
         return round(clock.at(float(beat) + offset), 12) + correction
 
 
-def _entries(
-    part: Part, overrides: dict, *, unpitched: bool, versioned: bool
-) -> list[_Entry]:
+def _entries(part: Part, overrides: dict, *, unpitched: bool) -> list[_Entry]:
     def written_at(position: Position) -> Fraction:
         return part.bar_starts[position.label] + position.beat
 
@@ -142,7 +140,7 @@ def _entries(
         if note.tie == "start":
             ties[tie] = len(entries)
         pitch_key = str(int(pitch)) if pitch is not None else "unpitched"
-        anchor = note.position.anchor if versioned else note.position.legacy_anchor
+        anchor = note.position.anchor
         key = f"{anchor}:{pitch_key}"
         if key in overrides:
             seen.add(key)
@@ -382,7 +380,6 @@ def from_score(
             part,
             overrides,
             unpitched=family == "bodhran",
-            versioned="format_version" in performance,
         )
         if windows is not None:
             entries = [

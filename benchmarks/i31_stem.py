@@ -7,17 +7,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from i30_targets import browser, native
-from i31_curve_packet import pack_curves
-from i31_targets import PACKET, WORKER
-from i31_voice import PCM, check, digest, read_json, write_json
-
-from concert.performance.production import Production
-from concert.voice import engine, sing
+from i31_targets import PACKET, check_hosts
+from i31_voice import PCM, digest, read_json, write_json
 
 
 def prepare(build: Path, packet: Path, reference: Path | None = None) -> None:
     """Bundle the lead phrases and save the floating-point Python reference."""
+    from i31_curve_packet import pack_curves
+
+    from concert.performance.production import Production
+    from concert.voice import engine, sing
+
     plan = read_json(build / "resolved-plan.json")
     lead = plan["lead"]
     files = plan["performers"][lead]
@@ -101,29 +101,7 @@ def verify(build: Path, work: Path, executable: Path, wasm: Path) -> None:
     source, reference = (work / name for name in ("input", "python"))
     source.mkdir()
     prepare(build, source / PACKET, reference)
-    for host in ("native", "browser"):
-        output = work / host
-        output.mkdir()
-        if host == "native":
-            timings = native(executable, source, output, 1)
-        else:
-            timings = browser(wasm, source, output, [PACKET], 1, worker=WORKER)
-        with (output / PACKET).open("rb") as stream:
-            rate, channels, first, frames = struct.unpack("<IIiI", stream.read(16))
-            (output / "mono.f64le").write_bytes(stream.read())
-        write_json(
-            output / "voice.json",
-            {
-                "sample_rate_hz": rate,
-                "channel_count": channels,
-                "first_sample": first,
-                "frames": frames,
-            },
-        )
-        write_json(output / "timings.json", timings)
-        if not check(reference, output):
-            raise ValueError(f"Vocal stem parity failed on {host}")
-        print(f"{host}: {timings}", flush=True)
+    check_hosts(source, reference, work, executable, wasm)
 
 
 def main() -> None:

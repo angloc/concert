@@ -161,7 +161,7 @@ def verify(html: Path, executable: Path | None) -> None:
             page.get_by_role("button", name="Download JSON").click()
         saved = download.value.path()
         document = json.loads(saved.read_text())
-        assert document["version"] == 2 and set(document["lines"]) == set(selected)
+        assert document["version"] == 5 and set(document["lines"]) == set(selected)
         page.reload()
         page.get_by_label("Open JSON file").set_input_files(saved)
         expect(page.locator("song-prosody > output")).to_have_text("Opened JSON.")

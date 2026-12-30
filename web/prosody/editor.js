@@ -1,3 +1,5 @@
+const prosodyVersion = 5;
+const ticksPerSpan = 12000;
 const dynamics = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
 const levelStep = 24;
 const barSnapPixels = 9;
@@ -5,6 +7,21 @@ const beatSnapPixels = 6;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const isObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+
+// Signed ticks relative to the written syllable, independent of tempo.
+function span({ starts, beats }, i) {
+  return (starts[i + 1] ?? beats) - starts[i];
+}
+
+function shiftTicks(notation, i, beat) {
+  return Math.round(
+    ((beat - notation.starts[i]) * ticksPerSpan) / span(notation, i),
+  );
+}
+
+function onset(notation, i, shift) {
+  return notation.starts[i] + (span(notation, i) * shift) / ticksPerSpan;
+}
 
 function rulerMarks(notation) {
   const marks = [];
@@ -576,7 +593,7 @@ class ProsodyEditor extends HTMLElement {
           beat,
           next.beat - beatPerPixel * this.#clearance(index, index + 1),
         )
-      : end;
+      : onset(this.#line.notation, index, ticksPerSpan - 1);
     return [min, max];
   }
 
@@ -612,6 +629,14 @@ class ProsodyEditor extends HTMLElement {
       axis === "timing"
         ? { ...before, beat: clamp(value, ...this.#limits(index)) }
         : { ...before, level: dynamics[clamp(Math.round(value), 0, 7)] };
+    if (axis === "timing") {
+      const { notation } = this.#line;
+      after.beat = onset(
+        notation,
+        index,
+        shiftTicks(notation, index, after.beat),
+      );
+    }
     if (after.beat === before.beat && after.level === before.level)
       return false;
     this.#items[index] = after;

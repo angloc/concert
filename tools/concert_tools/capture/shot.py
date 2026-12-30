@@ -11,7 +11,7 @@ from pathlib import Path
 
 from playwright.sync_api import Error
 
-from concert.capture.browser import DEV_PAGE, open_page
+from concert_tools.capture.browser import DEV_PAGE, open_page
 
 
 def items(a: argparse.Namespace) -> list[float]:

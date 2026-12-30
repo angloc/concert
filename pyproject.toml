@@ -13,22 +13,22 @@ dependencies = [
 ]
 
 [project.scripts]
-concert = "concert:main"
+concert = "concert_tools:main"
 concert-reference = "concert.performance.cli:main"
 concert-band = "concert.band.render:main"
 concert-feasibility = "concert.performance.feasibility:main"
 concert-fit = "concert.voice.fit:main"
-concert-flac = "concert.mix.flac:main"
+concert-flac = "concert_tools.flac:main"
 concert-mix = "concert.mix.mix:main"
-concert-page = "concert.page.build:main"
+concert-page = "concert_tools.page.build:main"
 concert-perform = "concert.performance.perform:main"
 concert-preflight = "concert.review.preflight:main"
-concert-record = "concert.capture.record:main"
+concert-record = "concert_tools.capture.record:main"
 concert-render = "concert.performance.render:main"
 concert-score-check = "concert.score.check:main"
-concert-shot = "concert.capture.shot:main"
+concert-shot = "concert_tools.capture.shot:main"
 concert-sing = "concert.voice.sing:main"
-concert-timeline = "concert.page.timeline:main"
+concert-timeline = "concert_tools.page.timeline:main"
 baselinecheck = "repochecks.baseline:main"
 doccheck = "repochecks.doccheck:main"
 tagcheck = "repochecks.tagcheck:main"
@@ -54,13 +54,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.version]
 source = "code"
-path = "src/repochecks/tagcheck/version.py"
+path = "tools/repochecks/tagcheck/version.py"
 expression = "PACKAGE_VERSION"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/concert", "src/repochecks"]
+packages = ["src/concert", "tools/concert_tools", "tools/repochecks"]
 
 [tool.ruff]
+src = [".", "src", "tools"]
 extend-exclude = ["vendor/abc2xml"]
 
 [tool.pytest.ini_options]
@@ -74,7 +75,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["concert", "repochecks"]
+source = ["concert", "concert_tools", "repochecks"]
 core = "sysmon"
 concurrency = ["thread", "multiprocessing"]
 branch = false

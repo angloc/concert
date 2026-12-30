@@ -1,22 +1,20 @@
-// The portable score contains authored music. Navigation and both history
-// stacks belong to the local performance, even when a step changes singer.
+// A single revision covers the complete cast, including untouched scores.
 function portablePerformance(take, voices) {
   const { root, roles, id, name } = take;
-  const cast = {};
-  for (const [ref, role] of Object.entries(roles)) {
-    cast[ref] = { revision: voices[ref].revision };
-    if (ref !== root)
-      Object.assign(cast[ref], { score: role.score, lines: sparseLines(role) });
-  }
-  return {
-    version: 4,
+  const doc = {
+    version: prosodyVersion,
     performance: id,
     name,
     production: root,
-    score: roles[root].score,
-    lines: sparseLines(roles[root]),
-    cast,
+    revision: voices[root].revision,
   };
+  for (const [ref, role] of Object.entries(roles)) {
+    const lines = sparseLines(role);
+    if (!Object.keys(lines).length) continue;
+    if (ref === root) doc.lines = lines;
+    else (doc.cast ??= {})[ref] = { lines };
+  }
+  return doc;
 }
 
 function requireState(valid) {
@@ -25,34 +23,36 @@ function requireState(valid) {
 }
 
 async function readPerformance(raw, catalogues, groups, voices) {
-  const root = Object.keys(groups).find((key) =>
-    Object.hasOwn(groups[key], raw.production),
-  );
+  const root = raw.production;
+  const cast = raw.cast === undefined ? {} : raw.cast;
   requireState(
-    raw.version === 4 &&
-      root &&
+    raw.version === prosodyVersion &&
+      Object.hasOwn(groups, root) &&
       typeof raw.performance === "string" &&
       raw.performance.trim() &&
-      (raw.name === undefined ||
-        (typeof raw.name === "string" && raw.name.trim())) &&
-      isObject(raw.cast) &&
-      sameScore(Object.keys(raw.cast).sort(), Object.keys(groups[root]).sort()),
+      typeof raw.name === "string" &&
+      raw.name.trim() &&
+      !("score" in raw) &&
+      isObject(cast) &&
+      Object.keys(cast).every(
+        (key) =>
+          key !== root &&
+          Object.hasOwn(groups[root], key) &&
+          isObject(cast[key]) &&
+          isObject(cast[key].lines),
+      ),
   );
+  if (raw.revision !== voices[root].revision)
+    throw Error("The score has changed.");
   const roles = {};
   for (const ref of Object.keys(groups[root])) {
-    const member = raw.cast[ref];
-    const source = ref === raw.production ? raw : member;
-    if (
-      member?.revision !== voices[ref].revision ||
-      !sameScore(source.score, catalogues.get(ref))
-    )
-      throw Error("The score has changed.");
-    if (ref === raw.production && ("lines" in member || "score" in member))
-      throw Error("The same role appears twice.");
-    const role = readDocument(
-      { version: 4, production: ref, score: source.score, lines: source.lines },
-      catalogues,
-    );
+    const source = ref === root ? raw : cast[ref];
+    const role = readDocument({
+      version: prosodyVersion,
+      production: ref,
+      score: catalogues.get(ref),
+      lines: source?.lines === undefined ? {} : source.lines,
+    });
     await validateReadings(role.score, role.lines);
     roles[ref] = role;
   }
@@ -60,7 +60,7 @@ async function readPerformance(raw, catalogues, groups, voices) {
     root,
     roles,
     id: raw.performance,
-    name: raw.name ?? "Imported",
+    name: raw.name,
     ref: root,
     positions: {},
     undo: [],
@@ -95,8 +95,13 @@ async function checkHistory(take, stack, side, other, catalogues) {
     if (edit === null) delete role.lines[anchor];
     else {
       const checked = readDocument(
-        { version: 4, production: ref, lines: { [anchor]: edit } },
-        catalogues,
+        {
+          version: prosodyVersion,
+          production: ref,
+          score: catalogues.get(ref),
+          lines: { [anchor]: edit },
+        },
+        true,
       );
       role.lines[anchor] = step[other] = checked.lines[anchor];
       if (!edits.has(ref)) edits.set(ref, []);

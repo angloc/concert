@@ -9,22 +9,16 @@ from struct import pack
 from tempfile import TemporaryDirectory
 
 import numpy as np
-from i31_curve_packet import pack_curves
-from i31_plan_packet import PlannerInputs
 from i31_targets import PACKET, WORKER
 from i31_voice import PCM, read_json
 
-from concert.diction import singer
-from concert.page.offline import OfflinePage
-from concert.performance import perform
-from concert.performance.perform import linger, vary_singer
-from concert.performance.production import Production
-from concert.performance.rules import DYNAMICS
-from concert.voice import engine, sing
+from concert_tools.page.offline import OfflinePage
 
 
 def saved_packet(score: dict, line: dict, index: int) -> bytes:
     """Encode the selected phrase's written and performed clock."""
+    from concert.performance.rules import DYNAMICS
+
     timing = score["lines"][index]
     notation = line["notation"]
     tempo = list(zip(score["tempo"]["positions"], score["tempo"]["times"], strict=True))
@@ -45,6 +39,15 @@ def saved_packet(score: dict, line: dict, index: int) -> bytes:
 
 def prepared_phrases(build: Path, catalogue: dict):
     """Yield each phrase's edit packet components and plain voice packet."""
+    from i31_curve_packet import pack_curves
+    from i31_plan_packet import PlannerInputs
+
+    from concert.diction import singer
+    from concert.performance import perform
+    from concert.performance.perform import linger, vary_singer
+    from concert.performance.production import Production
+    from concert.voice import engine, sing
+
     plan = read_json(build / "resolved-plan.json")
     if plan["edited_lines"] or not plan["ready"]:
         raise ValueError(
@@ -148,20 +151,15 @@ def build_page(
                 "Provide one dynamics marking per syllable on the opening line"
             )
         comparison = {
-            "version": 2,
+            "version": 5,
             "production": catalogue["production"],
             "score": catalogue,
             "lines": {
-                line["anchor"]: {
-                    "syllables": [
-                        {"beat": beat, "level": level}
-                        for beat, level in zip(starts, markings, strict=True)
-                    ]
-                }
+                line["anchor"]: {"syllables": [{"level": level} for level in markings]}
             },
         }
     OfflinePage().write(
-        "src/concert/prosody/editor.html",
+        "web/prosody/editor.html",
         output,
         page_title=f"{catalogue['title']} · Prosody editor",
         catalogues=[catalogue],
@@ -189,6 +187,8 @@ def build_page(
 
 def main() -> None:
     """Build the offline editor from the saved plan and WebAssembly renderer."""
+    from concert.performance.rules import DYNAMICS
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("wasm", type=Path)

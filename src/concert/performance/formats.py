@@ -4,14 +4,11 @@ from fractions import Fraction
 from pathlib import Path
 
 
-def version(data: dict, source: Path | str) -> int:
-    """Identify a legacy document or a supported versioned document."""
-    if "format_version" not in data:
-        return 0
-    value = data["format_version"]
+def check_version(data: dict, source: Path | str) -> None:
+    """Require the current authored format."""
+    value = data.get("format_version")
     if type(value) is not int or value != 1:
         raise ValueError(f"{source}: unsupported format_version {value!r}")
-    return value
 
 
 def eighths(quarters: float | str) -> float:
@@ -106,7 +103,7 @@ def performance_units(data: dict) -> None:
                     change = note[edge]
                     if not isinstance(change, dict):
                         raise ValueError(
-                            f"Instrument note {edge} needs offset_quarters and offset_seconds"
+                            f"Instrument note {edge} needs an offset object"
                         )
                     note[edge] = (
                         eighths(change.get("offset_quarters", 0)),
