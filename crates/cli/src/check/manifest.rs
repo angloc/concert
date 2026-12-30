@@ -1,6 +1,6 @@
 //! Native build identity. Resolve the same inputs again before reusing dry tracks.
 use super::*;
-use concert_engine::production::{self, Recording, Stage, Track};
+use concert_engine::production::{self, Recording, Stage, Track, TrackKind};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeSet,
@@ -8,8 +8,51 @@ use std::{
     io::{self, Write},
 };
 
-fn digest(data: &[u8]) -> String {
+pub(super) fn digest(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
+}
+
+pub(super) fn load(out: &Path) -> Result<Value, Box<dyn Error>> {
+    let previous: Value = serde_json::from_slice(
+        &fs::read(out.join("manifest.json"))
+            .map_err(|e| format!("cannot load completed build: {e}"))?,
+    )?;
+    if previous["format_version"] != 1
+        || previous["build"]["version"] != 1
+        || previous["ok"] != true
+    {
+        return Err("unsupported native build manifest. Run concert render".into());
+    }
+    Ok(previous)
+}
+
+pub(super) fn clock(previous: &Value, performed: &Value) -> Result<usize, Box<dyn Error>> {
+    let audio = &previous["audio"];
+    let frames = production::frame_count(performed["seconds"].as_f64().ok_or("missing clock")?);
+    if audio["mix"] != "mix.wav"
+        || audio["frames"] != frames
+        || audio["sample_rate"] != 44100
+        || audio["channels"] != 2
+    {
+        return Err("invalid recording clock".into());
+    }
+    Ok(frames)
+}
+
+pub(super) fn recording(
+    out: &Path,
+    previous: &Value,
+    name: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let file = out.join(name);
+    if !file.symlink_metadata().is_ok_and(|m| m.is_file()) {
+        return Err(format!("missing recording {name}").into());
+    }
+    let bytes = fs::read(file)?;
+    if previous["build"]["files"][name] != digest(&bytes) {
+        return Err(format!("recording changed: {name}. Run concert render").into());
+    }
+    Ok(bytes)
 }
 
 pub(super) fn snapshot(
@@ -118,6 +161,7 @@ impl Layout {
         previous: &Value,
         saved: &Value,
         report: &Value,
+        excerpt: Option<(f64, &[f64])>,
     ) -> Result<Recording, Box<dyn Error>> {
         let old = &previous["build"];
         if old["inputs"] != saved["inputs"] {
@@ -127,31 +171,13 @@ impl Layout {
         let audio = &previous["audio"];
         if old["order"] != self.order()
             || audio["stems"] != self.stems
-            || audio["mix"] != "mix.wav"
             || fields(&old["files"]).count() != self.tracks.len() + 2
             || fields(&old["stage"]).count() != self.tracks.len() + 1
         {
             return Err("invalid build track list".into());
         }
-        let frames = production::frame_count(
-            report["structure"]["performed"]["seconds"]
-                .as_f64()
-                .ok_or("missing clock")?,
-        );
-        if audio["frames"] != frames || audio["sample_rate"] != 44100 || audio["channels"] != 2 {
-            return Err("invalid recording clock".into());
-        }
-        let read = |name: &str| -> Result<Vec<u8>, Box<dyn Error>> {
-            let file = out.join(name);
-            if !file.symlink_metadata().is_ok_and(|m| m.is_file()) {
-                return Err(format!("missing recording {name}").into());
-            }
-            let bytes = fs::read(file)?;
-            if old["files"][name] != digest(&bytes) {
-                return Err(format!("recording changed: {name}. Run concert render").into());
-            }
-            Ok(bytes)
-        };
+        let frames = clock(previous, &report["structure"]["performed"])?;
+        let read = |name: &str| recording(out, previous, name);
         // Protect an externally edited master before committing a replacement.
         read("mix.wav")?;
         let voice = read("voice.wav")?;
@@ -166,7 +192,13 @@ impl Layout {
             tracks.push(Track {
                 audio: read(file)?,
                 angle,
-                distant: serde_json::from_value(meta["distant"].clone())?,
+                kind: if backing {
+                    TrackKind::Backing
+                } else if serde_json::from_value(meta["distant"].clone())? {
+                    TrackKind::Distant
+                } else {
+                    TrackKind::Instrument
+                },
                 stage: Stage {
                     position: if backing {
                         production::backing_position(angle)
@@ -182,7 +214,27 @@ impl Layout {
         }
         let lead = string(&saved["inputs"]["lead"]);
         let level = saved["inputs"]["cast"][lead]["level_lufs"].as_f64();
-        Ok(production::remix(frames, voice, tracks, &self.mix, level)?)
+        let mut mix = self.mix.clone();
+        let (frames, voice) = if let Some((origin, samples)) = excerpt {
+            for track in &mut tracks {
+                track.excerpt(frames, origin, samples.len())?;
+            }
+            mix["room"] = json!(false);
+            for key in ["fade", "room_change"] {
+                mix.as_object_mut().unwrap().remove(key);
+            }
+            (samples.len(), production::mono_wav(samples))
+        } else {
+            (frames, voice)
+        };
+        Ok(production::remix(
+            frames,
+            voice,
+            tracks,
+            &mix,
+            &report["structure"]["performed"]["cues"],
+            level,
+        )?)
     }
 
     pub fn publish(
@@ -224,7 +276,7 @@ impl Layout {
             let file = &slot.file;
             let stage = track.stage;
             saved["stage"][file] = json!({
-                "angle":track.angle, "distant":track.distant, "position":stage.position,
+                "angle":track.angle, "distant":track.kind == TrackKind::Distant, "position":stage.position,
                 "send":stage.send, "width":stage.width, "gain":stage.gain,
                 "recording_gain":stage.recording_gain
             });

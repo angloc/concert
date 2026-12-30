@@ -9,6 +9,7 @@ from time import perf_counter
 
 import numpy as np
 from i30_targets import browser, native
+from i31_voice import digest
 
 from concert.band import dsp, harp
 from concert.band.render import LEVEL, do_harp, harp_notes
@@ -89,13 +90,20 @@ def verify(
     packets = work / "input"
     packets.mkdir(parents=True)
     model_packet(packets / PACKET, group, frames, shift)
+    reference = expected = None
     if reference_wav is None:
         started = perf_counter()
         with Pool(2) as pool:
             reference = np.asarray(do_harp(pool, group, frames, shift), dtype="<f8")
         print(f"Python harp stem: {perf_counter() - started:.3f} s", flush=True)
     else:
-        expected = reference_wav.read_bytes()
+        expected = digest(reference_wav)
+    check_stem(work, executable, wasm, frames, reference, expected)
+
+
+def check_stem(work, executable, wasm, frames, reference, expected):
+    """Exercise both hosts with one prepared bank and one reference."""
+    packets = work / "input"
     for host in ("native", "browser"):
         output = work / host
         output.mkdir()
@@ -107,7 +115,7 @@ def verify(
         if audio.size != 2 * frames or not np.isfinite(audio).all():
             raise ValueError(f"{host} harp stem has an invalid frame count or samples")
         channels = audio.reshape((2, frames))
-        if reference_wav is None:
+        if reference is not None:
             peak = float(np.max(np.abs(channels - reference)))
             if not np.any(reference) or peak > 1e-6:
                 raise ValueError(
@@ -117,7 +125,7 @@ def verify(
         else:
             wave = output / "harp.wav"
             dsp.write_wav(str(wave), list(channels), LEVEL["harp"])
-            if wave.read_bytes() != expected:
+            if digest(wave) != expected:
                 raise ValueError(
                     f"{host} harp stem WAV differs from the Python reference"
                 )

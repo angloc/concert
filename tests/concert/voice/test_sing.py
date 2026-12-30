@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import wave
 
 import pytest
@@ -19,6 +20,10 @@ from concert.voice import sing
     ],
 )
 def test_sing_with_release_and_articulation_options(tmp_path, selection, duration):
+    # Keep the saved performance and fitted shapes independent of checkout builds.
+    shutil.unpack_archive(
+        "tests/fixtures/parity/audio.tar.xz", tmp_path / "build", filter="data"
+    )
     out = tmp_path / "voice.wav"
     legato = {
         "release": True,
@@ -29,7 +34,9 @@ def test_sing_with_release_and_articulation_options(tmp_path, selection, duratio
     }
     subprocess.run(
         [
-            shutil.which("concert-sing"),
+            sys.executable,
+            "-c",
+            "from concert.voice import shapes, sing; shapes.ROOT = sing.ROOT = '.'; sing.main()",
             *selection,
             "--xpose",
             "5",

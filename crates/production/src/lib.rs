@@ -89,6 +89,49 @@ fn header(frames: usize, channels: usize) -> Vec<u8> {
     out
 }
 
+/// Borrow the interleaved samples from a native recording after checking its clock and format.
+pub fn wav_pcm(bytes: &[u8], frames: usize, channels: usize) -> Result<&[u8], &'static str> {
+    Request::check_frames(frames)?;
+    if !(1..=2).contains(&channels)
+        || bytes.len() != WAV_HEADER + frames * channels * 2
+        || !bytes.starts_with(&header(frames, channels))
+    {
+        return Err("invalid WAV format or duration");
+    }
+    Ok(&bytes[WAV_HEADER..])
+}
+
+/// Encode a normalised mono take or dry audition at the production sample rate.
+pub fn mono_wav(samples: &[f64]) -> Vec<u8> {
+    wav([samples], 32768.)
+}
+
+impl Track {
+    /// Align a recorded stereo stem to a dry audition, padding outside the take.
+    pub fn excerpt(
+        &mut self,
+        frames: usize,
+        origin: f64,
+        length: usize,
+    ) -> Result<(), &'static str> {
+        let pcm = wav_pcm(&self.audio, frames, 2)?;
+        let start = (origin * RATE as f64).round() as isize;
+        let source = start.max(0) as usize;
+        let dest = start.saturating_neg().max(0) as usize;
+        let count = frames
+            .saturating_sub(source)
+            .min(length.saturating_sub(dest));
+        let mut out = header(length, 2);
+        out.resize(WAV_HEADER + length * 4, 0);
+        if count > 0 {
+            let at = WAV_HEADER + dest * 4;
+            out[at..at + count * 4].copy_from_slice(&pcm[source * 4..(source + count) * 4]);
+        }
+        self.audio = out;
+        Ok(())
+    }
+}
+
 fn wav<const N: usize>(channels: [&[f64]; N], scale: f64) -> Vec<u8> {
     let frames = channels[0].len();
     let mut out = header(frames, N);
@@ -170,11 +213,18 @@ struct Backing {
     windows: Option<Vec<[f64; 2]>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TrackKind {
+    Instrument,
+    Distant,
+    Backing,
+}
+
 pub struct Track {
     pub audio: Vec<u8>,
     pub stage: Stage,
     pub angle: f64,
-    pub distant: bool,
+    pub kind: TrackKind,
 }
 
 pub struct Request {
@@ -195,6 +245,10 @@ pub struct Request {
     voice_position: [f64; 3],
     voice_send: [f64; 2],
     target: f64,
+    band_gain: f64,
+    wet_gain: f64,
+    pub room_change: Option<f64>,
+    pub fade: Option<[usize; 2]>,
     edits: Vec<(usize, Vec<u8>, Vec<u8>)>,
     edit_step: u32,
 }
@@ -293,9 +347,39 @@ impl Request {
                 recording_gain,
             },
             target,
+            band_gain: 1.,
+            wet_gain: 1.,
+            room_change: None,
+            fade: None,
             edits: Vec::new(),
             edit_step: 2,
         })
+    }
+
+    pub fn set_trims(&mut self, band_db: f64, wet_db: f64) -> Result<(), &'static str> {
+        let band = dynamics::db(band_db);
+        let wet = dynamics::db(wet_db);
+        // Mixing uses f64, but the master rounds its input to f32.
+        if [band, wet, band * wet]
+            .iter()
+            .any(|&gain| !(gain as f32).is_finite())
+        {
+            return Err("mix.band_db or mix.wet_db exceeds the gain range");
+        }
+        self.band_gain = band;
+        self.wet_gain = wet;
+        Ok(())
+    }
+
+    // Use the same playback gain for ducking and mixing. Keep the recorded
+    // stage intact so a subsequent remix always starts from the dry take.
+    fn playback_gain(&self, track: &Track) -> f64 {
+        track.stage.gain
+            * if track.kind == TrackKind::Backing {
+                1.
+            } else {
+                self.band_gain
+            }
     }
 
     pub fn frames(&self) -> usize {
@@ -437,7 +521,7 @@ impl Request {
 
     pub fn record(&self, voice_angle: f64, room: bool) -> Result<Recording, &'static str> {
         let (lead, tracks) = self.stems()?;
-        let voice = wav([&lead], 32768.);
+        let voice = mono_wav(&lead);
         self.finish(lead, voice, tracks, voice_angle, room)
     }
 
@@ -462,13 +546,10 @@ impl Request {
         room: bool,
     ) -> Result<Recording, &'static str> {
         let frames = self.frames;
-        let valid = |bytes: &[u8], n| {
-            bytes.len() == WAV_HEADER + frames * n * 2 && bytes.starts_with(&header(frames, n))
-        };
-        if !valid(&voice, 1) || tracks.iter().any(|t| !valid(&t.audio, 2)) {
-            return Err("invalid dry WAV format or duration");
+        for track in &tracks {
+            wav_pcm(&track.audio, frames, 2)?;
         }
-        let lead = voice[WAV_HEADER..]
+        let lead = wav_pcm(&voice, frames, 1)?
             .chunks_exact(2)
             .map(|b| f64::from(i16::from_le_bytes([b[0], b[1]])) / 32768.)
             .collect();
@@ -523,7 +604,7 @@ impl Request {
         mut stem: Stereo,
         stage: Stage,
         angle: f64,
-        distant: bool,
+        kind: TrackKind,
     ) -> Result<Track, &'static str> {
         if stem.iter().any(|c| c.len() != self.frames) {
             return Err("stem does not match the production clock");
@@ -533,7 +614,7 @@ impl Request {
             audio: wav([&stem[0], &stem[1]], 1.),
             stage,
             angle,
-            distant,
+            kind,
         })
     }
 
@@ -559,7 +640,7 @@ impl Request {
             gain * headroom
         } else {
             let peak = voice.iter().map(|x| x.abs()).fold(0.0, f64::max);
-            10.0_f64.powf(-3.0 / 20.0) / if peak == 0.0 { 1.0 } else { peak }
+            dynamics::db(-3.) / if peak == 0.0 { 1.0 } else { peak }
         };
         let lead: Vec<_> = voice
             .iter()
@@ -596,7 +677,11 @@ impl Request {
                 stem,
                 stage,
                 player.angle,
-                player.parts[0].1.family() == Family::Other,
+                if player.parts[0].1.family() == Family::Other {
+                    TrackKind::Distant
+                } else {
+                    TrackKind::Instrument
+                },
             )?);
         }
         for singer in &self.backing {
@@ -618,7 +703,12 @@ impl Request {
                 gain: 1. / headroom,
                 recording_gain: headroom,
             };
-            band.push(self.track([mono.clone(), mono], stage, singer.angle, false)?);
+            band.push(self.track(
+                [mono.clone(), mono],
+                stage,
+                singer.angle,
+                TrackKind::Backing,
+            )?);
         }
         Ok((lead, band))
     }
@@ -629,7 +719,7 @@ impl Request {
         // One detector for the combined accompaniment, before seating.
         let mut band_presence = vec![0.; self.frames];
         for player in stems {
-            let gain = player.stage.gain * CENTRE_GAIN / 32768.;
+            let gain = self.playback_gain(player) * CENTRE_GAIN / 32768.;
             for (out, [l, r]) in band_presence
                 .iter_mut()
                 .zip(pcm(&player.audio[WAV_HEADER..]))
@@ -687,30 +777,34 @@ impl Request {
         };
         let vocal = pan(voice_angle);
         let duck = self.balance(&mut lead, stems);
-        let mut mix = [vec![0.0; self.frames], vec![0.0; self.frames]];
-        let mut sends = room.then(|| mix.clone());
+        let silence = || std::array::from_fn(|_| vec![0.; self.frames]);
+        let mut mix = silence();
+        if room && let Some(onset) = self.room_change {
+            change_room(&mut mix, &lead, onset);
+        }
+        let mut sends = room.then(silence);
         for (i, channel) in mix.iter_mut().enumerate() {
             add(channel, &lead, CENTRE_GAIN * vocal[i]);
         }
         if let Some(sends) = &mut sends {
+            let [early, late] = self
+                .voice_send
+                .map(|gain| gain * self.wet_gain * CENTRE_GAIN);
             for channel in sends {
-                add(channel, &lead, self.voice_send[1] * CENTRE_GAIN);
+                add(channel, &lead, late);
             }
             for (index, block) in lead.chunks(SEGMENT).enumerate() {
                 let reflections = reflect(block.to_vec(), reflection(self.voice_position, 0.014));
                 for (channel, samples) in mix.iter_mut().zip(reflections) {
-                    add(
-                        &mut channel[index * SEGMENT..],
-                        &samples,
-                        self.voice_send[0] * CENTRE_GAIN,
-                    );
+                    add(&mut channel[index * SEGMENT..], &samples, early);
                 }
             }
         }
         drop(lead);
         for player in stems {
             let stage = player.stage;
-            let gain = stage.gain / 32768.0;
+            let [early, late] = stage.send.map(|gain| gain * self.wet_gain);
+            let gain = self.playback_gain(player) / 32768.0;
             let mut history = [[[0.; 2]; 1]; 2];
             for (index, block) in player.audio[WAV_HEADER..].chunks(SEGMENT * 4).enumerate() {
                 let start = index * SEGMENT;
@@ -725,7 +819,7 @@ impl Request {
                     dynamics::filter_from(channel, &self.band_filter, state);
                     apply(channel, &duck[control..], duck[control.saturating_sub(1)]);
                 }
-                let distant = player.distant;
+                let distant = player.kind == TrackKind::Distant;
                 let band_reflections = room.then(|| {
                     let mono: Vec<_> = band[0]
                         .iter()
@@ -757,8 +851,8 @@ impl Request {
                         if distant { 0.30 } else { 1. },
                     );
                     if let (Some(reflections), Some(sends)) = (&band_reflections, &mut sends) {
-                        add(&mut channel[start..], &reflections[i], stage.send[0]);
-                        add(&mut sends[i][start..], &band[i], stage.send[1]);
+                        add(&mut channel[start..], &reflections[i], early);
+                        add(&mut sends[i][start..], &band[i], late);
                     }
                 }
             }
@@ -789,8 +883,62 @@ impl Request {
             &self.weighting,
             &self.oversample,
             self.target,
+            self.fade,
         );
         Ok(mix)
+    }
+}
+
+pub fn smooth(x: f64) -> f64 {
+    let x = x.clamp(0., 1.);
+    x * x * (3. - 2. * x)
+}
+
+// Layer two moving doubles and a longer room over the lead. Read the original
+// take so the delays and modulation stay continuous across segment boundaries.
+fn change_room(mix: &mut Stereo, lead: &[f64], onset: f64) {
+    let sr = RATE as f64;
+    let start = ((onset * sr) as usize / B) * B;
+    if start >= lead.len() {
+        return;
+    }
+    let mut send = Vec::with_capacity(lead.len() - start);
+    for (block, samples) in lead[start..].chunks(B).enumerate() {
+        let frame = start + block * B;
+        let ramp = smooth((frame as f64 / sr - onset) / 1.5);
+        send.extend(samples.iter().map(|v| v * ramp * 0.55));
+        for (base, depth, rate, phase, pan) in [
+            (0.0125, 0.0011, 0.31, 0., [0.85, 0.35]),
+            (0.0178, 0.0014, 0.23, 2.1, [0.35, 0.85]),
+        ] {
+            let omega = std::f64::consts::TAU * rate / sr;
+            for i in frame..frame + samples.len() {
+                let pos = i as f64 - sr * (base + depth * (omega * i as f64 + phase).sin());
+                if pos < 0. {
+                    continue;
+                }
+                let j = pos as usize;
+                let v = lead[j] + (lead[j + 1] - lead[j]) * pos.fract();
+                for (channel, gain) in mix.iter_mut().zip(pan) {
+                    channel[i] += v * ramp * 0.50 * gain;
+                }
+            }
+        }
+    }
+    let tail = late_owned(
+        [send.clone(), send],
+        &Late {
+            t60: 4.6,
+            t60_high: 2.,
+            cutoff: 2900.,
+            pre_delay: 0.045,
+            tail: 0.,
+            low_cut: 170.,
+            size: 1.15,
+        },
+    );
+    for (channel, reverb) in mix.iter_mut().zip(tail) {
+        add(&mut channel[start..], &reverb, CENTRE_GAIN);
     }
 }
 

@@ -77,7 +77,7 @@ Caption: one performance supplies the tempo map and word timing used to resolve 
 
 ### The production build
 
-`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes and mixer settings. Native [remix](../../user/formats-v1.md#native-remix) reuses dry tracks only when the effective recording inputs and WAV hashes match. Python rendering saves the master, timeline, dry tracks and `production-build.json`. Python remix verifies the production and stems before reapplying the mix. Export encodes the current master as lossless FLAC.
+`concert check` validates authored JSON, resolves the cast and prepares the shared clock without synthesis. The [report](../../user/formats-v1.md#check-report) identifies input locations. Native rendering adds a [build manifest](../../user/formats-v1.md#native-build-manifest) with recording inputs, WAV hashes, base gains and sends, and separate mix adjustments. Native [remix](../../user/formats-v1.md#native-remix) reuses dry tracks only when the effective recording inputs and WAV hashes match. `concert-reference` retains `production-build.json` for parity work. [Native export](../../user/formats-v1.md#native-export) verifies and encodes the saved master.
 
 ### New song and accent
 
@@ -142,4 +142,4 @@ A player’s `stage_degrees` overrides the family seat in `mix.stage_degrees`. P
 
 The mixer uses equal-power panning for the centre component of each configured stem and narrows the stereo spread towards the edges. Omitted stems use their existing placement. Stage angles affect direct sound. The chapel reflections use the room's own source positions.
 
-`mix.band_db` sets the band gain before vocal ducking and final loudness mastering. The default is 0 dB. The mixer's `--band` option overrides the production setting. `mix.room` defaults to `true`. Set it to `false` for dry playback, including at cues that would change the room. With the room enabled, `mix.wet_db` trims the room sends and `--wet` overrides that trim.
+`mix.band_db` sets the band gain before vocal ducking and final loudness mastering. The default is 0 dB. The mixer's `--band` option overrides the production setting. `mix.room` defaults to `true`. Set it to `false` for dry playback, including at cues that would change the room. `mix.wet_db` trims the normal room sends and `--wet` overrides it. [Room changes and fades](../../user/formats-v1.md#native-recording) follow performed cues.

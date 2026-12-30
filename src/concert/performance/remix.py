@@ -142,7 +142,7 @@ def load(build: Path) -> dict:
     path = build / MANIFEST
     if not path.is_file():
         raise ValueError(
-            f"{build}: no completed production build. Run concert render first."
+            f"{build}: no completed production build. Run concert-reference render first."
         )
     manifest = json.loads(path.read_text())
     if manifest.get("version") != 1:
@@ -158,7 +158,7 @@ def verify_stems(build: Path, manifest: dict) -> None:
         path = build / file
         if not path.is_file() or _fingerprint(path) != fingerprint:
             raise ValueError(
-                f"{path}: rendered stem is missing or changed. Run concert render."
+                f"{path}: rendered stem is missing or changed. Run concert-reference render."
             )
 
 
@@ -173,7 +173,7 @@ def run(build: Path) -> dict:
     previous = original["inputs"]
     if current["common"] != previous["common"]:
         raise ValueError(
-            "Score, lead or shared render inputs changed. Run concert render."
+            "Score, lead or shared render inputs changed. Run concert-reference render."
         )
     changed = [
         name
@@ -182,7 +182,7 @@ def run(build: Path) -> dict:
     ]
     if changed:
         raise ValueError(
-            f"Render inputs changed for {', '.join(sorted(changed))}. Run concert render."
+            f"Render inputs changed for {', '.join(sorted(changed))}. Run concert-reference render."
         )
     verify_stems(build, original)
 

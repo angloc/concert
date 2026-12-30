@@ -94,15 +94,8 @@ def render(native: Path, packet: bytes, edit: bytes | None = None):
     return output[:16], np.frombuffer(output, dtype=PCM, offset=16)
 
 
-def verify(
-    build: Path,
-    packets: list[bytes],
-    native: Path,
-    lines: list[int],
-    *,
-    reference_native: Path | None = None,
-) -> None:
-    """Check edited phrases against Python's timing and selection rules."""
+def reference_edits(build: Path, lines):
+    """Yield the exact Python planner output and user edit for each line."""
     plan = read_json(build / "resolved-plan.json")
     files = plan["performers"][plan["lead"]]
     production = Production.load(Path(plan["production"]))
@@ -210,18 +203,35 @@ def verify(
                 reference_packet,
                 phonemes=True,
             )
-            expected_clock, expected = render(
-                reference_native or native, reference_packet.read_bytes()
-            )
+            reference_data = reference_packet.read_bytes()
 
         edit_packet = struct.pack(
             f"<{len(revised) * 3}d", *(x for beat in revised for x in (beat, 4.0, 4.0))
         )
-        clock, samples = render(native, packets[index], edit_packet)
+        yield number, reference_data, edit_packet, len(trace)
+
+
+def verify(
+    build: Path,
+    packets: list[bytes],
+    native: Path,
+    lines: list[int],
+    *,
+    reference_native: Path | None = None,
+) -> None:
+    """Check edited phrases against Python's timing and selection rules."""
+    compare_edits(packets, native, reference_edits(build, lines), reference_native)
+
+
+def compare_edits(packets, native, edits, reference_native):
+    """Render both sides on the same host to compare every sample exactly."""
+    for number, reference, edit_packet, compromises in edits:
+        expected_clock, expected = render(reference_native or native, reference)
+        clock, samples = render(native, packets[number - 1], edit_packet)
         if clock != expected_clock or not np.array_equal(samples, expected):
             raise ValueError(f"Line {number} differs from the Python planner")
         print(
-            f"Line {number}: identical samples, {len(trace)} pronunciation or timing compromises."
+            f"Line {number}: identical samples, {compromises} pronunciation or timing compromises."
         )
 
 

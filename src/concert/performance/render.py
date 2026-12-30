@@ -201,7 +201,7 @@ def build_plan(
         reuse_file = from_plan / "audition-reuse.json"
         if not reuse_file.is_file():
             raise ValueError(
-                "Prepare the reuse directory with an unedited concert plan"
+                "Prepare the reuse directory with an unedited concert-reference plan"
             )
         reuse = json.loads(reuse_file.read_text())
         if reuse["format_version"] != 1 or reuse["inputs"] != _phrase_inputs(

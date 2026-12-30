@@ -183,7 +183,14 @@ impl Voice {
             }
             "<(" | ">(" if self.wedge.is_none() => {
                 self.wedge = Some(self.marks.len());
-                ("hairpin", &name[..1])
+                (
+                    if name == "<(" {
+                        "crescendo"
+                    } else {
+                        "diminuendo"
+                    },
+                    &name[..1],
+                )
             }
             "<)" | ">)" => {
                 let i = self.wedge.take().ok_or("unmatched hairpin end")?;

@@ -110,6 +110,24 @@ pub(super) struct Performance {
 }
 
 impl Performance {
+    pub(super) fn decode(
+        packet: &mut Packet<'_>,
+        rate: f64,
+    ) -> Result<(Self, Vec<[f64; 3]>), &'static str> {
+        let [first, samples, breath_count] = packet.u32s()?;
+        if rate <= 0.0 || samples < 2 {
+            return Err("invalid phrase performance");
+        }
+        let points = packet.rows(samples as usize)?;
+        let breaths: Vec<[f64; 3]> = packet.rows(breath_count as usize)?;
+        let performance = Performance {
+            first,
+            rate,
+            points,
+        };
+        Ok((performance, breaths))
+    }
+
     pub(super) fn vowel_pitch(&self, start: f64, end: f64) -> f64 {
         let index = |time: f64| {
             let i = (time * self.rate) as i64 - i64::from(self.first);
@@ -471,17 +489,7 @@ impl Prepared {
         } else {
             packet.rows(count)?
         };
-        let [first, samples, breath_count] = packet.u32s()?;
-        if config[1] <= 0.0 || samples < 2 {
-            return Err("invalid phrase performance");
-        }
-        let points = packet.rows(samples as usize)?;
-        let mut breaths: Vec<[f64; 3]> = packet.rows(breath_count as usize)?;
-        let mut performance = Performance {
-            first,
-            rate: config[1],
-            points,
-        };
+        let (mut performance, mut breaths) = Performance::decode(packet, config[1])?;
         if let Some((_, clock)) = replan {
             performance = performance.retimed(clock);
             for [a, b, _] in &mut breaths {

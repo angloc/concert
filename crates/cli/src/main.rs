@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or render FILE --build DIR [--resource-path DIR] or remix --build DIR or plan --production FILE or audition FILE CAST LINE OUTPUT or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or render FILE --build DIR [--film] [--strict] [--resource-path DIR] or remix --build DIR or export --build DIR --out FILE.flac or plan --production FILE [--editor] or audition FILE CAST LINE OUTPUT or audition FILE --prosody EDIT --line N --out WAV [--performer CAST|--from-render DIR] or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
 fn run() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -18,6 +18,15 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
     };
     if operation == "check" {
         return check::run(&args[1..], None);
+    }
+    if operation == "export" {
+        let [build, flag, output] = rest else {
+            return Err(USAGE.into());
+        };
+        if path != "--build" || flag != "--out" {
+            return Err(USAGE.into());
+        }
+        return check::export(build.as_ref(), output.as_ref());
     }
     if operation == "remix" {
         let [build] = rest else {
@@ -32,6 +41,10 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         let [flag, build, resources @ ..] = rest else {
             return Err(USAGE.into());
         };
+        let film = resources.first().is_some_and(|s| s == "--film");
+        let resources = &resources[usize::from(film)..];
+        let strict = resources.first().is_some_and(|s| s == "--strict");
+        let resources = &resources[usize::from(strict)..];
         if flag != "--build"
             || !resources
                 .chunks(2)
@@ -41,25 +54,56 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         }
         let mut options = vec![path.clone()];
         options.extend_from_slice(resources);
-        return check::run(&options, Some(check::Action::Render(build.as_ref())));
+        return check::run(
+            &options,
+            Some(check::Action::Render(
+                build.as_ref(),
+                concert_engine::production::RenderOptions {
+                    strict,
+                    film: film.then(Vec::new),
+                },
+            )),
+        );
     }
     if operation == "plan" && path == "--production" {
+        if let [source, flag] = rest
+            && flag == "--editor"
+        {
+            return check::run(std::slice::from_ref(source), Some(check::Action::Editor));
+        }
         let mut options = vec!["--structure".into()];
         options.extend_from_slice(rest);
         return check::run(&options, None);
     }
     if operation == "audition" {
-        let [name, line, out] = rest else {
-            return Err(USAGE.into());
-        };
-        return check::run(
-            std::slice::from_ref(path),
-            Some(check::Action::Audition(
+        let action = match rest {
+            [name, line, out] => check::Action::Audition(
                 name.to_str().ok_or(USAGE)?,
                 line.to_str().ok_or(USAGE)?.parse()?,
                 out.as_ref(),
-            )),
-        );
+            ),
+            [flag, edit, l, line, o, out, options @ ..]
+                if flag == "--prosody" && l == "--line" && o == "--out" =>
+            {
+                let (role, take) = match options {
+                    [] => (None, None),
+                    [key, name] if key == "--performer" => {
+                        (Some(name.to_str().ok_or(USAGE)?), None)
+                    }
+                    [key, dir] if key == "--from-render" => (None, Some(dir.as_ref())),
+                    _ => return Err(USAGE.into()),
+                };
+                let index = line
+                    .to_str()
+                    .ok_or(USAGE)?
+                    .parse::<usize>()?
+                    .checked_sub(1)
+                    .ok_or("editor lines start at 1")?;
+                check::Action::Edited(role, index, out.as_ref(), edit.as_ref(), take)
+            }
+            _ => return Err(USAGE.into()),
+        };
+        return check::run(std::slice::from_ref(path), Some(action));
     }
     let mut input = Vec::new();
     if operation == "catalogue" && rest.is_empty() {

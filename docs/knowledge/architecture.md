@@ -10,9 +10,9 @@ Concert renders a score with a physical model of a singing voice and modelled in
 
 The root [Cargo workspace](../../Cargo.toml) contains the [Rust packages](../../crates/). The [singer compiler](../../crates/fit/) calibrates voices and the [production renderer](../../crates/production/) combines prepared parts. The [verification harness](../../benchmarks/rust_verify.py) discovers workspace members and binaries through locked Cargo metadata.
 
-The Python application is one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
+The Python reference and tools share one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
-The [Rust runtime decision](../decisions/0034-rust-application-runtime.md) assigns musical operations to a shared library. The Python `concert` application still loads complete productions, packages the editor and supplies reference results. The [project plan](../../PROJECT_PLAN.md) tracks the remaining operations.
+The [Rust runtime decision](../decisions/0034-rust-application-runtime.md) assigns musical operations to a shared library. Python packages the pages and supplies independent comparison results. The [project plan](../../PROJECT_PLAN.md) tracks the remaining operations.
 
 ## Shared application engine
 
@@ -50,49 +50,21 @@ The build is a pipeline of files. The selected production identifies the score, 
 
 ```mermaid
 flowchart LR
-  song[songs/] --> performance
-  accents --> diction
-  singers --> diction
-  diction --> performance
-  performance -->|perf.json| voice
-  performance -->|score.json| band
-  performance -->|production-timeline.json| mix
-  performance -->|shared timing and controls| page
-  diction --> voice
-  voice -->|voice.wav| mix
-  band -->|stems| mix
-  mix -->|song.flac| page
+  song[songs/] --> native[Native renderer]
+  singers --> native
+  instruments --> native
+  native -->|mix.wav| encoder[Tagged FLAC encoder]
+  native -->|manifest.json| timeline[Film adapter]
+  timeline --> page
+  encoder -->|song.flac| page
+  encoder --> download[Lossless download]
   film --> page
   page --> html[dist/bide_version.html]
 ```
 
-Caption: data and modules feed one another through files in `build/`, ending in a single page.
-
 ## Behaviour
 
-`make package` renders Wild Rover first and keeps its mix in `build/wild-rover.wav` for the standalone lossless FLAC. It renders Danny Boy second so that the film stages and developer export use Danny Boy's controls and audio. Ordinary verification runs the same stages on the ten-second Row Home production and writes the test package to `build/verification/`. The diagram follows the Danny Boy page build. Each stage reads the previous stage's files in `build/` and writes its own.
-
-```mermaid
-sequenceDiagram
-  participant M as make package
-  participant P as concert-perform
-  participant V as concert-sing
-  participant B as concert-band
-  participant X as concert-mix + concert-flac
-  participant T as concert-timeline + concert-page
-  M->>P: check the score, plan the performance, and run preflight
-  P-->>M: plan-check.json and, if accepted, score.json, perf.json, production-timeline.json
-  M->>V: render every line with personas
-  V-->>M: build/voice.wav
-  M->>B: render the band in the song's key
-  B-->>M: build/stem_*.wav
-  M->>X: mix, then encode
-  X-->>M: build/song.flac
-  M->>T: film code and song into one page
-  T-->>M: dist/bide_version.html
-```
-
-Caption: one build, stage by stage, with the files each stage hands on.
+`make package` keeps the Wild Rover master in `build/wild-rover.wav` for lossless encoding. It records Danny Boy with `--film` and keeps the master in `build/film.wav`. The adapter reads the same take’s manifest before Make discards the temporary tracks. Ordinary verification uses one ten-second native Row Home take for both outputs. It also builds a separate Python comparison take for the historical experiments.
 
 ## Modules
 
@@ -116,11 +88,11 @@ Native [production checking](production-parity.md#authored-requests) and the edi
 
 ### Production
 
-The [Python application](../../src/concert/performance/) exposes `check`, `plan`, `audition`, `render`, `remix` and `export`. Checks resolve resources, validate settings and locate cross-file errors. Audition can mix one phrase with verified stem excerpts. `make audio` uses `concert-render`.
+The [native CLI](../../crates/cli/) drives `concert` and `make audio`. Planning supplies the editor’s active lines and notation. Planning and rendering share one timeline for inserted rests. Python assembles HTML and retains reference plans and film timing.
 
-The native planner applies [seeded variation](../../crates/engine/src/variation.rs) before synthesis. [Native remix](../../crates/cli/src/check/manifest.rs) resolves the cast using saved search paths, derives filenames from that cast and checks the recording inputs and WAV hashes. It feeds the dry PCM and new seats into the render mixer, stages both outputs and publishes the manifest last.
+The native planner applies [seeded variation](../../crates/engine/src/variation.rs) before synthesis. [Native remix](../../crates/cli/src/check/manifest.rs) resolves the cast from saved paths, verifies inputs and WAV hashes, mixes dry PCM and publishes the manifest last. [Export](../../crates/cli/src/check/export.rs) shares those checks for the master and stages the FLAC beside its destination. Each pass starts from the recorded stage. Band gain affects ducking and playback. Room gain scales early and late sends. The lead’s performed cues time the extra doubles and reverb, and the stereo fade before loudness measurement.
 
-The performance resolves declared cues and writes `build/production-timeline.json`. The mix uses the resolved effect cues. The film adapter uses the duration, word timings and performance controls. See [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
+The film adapter uses actual lead phone spans, pitch and level from the [renderer](../../crates/engine/src/production.rs). Its duration follows the master frame count. The [editor document reader](../../crates/cli/src/check/edits.rs) validates the written catalogue before handing timing and pronunciation to the same preview as the worker. Accompanied auditions reuse the remix input checks and crop stems at the preview’s breath onset. See the [description model](description/model.md#production-timeline) and [decision 0024](../decisions/0024-production-timeline.md).
 
 ### Tempo map
 

@@ -295,6 +295,17 @@ impl VocalPlan {
         })
     }
 
+    pub(crate) fn origin(&self, index: usize) -> Result<f64, String> {
+        // Leave room for the breath even if the attack precedes beat zero.
+        Ok(self
+            .phrases
+            .get(&index)
+            .ok_or("no sung phrase at this line")?
+            .segments[0]
+            .t0
+            - 0.55)
+    }
+
     pub fn audition(
         &self,
         index: usize,
@@ -307,8 +318,7 @@ impl VocalPlan {
             .ok_or("no sung phrase at this line")?;
         let mut segments = phrase.segments.clone();
         let mut notes = phrase.notes.clone();
-        // Leave room for the breath even if the attack precedes beat zero.
-        let shift = 0.55 - segments[0].t0;
+        let shift = -self.origin(index)?;
         for s in &mut segments {
             s.t0 += shift;
             s.t1 += shift;

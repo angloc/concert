@@ -11,14 +11,18 @@ VERSION_TAG ?= v0.0.0
 VERSION     := $(VERSION_TAG:v%=%)
 PRODUCTION  ?= songs/danny-boy/production.json
 STRICT_PREFLIGHT ?= 0
+STRICT_FLAG = $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
 PROSODY_PAGE ?= build/production-prosody.html
 # Keep test media out of the release upload directory.
 BUILD       := build
 TEST_DIST   := $(BUILD)/verification
 DIST        := $(if $(FIXTURE_PACKAGE),$(TEST_DIST),dist)
-LOSSLESS_MIX := $(BUILD)/$(if $(FIXTURE_PACKAGE),mix,wild-rover).wav
+FILM_MIX := $(BUILD)/film.wav
+LOSSLESS_MIX := $(if $(FIXTURE_PACKAGE),$(FILM_MIX),$(BUILD)/wild-rover.wav)
 UV          := uv run --locked
 export COVERAGE_FILE := $(CURDIR)/.coverage
+# The fitter launches workers from a temporary directory outside the checkout.
+export COVERAGE_RCFILE := $(CURDIR)/pyproject.toml
 # Measure the Python package stages during verification.
 STAGE        = $(UV) $(if $(COVER_PACKAGE),sh -c 'exec coverage run "$$(command -v "$$0")" "$$@"')
 
@@ -96,7 +100,7 @@ verify: check
 
 .PHONY: javascript-verify
 javascript-verify:
-	$(MAKE) production-editor PRODUCTION_EDITOR_REFERENCE="$(BUILD)"
+	$(MAKE) production-editor
 	CONCERT_TEST_DIST="$(abspath $(TEST_DIST))" CONCERT_CHROMIUM="$${CONCERT_CHROMIUM:-$$($(UV) python -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')}" \
 		npm exec --prefix baseline -- vitest run --coverage --config baseline/vitest.config.mjs \
 		--reporter=default --reporter=json --outputFile.json=$(BUILD)/javascript-test-results.json
@@ -115,23 +119,28 @@ check-deliverables:
 	$(MAKE) docs-check
 
 # Build the selected audio production and its shared timing without film tooling.
-audio:
-	$(UV) $(if $(COVER_PACKAGE),coverage run -m,python -m) concert.performance.render --fit --production "$(PRODUCTION)" $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
+TAKE ?= $(BUILD)/take
+.PHONY: reference-audio native-cli
+audio: native-cli
+	"$(NATIVE_ENGINE)" render "$(PRODUCTION)" --build "$(TAKE)" $(STRICT_FLAG)
 
-# The test build uses the same encoders and packagers with one short production.
-package:
-ifeq ($(FIXTURE_PACKAGE),1)
-	$(MAKE) audio PRODUCTION=songs/row-home/production.json
-else
-	$(MAKE) audio PRODUCTION=songs/wild-rover/production.json
-	mv $(BUILD)/mix.wav $(BUILD)/wild-rover.wav
-	$(MAKE) audio PRODUCTION=songs/danny-boy/production.json
-endif
+# Offline experiments and deliberate fixture capture use the independent renderer.
+reference-audio:
+	$(UV) python -m concert.performance.render --fit --production "$(PRODUCTION)" $(STRICT_FLAG)
+
+# Native renders require a fresh destination. Keep the release inputs only.
+FILM_SONG := $(if $(FIXTURE_PACKAGE),row-home,danny-boy)
+package: native-cli
+	@mkdir -p "$(BUILD)"
+	@work=$$(mktemp -d "$(BUILD)/package.XXXXXXXX"); trap 'rm -rf "$$work"' EXIT; \
+		$(if $(FIXTURE_PACKAGE),,"$(NATIVE_ENGINE)" render songs/wild-rover/production.json --build "$$work/download" $(STRICT_FLAG) >/dev/null; mv "$$work/download/mix.wav" "$(LOSSLESS_MIX)";) \
+		"$(NATIVE_ENGINE)" render songs/$(FILM_SONG)/production.json --build "$$work/film" --film $(STRICT_FLAG) >/dev/null; \
+		$(STAGE) concert-timeline "$$work/film/manifest.json"; \
+		mv "$$work/film/mix.wav" "$(FILM_MIX)"
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
 	$(STAGE) concert-flac $(LOSSLESS_MIX) $(DIST)/wild-rover_$(VERSION).flac --lossless --title "$(if $(FIXTURE_PACKAGE),Row Home,The Wild Rover)"
-	$(STAGE) concert-flac $(BUILD)/mix.wav $(BUILD)/song.flac --requant --max-bytes 9000000 --title "$(if $(FIXTURE_PACKAGE),Row Home,Danny Boy)"
-	$(STAGE) concert-timeline
+	$(STAGE) concert-flac $(FILM_MIX) $(BUILD)/song.flac --requant --max-bytes 9000000 --title "$(if $(FIXTURE_PACKAGE),Row Home,Danny Boy)"
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
 	$(MAKE) prosody PROSODY_PAGE="$(DIST)/prosody-editor_$(VERSION).html"
@@ -142,7 +151,7 @@ endif
 test:
 	rm -f .coverage .coverage.*
 	$(MAKE) package FIXTURE_PACKAGE=1 COVER_PACKAGE=1
-	CONCERT_TEST_DIST=$(abspath $(TEST_DIST)) CONCERT_TEST_MIX=$(abspath $(BUILD)/mix.wav) \
+	CONCERT_TEST_DIST=$(abspath $(TEST_DIST)) CONCERT_TEST_MIX=$(abspath $(FILM_MIX)) \
 		$(UV) coverage run -m pytest -p no:cacheprovider --durations=20
 
 # export draws the whole film in headless Chromium and encodes it with the
@@ -209,10 +218,6 @@ VOICE_AUDITION_PAGE ?= $(BUILD)/leaving-of-liverpool-editor.html
 prosody-audition: voice-build
 	$(UV) python benchmarks/i31_song_audition.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(VOICE_AUDITION_PAGE)"
 
-# Reuse the short Python render and its fitted voice to check the Rust engines.
-RUST_REFERENCE_BUILD ?= $(BUILD)
-RUST_REFERENCE_PLAN := $(BUILD)/rust-reference-plan
-RUST_EDIT_PLAN := $(BUILD)/vocal-edits-plan
 HARP_RUST_BUILD := $(abspath $(BUILD)/i31-harp)
 .PHONY: harp-build rust-verify voice-edit-sweep
 harp-build:
@@ -235,13 +240,10 @@ production-build:
 	cd crates/production && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(PRODUCTION_RUST_BUILD)"
 
 production-editor: voice-build production-build
-	$(UV) concert plan songs/row-home/production.json $(if $(PRODUCTION_EDITOR_REFERENCE),--from-render "$(PRODUCTION_EDITOR_REFERENCE)") --build "$(RUST_REFERENCE_PLAN)"
-	$(UV) python benchmarks/i31_production_browser.py "$(RUST_REFERENCE_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(PRODUCTION_WASM)" "$(BUILD)/production-editor" "$(PRODUCTION_EDITOR)" --version "$(VERSION)"
+	$(UV) python benchmarks/parity.py "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(PRODUCTION_WASM)" "$(BUILD)/production-editor" "$(PRODUCTION_EDITOR)" --version "$(VERSION)"
 
 rust-verify: voice-build room-build harp-build production-build
-	$(UV) concert plan songs/row-home/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_REFERENCE_PLAN)"
-	$(UV) concert plan benchmarks/fixtures/vocal-edits/production.json --from-render "$(RUST_REFERENCE_BUILD)" --build "$(RUST_EDIT_PLAN)"
-	$(UV) python -u benchmarks/rust_verify.py "$(RUST_REFERENCE_BUILD)" "$(RUST_REFERENCE_PLAN)" "$(RUST_EDIT_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
+	$(UV) python -u benchmarks/rust_verify.py "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
 
 # Keep absolute checkout and dependency-cache paths out of the shipped binaries.
 EDITOR_FLAGS = RUSTC_WRAPPER="$(CURDIR)/crates/engine/rustc.sh"
@@ -266,8 +268,10 @@ $(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.jso
 EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
 NATIVE_ENGINE := $(EDITOR_RUST_BUILD)/release/concert-native
 .PHONY: editor-diction-verify native-engine
-native-engine:
+native-engine: native-cli
 	cargo clippy --locked -p concert-cli -p concert-engine --all-targets -- -D warnings
+
+native-cli:
 	cargo build --locked -p concert-cli --release --target-dir "$(EDITOR_RUST_BUILD)"
 	ln -sf concert-native "$(EDITOR_RUST_BUILD)/release/concert"
 

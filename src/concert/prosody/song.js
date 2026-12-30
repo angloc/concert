@@ -325,11 +325,13 @@ class SongProsody extends HTMLElement {
         line,
         data.lines[line.anchor]?.syllables ? data.lines[line.anchor] : null,
       );
+      const role = data.production.split("#")[1];
       this.querySelector("[data-audition-command]").textContent =
-        "concert audition production.json --build rehearsal --prosody edit.json " +
+        "concert audition production.json --prosody edit.json " +
         "--line " +
         (select.selectedIndex + 1) +
-        " --out line.wav";
+        " --out line.wav" +
+        (role ? " --performer '" + role.replaceAll("'", "'\\''") + "'" : "");
       controls();
       editor.querySelector("[data-track]").inert = !!panel && !panel.disabled;
     };

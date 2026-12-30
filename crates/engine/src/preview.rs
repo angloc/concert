@@ -184,13 +184,8 @@ pub fn inspect(mut request: Preview) -> Result<Vec<Value>, String> {
 }
 
 pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
-    if let Some(context) = request.production.take() {
-        let planned = context.plan(&request)?;
-        return planned.vocal.audition(
-            planned.index,
-            request.voice.profile,
-            request.voice.compiled,
-        );
+    if request.production.is_some() {
+        return performed_audio(request).map(|(_, samples)| samples);
     }
     let Prepared {
         notes,
@@ -207,4 +202,19 @@ pub fn render(mut request: Preview) -> Result<Vec<f64>, String> {
         0,
         &Value::Null,
     )
+}
+
+/// Return the production time of the first sample, including the breath lead-in.
+pub fn performed_audio(mut request: Preview) -> Result<(f64, Vec<f64>), String> {
+    let context = request
+        .production
+        .take()
+        .ok_or("missing production context")?;
+    let planned = context.plan(&request)?;
+    let origin = planned.vocal.origin(planned.index)?;
+    let samples =
+        planned
+            .vocal
+            .audition(planned.index, request.voice.profile, request.voice.compiled)?;
+    Ok((origin, samples))
 }

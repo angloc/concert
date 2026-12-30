@@ -9,17 +9,15 @@ import wave
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import imageio_ffmpeg
 import numpy as np
-from i30_room import capture as capture_room
+import parity
 from i30_room import check as check_room
 from i30_targets import browser, native
 from i30_targets import prepare as room_packets
-from i31_harp import verify as verify_harp
-from i31_plan_verify import phrase_packets, render
-from i31_plan_verify import verify as verify_edits
-from i31_production import prepare as production_packet
+from i31_harp import check_stem
+from i31_plan_verify import compare_edits, phrase_packets, render
 from i31_production_browser import verify as verify_production_browser
-from i31_song_audition import build_page, prepared_phrases
 from i31_song_verify import verify as verify_browser
 from i31_stem import verify as verify_stem
 from i31_targets import PACKET
@@ -146,7 +144,6 @@ def pcm(path: Path) -> np.ndarray:
 
 def production_parity(
     work: Path,
-    reference: Path,
     plan: Path,
     production_wasm: Path,
     voice_wasm: Path,
@@ -154,14 +151,29 @@ def production_parity(
     production: Path,
 ) -> None:
     """Compare the same production through both application entry points."""
-    packet = production_packet(plan, work / "production")
+    packet = plan / "production.bin"
     output = work / "native.wav"
     env = {"LLVM_PROFILE_FILE": os.environ["LLVM_PROFILE_FILE"], "PATH": ""}
     subprocess.run([production, "--wav", packet, output], check=True, env=env)
-    python = pcm(reference / "mix.wav").astype(np.int32)
-    assert np.max(np.abs(pcm(output).astype(np.int32) - python)) <= 1
+    raw = subprocess.check_output(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-v",
+            "error",
+            "-xerror",
+            "-i",
+            parity.ROOT / "mix.flac",
+            "-f",
+            "s16le",
+            "-",
+        ]
+    )
+    python = np.frombuffer(raw, dtype="<i2").reshape(-1, 2).T.astype(np.int32)
+    master = pcm(output).astype(np.int32)
+    assert python.shape == master.shape
+    assert np.max(np.abs(master - python)) <= 1
     html = work / "production.html"
-    build_page(plan, voice_wasm, voice, html, production=(production_wasm, packet))
+    parity.editor(plan, voice_wasm, voice, html, production_wasm)
     edited_packet = work / "edited.bin"
     browser_mix = verify_production_browser(
         html, python / 32768.0, tolerance=2 / 32768.0, edited_packet=edited_packet
@@ -172,9 +184,7 @@ def production_parity(
 
 def exercise(
     work: Path,
-    reference: Path,
     plan: Path,
-    edit_plan: Path,
     voice_wasm: Path,
     room_wasm: Path,
     harp_wasm: Path,
@@ -197,7 +207,7 @@ def exercise(
             raise ValueError(f"{executable.name} accepted zero render runs")
 
     room_fixture = work / "room-fixture"
-    capture_room(reference, room_fixture, None)
+    parity.room(plan, room_fixture)
     requests, room_output, room_browser = (
         work / name for name in ("room-requests", "room-native", "room-browser")
     )
@@ -228,44 +238,34 @@ def exercise(
             raise SystemExit(f"Voice parity failed for the {mode} packet")
     expressive_phrase(fixture, work / "expressive", binaries["voice"])
     html = work / "editor.html"
-    build_page(plan, voice_wasm, binaries["voice"], html)
-    verify_edits(
-        plan,
+    parity.editor(plan, voice_wasm, binaries["voice"], html)
+    compare_edits(
         phrase_packets(html),
         binaries["voice"],
-        [1, 2],
-        reference_native=reference_native,
+        parity.edits(plan, "row"),
+        reference_native,
     )
     legacy_edits(fixture, html, binaries["voice"], work / "voice-control")
     verify_browser(html, None)
     verify_stem(plan, work / "stem", binaries["voice"], voice_wasm)
-    verify_harp(
-        Path("songs/row-home/production.json"),
-        work / "harp",
-        binaries["harp"],
-        harp_wasm,
-        reference / "stem_harp.wav",
-    )
+    harp = work / "harp"
+    frames, expected = parity.harp(plan, harp)
+    check_stem(harp, binaries["harp"], harp_wasm, frames, None, expected)
     production_parity(
         work,
-        reference,
         plan,
         production_wasm,
         voice_wasm,
         binaries["voice"],
         binaries["production"],
     )
-    catalogue = read_json(edit_plan / "prosody-score.json")["score"]
     packets = [
-        payload + model
-        for _, payload, model, _ in prepared_phrases(edit_plan, catalogue)
+        path.with_suffix(".payload").read_bytes()
+        + path.with_suffix(".model").read_bytes()
+        for _, _, path in parity.lines(plan, "edits")
     ]
-    verify_edits(
-        edit_plan,
-        packets,
-        binaries["voice"],
-        list(range(1, len(packets) + 1)),
-        reference_native=reference_native,
+    compare_edits(
+        packets, binaries["voice"], parity.edits(plan, "edits"), reference_native
     )
 
 
@@ -305,12 +305,9 @@ def coverage(work: Path, objects: list[Path]) -> None:
 
 
 def main() -> None:
-    """Run the Rust quality gate against a previously rendered reference."""
+    """Run the Rust quality gate against the preserved short fixtures."""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in (
-        "reference",
-        "plan",
-        "edit_plan",
         "voice_wasm",
         "room_wasm",
         "harp_wasm",
@@ -325,13 +322,13 @@ def main() -> None:
             "RUSTFLAGS": "-C instrument-coverage",
             "LLVM_PROFILE_FILE": str(work / "%m-%p.profraw"),
         }
+        plan = work / "parity"
+        parity.unpack(plan)
         binaries, objects = instrument(work, env)
         os.environ["LLVM_PROFILE_FILE"] = env["LLVM_PROFILE_FILE"]
         exercise(
             work,
-            args.reference,
-            args.plan,
-            args.edit_plan,
+            plan,
             args.voice_wasm,
             args.room_wasm,
             args.harp_wasm,

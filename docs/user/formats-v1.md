@@ -58,9 +58,31 @@ Render the complete take in one command. Keep ties and slurs across bar lines, a
 
 Memory use grows with duration and the number of dry tracks. A four-minute test with one singer, reed pipes and footfalls used about 504 MiB. Allow more for larger casts.
 
-Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement and room affect only the master.
+Set `mix.room` to false for direct sound. The default adds room reflections. Set `mix.stage_degrees.voice` and the relevant family angles (`harp`, `guitar`, `strings`, `whistle`, `other` for pipes and footfalls or `bodhran`) between −90 (left) and 90 (right). Each defaults to centre. A cast member’s own `stage_degrees` takes precedence. Placement, balance and room affect only the master.
+
+Use `mix.band_db` to adjust instruments and footfalls together. The lead and backing singers keep their own levels. Use `mix.wet_db` to adjust early reflections and the reverb tail for all performers. It has no effect when the room is off. Both settings default to 0 dB. Negative numbers reduce the level. The mixer applies these adjustments before mastering.
+
+Use named cues from the lead’s performed clock for a room change or fade. For example, these settings use two cues already defined in Row Home.
+
+```json
+{
+  "mix": {
+    "room_change": {"cue": "second-row", "offset_seconds": -0.5},
+    "fade": ["second-row", "interlude"]
+  }
+}
+```
+
+- `room_change` adds two delayed copies of the lead and a longer reverb. The effect builds over 1.5 seconds and lasts to the end. The offset defaults to zero. A negative offset starts the change early. Turning the room off bypasses this effect.
+- `fade` reduces the entire stereo mix smoothly from the first cue to silence at the second, including any reverb. The first cue must fall within the take and the second must follow it. The fade also works with the room off.
+
+Inspect `structure.performed.cues` in the manifest for times in seconds. You can change which cues the mix uses and adjust the room offset during remix. Changing the cue definitions file requires a fresh recording.
 
 Use a new directory with an existing parent. Concert writes 44.1 kHz 16-bit PCM files for the mono lead (`voice.wav`), each stereo backing singer and instrumentalist and stereo master (`mix.wav`). It writes `manifest.json` last and prints the same report. This extends the structure check with `audio` fields for frame count, sample rate, master channels, paths by role and mix settings. Keep the [build manifest](#native-build-manifest) with the WAVs.
+
+The optional `--film` flag after `--build DIR` adds the written catalogue, actual lead phone spans by phrase, control rate (`cr`), pitch (`f0`, Hz) and level (`db`) to the render report. The film adapter accounts for the lead offset and uses the master’s duration. Remix preserves the film controls.
+
+Use `--strict` after `--film` or directly after the build directory to require a feasible reading from every active singer. The runtime checks the gestures produced by the compiled voice. It does not search alternative readings.
 
 ### Native build manifest
 
@@ -74,16 +96,24 @@ The `build` object uses version 1.
 | `descriptors` | SHA-256 digests of the original production and arrangement documents. Both can contain stage directions. |
 | `inputs` | Lead, transposition, resolved resources and cast, including compiled voices, selections, timing, loudness and variation. `inputs.files` maps each distinct input path to its SHA-256 digest. |
 | `order` | Stereo filenames in mixer order. The mono lead is separate. |
-| `stage` | Actual angle in degrees, reflection position in metres and early and late sends. Stereo tracks include width, recording gain, playback gain and distance treatment. The lead has a loudness target. |
+| `stage` | Actual angle in degrees, reflection position in metres and early and late sends. Gains and sends precede the adjustments in `audio.settings`. Stereo tracks include width, recording gain, playback gain and distance treatment. The lead has a loudness target. |
 | `room`, `target_lufs` | Room switch and master loudness target. |
 
 ### Native remix
 
-Edit `mix.room`, `mix.stage_degrees` or a cast member’s `stage_degrees` in the authored files. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
+Edit the production’s `mix` settings or a cast member’s `stage_degrees`. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
 
 Keep the original resources and WAVs in place. If you want to edit the master elsewhere, work on a copy. A changed or missing recording, a changed score or a new interpretation requires a fresh render. This includes changes to a performer’s loudness target, even for a backing singer.
 
 Python remix and export still require their own `production-build.json`.
+
+### Native export
+
+`concert-native export --build take --out take.flac` reads only `manifest.json` and `mix.wav` from a completed native take. It checks the master’s SHA-256 digest, WAV format and duration. Edits to the production take effect after you remix or render again.
+
+The FLAC preserves every 16-bit stereo sample at 44.1 kHz. The command prints a JSON summary with the file size in bytes, frame count, sample rate, channel count, bit depth and FLAC’s MD5 checksum of the PCM.
+
+Choose a separate `.flac` file. Concert creates missing parent directories and refuses symbolic links or directories as the destination. It writes and syncs a temporary file in the destination directory before replacing the previous export in one rename.
 
 ### Backing singers
 

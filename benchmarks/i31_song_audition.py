@@ -47,7 +47,9 @@ def prepared_phrases(build: Path, catalogue: dict):
     """Yield each phrase's edit packet components and plain voice packet."""
     plan = read_json(build / "resolved-plan.json")
     if plan["edited_lines"] or not plan["ready"]:
-        raise ValueError("Prepare an unedited concert plan before building the editor")
+        raise ValueError(
+            "Prepare an unedited concert-reference plan before building the editor"
+        )
     production = Production.load(Path(plan["production"]))
     files = plan["performers"][plan["lead"]]
     score = read_json(build / files["score"])
@@ -110,9 +112,12 @@ def build_page(
     *,
     production: tuple[Path, Path] | None = None,
     version: str | None = None,
+    phrases=None,
 ) -> None:
     """Package saved phonemes for every line and measure its playback gain."""
     catalogue = read_json(build / "prosody-score.json")["score"]
+    if phrases is None:
+        phrases = prepared_phrases(build, catalogue)
     packets = []
     models = {}
     with TemporaryDirectory() as temporary:
@@ -120,7 +125,7 @@ def build_page(
         packet = directory / PACKET
         rendered = directory / "rendered"
         rendered.mkdir()
-        for anchor, payload, model, phrase in prepared_phrases(build, catalogue):
+        for anchor, payload, model, phrase in phrases:
             model_index = models.setdefault(model, len(models))
             packet.write_bytes(phrase)
             encoded = b64encode(gzip.compress(payload, compresslevel=4, mtime=0))

@@ -1,16 +1,71 @@
 """Project the shared audio timing and controls into the film's data script."""
 
+import argparse
 import json
+from itertools import groupby
 from pathlib import Path
 
 from concert import ROOT
 
 
-def project(sc: dict, segs: list[dict], tr: dict, production: dict) -> dict:
-    """Project resolved timing and performance tracks into the film's format."""
+def project(report: dict) -> dict:
+    """Project the recorded lead onto the film clock without replanning it."""
+    audio = report["audio"]
+    duration = audio["frames"] / audio["sample_rate"]
+    voice = report["structure"]["voices"][report["lead"]]
+    offset = (voice.get("offset_ms") or 0) / 1000
+    tr = report["film"]
+    lines, words, bars, segs = [], [], [], []
+    first_bars = {}
+    groups = groupby(voice["events"], key=lambda e: e["line"])
+    for (index, group), score, phones in zip(
+        groups, voice["catalogue"]["lines"], tr["phrases"], strict=True
+    ):
+        events = list(group)
+        phrase = voice["phrases"][index]
+        verse = score["verse"]
+        lines.append(
+            {
+                "i": index,
+                "verse": verse,
+                "text": score["text"],
+                "mood": phrase["mood"],
+                "t0": events[0]["start"],
+                "t1": events[-1]["end"],
+            }
+        )
+        start_bar = int(score["anchor"].split(":")[0])
+        base = first_bars.setdefault(verse, start_bar)
+        for event in events:
+            bar, beat = event["anchor"].split(":")
+            if beat == "0":
+                bars.append(
+                    {
+                        "line": index,
+                        "bar": int(bar) - base,
+                        "t": event["start"],
+                        "verse": verse,
+                    }
+                )
+        syllables = [list(g) for _, g in groupby(phones, key=lambda p: p["syl"])]
+        spans = zip(events, syllables, strict=True)
+        grouped = groupby(
+            spans, key=lambda pair: (pair[0]["word"], pair[0]["occurrence"])
+        )
+        for text, (_, parts) in zip(score["text"].split(), grouped, strict=True):
+            sounds = [p for _, sounds in parts for p in sounds]
+            words.append(
+                {
+                    "line": index,
+                    "w": text,
+                    "t0": round(sounds[0]["t0"] + offset, 3),
+                    "t1": round(sounds[-1]["t1"] + offset, 3),
+                }
+            )
+        segs.extend(phones)
     fps = 24
     cr = tr["cr"]
-    n = int(production["duration"] * fps) + 1
+    n = int(duration * fps) + 1
     OPEN = {
         "AA": 0.95,
         "AE": 0.9,
@@ -51,7 +106,10 @@ def project(sc: dict, segs: list[dict], tr: dict, production: dict) -> dict:
             g["ph"], {"M": 0, "B": 0, "P": 0, "F": 0.08, "V": 0.08}.get(g["ph"], 0.18)
         )
         r = RND.get(g["ph"], 0)
-        for i in range(max(0, int(g["t0"] * fps)), min(n, int(g["t1"] * fps) + 1)):
+        for i in range(
+            max(0, int((g["t0"] + offset) * fps)),
+            min(n, int((g["t1"] + offset) * fps) + 1),
+        ):
             mo[i] = o
             mr[i] = r
 
@@ -65,33 +123,15 @@ def project(sc: dict, segs: list[dict], tr: dict, production: dict) -> dict:
     lev = []
     f = []
     for i in range(n):
-        j = min(len(tr["db"]) - 1, int(i / fps * cr))
+        j = max(0, min(len(tr["db"]) - 1, int((i / fps - offset) * cr)))
         lev.append(round(max(0, min(1, (tr["db"][j] + 24) / 24)), 3))
         f.append(round(tr["f0"][j], 1))
     return {
-        "total": production["duration"],
+        "total": duration,
         "fps": fps,
-        "lines": [
-            {
-                "i": L["i"],
-                "verse": L["verse"],
-                "t0": L["t0"],
-                "t1": L["t1"],
-                "text": L["text"],
-                "mood": L["mood"],
-            }
-            for L in sc["lines"]
-        ],
-        "words": [
-            {
-                "line": w["line"],
-                "w": w["w"],
-                "t0": round(w["t0"], 3),
-                "t1": round(w["t1"], 3),
-            }
-            for w in production["words"]
-        ],
-        "bars": sc["bars"],
+        "lines": lines,
+        "words": words,
+        "bars": bars,
         "mouth": [round(x, 2) for x in mo],
         "round": [round(x, 2) for x in mr],
         "level": lev,
@@ -102,10 +142,9 @@ def project(sc: dict, segs: list[dict], tr: dict, production: dict) -> dict:
 def main() -> None:
     """Write the existing film's JSON timeline and JavaScript data script."""
     build = Path(ROOT, "build")
-    score = json.loads((build / "score.json").read_text())
-    perf = json.loads((build / "perf.json").read_text())
-    resolved = json.loads((build / "production-timeline.json").read_text())
-    data = json.dumps(project(score, perf["segs"], perf, resolved))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path)
+    data = json.dumps(project(json.loads(parser.parse_args().manifest.read_text())))
     (build / "timeline.json").write_text(data)
     (build / "timeline.js").write_text(
         "window.BIDE=window.BIDE||{};BIDE.timeline=" + data + ";"

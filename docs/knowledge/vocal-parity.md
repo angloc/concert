@@ -27,10 +27,10 @@ From the repository root on Linux, start in a shell with the locked Python envir
 ```sh
 unset BIDE_LEGATO
 mkdir -p build/i31
-uv run --locked concert audition songs/danny-boy/production.json --fit --line 12 \
+uv run --locked concert-reference audition songs/danny-boy/production.json --fit --line 12 \
   --build build/i31/plan --out build/i31/danny-boy-line-12.wav
 cp build/i31/plan/stage-timings.json build/i31/cold.json
-uv run --locked concert audition songs/danny-boy/production.json --line 12 \
+uv run --locked concert-reference audition songs/danny-boy/production.json --line 12 \
   --build build/i31/plan --out build/i31/danny-boy-line-12-warm.wav
 cp build/i31/plan/stage-timings.json build/i31/warm.json
 cmp build/i31/danny-boy-line-12.wav build/i31/danny-boy-line-12-warm.wav
@@ -105,13 +105,13 @@ A larger timing edit moved the second syllable earlier by three eighths of a bea
 Build the editable audition from an unedited production plan.
 
 ```sh
-uv run --locked concert plan songs/leaving-of-liverpool/production.json --fit \
+uv run --locked concert-reference plan songs/leaving-of-liverpool/production.json --fit \
   --build build/i31-song/plan
 make prosody-audition
 uv run --locked python benchmarks/i31_song_verify.py build/leaving-of-liverpool-editor.html
 ```
 
-Open the resulting HTML locally. Choose a line with **Song line**, move a syllable or change its loudness, and use **Play line**. Line selection preserves edits in the current document. **Download JSON** saves one version 2 prosody document for the whole song. **Open JSON file** restores it. The same document works with `concert plan --prosody`.
+Open the resulting HTML locally. Choose a line with **Song line**, move a syllable or change its loudness, and use **Play line**. Line selection preserves edits in the current document. **Download JSON** saves one version 2 prosody document for the whole song. **Open JSON file** restores it. The same document works with `concert-reference plan --prosody`.
 
 The preview packages resolved phoneme segments and the saved 200 Hz performance plan for each line. Lines with the same fitted voice and acoustic model share one copy of that model. The worker uses Rust to turn phonemes into vowel postures, consonant gestures and timed articulator moves, then samples those gestures on the variable-rate tract clock. Rust also generates seeded drift and flutter, applies formant correction and prepares the nasal, resampling and acoustic frames. The build retains the original pronunciation plan and fitted voice. For a timing edit, Rust schedules the phonemes again and runs the connected-speech and feasibility search for the selected line, applying the saved accent and permission rules. The worker uses the retimed reference pitch and performance tracks. The Python production planner still regenerates the production-wide tracks and checks whether later phrases need replanning.
 
@@ -148,4 +148,4 @@ The Liverpool HTML with the selected-line planner is 1.71 MB. The file contains 
 
 The native executable and Wasm worker accept the same lead-stem packet. It carries the production clock, the performer offset and the resolved phoneme packet for each lead phrase, in score order. Rust renders each phrase, applies the microphone filter and adds the result to the requested sample span. Python prepares the packets and renders the comparison waveform. The comparison uses the same sample-clock, peak and local RMS limits as the dry phrase check.
 
-`make test` prepares the short Row Home render. `make rust-verify` reuses the fitted voice and tests the whole Row Home vocal stem on both hosts. The stem comparison excludes accompaniment, room processing and mastering. The independent room checks compare the early reflections and the late tail. Ordinary CI exercises edits on a compact pronunciation fixture using the fitted Row Home voice.
+`make rust-verify` reads [preserved Row Home controls](../../tests/fixtures/parity/README.md) and the fitted voice and tests the whole Row Home vocal stem on both hosts. The stem comparison excludes accompaniment, room processing and mastering. The independent room checks compare the early reflections and the late tail. Ordinary CI exercises edits on a compact pronunciation fixture using the fitted Row Home voice.

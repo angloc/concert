@@ -3,6 +3,7 @@ mod footfalls;
 mod player;
 mod plucked;
 use crate::expression::{self, Line, Map};
+use crate::performance::Timeline;
 use crate::{
     preview::{
         Note, Preview,
@@ -12,8 +13,10 @@ use crate::{
     resolve_score,
     timing::{line_segments, rounded},
 };
-use concert_production::Direction;
-pub use concert_production::{Recording, Stage, Track, backing_position};
+use concert_production::{Direction, smooth};
+pub use concert_production::{
+    Recording, Stage, Track, TrackKind, backing_position, mono_wav, wav_pcm,
+};
 use concert_voice::{Random, score::read_vocal_part};
 use plucked::{Family, Instrument};
 use serde::Deserialize;
@@ -46,11 +49,6 @@ fn interp(table: &[(f64, f64)], at: f64) -> f64 {
         }
     }
     table.last().unwrap().1
-}
-
-fn smooth(x: f64) -> f64 {
-    let x = x.clamp(0., 1.);
-    x * x * (3. - 2. * x)
 }
 
 fn envelope([a, b, c]: [f64; 3], u: f64) -> f64 {
@@ -163,8 +161,47 @@ pub fn seat(mix: &Value, key: &str, group: &str) -> Result<f64, String> {
     }
 }
 
-fn room(mix: &Value) -> bool {
-    mix["room"].as_bool().unwrap_or(true)
+fn configure(
+    mixer: &mut concert_production::Request,
+    mix: &Value,
+    cues: &Value,
+) -> Result<bool, String> {
+    let number = |settings: &Value, key: &str| match settings.get(key) {
+        None => Ok(0.),
+        Some(v) => v
+            .as_f64()
+            .ok_or_else(|| format!("mix.{key} must be a number")),
+    };
+    mixer.set_trims(number(mix, "band_db")?, number(mix, "wet_db")?)?;
+    // The lead's performed clock already resolves words, sections and score positions.
+    let seconds = |name: &Value| {
+        name.as_str()
+            .and_then(|key| cues.get(key))
+            .and_then(Value::as_f64)
+            .map(rounded)
+            .ok_or_else(|| format!("missing performed mix cue {name}"))
+    };
+    if let Some(change) = mix.get("room_change") {
+        mixer.room_change = Some(seconds(&change["cue"])? + number(change, "offset_seconds")?);
+    }
+    if let Some(fade) = mix.get("fade") {
+        let Some([a, b]) = fade.as_array().map(Vec::as_slice) else {
+            return Err("mix.fade requires two cues".into());
+        };
+        let start = seconds(a)?;
+        let end = seconds(b)?;
+        let frames = [start, end].map(|s| (s * SR) as usize);
+        if start < 0. || frames[0] >= frames[1] || frames[0] >= mixer.frames() {
+            return Err("mix.fade must start in the take and end later".into());
+        }
+        mixer.fade = Some(frames);
+    }
+    match mix.get("room") {
+        None => Ok(true),
+        Some(v) => v
+            .as_bool()
+            .ok_or_else(|| "mix.room must be true or false".into()),
+    }
 }
 
 pub fn remix(
@@ -172,13 +209,22 @@ pub fn remix(
     voice: Vec<u8>,
     tracks: Vec<Track>,
     mix: &Value,
+    cues: &Value,
     level: Option<f64>,
 ) -> Result<Recording, String> {
-    let mixer = concert_production::Request::for_remix(MASTER, MASTER_SEED, frames, level)?;
-    Ok(mixer.remix(voice, tracks, seat(mix, "voice", "voice")?, room(mix))?)
+    let mut mixer = concert_production::Request::for_remix(MASTER, MASTER_SEED, frames, level)?;
+    let room = configure(&mut mixer, mix, cues)?;
+    Ok(mixer.remix(voice, tracks, seat(mix, "voice", "voice")?, room)?)
+}
+
+#[derive(Default)]
+pub struct RenderOptions {
+    pub strict: bool,
+    pub film: Option<Vec<[f64; 2]>>,
 }
 
 pub struct Plan {
+    strict: bool,
     mix: concert_production::Request,
     voice_angle: f64,
     room: bool,
@@ -216,6 +262,7 @@ impl Plan {
                 &controls,
                 index,
                 &line.persona,
+                self.strict,
             )?;
             stem.push_phrase(&packet, &voice);
         }
@@ -253,7 +300,7 @@ struct Cached {
 
 #[derive(Default)]
 pub struct Session {
-    map: Map,
+    timeline: Timeline,
     phrases: Vec<Cached>,
 }
 
@@ -306,12 +353,14 @@ impl Production {
 
 impl Session {
     pub fn plan(&mut self, request: Production) -> Result<Plan, String> {
-        self.plan_cast(request, None)
+        self.plan_cast(request, None, &Value::Null, &mut RenderOptions::default())
     }
     pub fn plan_cast(
         &mut self,
         mut request: Production,
         lead: Option<&crate::audition::VocalPlan>,
+        cues: &Value,
+        options: &mut RenderOptions,
     ) -> Result<Plan, String> {
         let first = request.phrases.first().ok_or("no vocal phrases")?;
         let score = crate::score::read_abc("vocal.abc", &first.sources.abc)?;
@@ -342,15 +391,14 @@ impl Session {
         if clock["tempo"].as_array().unwrap().len() != 1 {
             return Err("production mixer needs a constant tempo".into());
         }
-        let quarter = 60. / clock["tempo"][0]["bpm"].as_f64().unwrap();
         let structure = crate::structure::voice(&part.clock, part, &request.performance)?;
         let lines = expression::resolve(
             part,
             &request.performance,
             structure["phrases"].as_array().unwrap(),
         )?;
-        let map = Map::new(quarter, &lines, &clock["sections"], &request.performance)?;
-        let duration = map.at(part.clock.duration().as_f64());
+        let timeline = Timeline::new(&clock, &lines, &request.performance)?;
+        let duration = timeline.at(part.clock.duration().as_f64(), true);
         if !(0.1..=MAX_SECONDS).contains(&duration) {
             return Err(format!(
                 "production duration must be 0.1 to {MAX_SECONDS} seconds"
@@ -391,7 +439,7 @@ impl Session {
                 player,
                 &arrangement,
                 band_performance,
-                &map,
+                &timeline.map,
                 frames,
                 first.voice.transpose,
             )?;
@@ -413,7 +461,7 @@ impl Session {
             clock: Clock::new(duration),
         };
         let mut previous = std::mem::take(&mut self.phrases).into_iter();
-        let same = self.map == map;
+        let same = !options.strict && options.film.is_none() && self.timeline == timeline;
         let mut next = Vec::new();
         let mut events = Vec::new();
         let mut reused = 0;
@@ -436,7 +484,7 @@ impl Session {
                 state = old.after.clone();
                 old
             } else {
-                state.prepare(phrase, i, &map, line, &request.performance)?
+                state.prepare(phrase, i, &timeline, line, &request.performance, options)?
             };
             events.push(cached.events.clone());
             stem.push_phrase(&cached.packet, &phrase.voice);
@@ -449,6 +497,7 @@ impl Session {
         mix.0.extend(stem.0);
         mix.0.extend(band.0);
         let mut mix = concert_production::Request::decode_seated(&mix.0, angle)?;
+        let room = configure(&mut mix, &request.mix, cues)?;
         for (packet, angle) in others {
             mix.add_player(&packet.0, angle)?;
         }
@@ -471,15 +520,16 @@ impl Session {
             )?;
         }
         if let Some(steps) = band_performance.get("footfalls")
-            && let Some(packet) = footfalls::packet(steps, &map, frames)?
+            && let Some(packet) = footfalls::packet(steps, &timeline.map, frames)?
         {
             mix.add_player(&packet.0, seat(&request.mix, "other", "other")?)?;
         }
         self.phrases = next;
-        self.map = map;
+        self.timeline = timeline;
         Ok(Plan {
+            strict: options.strict,
             voice_angle,
-            room: room(&request.mix),
+            room,
             mix,
             events,
             reused,
@@ -492,9 +542,10 @@ impl State {
         &mut self,
         phrase: &mut Preview,
         i: usize,
-        map: &Map,
+        timeline: &Timeline,
         line: &Line,
         performance: &Value,
+        options: &mut RenderOptions,
     ) -> Result<Cached, String> {
         let input = phrase.clone();
         let before = self.clone();
@@ -520,8 +571,8 @@ impl State {
             .collect();
         for s in &mut syllables {
             for n in &mut s.notes {
-                let at = map.at(n.start);
-                n.duration = rounded(map.at(n.start + n.duration) - at);
+                let at = timeline.at(n.start, true);
+                n.duration = rounded(timeline.at(n.start + n.duration, false) - at);
                 n.start = rounded(at);
             }
         }
@@ -551,7 +602,7 @@ impl State {
                 target.push(if onset.beat == written_beats[index] {
                     performed[index]
                 } else {
-                    rounded(map.at(origin + onset.beat))
+                    rounded(timeline.at(origin + onset.beat, true))
                 });
             }
             let last = syllables.last().unwrap().notes.last().unwrap();
@@ -608,6 +659,15 @@ impl State {
         } else {
             clock.controls(&phrase.voice, &notes, &segments, Some(expression))
         }?;
+        // Retain just the lead pitch and level for film synchronisation.
+        if let Some(rows) = &mut options.film {
+            rows.resize(tracks.len(), [0., -60.]);
+            for (row, [pitch, db, _, _]) in rows.iter_mut().zip(&tracks) {
+                if *pitch > 0. {
+                    *row = [*pitch, *db];
+                }
+            }
+        }
         let packet = packet::phrase(
             &phrase.voice,
             &segments,
@@ -615,6 +675,7 @@ impl State {
             &tracks,
             i,
             &expression.persona,
+            options.strict,
         )?;
         Ok(Cached {
             expression: line.clone(),

@@ -103,6 +103,55 @@ fn sparse_and_guided() {
         (report["structure"].clone(), audio)
     };
     let automatic = take();
+    let mut score = automatic.0["voices"]["a"]["catalogue"].clone();
+    score["production"] = json!("production.json");
+    let revision = format!(
+        "{:x}",
+        Sha256::digest(fs::read(song.join("score.abc")).unwrap())
+    );
+    let mut edit = json!({"version":4,"production":"production.json","score":score,
+        "cast":{"production.json":{"revision":revision}},
+        "lines":{"2:0":{"syllables":[{},{"beat":1.1,"level":"f"},{}]}}});
+    let preview = || {
+        native()
+            .arg("audition")
+            .arg(dir.join("production.json"))
+            .arg("--prosody")
+            .arg(dir.join("edit.json"))
+            .args(["--line", "1", "--out"])
+            .arg(dir.join("edited.wav"))
+            .output()
+            .unwrap()
+    };
+    write("edit.json", edit.clone());
+    let edited = preview();
+    assert!(
+        edited.status.success(),
+        "{}",
+        String::from_utf8_lossy(&edited.stderr)
+    );
+    let wav = fs::read(dir.join("edited.wav")).unwrap();
+    assert_eq!(&wav[..4], b"RIFF");
+    assert!(wav[44..].iter().any(|v| *v != 0));
+    assert_ne!(
+        wav[44..],
+        automatic
+            .1
+            .chunks_exact(4)
+            .flat_map(
+                |b| ((f32::from_le_bytes(b.try_into().unwrap()) * 32768.) as i16).to_le_bytes()
+            )
+            .collect::<Vec<_>>()
+    );
+    fs::remove_file(dir.join("edited.wav")).unwrap();
+    let mut stale = edit.clone();
+    stale["cast"]["production.json"]["revision"] = json!("stale");
+    write("edit.json", stale);
+    assert!(!preview().status.success());
+    edit["score"]["lines"][0]["text"] = json!("stale");
+    write("edit.json", edit);
+    assert!(!preview().status.success());
+    assert!(!dir.join("edited.wav").exists());
     doc["performance"] = json!("how.json");
     write("song.json", doc.clone());
     assert_eq!(run(false)["diagnostics"][0]["field"], "/performance");
@@ -444,12 +493,29 @@ fn sources_and_errors() {
         }}}),
     );
     let build = dir.join("take");
+    part("score.abc", "Voice", "E/16 z15/16 |]\nw: Row");
+    let rejected = native()
+        .arg("render")
+        .arg(&file)
+        .arg("--build")
+        .arg(&build)
+        .arg("--strict")
+        .output()
+        .unwrap();
+    let diagnostic = String::from_utf8_lossy(&rejected.stderr);
+    assert!(
+        !rejected.status.success() && diagnostic.contains("vocal shortfall"),
+        "{diagnostic}"
+    );
+    assert!(!build.exists());
+    part("score.abc", "Voice", "E |]\nw: Row");
     let render = || {
         native()
             .arg("render")
             .arg(&file)
             .arg("--build")
             .arg(&build)
+            .arg("--film")
             .output()
             .unwrap()
     };
@@ -523,8 +589,65 @@ fn sources_and_errors() {
         }
         report
     };
-    checked_take();
+    let first_take = checked_take();
+    let film = &first_take["film"];
+    assert_eq!(film["cr"], 200);
+    assert!(
+        film["f0"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v.as_f64().unwrap() > 0.)
+    );
+    assert_eq!(
+        film["f0"].as_array().unwrap().len(),
+        film["db"].as_array().unwrap().len()
+    );
+    assert_eq!(film["phrases"][0][0]["ph"], "R");
+    let score = native()
+        .args(["plan", "--production"])
+        .arg(&file)
+        .arg("--editor")
+        .output()
+        .unwrap();
+    assert!(
+        score.status.success(),
+        "{}",
+        String::from_utf8_lossy(&score.stderr)
+    );
+    let mut edit: Value = serde_json::from_slice(&score.stdout).unwrap();
+    assert_eq!(edit["score"]["lines"][0]["text"], "Row");
+    edit["lines"]["1:0"] = json!({"syllables":[{"level":"f"}]});
+    write("line.json", edit);
+    let excerpt = dir.join("line.wav");
+    let with_band = || {
+        native()
+            .arg("audition")
+            .arg(&file)
+            .arg("--prosody")
+            .arg(dir.join("line.json"))
+            .args(["--line", "1", "--out"])
+            .arg(&excerpt)
+            .arg("--from-render")
+            .arg(&build)
+            .output()
+            .unwrap()
+    };
+    let result = with_band();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let stereo = fs::read(&excerpt).unwrap();
+    assert_eq!(stereo[22], 2);
+    assert!(stereo[44..].iter().any(|x| *x != 0));
+    fs::remove_file(&excerpt).unwrap();
     let harp = read("stem_harp.wav");
+    fs::write(build.join("stem_harp.wav"), b"changed").unwrap();
+    assert!(!with_band().status.success());
+    assert!(!excerpt.exists());
+    fs::write(build.join("stem_harp.wav"), &harp).unwrap();
     // Python do_harp and do_guitar, left channel, one PCM step for rounding.
     let check_samples = |stem: &[u8], samples: &[(usize, i16)]| {
         for &(frame, reference) in samples {
@@ -651,6 +774,14 @@ fn sources_and_errors() {
     pair["cast"]["resting"] = json!({"part":"Harp","instrument":"acoustic-guitar","sections":[]});
     pair["cast"]["silent"] =
         json!({"part":"Voice","voice":"tenor","accent":"irish-performance","sections":[]});
+    directed["cues"] = json!("cues.json");
+    pair["mix"]["room_change"] = json!({"cue":"cut","offset_seconds":-0.5});
+    write(
+        "cues.json",
+        json!({"format_version":1,"cues":{
+            "entry":{"at":"1:0"}, "cut":{"elapsed_seconds":0.5}
+        }}),
+    );
     write("song.json", directed);
     write(
         "player.json",
@@ -942,13 +1073,27 @@ fn sources_and_errors() {
         report
     };
     let mut wet = pair.clone();
+    wet["mix"].as_object_mut().unwrap().remove("room_change");
     wet["mix"]["room"] = json!(true);
     wet["mix"]["stage_degrees"]["harp"] = json!(23);
     wet["cast"]["answer"]["stage_degrees"] = json!(-55);
-    write("production.json", wet);
+    wet["mix"]["band_db"] = json!(-6);
+    write("production.json", wet.clone());
     let changed = published();
     assert_ne!(master, read("mix.wav"));
     assert_eq!(changed["build"]["room"], true);
+    let reduced = read("mix.wav");
+    wet["mix"]["wet_db"] = json!(-9);
+    write("production.json", wet.clone());
+    let quieter_room = published();
+    assert_ne!(reduced, read("mix.wav"));
+    assert_eq!(changed["build"]["stage"], quieter_room["build"]["stage"]);
+    wet["mix"]["band_db"] = json!(0);
+    write("production.json", wet.clone());
+    assert_ne!(
+        published()["build"]["files"]["mix.wav"],
+        quieter_room["build"]["files"]["mix.wav"]
+    );
     assert_eq!(
         changed["build"]["stage"]["stem_voice_answer.wav"]["angle"],
         -55.
@@ -957,8 +1102,67 @@ fn sources_and_errors() {
         changed["build"]["stage"]["stem_harp_bass.wav"]["angle"],
         23.
     );
+    let before_change = read("mix.wav");
+    wet["mix"]["room_change"] = pair["mix"]["room_change"].clone();
+    write("production.json", wet.clone());
+    let moved = published();
+    assert_eq!(
+        moved["audio"]["settings"]["room_change"],
+        wet["mix"]["room_change"]
+    );
+    assert_ne!(read("mix.wav"), before_change);
+    wet["mix"]["fade"] = json!(["entry", "cut"]);
+    write("production.json", wet.clone());
+    published();
+    let faded = read("mix.wav");
+    let cut = 44 + 22050 * 4;
+    assert!(faded[44..cut].iter().any(|&x| x != 0));
+    assert!(faded[cut..].iter().all(|&x| x == 0));
+    assert!(before_change[cut..].iter().any(|&x| x != 0));
     write("production.json", pair.clone());
     assert_eq!(published(), manifest);
+    assert_eq!(read("mix.wav"), master);
+    // Export this same take, then replace it without running another render.
+    let output = dir.join("exports/take.FLAC");
+    let export = |path: &std::path::Path| {
+        native()
+            .args(["export", "--build"])
+            .arg(&build)
+            .arg("--out")
+            .arg(path)
+            .output()
+            .unwrap()
+    };
+    let encode = || {
+        let out = export(&output);
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let bytes = fs::read(&output).unwrap();
+        let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["bytes"], bytes.len());
+        assert_eq!(report["frames"], manifest["audio"]["frames"]);
+        bytes
+    };
+    let flac = encode();
+    let mut reader = claxon::FlacReader::new(flac.as_slice()).unwrap();
+    let info = reader.streaminfo();
+    assert_eq!(
+        (info.sample_rate, info.channels, info.bits_per_sample),
+        (44100, 2, 16)
+    );
+    assert_eq!(info.samples, manifest["audio"]["frames"].as_u64());
+    assert_ne!(info.md5sum, [0; 16]);
+    let pcm: Vec<_> = reader
+        .samples()
+        .flat_map(|s| i16::try_from(s.unwrap()).unwrap().to_le_bytes())
+        .collect();
+    assert_eq!(pcm, master[44..]);
+    fs::write(&output, b"previous export").unwrap();
+    assert_eq!(encode(), flac);
+    assert!(!export(&build.join("mix.wav")).status.success());
     assert_eq!(read("mix.wav"), master);
     let reject = |message: &str| {
         let before = read("manifest.json");
@@ -969,6 +1173,16 @@ fn sources_and_errors() {
         assert_eq!(read("mix.wav"), master);
         assert_eq!(read("manifest.json"), before);
     };
+    let mut reversed = pair.clone();
+    reversed["mix"]["fade"] = json!(["cut", "entry"]);
+    write("production.json", reversed);
+    reject("fade");
+    wet["mix"]["wet_db"] = json!(1000);
+    write("production.json", wet.clone());
+    reject("wet_db");
+    wet["mix"]["wet_db"] = json!("loud");
+    write("production.json", wet);
+    reject("wet_db");
     let mut stale = pair.clone();
     stale["cast"]["answer"]["level_lufs"] = json!(-19);
     write("production.json", stale);
@@ -989,6 +1203,9 @@ fn sources_and_errors() {
     corrupt("/build/order/0", json!("../other.wav"), "track");
     corrupt("/audio/frames", json!(1), "clock");
     corrupt("/build/files/mix.wav", json!("wrong"), "mix.wav");
+    assert!(!export(&output).status.success());
+    assert_eq!(fs::read(&output).unwrap(), flac);
+    assert_eq!(fs::read_dir(output.parent().unwrap()).unwrap().count(), 1);
     fs::write(build.join("manifest.json"), manifest.to_string()).unwrap();
     let mut damaged = read("voice.wav");
     damaged[44] ^= 1;
@@ -1219,8 +1436,8 @@ fn written_structure() {
         "leaving-of-liverpool/production",
         "wild-rover/production",
     ] {
-        let out = check()
-            .arg("--structure")
+        let out = native()
+            .args(["plan", "--production"])
             .arg(root().join(format!("songs/{song}.json")))
             .output()
             .unwrap();
@@ -1240,6 +1457,23 @@ fn written_structure() {
         for (name, voice) in s["voices"].as_object().unwrap() {
             let events = voice["events"].as_array().unwrap();
             assert!(!events.is_empty());
+            let lines = voice["catalogue"]["lines"]
+                .as_array()
+                .expect("native editor catalogue");
+            assert_eq!(
+                lines.len(),
+                events
+                    .iter()
+                    .map(|e| e["line"].as_u64().unwrap())
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len()
+            );
+            for line in lines {
+                assert_eq!(
+                    line["syllables"].as_array().unwrap().len(),
+                    line["notation"]["starts"].as_array().unwrap().len()
+                );
+            }
             for e in events {
                 assert!(e["end"].as_f64().unwrap() > e["start"].as_f64().unwrap());
                 if song.ends_with("ensemble") && name != "lead" {
@@ -1251,6 +1485,12 @@ fn written_structure() {
             }
         }
         if song.starts_with("row-home") {
+            let first = &s["voices"]["lead"]["catalogue"]["lines"][0];
+            assert_eq!(first["text"], "Row row home");
+            assert_eq!(
+                first["notation"],
+                json!({"bars":[["2",0.,"3/4"]],"beats":3.,"starts":[0.,1.,2.]})
+            );
             assert_eq!(performed["seconds"], 10.);
             assert_eq!(performed["cues"]["interlude"], 4.);
             assert!((performed["cues"]["second-row"].as_f64().unwrap() - 8. / 3.).abs() < 1e-9);
@@ -1269,6 +1509,9 @@ fn written_structure() {
             assert_eq!(lines[1]["syllables"][2]["stretch"], 1.0);
         }
         if song.starts_with("danny-boy") {
+            let entries = &s["voices"]["lead"]["catalogue"]["lines"];
+            assert_eq!(entries[0]["arc"][3], 0.44);
+            assert_eq!(entries[3]["arc"][3], 0.34);
             let cues = &performed["cues"];
             let last = s["voices"]["lead"]["events"]
                 .as_array()
