@@ -10,6 +10,8 @@ Concert renders a score with a physical model of a singing voice and modelled in
 
 The root [Cargo workspace](../../Cargo.toml) contains the [Rust packages](../../crates/). The [singer compiler](../../crates/fit/) calibrates voices and the [production renderer](../../crates/production/) combines prepared parts. The [verification harness](../../benchmarks/rust_verify.py) discovers workspace members and binaries through locked Cargo metadata.
 
+During verification, Make runs the instrumented singer compiler for baritone and soprano-2 before packaging. Its two voice files join the six ordinary fits in the editor and the byte comparisons against approved calibrations. The harness merges the two fresh profiles with the native test and playback profiles using the matching fitter executable. The room unit tests run in this instrumented suite and remain available separately through `make room-verify`. Release builds use the ordinary compiler.
+
 The Python reference and tools share one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
 
 The [Rust runtime decision](../decisions/0034-rust-application-runtime.md) assigns musical operations to a shared library. Python packages the pages and supplies independent comparison results. The [project plan](../../PROJECT_PLAN.md) tracks the remaining operations.

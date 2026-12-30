@@ -25,7 +25,6 @@ from i31_targets import prepare as voice_packet
 from i31_targets import run as verify_voice
 from i31_voice import capture as capture_voice
 from i31_voice import freeze, read_json
-from verify_singers import verify as verify_singers
 
 RENDERERS = ("room", "voice", "harp", "production")
 MIN_LINE_COVERAGE = 95
@@ -62,8 +61,10 @@ def instrument(root: Path, env: dict[str, str]) -> tuple[dict, list]:
                 continue
             name = item["name"]
             key = name.removeprefix("concert-")
-            # Only the renderers and fitter need a second, optimised build.
-            if target / "debug" / name in objects and key not in (*RENDERERS, "fit"):
+            # The calibration step already supplied the instrumented fitter.
+            if key == "fit" or (
+                target / "debug" / name in objects and key not in RENDERERS
+            ):
                 continue
             subprocess.run(
                 ["cargo", "build", "--release", *cargo, "--bin", name],
@@ -269,7 +270,7 @@ def exercise(
     )
 
 
-def coverage(work: Path, objects: list[Path]) -> None:
+def coverage(work: Path, objects: list[Path], fit_profiles: list[Path]) -> None:
     """Apply the line floor to all native Rust coverage maps together."""
     libdir = subprocess.check_output(["rustc", "--print", "target-libdir"], text=True)
     tools = Path(libdir.strip()).parent / "bin"
@@ -280,6 +281,7 @@ def coverage(work: Path, objects: list[Path]) -> None:
             "merge",
             "-sparse",
             *work.glob("*.profraw"),
+            *fit_profiles,
             "-o",
             profile,
         ],
@@ -313,8 +315,10 @@ def main() -> None:
         "harp_wasm",
         "production_wasm",
         "reference_native",
+        "fit_compiler",
     ):
         parser.add_argument(name, type=Path)
+    parser.add_argument("fit_profiles", type=Path, nargs="+")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="rust-verify-", dir="build") as directory:
         work = Path(directory).resolve()
@@ -336,8 +340,9 @@ def main() -> None:
             args.reference_native,
             binaries,
         )
-        verify_singers(binaries["fit"], ("baritone", "soprano-2"))
-        coverage(work, list(binaries.values()) + objects)
+        coverage(
+            work, [args.fit_compiler, *binaries.values(), *objects], args.fit_profiles
+        )
 
 
 if __name__ == "__main__":

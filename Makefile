@@ -91,11 +91,12 @@ test-fast: check
 # verify is the check to run before finishing any change. It never rewrites
 # tracked files. The coverage floor is fail_under in pyproject.toml.
 verify: check
+	$(MAKE) covered-singers
 	$(MAKE) test
 	$(UV) coverage combine --quiet
 	$(UV) coverage report
 	$(MAKE) check-deliverables FIXTURE_PACKAGE=1
-	$(MAKE) rust-verify EDITOR_VERIFY_PAGE="$(abspath $(TEST_DIST)/prosody-editor_$(VERSION).html)"
+	$(MAKE) rust-check EDITOR_VERIFY_PAGE="$(abspath $(TEST_DIST)/prosody-editor_$(VERSION).html)"
 	$(MAKE) javascript-verify
 
 .PHONY: javascript-verify
@@ -170,13 +171,13 @@ ROOM_FIXTURES ?= $(BUILD)/i30-fixtures
 ROOM_RUST_BUILD := $(abspath $(BUILD)/i30-rust)
 .PHONY: room-build room-verify
 room-build:
-	cd crates/room && cargo test --locked --target-dir "$(ROOM_RUST_BUILD)"
 	cd crates/room && cargo clippy --locked --all-targets --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
 	cd crates/room && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
 	cd crates/room && cargo build --locked --release --target-dir "$(ROOM_RUST_BUILD)"
 	cd crates/room && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)"
 
 room-verify: room-build
+	cd crates/room && cargo test --locked --target-dir "$(ROOM_RUST_BUILD)"
 	mkdir -p "$(BUILD)"
 	results=$$(mktemp -d "$(BUILD)/i30-results.XXXXXX"); \
 		echo "Room benchmark results in $$results"; \
@@ -242,8 +243,12 @@ production-build:
 production-editor: voice-build production-build
 	$(UV) python benchmarks/parity.py "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(PRODUCTION_WASM)" "$(BUILD)/production-editor" "$(PRODUCTION_EDITOR)" --version "$(VERSION)"
 
-rust-verify: voice-build room-build harp-build production-build
-	$(UV) python -u benchmarks/rust_verify.py "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice"
+rust-verify: covered-singers
+	$(MAKE) rust-check
+
+.PHONY: rust-check
+rust-check: voice-build room-build harp-build production-build
+	$(UV) python -u benchmarks/rust_verify.py "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm" "$(HARP_RUST_BUILD)/wasm32-unknown-unknown/release/concert_harp.wasm" "$(PRODUCTION_WASM)" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(COVERED_COMPILER)" $(FIT_PROFILES)
 
 # Keep absolute checkout and dependency-cache paths out of the shipped binaries.
 EDITOR_FLAGS = RUSTC_WRAPPER="$(CURDIR)/crates/engine/rustc.sh"
@@ -252,8 +257,23 @@ SINGER_COMPILER := $(SINGER_BUILD)/release/concert-fit
 SINGER_INPUTS := $(wildcard singers/*/profile.json)
 SINGER_VOICES := $(patsubst singers/%/profile.json,$(BUILD)/voices/%.voice,$(SINGER_INPUTS))
 
-$(SINGER_COMPILER): Makefile $(shell find crates/fit/src crates/voice/src -name '*.rs') Cargo.lock Cargo.toml crates/engine/rustc.sh crates/fit/Cargo.toml crates/voice/Cargo.toml rust-toolchain.toml
-	cd crates/fit && $(EDITOR_FLAGS) cargo build --locked --release --target-dir "$(SINGER_BUILD)"
+COVERED_BUILD := $(abspath $(BUILD)/fit-coverage)
+COVERED_COMPILER := $(COVERED_BUILD)/release/concert-fit
+FIT_PROFILES := $(addprefix $(COVERED_BUILD)/,baritone.profraw soprano-2.profraw)
+
+$(SINGER_COMPILER) $(COVERED_COMPILER): Makefile $(shell find crates/fit/src crates/voice/src -name '*.rs') Cargo.lock Cargo.toml crates/engine/rustc.sh crates/fit/Cargo.toml crates/voice/Cargo.toml rust-toolchain.toml
+	cd crates/fit && $(FIT_FLAGS) cargo build --locked --release --target-dir "$(abspath $(@D)/..)"
+
+$(SINGER_COMPILER): private FIT_FLAGS := $(EDITOR_FLAGS)
+$(COVERED_COMPILER): private FIT_FLAGS := RUSTFLAGS="-C instrument-coverage"
+
+# Produce the two measured voices before packaging. Later stages reuse these files.
+.PHONY: covered-singers $(FIT_PROFILES)
+covered-singers: $(FIT_PROFILES)
+$(FIT_PROFILES): $(COVERED_BUILD)/%.profraw: singers/%/profile.json $(COVERED_COMPILER) $(SINGER_COMPILER)
+	@rm -f "$@.tmp"
+	$(call fit_voice,LLVM_PROFILE_FILE="$@.tmp" "$(COVERED_COMPILER)",$(BUILD)/voices/$*.voice)
+	test -s "$@.tmp" && mv "$@.tmp" "$@"
 
 .PHONY: compiled-singers verify-singers
 compiled-singers: $(SINGER_VOICES)
@@ -261,9 +281,13 @@ compiled-singers: $(SINGER_VOICES)
 verify-singers: compiled-singers
 	@set -e; for file in $(SINGER_VOICES); do singer=$$(basename "$$file" .voice); cmp "$$file" "singers/$$singer/compiled.voice"; done
 
+define fit_voice
+	@mkdir -p "$(dir $(2))"
+	@set -e; out=$$(mktemp "$(2).XXXXXXXX"); trap 'rm -f "$$out"' EXIT; $(1) "$<" "$$out"; mv "$$out" "$(2)"
+endef
+
 $(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.json) $(SINGER_COMPILER)
-	@mkdir -p "$(@D)"
-	@set -e; out=$$(mktemp "$@.XXXXXX"); trap 'rm -f "$$out"' EXIT; "$(SINGER_COMPILER)" "$<" "$$out"; mv "$$out" "$@"
+	$(call fit_voice,"$(SINGER_COMPILER)",$@)
 
 EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
 NATIVE_ENGINE := $(EDITOR_RUST_BUILD)/release/concert-native
@@ -282,7 +306,7 @@ editor-diction-verify: native-engine
 	cd crates/wasm && $(EDITOR_FLAGS) cargo build --locked --lib --release --target wasm32-unknown-unknown --target-dir "$(EDITOR_RUST_BUILD)"
 	CONCERT_NATIVE="$(NATIVE_ENGINE)" $(UV) python benchmarks/verify_diction.py "$(EDITOR_RUST_BUILD)/wasm32-unknown-unknown/release/concert_wasm.wasm"
 
-rust-verify: editor-diction-verify
+rust-check: editor-diction-verify
 
 # Build the offline editor without rendering the songs.
 .PHONY: bundled-editor
@@ -300,4 +324,4 @@ endif
 	node baseline/tests/verify_editor_engine.mjs "$(or $(EDITOR_VERIFY_PAGE),$(PROSODY_PAGE))" --compiler "$(SINGER_COMPILER)" --native "$(NATIVE_ENGINE)" > "$(BUILD)/editor-pcm.json"
 	diff -u benchmarks/fixtures/editor-pcm.json "$(BUILD)/editor-pcm.json"
 
-rust-verify: verify-editor
+rust-check: verify-editor

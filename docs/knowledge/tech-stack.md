@@ -26,6 +26,6 @@ description: The language, runtime and tools chosen for each component of Concer
 | Baseline check of the page | ESLint with eslint-plugin-baseline-js, @eslint/css and @html-eslint, on Node pinned by `.node-version` and `baseline/package-lock.json` | Each plugin's `use-baseline` rule reads web-features, the data behind Baseline, for its language |
 | Repository checks | Python: PyYAML, markdown-it-py, packaging | Established parsers for frontmatter, Markdown and version strings |
 | Python dependency audit | pip-audit with [Decision 0042](../decisions/0042-temporary-pillow-exception.md) | Inspect the full report and expire the Pillow exception on a reported fix or 22 January 2027 UTC. |
-| Rust coverage | Rust compiler and its pinned LLVM tools | Native unit tests and reference runs enforce a line coverage floor independently of Python. Chromium exercises the WebAssembly builds. |
+| Rust coverage | Rust compiler and its pinned LLVM tools | Initial calibration, native unit tests and reference runs share a 95% Rust line coverage gate. Chromium exercises the WebAssembly builds. |
 | JavaScript coverage | Vitest and its V8 provider, using Node and Chromium | Statement coverage of the editor, benchmark hosts and repository tooling has its own 95% floor. |
 | Build interface | Make | Policy |
