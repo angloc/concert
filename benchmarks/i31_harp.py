@@ -8,9 +8,10 @@ from struct import pack
 from time import perf_counter
 
 import numpy as np
-from concert_tools.wav import write_wav
 from i30_targets import browser, native
 from i31_voice import digest
+
+from concert_tools.wav import write_wav
 
 PACKET = "harp.bin"
 

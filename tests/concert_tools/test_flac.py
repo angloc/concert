@@ -9,6 +9,7 @@ import wave
 
 import imageio_ffmpeg
 import pytest
+
 from concert_tools import flac
 from concert_tools.wav import SR, write_wav
 

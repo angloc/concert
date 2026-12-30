@@ -5,8 +5,9 @@ from base64 import b64encode
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from concert_tools.page.offline import OfflinePage
 from i31_targets import PACKET, WORKER, prepare
+
+from concert_tools.page.offline import OfflinePage
 
 
 def main() -> None:

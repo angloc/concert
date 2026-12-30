@@ -5,13 +5,12 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from concert_tools import flac
-
 from concert.performance import audition as listen
 from concert.performance import check as checking
 from concert.performance import remix, render
 from concert.performance.production import Production
 from concert.performance.resources import resource_roots
+from concert_tools import flac
 
 
 def main(argv: list[str] | None = None) -> None:

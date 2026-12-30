@@ -7,6 +7,7 @@ import wave
 from pathlib import Path
 
 import imageio_ffmpeg
+
 from concert_tools import ROOT
 
 

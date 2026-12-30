@@ -7,8 +7,9 @@ import time
 from pathlib import Path
 
 import pytest
-from concert_tools import ROOT
 from playwright.sync_api import sync_playwright
+
+from concert_tools import ROOT
 
 ENGINES = [
     pytest.param(name, marks=getattr(pytest.mark, name))

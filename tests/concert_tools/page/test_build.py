@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 from io import BytesIO
 
 import pytest
+
 from concert_tools.page import build
 from concert_tools.page import timeline as film
 from concert_tools.page.offline import OfflinePage

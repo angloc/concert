@@ -61,6 +61,7 @@ expression = "PACKAGE_VERSION"
 packages = ["src/concert", "tools/concert_tools", "tools/repochecks"]
 
 [tool.ruff]
+src = [".", "src", "tools"]
 extend-exclude = ["vendor/abc2xml"]
 
 [tool.pytest.ini_options]
