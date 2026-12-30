@@ -6,11 +6,13 @@ description: Vocal timing measurements and cost-based compromise selection, with
 
 # Performance feasibility
 
+The historical commands below require the [last checkout with the Python application](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3).
+
 The audio build chooses vocal compromises before synthesis and writes `build/reductions.json`. Use `concert-feasibility` to inspect the full resulting plan. The [preflight report](#shortfall) records unresolved shortfalls before synthesis.
 
 ## Plan measurements
 
-[The checker](../../../src/concert/performance/feasibility.py) reads the performed segments, pitch track, score labels and fitted shapes for the cast singer. Use the same `BIDE_LEGATO` settings as the render when inspecting an experiment. It writes one JSON row per syllable in score order. Line and syllable indices start at zero.
+[The checker](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/performance/feasibility.py) reads the performed segments, pitch track, score labels and fitted shapes for the cast singer. Use the same `BIDE_LEGATO` settings as the render when inspecting an experiment. It writes one JSON row per syllable in score order. Line and syllable indices start at zero.
 
 - `open_ms` counts 1 ms frames in the vowel during which none of the four modelled oral constriction tracks falls below a 1 cm diameter. Less than 50 ms raises `open-time`.
 - `target_error` gives the smallest root-mean-square distance from the vowel's articulator target on an open frame, scaled by the fitter's per-articulator scales. For a diphthong it reports the nucleus and glide in the first and second halves respectively. A window with no open frames returns null. A measured error above 0.35 raises `vowel-target`.
@@ -107,4 +109,4 @@ Feasibility is only meaningful if the model renders the ideal correctly; see [mo
 
 ## Relation to current code
 
-[The compromise solver](../../../src/concert/performance/compromises.py) uses the [phonetic transformations](../../../src/concert/diction/connected.py) and the same [measurement code](../../../src/concert/performance/feasibility.py) as the checker. It evaluates only the candidate line using the score's pitch track and the cast singer's fitted shapes. The chosen phone and gesture changes are written into `perf.json` and used by synthesis. The existing `concert-preflight` reviews a finished render.
+[The compromise solver](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/performance/compromises.py) uses the [phonetic transformations](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/diction/connected.py) and the same [measurement code](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/performance/feasibility.py) as the checker. It evaluates only the candidate line using the score's pitch track and the cast singer's fitted shapes. The chosen phone and gesture changes are written into `perf.json` and used by synthesis. The existing `concert-preflight` reviews a finished render.

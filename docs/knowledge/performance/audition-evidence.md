@@ -6,6 +6,8 @@ description: Timings and parity checks for the Row Home editor-to-audition workf
 
 # Production audition measurements
 
+Historical Python commands at `a0a7c72`.
+
 The initial I28 acceptance runs used Debian 13 x86-64, CPython 3.13.5 and an AMD EPYC 9V74 with nine logical CPUs visible. Row Home cast a baritone and harp for a 10-second render. The cold run fitted a new shape table. The warm run reused that table with its input record. Both synthesised all audio.
 
 | Full Row Home render stage | Cold fit | Warm fit |
@@ -70,7 +72,7 @@ The [one-beat test](../../../crates/cli/tests/check.rs) gives fiddle and cello t
 
 For the local reference, use the [native controls](../../../crates/engine/src/production/plucked/bowed.rs) at 441 Hz with seed 1000 and the Python `bow_string` and `bow_light` functions. Add `harp.pluck` forces at 0.32 gain for MIDI 64 and 65, velocity 0.42, seeds 1000 and 1001, each lasting one eighth of the stretched beat. Pass the sum through `bowed.radiate` with the cello preset and seed 50. Write centred stereo PCM16 at gain 0.30. All 31,017 left samples matched locally. This isolates synthesis under equal controls. The Python phrase planner also varies individual onset and release times.
 
-The [body tables](../../../crates/engine/model/bowed.json) come from the [model generator](../../../benchmarks/editor_engine_constants.py). Changing cello scale to 0.7 changed both passages. Changing only friction preserved the opening plucks. Restoring cello after switching profiles restored the stem exactly. The unseated version-only and automatic performances matched.
+The [body tables](../../../crates/engine/model/bowed.json) come from the [model generator](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/benchmarks/editor_engine_constants.py). Changing cello scale to 0.7 changed both passages. Changing only friction preserved the opening plucks. Restoring cello after switching profiles restored the stem exactly. The unseated version-only and automatic performances matched.
 
 ## Bowed sections
 
@@ -136,7 +138,7 @@ A ten-second vocal and whistle mix differed by less than 3 × 10⁻¹¹ between 
 
 ## Frame drum
 
-The [one-beat ensemble](../../../crates/cli/tests/check.rs) includes a [bodhrán](../../user/formats-v1.md#frame-drum) 10 ms behind the beat. The accented hit rings across a tie. The second hit comes three quarters of the way through the beat and the damping hand shortens its tail. The test checks silence between strokes and after the second decay, and compares samples with [Python](../../../src/concert/band/bodhran.py) within one PCM step. Both hosts use the same [drumhead modes and tipper filters](../../../shared/band/bodhran.json).
+The [one-beat ensemble](../../../crates/cli/tests/check.rs) includes a [bodhrán](../../user/formats-v1.md#frame-drum) 10 ms behind the beat. The accented hit rings across a tie. The second hit comes three quarters of the way through the beat and the damping hand shortens its tail. The test checks silence between strokes and after the second decay, and compares samples with [Python](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/band/bodhran.py) within one PCM step. Both hosts use the same [drumhead modes and tipper filters](../../../shared/band/bodhran.json).
 
 Locally, all 31,017 stereo frames matched Python exactly at 135 and 175 Hz. Switching profiles changed the sound, repeating the second profile reproduced it and restoring the first recovered the original samples. Transposing by two semitones preserved the drum. Four overlapping hits with a 10 ms lead also matched Python, including the cropped first stroke. The planner rejects pitched notes and zero resonance. A ten-second vocal mix with six drum hits matched exactly across native and Wasm hosts at float32 precision (441,000 frames).
 

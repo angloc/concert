@@ -1,32 +1,10 @@
 # Project plan
 
-## I32f: Complete remix and export and retire the Python application
-
-Benefit: The complete native production workflow runs from authored files on a machine without Python.
-
-I32f.10 separates shared data, browser assets and independent tooling from the Python reference application. Next, retire the remaining reference commands and their application-only dependencies. Retain the [preserved comparisons](tests/fixtures/parity/README.md), tagged page encoder and size limit.
-
-Deliver:
-- Preserve the page encoder’s size limit, requantisation and metadata when retiring the Python application.
-- Keep the shared schema, diction catalogue and physical model parameters in `shared/`, offline templates and editor assets in `web/`, independent tools in `tools/` and evidence in `tests/fixtures/`. Keep independent timing experiments in `benchmarks/`.
-- Remove redundant application implementations, parity runners that require them, unused dependencies and stale documentation. Keep small reference fixtures, their provenance and independent build, packaging, capture and CI tooling. Retain Python where useful for those tasks.
-
-Docs: change README.md, change docs/user/README.md, change docs/knowledge/architecture.md, change docs/knowledge/tech-stack.md
-
-Publishes: none
-
-Acceptance:
-- Exercise `check`, `plan`, `audition`, `render`, `remix` and `export` on a fresh external production without Python, a virtual environment, a checkout or a precomputed plan. Run the established application and parity tests through the migrated entry points.
-- Confirm [native remix](docs/user/formats-v1.md#native-remix) matches a fresh render, balance, seating, room and fade edits preserve stem hashes, missing or altered inputs are rejected, decoded FLAC matches the master and failed exports leave existing files intact. Verify metadata and repeatability.
-- Run `make verify` with short fixtures, check the packaged editor offline and retain full release checks on tags. Confirm that build and CI work after removal of the Python application and its dependencies.
-
-Read first: [Rust application runtime](docs/decisions/0034-rust-application-runtime.md), [architecture](docs/knowledge/architecture.md), [verification scope](docs/decisions/0033-verify-with-short-productions.md)
-
 ## Deferred
 
 Repeat the [articulation checks](docs/knowledge/production-parity.md#articulation-checks) on a physical touchscreen before and after resuming a named performance. Check second-finger cancellation on a vowel endpoint, separation of neighbours, stability below gain and the sound of Apply and Undo. Record differences from the browser checks. Keep the historical repertoire signatures pending wider listening review.
 
-[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. I32f export can proceed without research results. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
+[Singer Identity and Musical Expression](docs/expressive-singing-research.md) owns the open listening and calibration studies, including the [voice comparisons](docs/knowledge/singer-profile.md#voice-identity). Resume them separately from delivery. Bring an adopted finding into the relevant product increment under [decision 0041](docs/decisions/0041-independent-expression-research.md).
 
 ### I20: Video production
 Benefit: a film can use a production's shared musical cues or its own elapsed timing.

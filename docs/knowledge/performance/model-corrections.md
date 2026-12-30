@@ -6,7 +6,9 @@ description: Corrections to the physics and timing of the voice model, the defau
 
 # Model corrections
 
-A model correction fixes the physics or timing of the voice, so it applies to every song and every voice without a decision per song (see the mandates in [AGENTS.md](../../../AGENTS.md)). The stop-release, constriction and place calibrations have diagnostic overrides in [src/concert/diction/opts.py](../../../src/concert/diction/opts.py).
+The historical commands below require the [last checkout with the Python application](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3).
+
+A model correction fixes the physics or timing of the voice, so it applies to every song and every voice without a decision per song (see the mandates in [AGENTS.md](../../../AGENTS.md)). The stop-release, constriction and place calibrations have diagnostic overrides in [src/concert/diction/opts.py](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/diction/opts.py).
 
 ## On by default
 

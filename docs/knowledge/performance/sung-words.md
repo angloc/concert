@@ -6,6 +6,8 @@ description: How lyric alignment, pronunciation, stress, emphasis and musical ac
 
 # Sung words and articulation
 
+The historical commands below require the [last checkout with the Python application](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3).
+
 Native and offline phrase requests can opt into articulation. The [songwriter controls](../../i33-specification.md#songwriter-controls-for-stress-and-pronunciation) in the offline editor apply to individual occurrences. The editor asks the same phrase planner for note counts, stress sources and vowel durations before accepting a reading. [Decision 0037](../../decisions/0037-sung-word-stress.md) applies to both native and offline performances.
 
 The bundled editor overlays [delivery choices](../../user/formats-v1.md#offline-pronunciation-edits) on a copy of the selected phrase before planning the cast member. A joined sound reports the same note count and vowel times at both written positions. The accent supplies the list of eligible vowel targets. The mixer consumes the written phrase’s random draws before substituting the edited vocal events so later phrases keep their timing.
@@ -18,7 +20,7 @@ The [phrase resolver](../../../crates/engine/src/lib.rs) joins lyric fragments b
 
 [Weak forms](../../../crates/engine/src/diction.rs) require a word on the function-word list with one unstressed vowel. The line preview and production mixer both use the resulting `weak` flag. In “bound for California”, only the preposition qualifies. Moving a hyphen without changing the word or its note assignments leaves the sound unchanged.
 
-The [Python reference](../../../src/concert/performance/perform.py) still checks individual fragments. Compare written notes, phones and lexical stress separately from the intentional change to weak forms. The timing of the final glide remains a separate listening question.
+The [Python reference](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/performance/perform.py) still checks individual fragments. Compare written notes, phones and lexical stress separately from the intentional change to weak forms. The timing of the final glide remains a separate listening question.
 
 ## Audition a phrase
 

@@ -116,7 +116,7 @@ Python can package releases, enumerate resources and run verification. The saved
 
 ## Rust behaviour to reproduce
 
-| Responsibility | Required behaviour | Python reference in the repository |
+| Responsibility | Required behaviour | Python reference at [a0a7c72](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3) |
 |---|---|---|
 | Score and cast resolution | Select the intended named ABC part. Read tempo, metre, unit length, key signature, accidentals, rests, note lengths, chords, ties, bar positions, dynamics and the decorations used by the bundled scores. Accept ordinary metadata such as the composer field `C:`, which previously broke Play. Preserve lyric-to-note alignment, including pickups, syllables spanning notes and section-restricted singers. | `src/concert/score/`, `src/concert/tempo/`, `src/concert/performance/production.py`, `score.py` |
 | Diction | Look up a word in the song lexicon and resolve its stressed lexical vowels through the selected accent. Apply consonant mappings, optional rhotic R and word-final substitutions. Split the resulting phones into onsets, nuclei and codas by the legal-onset rules. Preserve the association with the written syllable. | `src/concert/diction/lexicon.py`, `phones.py`, `connected.py` |

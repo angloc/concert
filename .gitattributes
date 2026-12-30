@@ -6,4 +6,3 @@
 *.gif binary
 *.zip binary
 *.gz binary
-vendor/abc2xml/* -text -whitespace

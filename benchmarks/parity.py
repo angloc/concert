@@ -6,9 +6,9 @@ import tarfile
 from pathlib import Path
 
 import numpy as np
-from i30_room import INPUTS, PCM, digest
+from fixture_io import PCM, digest, read_json
+from i30_room import INPUTS
 from i31_song_audition import build_page
-from i31_voice import read_json
 
 ROOT = Path("tests/fixtures/parity")
 VOICE_MODES = ("control", "compact", "curves", "phonemes", "expressive")

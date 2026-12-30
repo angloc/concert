@@ -16,4 +16,4 @@ Keep the unmodified upstream abc2xml script and its licence at a pinned commit i
 
 ## Consequences
 
-The [score module](../../src/concert/score/) owns the converter boundary and preserves written harmony spellings and harp harmonic marks through the conversion. The provenance file alongside the script identifies the exact upstream revision.
+The [score module](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/score) owns the converter boundary and preserves written harmony spellings and harp harmonic marks through the conversion. The provenance file alongside the script identifies the exact upstream revision.

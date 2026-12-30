@@ -633,12 +633,8 @@ class SongProsody extends HTMLElement {
         status.textContent = "JSON selected. Use your browser’s copy command.";
       }
     });
-    const example = this.querySelector("[data-prosody-example]");
-    const initial = example
-      ? readDocument(JSON.parse(example.textContent))
-      : undefined;
     if (library) activate(fresh(production.value), false);
-    else show(catalogues.get(production.value), initial);
+    else show(catalogues.get(production.value));
   }
 }
 

@@ -8,7 +8,7 @@ Run `make native-cli` after [developer setup](../../README.md#developing). Put t
 
 1. Create a folder for the song outside the checkout. Write the melody and words in ABC, or export a MusicXML score. Name the vocal part `Voice` or use its actual written name in the cast.
 2. Write a lexicon entry for each sung word. Choose a bundled accent and voice. Check that the lyric syllables and the stressed lexical sets agree.
-3. Write the song descriptor, performance settings and cue sheet. Add one performance phrase at the first sung note. Add a phrase when the musical line or intention changes. Use the score's tempo and dynamics for the first take.
+3. Write the song descriptor. For a first take, use the score’s tempo and dynamics. Add performance phrases and cues where required.
 4. Write a production that points to the song descriptor and assigns the cast. Add an arrangement only if the song needs accompaniment or backing voices on a separate score.
 5. Check the production. Fix errors in the cited file and field. Review advisories in their musical context before rendering.
 
@@ -32,7 +32,7 @@ cd /path/to/my-song
 "$checker" check production.json --resource-path /path/to/my-library --json
 ```
 
-The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). It uses the same resource search order and report format as the Python command. When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`.
+The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`.
 
 ### Audition a singer from a production
 
@@ -160,15 +160,15 @@ concert audition production.json --prosody edit.json --line 1 --out accompanied.
 
 The first command writes a mono preview. For another singer in a whole-cast document append `--performer ID` using the production’s cast key. The second command mixes the edited lead with the corresponding stereo accompaniment from a native take, disabling the room and fade. It verifies recording inputs and stem hashes before reuse and leaves the take untouched. Reopen the current score and reapply your edits if the saved catalogue has changed.
 
-Add `--strict` after the build directory in a native render to check the singers’ vowel opening time, vowel targets and consonant durations before synthesis. A shortfall stops the recording and identifies the phrase and syllable. For the separate experiment that searches for compromises and ranks remedies, run `concert-reference plan production.json --build rehearsal --fit` from the checkout environment. Reference plans and native manifests have different formats.
+Add `--strict` after the build directory in a native render to check the singers’ vowel opening time, vowel targets and consonant durations before synthesis. A shortfall stops the recording and identifies the phrase and syllable.
 
 ## Author and audition a bowed-string instrument
 
 Create `instruments/<name>/model.json` under a resource root. Assign the name to an instrumental cast member's `instrument` field. Start with the [fiddle](../../instruments/fiddle/model.json), [viola](../../instruments/viola/model.json), [cello](../../instruments/cello/model.json) or versioned [double bass](../../instruments/double-bass/model.json) profile.
 
-For a native recording, follow the [bowing, plucking and section examples](formats-v1.md#bowed-strings). The longer range auditions below use the Python player.
+For a native recording, follow the [bowing, plucking and section examples](formats-v1.md#bowed-strings).
 
-New bowed-string profiles declare `"format_version": 1` and `"family": "bowed"`. Concert checks versioned profiles when checking or rendering the instrument. Existing unversioned profiles still load.
+New bowed-string profiles declare `"format_version": 1` and `"family": "bowed"`. Concert checks versioned profiles when checking or rendering the instrument.
 
 | Setting | Units and effect |
 | --- | --- |
@@ -183,18 +183,4 @@ New bowed-string profiles declare `"format_version": 1` and `"family": "bowed"`.
 | `bow.filter.hiss` | Non-negative gain for sustained bow noise, default 0.15. |
 | `bow.register_voicing` | Optional gradual change keyed to sounding pitch. `start_hz` and `width_hz` are positive frequencies in Hz. At the end of the band the bridge distance is multiplied by one minus `distance_reduction` (from 0 up to 1, exclusive), and the filter cutoff by one plus `brightness_boost` (non-negative), subject to the filter's cutoff cap. |
 
-From the checkout, render the shared written passage and each instrument's range and articulation probe:
-
-```bash
-for instrument in fiddle viola cello double-bass; do
-  for probe in common range; do
-    uv run python -m concert.band.audition \
-      "songs/bowed-string-audition/$instrument-$probe.json" \
-      --out "build/bowed-auditions/$instrument/$probe"
-  done
-done
-```
-
-Play each dry `stem_strings.wav` at the same volume. The common passage uses the same sounding notes and dynamics for all four instruments. Listen to the held note, slur, alternating strokes, staccato and pizzicato-to-arco change there. The range probes start with the open strings and continue into the stopped register. For a new profile, copy the common production and point it to the profile. Copy a range production and write a score for the new instrument. Keep the common score, seat and gain fixed, and resolve any score findings before comparing. Use `!open!` on open strings to suppress vibrato.
-
-The double bass renders the open E1 at about 41 Hz. In the supplied range probe, its steady RMS level is about 5 dB below the following open A1, measured from 0.35 to 0.95 seconds after each written onset. The profile lowers the body resonances. The chosen upper-register take moves the bow towards the bridge and opens the bow filter above 110 Hz. The range audition reaches sounding G4. The four open-string notes match the original audition sample for sample. The shared engine uses one bowed-string model and the same pizzicato exciter. Independent body modes and per-string tension, damping and bow behaviour would require engine changes.
+Use the profile in a production and [render a take](#check-render-and-listen). Listen to the player’s dry track in the build directory before adjusting the mix.

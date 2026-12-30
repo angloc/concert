@@ -6,7 +6,9 @@ description: The Danny Boy reference phrase, accepted sample errors and Python b
 
 # Dry vocal synthesis parity
 
-The first renderer slice uses the lead in Danny Boy, line 12, “And kneel and say an Ave there for me”. The reference boundary is [the voice engine](../../src/concert/voice/engine.py)'s `render_line` return. It gives the first sample on the production clock and mono binary64 samples at 44,100 Hz. The microphone filter, placement in the audition window, mixing and WAV encoding happen after this boundary.
+The historical commands below require the [last checkout with the Python application](https://github.com/angloc/concert/tree/a0a7c72dcdaa319f21e4c60430808b305547c2a3).
+
+The first renderer slice uses the lead in Danny Boy, line 12, “And kneel and say an Ave there for me”. The reference boundary is [the voice engine](https://github.com/angloc/concert/blob/a0a7c72dcdaa319f21e4c60430808b305547c2a3/src/concert/voice/engine.py)'s `render_line` return. It gives the first sample on the production clock and mono binary64 samples at 44,100 Hz. The microphone filter, placement in the audition window, mixing and WAV encoding happen after this boundary.
 
 The fixture supplies the fitted shapes, rounded and persona-shaped control tracks on the original production clock, selected phoneme segments and breaths, and the resolved renderer settings and voice controls. Keep the original zero-based line index (11). The Python random stream is seeded from `7000 + 13 * line_index + variation_seed` (default variation seed zero). The port must reproduce the Python stream and preserve where the model draws from it, including Gaussian draws. Keep the variable internal sample clock and the renderer's conversion to 44,100 Hz.
 
