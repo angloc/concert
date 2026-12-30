@@ -10,9 +10,6 @@ from time import perf_counter
 
 import numpy as np
 
-from concert.diction.opts import FIXES, LEGATO
-from concert.voice import engine, sing
-
 PCM = np.dtype("<f8")
 PEAK_RATIO = 1e-6
 RMS_FLOOR_RATIO = 1e-8
@@ -37,6 +34,9 @@ def write_json(path: Path, value: dict) -> None:
 
 def synthesise(inputs: dict) -> tuple[dict, np.ndarray, float]:
     """Time the bounded renderer call and return samples and their clock."""
+    from concert.diction.opts import LEGATO
+    from concert.voice import engine
+
     if inputs["legato"] != LEGATO:
         raise ValueError("The fixture requires matching BIDE_LEGATO settings")
     controls = inputs["controls"] | {"_voice": {inputs["line_index"]: inputs["voice"]}}
@@ -56,6 +56,9 @@ def synthesise(inputs: dict) -> tuple[dict, np.ndarray, float]:
 
 def capture(build: Path, fixture: Path, line: int | None = None) -> None:
     """Freeze the resolved inputs and the reference output of a dry audition."""
+    from concert.diction.opts import FIXES, LEGATO
+    from concert.voice import engine, sing
+
     if LEGATO != FIXES:
         raise ValueError("Capture the reference with default BIDE_LEGATO settings")
     plan = read_json(build / "resolved-plan.json")

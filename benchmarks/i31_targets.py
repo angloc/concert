@@ -9,11 +9,7 @@ from time import perf_counter
 
 import numpy as np
 from i30_targets import browser, native
-from i31_curve_packet import SOURCE_CONTROLS, pack_curves
 from i31_voice import PCM, check, digest, read_json, write_json
-
-from concert.diction.opts import LEGATO
-from concert.voice import engine, glottis, tube
 
 WORKER = Path(__file__).resolve().parents[1] / "crates/voice/worker.js"
 PACKET = "voice.bin"
@@ -28,6 +24,10 @@ def prepare(
     phonemes: bool = False,
 ) -> float:
     """Resolve control frames and pack them without rendering audio."""
+    from i31_curve_packet import pack_curves
+
+    from concert.diction.opts import LEGATO
+
     path = fixture / "inputs.json"
     if digest(path) != read_json(fixture / "voice.json")["inputs_sha256"]:
         raise ValueError("Fixture input checksum mismatch")
@@ -43,6 +43,11 @@ def prepare(
 
 def pack_controls(inputs: dict, path: Path, *, compact: bool = False) -> float:
     """Pack the prepared dry voice controls for Rust."""
+    from i31_curve_packet import SOURCE_CONTROLS
+
+    from concert.diction.opts import LEGATO
+    from concert.voice import engine, glottis, tube
+
     if inputs["legato"] != LEGATO:
         raise ValueError("The fixture requires matching BIDE_LEGATO settings")
     line = inputs["line_index"]
@@ -142,12 +147,7 @@ def run(args: argparse.Namespace) -> int:
             curves=args.curves,
             phonemes=args.phonemes,
         )
-        if args.host == "native":
-            result = native(args.binary, source, args.output, args.runs)
-        else:
-            result = browser(
-                args.binary, source, args.output, [PACKET], args.runs, worker=WORKER
-            )
+        result = render_packet(args.host, args.binary, source, args.output, args.runs)
     preparation = (
         "packet"
         if args.phonemes
@@ -159,13 +159,50 @@ def run(args: argparse.Namespace) -> int:
     )
     result[f"python_{preparation}_preparation_seconds"] = seconds
     write_json(args.output / "timings.json", result)
-    packed = args.output / PACKET
+    print(json.dumps(result, indent=2))
+    passed = check_packet(args.fixture, args.output)
+    (args.output / PACKET).unlink()
+    return 0 if passed else 1
+
+
+def render_packet(
+    host: str, binary: Path, source: Path, output: Path, runs: int
+) -> dict:
+    """Run a prepared phrase or stem on the selected voice host."""
+    if host == "native":
+        return native(binary, source, output, runs)
+    return browser(binary, source, output, [PACKET], runs, worker=WORKER)
+
+
+def check_hosts(
+    source: Path,
+    reference: Path,
+    work: Path,
+    executable: Path,
+    wasm: Path | None = None,
+) -> None:
+    """Compare each requested host with one independent voice reference."""
+    hosts = {"native": executable}
+    if wasm is not None:
+        hosts["browser"] = wasm
+    for host, binary in hosts.items():
+        output = work / host
+        output.mkdir(parents=True)
+        timings = render_packet(host, binary, source, output, 1)
+        write_json(output / "timings.json", timings)
+        if not check_packet(reference, output):
+            raise ValueError(f"{source.name} voice parity failed on {host}")
+        print(f"{host}: {timings}", flush=True)
+
+
+def check_packet(fixture: Path, output: Path) -> bool:
+    """Decode one host response and compare the clock and samples."""
+    packed = output / PACKET
     with packed.open("rb") as stream:
         rate, channels, first, frames = struct.unpack("<IIiI", stream.read(16))
-        (args.output / "mono.f64le").write_bytes(stream.read())
-    packed.unlink()
+        (output / "mono.f64le").write_bytes(stream.read())
     write_json(
-        args.output / "voice.json",
+        output / "voice.json",
         {
             "sample_rate_hz": rate,
             "channel_count": channels,
@@ -173,8 +210,7 @@ def run(args: argparse.Namespace) -> int:
             "frames": frames,
         },
     )
-    print(json.dumps(result, indent=2))
-    return 0 if check(args.fixture, args.output) else 1
+    return check(fixture, output)
 
 
 def main() -> int:

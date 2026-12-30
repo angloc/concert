@@ -18,6 +18,8 @@ Both the native build and the browser worker must pass against the Python refere
 
 These are numerical tolerances for a port of the same DSP. The absolute peak check catches isolated errors and the local RMS check catches sustained changes even in quiet tails. Keep the Python processor's delay rounding, coefficient precision and operation order when implementing the port. A discrepancy outside the limits needs an explanation before any threshold changes.
 
+CI uses the same numerical checks on [preserved Python responses](../../tests/fixtures/parity/README.md) to seeded broadband inputs followed by silence. The live timing experiment below uses the original musical sends.
+
 ## Reference procedure
 
 Run from the repository root with the locked Python environment. Row Home is the complete ten-second production with voice and harp. The Danny Boy fixture is a dry lead-vocal audition passed through the chapel mixer on its own. Its fixture also exercises the longer room-change FDN with an onset explicitly set on the excerpt clock.

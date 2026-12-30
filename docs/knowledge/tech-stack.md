@@ -8,7 +8,7 @@ description: The language, runtime and tools chosen for each component of Concer
 
 | Component | Choice | Why |
 | --- | --- | --- |
-| Reference performance, voice, band and mix | Python 3.13, standard library | `concert-reference` supplies optimisation experiments and offline fixture capture. The film takes timing from the native manifest. |
+| Reference performance, voice, band and mix | Python 3.13, standard library | `concert-reference` supplies offline experiments and fixture capture. Rust checks read the [saved outputs](../../tests/fixtures/parity/README.md) and share the [PCM writer](../../src/concert/wav.py) with the reference harp check. The film takes timing from the native manifest. |
 | Production, room, vocal and harp renderers | Rust in a root Cargo workspace, built natively and as WebAssembly in a browser worker | One DSP implementation runs on both hosts. The short reference checks cover the complete original and revised stereo mix, its individual stages and edited phrases. |
 | Native remix | Rust with the shared production mixer and SHA-256 | Verify inputs and reuse the recorded PCM with the same balance, cue-driven room changes, fades and mastering as a render. |
 | Native export | Rust `flacenc` with default features disabled, `tempfile` for atomic replacement and `claxon` for tests | Encode without Python or external executables. An independent decoder checks PCM and stream metadata. |

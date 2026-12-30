@@ -11,17 +11,16 @@ import numpy as np
 from i30_targets import browser, native
 from i31_voice import digest
 
-from concert.band import dsp, harp
-from concert.band.render import LEVEL, do_harp, harp_notes
-from concert.performance.production import Production
-from concert.performance.render import validate_references
-from concert.voice.persona import transpose
+from concert.wav import write_wav
 
 PACKET = "harp.bin"
 
 
 def model_packet(path: Path, group, frames: int, shift: int) -> None:
     """Prepare initial plucks and resonator coefficients without rendering stems."""
+    from concert.band import dsp, harp
+    from concert.band.render import harp_notes
+
     jobs = harp_notes(group)
     strings = list(
         harp.prepare_sympathetic(
@@ -83,6 +82,12 @@ def verify(
     reference_wav: Path | None = None,
 ) -> None:
     """Check the harp stem against the existing WAV or a fresh floating-point render."""
+    from concert.band import dsp
+    from concert.band.render import LEVEL, do_harp
+    from concert.performance.production import Production
+    from concert.performance.render import validate_references
+    from concert.voice.persona import transpose
+
     definition = Production.load(production)
     group = validate_references(definition).group
     shift = transpose(definition.audio)
@@ -98,10 +103,10 @@ def verify(
         print(f"Python harp stem: {perf_counter() - started:.3f} s", flush=True)
     else:
         expected = digest(reference_wav)
-    check_stem(work, executable, wasm, frames, reference, expected)
+    check_stem(work, executable, wasm, frames, reference, expected, LEVEL["harp"])
 
 
-def check_stem(work, executable, wasm, frames, reference, expected):
+def check_stem(work, executable, wasm, frames, reference, expected, gain):
     """Exercise both hosts with one prepared bank and one reference."""
     packets = work / "input"
     for host in ("native", "browser"):
@@ -124,7 +129,7 @@ def check_stem(work, executable, wasm, frames, reference, expected):
             print(f"{host} harp stem: peak residual {peak:.3e}; {result}", flush=True)
         else:
             wave = output / "harp.wav"
-            dsp.write_wav(str(wave), list(channels), LEVEL["harp"])
+            write_wav(str(wave), list(channels), gain)
             if digest(wave) != expected:
                 raise ValueError(
                     f"{host} harp stem WAV differs from the Python reference"

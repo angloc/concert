@@ -4,7 +4,7 @@
 
 Benefit: The complete native production workflow runs from authored files on a machine without Python.
 
-I32f.8 collects Rust coverage during initial singer calibration and runs the room unit tests once. The offline editor and Rust verification share [preserved evidence](tests/fixtures/parity/README.md). Isolate the remaining voice and room DSP comparisons and the historical experiments before removing the Python application. Keep the tagged page encoder and its size limit.
+I32f.9 isolates live Python experiments from Rust verification. Both native and browser checks replay [preserved evidence](tests/fixtures/parity/README.md). Next, separate shared data, web assets and independent tools from the Python application before retiring it. Keep the tagged page encoder and its size limit.
 
 Deliver:
 - Preserve the page encoder’s size limit, requantisation and metadata when retiring the Python application.

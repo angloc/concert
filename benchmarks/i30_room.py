@@ -15,10 +15,6 @@ from unittest.mock import patch
 
 import numpy as np
 
-from concert.mix import mix, room
-from concert.performance import remix
-
-PROCESSORS = {"early": room.early, "fdn": room.fdn}
 INPUTS = {"early": ("x",), "fdn": ("xL", "xR")}
 PCM = np.dtype("<f8")
 PEAK_ERROR = 1e-6
@@ -39,6 +35,9 @@ def write_json(path: Path, value: object) -> None:
 
 def capture(build: Path, fixture: Path, ghost_on: float | None) -> None:
     """Capture the existing mixer calls and its exact floating-point returns."""
+    from concert.mix import mix, room
+    from concert.performance import remix
+
     fixture.mkdir(parents=True)
     expected = fixture / "expected"
     expected.mkdir()
@@ -76,8 +75,8 @@ def capture(build: Path, fixture: Path, ghost_on: float | None) -> None:
 
     voice = build / "voice.wav"
     with (
-        patch.object(room, "early", record("early", PROCESSORS["early"])),
-        patch.object(room, "fdn", record("fdn", PROCESSORS["fdn"])),
+        patch.object(room, "early", record("early", room.early)),
+        patch.object(room, "fdn", record("fdn", room.fdn)),
         patch.object(mix.mp, "Pool", lambda workers: ThreadPool(1)),
         TemporaryDirectory(dir=fixture) as scratch,
     ):
@@ -114,6 +113,10 @@ def capture(build: Path, fixture: Path, ghost_on: float | None) -> None:
 
 def replay(fixture: Path, output: Path, runs: int) -> None:
     """Replay the captured calls in Python and measure processor time."""
+    from concert.mix import room
+
+    processors = {"early": room.early, "fdn": room.fdn}
+
     calls = json.loads((fixture / "room.json").read_text())["calls"]
     prepared = []
     for call in calls:
@@ -130,7 +133,7 @@ def replay(fixture: Path, output: Path, runs: int) -> None:
         elapsed = 0.0
         for call, args in prepared:
             start = perf_counter()
-            channels = PROCESSORS[call["processor"]](**args, **call["settings"])
+            channels = processors[call["processor"]](**args, **call["settings"])
             elapsed += perf_counter() - start
             np.asarray(channels, dtype=PCM).tofile(output / call["output"])
             del channels

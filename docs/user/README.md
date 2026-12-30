@@ -76,7 +76,7 @@ The bundled editor saves locally after changes. Reopen the same file in the same
 
 ### Build the offline editor
 
-From a configured checkout, `make prosody` builds the unified page at `build/production-prosody.html`. For the native reference workflow, `make production-editor` builds an internal parity fixture at `build/row-home-editor.html` and a prepared production packet at `build/production-editor/production.bin`. The same packet can be rendered to a stereo WAV by the native binary from the build. You can copy the binary and packet to a machine without Python.
+From a configured checkout, `make prosody` builds the unified page at `build/production-prosody.html`. For the native reference workflow, `make production-editor` builds an internal parity fixture at `build/row-home-editor.html` and a prepared production packet at `build/production-editor/production.bin`. This build reuses the [saved reference inputs](../../tests/fixtures/parity/README.md). The same packet can be rendered to a stereo WAV by the native binary from the build. You can copy the binary and packet to a machine without Python.
 
 ```bash
 build/i31-production/release/concert-production --wav \

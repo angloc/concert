@@ -121,13 +121,9 @@ check-deliverables:
 
 # Build the selected audio production and its shared timing without film tooling.
 TAKE ?= $(BUILD)/take
-.PHONY: reference-audio native-cli
+.PHONY: native-cli
 audio: native-cli
 	"$(NATIVE_ENGINE)" render "$(PRODUCTION)" --build "$(TAKE)" $(STRICT_FLAG)
-
-# Offline experiments and deliberate fixture capture use the independent renderer.
-reference-audio:
-	$(UV) python -m concert.performance.render --fit --production "$(PRODUCTION)" $(STRICT_FLAG)
 
 # Native renders require a fresh destination. Keep the release inputs only.
 FILM_SONG := $(if $(FIXTURE_PACKAGE),row-home,danny-boy)
@@ -166,69 +162,29 @@ fmt:
 docs-check:
 	$(UV) doccheck . $(DIST) --version $(VERSION)
 
-# The room experiment runs on Linux using Cargo, the pinned Rust targets and Chromium.
-ROOM_FIXTURES ?= $(BUILD)/i30-fixtures
 ROOM_RUST_BUILD := $(abspath $(BUILD)/i30-rust)
-.PHONY: room-build room-verify
+.PHONY: room-build
 room-build:
 	cd crates/room && cargo clippy --locked --all-targets --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
 	cd crates/room && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)" -- -D warnings
 	cd crates/room && cargo build --locked --release --target-dir "$(ROOM_RUST_BUILD)"
 	cd crates/room && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(ROOM_RUST_BUILD)"
 
-room-verify: room-build
-	cd crates/room && cargo test --locked --target-dir "$(ROOM_RUST_BUILD)"
-	mkdir -p "$(BUILD)"
-	results=$$(mktemp -d "$(BUILD)/i30-results.XXXXXX"); \
-		echo "Room benchmark results in $$results"; \
-		for name in row-home danny-boy; do \
-			fixture="$(ROOM_FIXTURES)/$$name"; \
-			$(UV) python benchmarks/i30_room.py replay "$$fixture" "$$results/python/$$name"; \
-			$(UV) python benchmarks/i30_room.py check "$$fixture" "$$results/python/$$name"; \
-			$(UV) python benchmarks/i30_targets.py native "$$fixture" "$$results/native/$$name" "$(ROOM_RUST_BUILD)/release/concert-room"; \
-			$(UV) python benchmarks/i30_targets.py browser "$$fixture" "$$results/browser/$$name" "$(ROOM_RUST_BUILD)/wasm32-unknown-unknown/release/concert_room.wasm"; \
-		done
-
-# The voice experiment replays the frozen control frames against Python.
-VOICE_FIXTURE ?= $(BUILD)/i31/fixture
 VOICE_RUST_BUILD := $(abspath $(BUILD)/i31-rust)
-.PHONY: voice-build voice-verify
+.PHONY: voice-build
 voice-build:
 	cd crates/voice && cargo clippy --locked --all-targets --target-dir "$(VOICE_RUST_BUILD)" -- -D warnings
 	cd crates/voice && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(VOICE_RUST_BUILD)" -- -D warnings
 	cd crates/voice && cargo build --locked --release --target-dir "$(VOICE_RUST_BUILD)"
 	cd crates/voice && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(VOICE_RUST_BUILD)"
 
-voice-verify: voice-build
-	mkdir -p "$(BUILD)"
-	results=$$(mktemp -d "$(BUILD)/i31-results.XXXXXX"); \
-		echo "Voice benchmark results in $$results"; \
-		$(UV) python benchmarks/i31_voice.py replay "$(VOICE_FIXTURE)" "$$results/python"; \
-		$(UV) python benchmarks/i31_voice.py check "$(VOICE_FIXTURE)" "$$results/python"; \
-		$(UV) python benchmarks/i31_targets.py native "$(VOICE_FIXTURE)" "$$results/native" "$(VOICE_RUST_BUILD)/release/concert-voice"; \
-		$(UV) python benchmarks/i31_targets.py browser "$(VOICE_FIXTURE)" "$$results/browser" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm"
-
-VOICE_AUDITION ?= $(BUILD)/danny-boy-line-12-offline.html
-.PHONY: voice-audition
-voice-audition: voice-build
-	$(UV) python benchmarks/i31_audition.py "$(VOICE_FIXTURE)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_AUDITION)"
-
-VOICE_AUDITION_PLAN ?= $(BUILD)/i31-song/plan
-VOICE_AUDITION_PAGE ?= $(BUILD)/leaving-of-liverpool-editor.html
-.PHONY: prosody-audition
-prosody-audition: voice-build
-	$(UV) python benchmarks/i31_song_audition.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_RUST_BUILD)/wasm32-unknown-unknown/release/concert_voice.wasm" "$(VOICE_RUST_BUILD)/release/concert-voice" "$(VOICE_AUDITION_PAGE)"
-
 HARP_RUST_BUILD := $(abspath $(BUILD)/i31-harp)
-.PHONY: harp-build rust-verify voice-edit-sweep
+.PHONY: harp-build rust-verify
 harp-build:
 	cd crates/harp && cargo clippy --locked --all-targets --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
 	cd crates/harp && cargo clippy --locked --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)" -- -D warnings
 	cd crates/harp && cargo build --locked --release --target-dir "$(HARP_RUST_BUILD)"
 	cd crates/harp && cargo build --locked --release --lib --target wasm32-unknown-unknown --target-dir "$(HARP_RUST_BUILD)"
-
-voice-edit-sweep: prosody-audition
-	$(UV) python benchmarks/i31_plan_verify.py "$(VOICE_AUDITION_PLAN)" "$(VOICE_AUDITION_PAGE)" "$(VOICE_RUST_BUILD)/release/concert-voice" --all-lines
 
 PRODUCTION_RUST_BUILD := $(abspath $(BUILD)/i31-production)
 PRODUCTION_WASM := $(PRODUCTION_RUST_BUILD)/wasm32-unknown-unknown/release/concert_production.wasm
@@ -325,3 +281,5 @@ endif
 	diff -u benchmarks/fixtures/editor-pcm.json "$(BUILD)/editor-pcm.json"
 
 rust-check: verify-editor
+
+include benchmarks/reference.mk
