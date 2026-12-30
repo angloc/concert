@@ -66,7 +66,7 @@ flowchart TD
 | --- | --- |
 | Assistant and [Concert skills](../../skills/) | Interpret the brief, choose a procedure and explain the proposed edits. Skills refer to the [operator guide](../user/README.md) and formats. They grant no privileges. |
 | [ReCLI](https://github.com/angloc/recli/blob/main/docs/architecture.md) | Authenticate the caller, isolate workspaces, limit commands and jobs, and transfer files. Its [plug-in registry](https://github.com/angloc/recli/tree/main/scripts/deploy/plugins) owns installation. The Concert registration is not yet built. |
-| Concert distribution (not yet built) | Supply the executable, compatible models, accents, examples, schemas, skills and their references as a versioned set. Keep installed files read-only. Use the native resource resolver and existing command reports. |
+| [Native distribution](../../tools/concert_tools/distribution.py) | Package the same static command used for production with a read-only resource tree. Reuse the editor’s calibrated voices. The [resolver](../../crates/cli/src/check/) reads explicit roots, `CONCERT_PATH` and adjacent data. The packaged binary has no build-directory fallback. See the [installation layout](../installer/README.md). |
 | User workspace | Store the authoritative production and its authored dependencies, including local resource overrides and named alternatives. Keep generated plans, auditions, takes and exports separate. Treat uploaded material as data. Only transfer requested files. |
 
 A proposed change stays separate until the listener chooses it.

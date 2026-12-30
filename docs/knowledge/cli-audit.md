@@ -18,7 +18,7 @@ The [native CLI](../../crates/cli/) can complete a direction and recording cycle
 | Change pronunciation, timing or emphasis | [Written overrides](../user/formats-v1.md#inspect-the-interpretation), guide and sparse performance files | Preserve other settings and check the resulting events. Reference checks cover accent and occurrence selection, joins and sparse defaults. |
 | Compare, save or undo | [Comparison procedure](../user/README.md#compare-authored-readings) and ordinary file copies | Keep named variants. The positional audition emits raw PCM. Use WAV for listening. No single matched-gain comparison or undo command exists. Check gain and timing before describing a pair as matched. |
 | Record, remix and export | [Production procedure](../user/README.md#check-render-and-listen) | Render reads the production. It has no `--prosody` input. A preview document alone does not update a production. Use authored changes for a recording. |
-| Reopen or distribute | Relative descriptors and installed named resources | Record the distribution identity separately. The command rejects `--version` and the build manifest’s format version cannot identify the software release. Resolve this before publishing the executable. |
+| Reopen or distribute | Relative descriptors and installed named resources | Record the distribution identity separately. Use `concert --version`, resource `VERSION` and the archive checksum. The build manifest’s format version identifies the file format only. |
 
 ## Reference exercise
 
@@ -29,6 +29,6 @@ Use the [existing CLI tests](../../crates/cli/tests/check.rs) for regression cov
 - Remix with unchanged settings reproduced the second master byte for byte. FLAC export reported 441,000 stereo frames at 44.1 kHz. Reopening a copy at another path reproduced the plan’s `structure` and dry audition exactly. Returning to the first production reproduced its original audition.
 - A separate candidate with 13 dB failed with `invalid-setting` at `/phrases/0/syllables/2:1/gain_db`. The original descriptors and performance retained their checksums.
 
-## Distribution gaps
+## Distribution and deployment
 
-The [release workflow](../../.github/workflows/release.yml) publishes the [media package](platforms.md). The native distribution, installed skill lookup and self-contained documentation still need qualification. The current [operating skill](../../skills/operate/SKILL.md) and authoring skills use checkout-relative links. Check those links after packaging. See [deployment questions](open-questions.md#conversational-authoring) for the ReCLI boundary.
+The [release workflow](../../.github/workflows/release.yml) includes the [native archive](platforms.md#linux-x86-64). The [package test](../../tests/e2e/test_release_audio.py) checks extraction, skill names, local links, resource lookup and audition without the source tree. Live ReCLI skill discovery and mounting remain [deployment questions](open-questions.md#conversational-authoring).

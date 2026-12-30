@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 concert = "concert_tools:main"
+concert-distribution = "concert_tools.distribution:main"
 concert-flac = "concert_tools.flac:main"
 concert-page = "concert_tools.page.build:main"
 concert-record = "concert_tools.capture.record:main"

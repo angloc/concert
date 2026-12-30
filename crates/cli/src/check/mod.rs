@@ -97,6 +97,8 @@ pub fn run(
         [
             bin.to_owned(),
             bin.join("../share/concert"),
+            // Only host Cargo tests and development builds use checkout data.
+            #[cfg(not(target_env = "musl"))]
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."),
         ]
         .into_iter()

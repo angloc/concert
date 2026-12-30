@@ -6,8 +6,6 @@ description: The files a release delivers and the platforms they target, with ho
 
 # Platforms
 
-The [native archive](../i34-specification.md) for Alpine Linux with musl is **not yet built**. Qualify the unpacked command and read-only resources outside a checkout, then exercise the same release through ReCLI. The existing Linux checkout tests do not establish Alpine compatibility.
-
 ## All platforms
 
 * `bide_<version>.html` - the film and the song in one self-contained page; open it in a browser, press the ball of red wool, sound on
@@ -15,6 +13,12 @@ The [native archive](../i34-specification.md) for Alpine Linux with musl is **no
 * `prosody-editor_<version>.html` - one offline editor with portable prosody JSON, five bundled productions, singer previews and the full Row Home stereo mix
 
 Tested by: the release `build` job checks the file list and checksums, decodes the Wild Rover master and compares it with the source mix. The `verify` CI job exercises these paths with a ten-second production.
+
+## Linux x86-64
+
+* `concert_<version>_linux_amd64.zip` - static musl executable, calibrated singers, accents, instruments, examples, schemas, skills and [documentation](../installer/README.md)
+
+Tested by: the CI `verify` and release `build` jobs extract the ZIP, check version and links, then check and audition a writable Row Home copy in Alpine. Local tests use the same executable on the Linux host. ReCLI plug-in registration is separate.
 
 ## Evergreen browsers
 

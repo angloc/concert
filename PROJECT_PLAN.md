@@ -1,24 +1,5 @@
 # Project plan
 
-## I34.2: Package the native command, resources and skills
-
-Benefit: A songwriter can use the same Concert distribution on a clean machine and in an Alpine sandbox.
-
-Deliver:
-- Build a versioned native archive for the ReCLI target. Include the read-only resources, examples, schemas and linked documentation in the [specification](docs/i34-specification.md#skills-and-references).
-- Provide the Concert entry skill and package the existing specialist skills with discoverable names. Resolve the [audit gaps](docs/knowledge/cli-audit.md#distribution-gaps). Identify the executable and resource set from the release.
-- Reuse the release checksums, file checks and short fixture. Keep full media checks on tags.
-
-Docs: change README.md, change docs/user/README.md, add docs/installer/README.md
-
-Publishes: native Concert archive alongside the existing media
-
-Acceptance:
-- Extract outside the checkout on the target platform. Check `concert --version` against the tag. Resolve installed resources with no build environment. Check and audition Row Home from a writable copy.
-- Follow the entry skill to the command procedure and format reference without repository access. Check the packaged links and release identity.
-
-Read first: [CLI audit](docs/knowledge/cli-audit.md), [platforms](docs/knowledge/platforms.md), [distribution decision](docs/decisions/0043-recli-authoring.md)
-
 ## I34.3: Qualify the ReCLI installation
 
 Benefit: An assistant can operate Concert through an existing ReCLI connection.

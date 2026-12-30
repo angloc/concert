@@ -54,7 +54,7 @@ For native checking, a song can start with just `score` and `lexicon`. Omit `cue
 
 ### Native recording
 
-`concert-native render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides.
+`concert render PRODUCTION --build DIR` uses the same resources as native checking, including an optional `--resource-path DIR`. Supply a lead, optional [backing singers](#backing-singers) and one or more players of harp, guitar, [bowed strings](#bowed-strings), [low whistle](#low-whistle), [reed pipes](#reed-pipes) or [bodhrán](#frame-drum). Place a fitted `compiled.voice` beside each singer profile. Use constant-tempo ABC, authored or automatic phrasing, and a performed duration of 0.1 to 240 seconds. Use the wider production workflow for separate pronunciation guides.
 
 Render the complete take in one command. Keep ties and slurs across bar lines, and write each pressure curve or step once. The mixer carries ringing strings, continuing breaths and room reflections across its internal boundaries. Include enough rest at the end of the score for the last sound to decay. The files end on the performance clock.
 
@@ -103,13 +103,13 @@ The `build` object uses version 1.
 
 ### Native remix
 
-Edit the production’s `mix` settings or a cast member’s `stage_degrees`. Run `concert-native remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
+Edit the production’s `mix` settings or a cast member’s `stage_degrees`. Run `concert remix --build take` with the directory of a completed [native recording](#native-recording). Concert reads the original production using the saved search paths. It checks the recording inputs and every WAV, then replaces `mix.wav` and `manifest.json`. Dry tracks stay untouched. The command prints the updated manifest.
 
 Keep the original resources and WAVs in place. If you want to edit the master elsewhere, work on a copy. A changed or missing recording, a changed score or a new interpretation requires a fresh render. This includes changes to a performer’s loudness target, even for a backing singer.
 
 ### Native export
 
-`concert-native export --build take --out take.flac` reads only `manifest.json` and `mix.wav` from a completed native take. It checks the master’s SHA-256 digest, WAV format and duration. Edits to the production take effect after you remix or render again.
+`concert export --build take --out take.flac` reads only `manifest.json` and `mix.wav` from a completed native take. It checks the master’s SHA-256 digest, WAV format and duration. Edits to the production take effect after you remix or render again.
 
 The FLAC preserves every 16-bit stereo sample at 44.1 kHz. The command prints a JSON summary with the file size in bytes, frame count, sample rate, channel count, bit depth and FLAC’s MD5 checksum of the PCM.
 
@@ -366,7 +366,7 @@ The native instrument profile sets `pluck.position` as a fraction of vibrating l
 
 ### Inspect the written clock
 
-Run `concert-native check --structure songs/row-home/production.json` to include `structure` in the JSON check report. The lead sets the tempo and the length of the score for the cast. Row Home lasts 15 quarter notes at 90 quarter notes per minute. The voice enters at quarter 3. The interlude starts at quarter 6 (four seconds), the singer returns at quarter 9 and the ending runs from quarter 12 to 15.
+Run `concert check --structure songs/row-home/production.json` to include `structure` in the JSON check report. The lead sets the tempo and the length of the score for the cast. Row Home lasts 15 quarter notes at 90 quarter notes per minute. The voice enters at quarter 3. The interlude starts at quarter 6 (four seconds), the singer returns at quarter 9 and the ending runs from quarter 12 to 15.
 
 Each voice lists phrase starts and gaps in singing. Gap pairs give the start and exclusive end in quarter notes from zero. Exact positions are strings such as `"5/2"`. The tempo map and total seconds describe the score before expressive timing. Named sections have written start positions. Cues and song selectors retain their definitions, including references that need a performance to determine their final time.
 

@@ -1,4 +1,4 @@
-//! File adapter for the shared engine during the Python application migration.
+//! File adapter for the shared engine.
 mod check;
 use concert_engine::{SingerDesign, preview, production::Session, resolve, score, timing};
 use std::{
@@ -9,10 +9,14 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "usage: concert-native check [--json|--structure] [--resource-path DIR] PRODUCTION or render FILE --build DIR [--film] [--strict] [--resource-path DIR] or remix --build DIR or export --build DIR --out FILE.flac or plan --production FILE [--editor] or audition FILE CAST LINE OUTPUT or audition FILE --prosody EDIT --line N --out WAV [--performer CAST|--from-render DIR] or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
+const USAGE: &str = "usage: concert-native --version or check [--json|--structure] [--resource-path DIR] PRODUCTION or render FILE --build DIR [--film] [--strict] [--resource-path DIR] or remix --build DIR or export --build DIR --out FILE.flac or plan --production FILE [--editor] or audition FILE CAST LINE OUTPUT or audition FILE --prosody EDIT --line N --out WAV [--performer CAST|--from-render DIR] or (catalogue|resolve|plan) INPUT or (fit|preview|mix) INPUT OUTPUT";
 
 fn run() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if args == ["--version"] {
+        println!("{}", option_env!("CONCERT_VERSION").unwrap_or("0.0.0"));
+        return Ok(ExitCode::SUCCESS);
+    }
     let [operation, path, rest @ ..] = args.as_slice() else {
         return Err(USAGE.into());
     };

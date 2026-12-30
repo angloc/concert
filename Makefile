@@ -9,6 +9,7 @@ SUDO         := $(shell [ "$$(id -u)" = 0 ] || echo sudo)
 
 VERSION_TAG ?= v0.0.0
 VERSION     := $(VERSION_TAG:v%=%)
+export CONCERT_VERSION := $(VERSION)
 PRODUCTION  ?= songs/danny-boy/production.json
 STRICT_PREFLIGHT ?= 0
 STRICT_FLAG = $(if $(filter 1,$(STRICT_PREFLIGHT)),--strict)
@@ -43,7 +44,7 @@ install:
 	uv sync --locked --no-install-project
 ifeq ($(INSTALL_BROWSERS),1)
 	uv run --no-sync playwright install --with-deps chromium firefox webkit
-	$(SUDO) apt-get install -y --no-install-recommends pulseaudio
+	$(SUDO) apt-get install -y --no-install-recommends pulseaudio unzip binutils
 endif
 	@if [ ! -x $(NODE_DIR)/bin/node ]; then \
 		mkdir -p .tools && cd .tools && \
@@ -141,6 +142,7 @@ package: native-cli
 	$(STAGE) concert-page --version $(VERSION) --out $(BUILD)/bide.html
 	cp $(BUILD)/bide.html $(DIST)/bide_$(VERSION).html
 	$(MAKE) prosody PROSODY_PAGE="$(DIST)/prosody-editor_$(VERSION).html"
+	$(STAGE) concert-distribution "$(NATIVE_ENGINE)" "$(DIST)/concert_$(VERSION)_linux_amd64.zip" "$(VERSION)" "$(BUILD)/voices"
 	@if [ -n "$$(ls -A $(DIST))" ]; then (cd $(DIST) && find . -type f ! -name SHA256SUMS -printf '%P\n' | LC_ALL=C sort | xargs -d '\n' sha256sum -- > SHA256SUMS); fi
 
 # test packages, then runs every test under coverage with the timeout of the
@@ -246,13 +248,17 @@ $(BUILD)/voices/%.voice: singers/%/profile.json $(wildcard singers/*/targets.jso
 	$(call fit_voice,"$(SINGER_COMPILER)",$@)
 
 EDITOR_RUST_BUILD := $(abspath $(BUILD)/editor-engine)
+NATIVE_TARGET := x86_64-unknown-linux-musl
 NATIVE_ENGINE := $(EDITOR_RUST_BUILD)/release/concert-native
 .PHONY: editor-diction-verify native-engine
 native-engine: native-cli
 	cargo clippy --locked -p concert-cli -p concert-engine --all-targets -- -D warnings
 
 native-cli:
-	cargo build --locked -p concert-cli --release --target-dir "$(EDITOR_RUST_BUILD)"
+	$(EDITOR_FLAGS) cargo build --locked -p concert-cli --release --target $(NATIVE_TARGET) --target-dir "$(EDITOR_RUST_BUILD)"
+	mkdir -p "$(EDITOR_RUST_BUILD)/release" "$(EDITOR_RUST_BUILD)/$(NATIVE_TARGET)/share"
+	ln -sfn "$(CURDIR)" "$(EDITOR_RUST_BUILD)/$(NATIVE_TARGET)/share/concert"
+	ln -sf ../$(NATIVE_TARGET)/release/concert-native "$(NATIVE_ENGINE)"
 	ln -sf concert-native "$(EDITOR_RUST_BUILD)/release/concert"
 
 editor-diction-verify: native-engine
