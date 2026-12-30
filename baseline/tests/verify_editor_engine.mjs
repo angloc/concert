@@ -154,7 +154,10 @@ sys.stdout.buffer.write(data.getvalue())`,
     execFileSync(native, ["catalogue", "-"], { input: mxl, env: {} }),
   );
   const { parts } = JSON.parse(catalogue.toString());
-  assert.deepEqual(parts.map((part) => part.notes), [5, 2]);
+  assert.deepEqual(
+    parts.map((part) => part.notes),
+    [5, 2],
+  );
 }
 
 const results = {};
