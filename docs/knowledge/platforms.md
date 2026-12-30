@@ -6,6 +6,8 @@ description: The files a release delivers and the platforms they target, with ho
 
 # Platforms
 
+The [native archive](../i34-specification.md) for Alpine Linux with musl is **not yet built**. Qualify the unpacked command and read-only resources outside a checkout, then exercise the same release through ReCLI. The existing Linux checkout tests do not establish Alpine compatibility.
+
 ## All platforms
 
 * `bide_<version>.html` - the film and the song in one self-contained page; open it in a browser, press the ball of red wool, sound on

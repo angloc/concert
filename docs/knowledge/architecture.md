@@ -44,6 +44,57 @@ Both hosts use one engine for scores and audio.
 | [Production](../../crates/production/) | Mix [cast tracks](performance/audition-evidence.md#cast-overrides) with shared gain, room and master. |
 | [Instruments](../../crates/instruments/) | Two string polarisations drive body resonances. Strings, [drum](../../crates/instruments/src/bodhran.rs), [whistle](../../crates/instruments/src/whistle.rs), [reeds](../../crates/instruments/src/pipes.rs) and [footfalls](../../crates/instruments/src/footfalls.rs) share filters and sample placement. |
 
+## Conversational authoring
+
+The [ReCLI plug-in](../i34-specification.md) is **not yet built**. [Decision 0043](../decisions/0043-recli-authoring.md) keeps the [native command](../../crates/cli/) as the musical interface. The [CLI audit](cli-audit.md) records the verified boundary.
+
+The assistant uses ReCLI's existing MCP tools to reach the same native command as a local user.
+
+```mermaid
+flowchart TD
+    Client[Assistant] -->|MCP| Host[ReCLI]
+    Host -->|authorised execution| Sandbox[User sandbox]
+    Sandbox -->|read| Skills[Installed skills and references]
+    Sandbox --> CLI[Concert CLI]
+    CLI --> Engine[Shared engine]
+    Engine -->|read| Resources[Installed resources]
+    Sandbox --> Files[Private workspace]
+    CLI --> Files
+```
+
+| Owner | Responsibility and interface |
+| --- | --- |
+| Assistant and [Concert skills](../../skills/) | Interpret the brief, choose a procedure and explain the proposed edits. Skills refer to the [operator guide](../user/README.md) and formats. They grant no privileges. |
+| [ReCLI](https://github.com/angloc/recli/blob/main/docs/architecture.md) | Authenticate the caller, isolate workspaces, limit commands and jobs, and transfer files. Its [plug-in registry](https://github.com/angloc/recli/tree/main/scripts/deploy/plugins) owns installation. The Concert registration is not yet built. |
+| Concert distribution (not yet built) | Supply the executable, compatible models, accents, examples, schemas, skills and their references as a versioned set. Keep installed files read-only. Use the native resource resolver and existing command reports. |
+| User workspace | Store the authoritative production and its authored dependencies, including local resource overrides and named alternatives. Keep generated plans, auditions, takes and exports separate. Treat uploaded material as data. Only transfer requested files. |
+
+A proposed change stays separate until the listener chooses it.
+
+```mermaid
+sequenceDiagram
+    participant A as Assistant
+    participant R as ReCLI
+    participant C as Concert CLI
+    A->>R: Inspect selected production
+    R->>C: Check and plan
+    C-->>R: Plan and resource paths
+    R-->>A: Resolved files and musical locations
+    A->>R: Stage a separate candidate
+    R->>C: Validate candidate
+    alt Invalid
+        C-->>R: Diagnostic
+        R-->>A: Report issue, original intact
+    else Valid
+        R->>C: Audition or queue a render
+        C-->>R: Files and completion status
+        R-->>A: Comparison files for listener
+        A->>R: Retain selected inputs after checking for changes
+    end
+```
+
+No musical state depends on a running process. A new session reads the files again. If a source changed during review, reopen it before applying a choice. Absolute paths in a take manifest are local to that recording. Move the authored inputs and regenerate the take on a new host.
+
 ## Structure
 
 The build is a pipeline of files. The selected production identifies the score, diction and performance data.

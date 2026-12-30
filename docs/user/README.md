@@ -141,6 +141,32 @@ Listen to `take/mix.wav` and keep the stems and `manifest.json` together. For a 
 
 Pass `--resource-path PATH` to `check` or `render` to add a named resource root. Repeat the option for more roots. The command searches those roots in order, then `CONCERT_PATH`, then bundled resources. See [resource lookup](../knowledge/description/model.md#production-timeline) for root layouts.
 
+## Compare authored readings
+
+Keep the original production and its dependencies together. Work in a separate copy. If you copied [Row Home](../../songs/row-home/) from an installation, set `song` to `"./song.json"` and `arrangement` to `"./arrangements/band.json"` in the copied production. Bare names can still select installed files. Run `concert check production.json --json` and inspect `resources` before editing. Check the score, performance and arrangement paths as well as the selected voices and instruments.
+
+To find a word, run these commands in the production folder with `jq` available. Use a fresh filename for the plan. Substitute the cast key and word as needed.
+
+```bash
+concert plan --production production.json > plan.json
+jq --arg singer lead --arg word row '
+  .structure.voices[$singer].events[]
+  | select(.word == $word)
+  | {occurrence, verse, line, anchor, start, end, articulation}
+' plan.json
+```
+
+Use the written anchor and surrounding words to select the occurrence. Check the corresponding [phrase settings](formats-v1.md#inspect-the-interpretation). In Row Home, the second “row” is at `2:1` in the phrase starting at `2:0`. To try an extra 3 dB, set `gain_db` to `3` in that phrase’s `syllables["2:1"]` entry. Preserve the other fields. Check the candidate and compare its plan with the original before recording.
+
+For a dry WAV of the first line, run these commands separately in each variant folder with fresh output names. The plan’s line index starts at zero. The `--line` option counts the singer’s active lines from one. For a singer who skips sections, match the written anchor in the catalogue before choosing a line.
+
+```bash
+concert plan --production production.json --editor > score.json
+concert audition production.json --prosody score.json --line 1 --out line.wav
+```
+
+These commands need no browser. For accompaniment, use [the matching take](#plan-and-audition-a-line) for each variant. Compare the same passage at one playback gain and keep the seed fixed. Retain the preferred production and its authored inputs. The generated plan and WAV are disposable. To undo, reopen the previous production and check it again.
+
 ## Plan and audition a line
 
 Run `concert plan --production production.json` for the performed clock and each singer’s written catalogue. For a dry preview use `concert audition production.json lead 0 line.pcm` with the cast ID and a zero-based line number. Output is 44.1 kHz mono little-endian float32.

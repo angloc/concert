@@ -9,6 +9,7 @@ description: The language, runtime and tools chosen for each component of Concer
 | Component | Choice | Why |
 | --- | --- | --- |
 | Production, room, vocal and harp renderers | Rust in a root Cargo workspace, built natively and as WebAssembly in a browser worker | One DSP implementation runs on both hosts. The short reference checks cover the complete original and revised stereo mix, its individual stages and edited phrases. |
+| [Conversational authoring](architecture.md#conversational-authoring) (not yet built) | ReCLI sandbox, existing MCP endpoint, Agent Skills and native Rust command | Reuse isolated execution, batch jobs and file transfer. Keep projects portable and musical logic in the engine. |
 | Native remix | Rust with the shared production mixer and SHA-256 | Verify inputs and reuse the recorded PCM with the same balance, cue-driven room changes, fades and mastering as a render. |
 | Native export | Rust `flacenc` with default features disabled, `tempfile` for atomic replacement and `claxon` for tests | Encode without Python or external executables. An independent decoder checks PCM and stream metadata. |
 | Native production checks | Rust `jsonschema` without network or file retrieval, ordered `serde_json` objects and `unicode-normalization` | Embed the [authored schema](../../shared/schema/authored-v1.schema.json), retain cast order and interpret composed and combining guide marks alike. |

@@ -110,6 +110,8 @@ Use `make audio STRICT_PREFLIGHT=1` to reject unresolved vocal shortfalls before
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.
 
+The [conversational authoring specification](docs/i34-specification.md) describes the planned ReCLI plug-in. The [CLI audit](docs/knowledge/cli-audit.md) records what works today.
+
 Start with [AGENTS.md](AGENTS.md) and [POLICY.md](POLICY.md), then the [knowledge base](docs/knowledge/index.md) and the [plan](PROJECT_PLAN.md). [Singer Identity and Musical Expression](docs/expressive-singing-research.md) records findings and deferred research.
 
 ## Credits
