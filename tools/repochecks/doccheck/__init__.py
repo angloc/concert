@@ -200,6 +200,9 @@ class _Checker:
             )
         ]
         files += sorted((self.root / "skills").glob("*/SKILL.md"))
+        self.check_links(files)
+
+    def check_links(self, files: list[Path]) -> None:
         for path in files:
             if not path.is_file():
                 continue
@@ -431,6 +434,13 @@ def check(root: Path, dist: Path, version: str) -> list[Violation]:
         checker.policy,
     ):
         rule()
+    return checker.violations
+
+
+def installed_links(root: Path) -> list[Violation]:
+    """Check all Markdown references in an extracted native distribution."""
+    checker = _Checker(root, root, "")
+    checker.check_links(sorted(root.rglob("*.md")))
     return checker.violations
 
 

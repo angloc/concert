@@ -6,6 +6,8 @@ Download `bide_<version>.html` from the [releases page](https://github.com/anglo
 
 The same release packages *The Wild Rover* as `wild-rover_<version>.flac`, a lossless audio download. It also includes `prosody-editor_<version>.html`, the offline production editor for syllable timing, dynamics, singer previews and the complete *Row Home* voice-and-harp mix.
 
+For x86-64 Linux, [install the native command](docs/installer/README.md) from `concert_<version>_linux_amd64.zip`. It includes voices, instruments, example songs and the [Concert entry skill](skills/concert/SKILL.md).
+
 ![Her hand and his, parting](docs/s2.jpg)
 
 ## What it is
@@ -62,7 +64,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make verify` | the check to run before finishing any change: formatting, lint, vulnerability audits, tests (the page end to end in Chromium, Firefox and WebKit among them), the Baseline 2025 check, separate Python, Rust and JavaScript coverage gates, and the documentation check |
 | `make prosody` | builds `build/production-prosody.html`, the unified offline production editor |
 | `make audio` | renders a native take in `build/take` with a master, dry tracks and manifest. Choose a fresh directory with `TAKE=path` for another render |
-| `make package` | builds the film, lossless audio and unified prosody editor in `dist/` with `SHA256SUMS` |
+| `make package` | builds the native ZIP, film, lossless audio and unified prosody editor in `dist/` with `SHA256SUMS` |
 | `make rust-verify` | checks the complete Row Home mix and its voice, harp and room stages using [preserved parity fixtures](tests/fixtures/parity/README.md), tests edited phrases and [measures native coverage](docs/knowledge/architecture.md) during calibration and testing with a 95% line floor |
 | `make production-editor` | builds the shared production engine and an internal prepared-packet Row Home parity fixture |
 | `make bundled-editor` | alias for `make prosody` |
@@ -71,7 +73,7 @@ Work in the devcontainer (`.devcontainer/`), or in a dedicated virtual machine w
 | `make javascript-verify` | tests the packaged editor and JavaScript benchmark hosts using the package from `make test` and enforces 95% JavaScript statement coverage |
 | `make harp-build` | checks and builds the native and Wasm harp renderer |
 | `make test` | packages the ten-second native production and runs the tooling and browser tests |
-| `make verify-release` | builds the complete release into `dist/` once, then checks its checksums, structure and browser playback |
+| `make verify-release` | builds the complete release into `dist/` once, then checks the ZIP, checksums, structure and browser playback |
 | `make export` | packages, then draws the whole film in headless Chromium and writes it with the song to `build/bide.mp4` (1920×1080, 24 fps); takes hours without a GPU |
 | `make fmt` | formats the Python code |
 | `make check-deliverables` | checks the built package's checksums, Baseline compliance and documented file list |
@@ -109,6 +111,8 @@ Use the [instrument-authoring guide](docs/user/README.md#author-and-audition-a-b
 Use `make audio STRICT_PREFLIGHT=1` to reject unresolved vocal shortfalls before recording. The check evaluates the calibrated singer’s actual phrase. It leaves the interpretation unchanged.
 
 Every random choice is seeded, so the same source and `VERSION_TAG` give a byte-identical page.
+
+The [conversational authoring specification](docs/i34-specification.md) describes the planned ReCLI plug-in. The [CLI audit](docs/knowledge/cli-audit.md) records what works today.
 
 Start with [AGENTS.md](AGENTS.md) and [POLICY.md](POLICY.md), then the [knowledge base](docs/knowledge/index.md) and the [plan](PROJECT_PLAN.md). [Singer Identity and Musical Expression](docs/expressive-singing-research.md) records findings and deferred research.
 

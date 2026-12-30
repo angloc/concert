@@ -6,6 +6,11 @@ description: Unresolved questions and known risks in the voice model, the singer
 
 # Open questions
 
+## Conversational authoring
+
+- **Deployment.** The [ReCLI plug-in installer](https://github.com/angloc/recli/blob/main/docs/plugins/README.md) selects binaries from releases. Confirm how to mount the matching resource tree and skill references read-only and how to detect a user skill shadowing the installed one. Check space and time limits for large takes before committing to an operating envelope.
+- **Comparison.** Establish whether ordinary workspace tools and native auditions suffice for matched playback across voices. Check gain handling and passage alignment before adding a musical command. See the [audit](cli-audit.md).
+
 ## Voice model
 
 - **Persona overlays and feasibility.** The ghost persona raises formants (K 0.77), uses Rd 1.0 and adds breath noise. Whether a persona overlay should face the same feasibility test as other performance choices remains open. See [singer profile](singer-profile.md).

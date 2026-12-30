@@ -14,6 +14,12 @@ description: The files a release delivers and the platforms they target, with ho
 
 Tested by: the release `build` job checks the file list and checksums, decodes the Wild Rover master and compares it with the source mix. The `verify` CI job exercises these paths with a ten-second production.
 
+## Linux x86-64
+
+* `concert_<version>_linux_amd64.zip` - static musl executable, calibrated singers, accents, instruments, examples, schemas, skills and [documentation](../installer/README.md)
+
+Tested by: the CI `verify` and release `build` jobs extract the ZIP, check version and links, then check and audition a writable Row Home copy in Alpine. Local tests use the same executable on the Linux host. ReCLI plug-in registration is separate.
+
 ## Evergreen browsers
 
 Current Chrome, Edge, Firefox and Safari, desktop and mobile, using only features at Baseline 2025 ([decision 0013](../decisions/0013-browser-target.md)).

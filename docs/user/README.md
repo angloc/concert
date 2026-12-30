@@ -1,6 +1,6 @@
 # Produce a song with Concert
 
-Run `make native-cli` after [developer setup](../../README.md#developing). Put the checkout’s `build/editor-engine/release` directory on `PATH` to run `concert` from your song folder. The virtual environment’s [`concert` launcher](../../tools/concert_tools/__init__.py) also runs this binary. After updating an existing checkout, run `uv sync --locked` to refresh the command paths.
+Use the [portable installation](../installer/README.md) or run `make native-cli` after [developer setup](../../README.md#developing). Put the checkout’s `build/editor-engine/release` directory on `PATH` to run `concert` from your song folder. The virtual environment’s [`concert` launcher](../../tools/concert_tools/__init__.py) also runs this binary. After updating an existing checkout, run `uv sync --locked` to refresh the command paths.
 
 [Making your lyrics sing](making-lyrics-sing.md) is a short listening exercise for songwriters. It introduces stress, joined vowels and emphasis, using the pronunciation controls in the offline editor.
 
@@ -16,33 +16,31 @@ The [format reference](formats-v1.md) gives the input fields. [Row Home](../../s
 
 ### Find the part names
 
-From the checkout, run `make native-engine` once. You can then use the resulting program on its own.
+Use `concert` on your executable search path. The examples below use paths relative to the checkout or the installed resource folder. Run commands that write files in a writable project folder.
 
 ```bash
-build/editor-engine/release/concert-native catalogue songs/danny-boy/score.abc
+concert catalogue songs/danny-boy/score.abc
 ```
 
-Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input). The JSON result lists each part's ID, name, bar count and note count. Use the name for the cast. This checks the score structure. To check a production without Python, save the full path to the native program before changing directory.
+Substitute your own [ABC, MusicXML or MXL file](formats-v1.md#native-score-input). The JSON result lists each part's ID, name, bar count and note count. Use the name for the cast. This checks the score structure. To check a production without Python, use the command in your song folder.
 
 ```bash
-checker="$PWD/build/editor-engine/release/concert"
 cd /path/to/my-song
-"$checker" check production.json
-"$checker" check production.json --structure
-"$checker" check production.json --resource-path /path/to/my-library --json
+concert check production.json
+concert check production.json --structure
+concert check production.json --resource-path /path/to/my-library --json
 ```
 
-The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). When moving the executable, copy the actual `concert-native` binary and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`.
+The native command accepts the [optional performance and pronunciation guide](formats-v1.md#native-production-input). When moving a development build, copy the executable behind the `concert-native` link and place the resource folders (`songs`, `singers`, `accents` and `instruments`) beside it or supply their parent with `--resource-path`.
 
 ### Audition a singer from a production
 
-Run these commands from the checkout. The first lists each singer’s events, including the zero-based line numbers. The second renders the part named `lead` on line 2 (the third phrase) through the fitted tenor and saves the sound. Use a fresh output filename. The singer folder needs the matching `compiled.voice` beside the profile.
+Run these commands in a writable folder containing the example songs. The first lists each singer’s events, including the zero-based line numbers. The second renders the part named `lead` on line 2 (the third phrase) through the fitted tenor and saves the sound. Use a fresh output filename. The singer folder needs the matching `compiled.voice` beside the profile.
 
 ```bash
-native=build/editor-engine/release/concert-native
 song=songs/leaving-of-liverpool/production.json
-"$native" plan --production "$song" > plan.json
-"$native" audition "$song" lead 2 california.f32
+concert plan --production "$song" > plan.json
+concert audition "$song" lead 2 california.f32
 ffplay -nodisp -autoexit -f f32le -ar 44100 -ac 1 california.f32
 ```
 
@@ -85,11 +83,10 @@ build/i31-production/release/concert-production --wav \
 
 ## Check, render and listen
 
-For a [native recording](formats-v1.md#native-recording) of up to four minutes, run these commands from the checkout. Choose a fresh directory for each take.
+For a [native recording](formats-v1.md#native-recording) of up to four minutes, work in a writable copy of the examples. Choose a fresh directory for each take.
 
 ```bash
-make native-engine
-build/editor-engine/release/concert-native render songs/row-home/production.json --build take
+concert render songs/row-home/production.json --build take
 ```
 
 Listen to `take/mix.wav` or open the dry tracks separately. To compare steel and nylon strings, save two copies of the production beside the original. Replace `lever-harp` with `acoustic-guitar` in one and `nylon-guitar` in the other. Keep the written part name so [individual note overrides](formats-v1.md#plucked-strings) still apply. Use a fresh directory for each native render. Compare the two `stem_guitar.wav` files at the same playback gain. To hear them together, use the [ensemble example](formats-v1.md#plucked-ensemble). The [build manifest](formats-v1.md#native-build-manifest) lists each performer’s dry track, stage settings and file checksum.
@@ -97,7 +94,7 @@ Listen to `take/mix.wav` or open the dry tracks separately. To compare steel and
 To move the lead to the left, set `"stage_degrees": -30` on the lead cast member in the production file. Save it and reuse the recorded tracks with [native remix](formats-v1.md#native-remix).
 
 ```bash
-build/editor-engine/release/concert-native remix --build take
+concert remix --build take
 ```
 
 Listen to `take/mix.wav` again. To hear the singers more clearly, try setting `"band_db": -3` inside `mix` and repeat the command. For less reverberation, try `"wet_db": -6` with the room enabled. Restore the original settings and remix again to recover the first master.
@@ -107,7 +104,7 @@ To try a [cue-driven room change and fade](formats-v1.md#native-recording) in Ro
 To save the latest mix as [lossless FLAC](formats-v1.md#native-export), run
 
 ```bash
-build/editor-engine/release/concert-native export --build take --out exports/take.flac
+concert export --build take --out exports/take.flac
 ```
 
 Repeat the command after a remix to replace the previous export.
@@ -140,6 +137,32 @@ A written score finding names a part and position. For example, `out-of-key` may
 Listen to `take/mix.wav` and keep the stems and `manifest.json` together. For a mix-only change such as a stage angle or room level, use `concert remix --build take`, then export again. Record a fresh take after changes to the score, cast resources, cues or performance.
 
 Pass `--resource-path PATH` to `check` or `render` to add a named resource root. Repeat the option for more roots. The command searches those roots in order, then `CONCERT_PATH`, then bundled resources. See [resource lookup](../knowledge/description/model.md#production-timeline) for root layouts.
+
+## Compare authored readings
+
+Keep the original production and its dependencies together. Work in a separate copy. If you copied [Row Home](../../songs/row-home/) from an installation, set `song` to `"./song.json"` and `arrangement` to `"./arrangements/band.json"` in the copied production. Bare names can still select installed files. Run `concert check production.json --json` and inspect `resources` before editing. Check the score, performance and arrangement paths as well as the selected voices and instruments.
+
+To find a word, run these commands in the production folder with `jq` available. Use a fresh filename for the plan. Substitute the cast key and word as needed.
+
+```bash
+concert plan --production production.json > plan.json
+jq --arg singer lead --arg word row '
+  .structure.voices[$singer].events[]
+  | select(.word == $word)
+  | {occurrence, verse, line, anchor, start, end, articulation}
+' plan.json
+```
+
+Use the written anchor and surrounding words to select the occurrence. Check the corresponding [phrase settings](formats-v1.md#inspect-the-interpretation). In Row Home, the second “row” is at `2:1` in the phrase starting at `2:0`. To try an extra 3 dB, set `gain_db` to `3` in that phrase’s `syllables["2:1"]` entry. Preserve the other fields. Check the candidate and compare its plan with the original before recording.
+
+For a dry WAV of the lead’s first line, run these commands separately in each variant folder with fresh output names. The plan’s line index starts at zero. The `--line` option counts the singer’s active lines from one. For a singer who skips sections, match the written anchor in the catalogue before choosing a line.
+
+```bash
+concert plan --production production.json --editor > score.json
+concert audition production.json --prosody score.json --line 1 --out line.wav
+```
+
+These commands need no browser. For accompaniment, use [the matching take](#plan-and-audition-a-line) for each variant. Compare the same passage at one playback gain and keep the seed fixed. Retain the preferred production and its authored inputs. The generated plan and WAV are disposable. To undo, reopen the previous production and check it again.
 
 ## Plan and audition a line
 

@@ -2,6 +2,16 @@ use std::process::Command;
 
 #[test]
 fn diagnostics_are_separate_from_results() {
+    let version = Command::new(env!("CARGO_BIN_EXE_concert-native"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert!(version.status.success());
+    assert!(version.stderr.is_empty());
+    assert_eq!(
+        version.stdout,
+        format!("{}\n", option_env!("CONCERT_VERSION").unwrap_or("0.0.0")).as_bytes()
+    );
     for args in [
         vec![],
         vec!["plan", "Cargo.toml"],
