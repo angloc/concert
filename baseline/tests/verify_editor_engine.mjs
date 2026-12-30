@@ -124,14 +124,19 @@ async function compareInferredMix(input, engine, writtenFrames) {
   await compare("mix", guitar.raw, guitar.channels, engine);
 }
 
-// Use the installed reference corpus only to supply bytes to the offline hosts.
+// Compress the score reader’s existing duet for both offline hosts.
 if (native) {
   const mxl = execFileSync("uv", [
     "run",
     "--locked",
     "python",
     "-c",
-    "import music21, pathlib, sys; sys.stdout.buffer.write((pathlib.Path(music21.__file__).parent/'corpus/bach/bwv66.6.mxl').read_bytes())",
+    `import io, sys, zipfile
+data = io.BytesIO()
+with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+    archive.writestr("META-INF/container.xml", "<container><rootfiles><rootfile full-path='duet.xml'/></rootfiles></container>")
+    archive.write("benchmarks/score-readers/cases/duet.musicxml", "duet.xml")
+sys.stdout.buffer.write(data.getvalue())`,
   ]);
   const module = new WebAssembly.Module(gunzipSync(code));
   assert.deepEqual(WebAssembly.Module.imports(module), []);
@@ -149,10 +154,7 @@ if (native) {
     execFileSync(native, ["catalogue", "-"], { input: mxl, env: {} }),
   );
   const { parts } = JSON.parse(catalogue.toString());
-  assert.equal(
-    parts.reduce((n, part) => n + part.notes, 0),
-    165,
-  );
+  assert.deepEqual(parts.map((part) => part.notes), [5, 2]);
 }
 
 const results = {};
