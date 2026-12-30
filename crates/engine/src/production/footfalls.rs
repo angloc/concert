@@ -26,9 +26,8 @@ pub(super) fn packet(value: &Value, map: &Map, frames: u32) -> Result<Option<Pac
     if steps.is_empty() {
         return Ok(None);
     }
-    let model: Model =
-        serde_json::from_str(include_str!("../../../../src/concert/band/footfalls.json"))
-            .expect("bundled footfall model");
+    let model: Model = serde_json::from_str(include_str!("../../../../shared/band/footfalls.json"))
+        .expect("bundled footfall model");
     let mut packet = Packet(b"FT01".to_vec());
     packet.words(&[frames]);
     for mode in model.modes {

@@ -29,7 +29,7 @@ async function bundled(store = storage()) {
       .querySelector("main"),
   );
   for (const name of ["editor", "source", "performances", "song"])
-    await script(win, "src/concert/prosody/" + name + ".js");
+    await script(win, "web/prosody/" + name + ".js");
   return win;
 }
 
@@ -225,7 +225,7 @@ test("opens source files and retries a failed engine download", async () => {
     }
     terminate() {}
   };
-  await script(win, "src/concert/prosody/source.js");
+  await script(win, "web/prosody/source.js");
   const submit = () =>
     form.dispatchEvent(new win.Event("submit", { cancelable: true }));
   submit();
@@ -269,7 +269,7 @@ test("the source worker returns the score, stereo PCM and render diagnostics", a
   win.postMessage = (data) => {
     reply = data;
   };
-  await script(win, "src/concert/prosody/source-worker.js");
+  await script(win, "web/prosody/source-worker.js");
   const send = async (data) => {
     await win.onmessage({ data });
     return reply;

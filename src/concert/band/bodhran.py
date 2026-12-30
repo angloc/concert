@@ -1,15 +1,12 @@
 """Excite the modes of a frame drum with a short tipper impact."""
 
-import json
 import math
 import random
-from importlib.resources import files
 
+from concert.band import model
 from concert.band.dsp import SR, TAU, eq
 
-_SKIN = json.loads(
-    files(__package__).joinpath("bodhran.json").read_text(encoding="utf-8")
-)
+_SKIN = model("bodhran.json")
 
 
 def strike(velocity: float, damped: bool, resonance: float, seed: int) -> list[float]:

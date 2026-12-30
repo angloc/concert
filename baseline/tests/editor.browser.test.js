@@ -14,7 +14,7 @@ async function loadPage() {
   document.head.append(...view.querySelectorAll("style"));
   document.body.append(view.querySelector("main"));
   for (const name of ["editor", "audition", "song"]) {
-    const path = `src/concert/prosody/${name}.js`;
+    const path = `web/prosody/${name}.js`;
     const script = document.createElement("script");
     const source = await commands.source(path);
     script.textContent =

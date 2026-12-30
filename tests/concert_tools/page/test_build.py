@@ -7,10 +7,9 @@ from html.parser import HTMLParser
 from io import BytesIO
 
 import pytest
-
-from concert.page import build
-from concert.page import timeline as film
-from concert.page.offline import OfflinePage
+from concert_tools.page import build
+from concert_tools.page import timeline as film
+from concert_tools.page.offline import OfflinePage
 
 
 class VersionText(HTMLParser):
@@ -47,7 +46,7 @@ def test_missing_song_uses_the_saved_clock_and_reports_missing_optional_assets(
 ):
     """Keep the preview playable when only the JSON timeline has been built."""
     monkeypatch.setattr(build, "ROOT", tmp_path)
-    monkeypatch.setattr("concert.page.offline.ROOT", tmp_path)
+    monkeypatch.setattr("concert_tools.page.offline.ROOT", tmp_path)
     timeline = tmp_path / "build/timeline.json"
     timeline.parent.mkdir()
     data = film.project(
@@ -108,7 +107,7 @@ def test_missing_song_uses_the_saved_clock_and_reports_missing_optional_assets(
 
 def test_inline_asset_errors_leave_the_old_page_intact(tmp_path, monkeypatch):
     """Refuse an unterminated asset rather than replacing the current deliverable."""
-    monkeypatch.setattr("concert.page.offline.ROOT", tmp_path)
+    monkeypatch.setattr("concert_tools.page.offline.ROOT", tmp_path)
     page = OfflinePage()
     template = tmp_path / "page.src.html"
     css = tmp_path / "page.css"

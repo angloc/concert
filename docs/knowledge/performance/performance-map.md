@@ -28,7 +28,7 @@ flowchart TD
 - The [score reader](../../../crates/engine/src/score/) owns spelling, punctuation, part, voice, verse, lyric occurrences, note identities, ties and [exact written time](../../decisions/0038-exact-score-time.md). Keep these immutable through performance edits.
 - The [assignment module](../../../crates/engine/src/assignment/) hides how written occurrences, sung identities and note spans correspond. Given a score, performance, singer role and candidate operation, it returns a validated mapping or diagnostics. The editor retains the original choices below each mapping. Removing the mapping restores those choices. Inspection returns written positions, sung units, pitch spans and cue times.
 - The [performance planner](../../../crates/engine/src/) owns pronunciation, stress, emphasis, consonant and vowel budgets, clock conversion and [feasibility](feasibility.md). Extend its inspection result with the effective value, source, applicability and reset result for each editable field. Use the same resolution for [native](../../../crates/cli/) and [offline](../../../crates/wasm/) auditions.
-- The [editor](../../../src/concert/prosody/) owns selection, gestures, text entry, draft revision and history. Its recovery component, [performances.js](../../../src/concert/prosody/performances.js), saves and restores the working document, history and view for a performance. The audio renderer reads only a validated plan.
+- The [editor](../../../web/prosody/) owns selection, gestures, text entry, draft revision and history. Its recovery component, [performances.js](../../../web/prosody/performances.js), saves and restores the working document, history and view for a performance. The audio renderer reads only a validated plan.
 
 ## Mapping and identity
 

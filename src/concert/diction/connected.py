@@ -11,16 +11,17 @@ syllable's word: no rule acts across it)."""
 import json
 import os
 
+from concert import ROOT
 from concert.diction import lexicon as LX
-
-HERE = os.path.dirname(os.path.abspath(__file__))
 
 VOWELS = LX.VOWEL_PHONES
 
 
 def load(path: str | None = None) -> dict:
     """Load the connected-speech catalogue (connected_speech.json by default)."""
-    with open(path or os.path.join(HERE, "connected_speech.json")) as f:
+    with open(
+        path or os.path.join(ROOT, "shared", "diction", "connected_speech.json")
+    ) as f:
         return json.load(f)
 
 

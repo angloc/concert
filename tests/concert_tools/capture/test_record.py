@@ -5,8 +5,7 @@ import subprocess
 
 import imageio_ffmpeg
 import pytest
-
-from concert.capture import record
+from concert_tools.capture import record
 
 from .conftest import streams
 

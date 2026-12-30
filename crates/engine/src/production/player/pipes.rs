@@ -15,7 +15,7 @@ struct Model {
 }
 
 static MODEL: LazyLock<Model> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../../../src/concert/band/pipes.json"))
+    serde_json::from_str(include_str!("../../../../../shared/band/pipes.json"))
         .expect("bundled pipe bore")
 });
 

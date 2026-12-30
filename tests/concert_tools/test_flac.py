@@ -9,9 +9,8 @@ import wave
 
 import imageio_ffmpeg
 import pytest
-
-from concert.band.dsp import SR, write_wav
-from concert.mix import flac
+from concert_tools import flac
+from concert_tools.wav import SR, write_wav
 
 
 def decode(encoded, tmp_path):

@@ -10,7 +10,7 @@ import wave
 import zlib
 from collections.abc import Callable, Iterable, MutableSequence, Sequence
 
-from concert.wav import SR, write_wav  # noqa: F401 - re-export for the reference mixer
+from concert_tools.wav import SR, write_wav  # noqa: F401 - re-export for the reference mixer
 
 TAU = 2 * math.pi
 

@@ -8,12 +8,12 @@ import { defineConfig } from "vitest/config";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
 const samples = new Set([
-  "src/concert/prosody/editor.js",
-  "src/concert/prosody/source.js",
-  "src/concert/prosody/source-worker.js",
-  "src/concert/prosody/audition.js",
-  "src/concert/prosody/performances.js",
-  "src/concert/prosody/song.js",
+  "web/prosody/editor.js",
+  "web/prosody/source.js",
+  "web/prosody/source-worker.js",
+  "web/prosody/audition.js",
+  "web/prosody/performances.js",
+  "web/prosody/song.js",
   "crates/room/page.js",
   "crates/room/worker.js",
   "crates/voice/audition.js",

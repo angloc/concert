@@ -1,6 +1,6 @@
 # Song authoring formats, version 1
 
-Use [the JSON Schema](../../src/concert/performance/authored-v1.schema.json) with Draft 2020-12. Select the matching definition with a fragment such as `#/$defs/production`. The schema covers the documents that make up a song production. Reference existing singer, accent and instrument profiles by name or path. See the [description model](../knowledge/description/model.md#entities) for those resources.
+Use [the JSON Schema](../../shared/schema/authored-v1.schema.json) with Draft 2020-12. Select the matching definition with a fragment such as `#/$defs/production`. The schema covers the documents that make up a song production. Reference existing singer, accent and instrument profiles by name or path. See the [description model](../knowledge/description/model.md#entities) for those resources.
 
 | Schema definition | Fields for a first take | Optional additions |
 | --- | --- | --- |

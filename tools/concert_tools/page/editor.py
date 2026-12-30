@@ -8,8 +8,8 @@ import sys
 from base64 import b64encode
 from pathlib import Path
 
-from concert import ROOT
-from concert.page.offline import OfflinePage
+from concert_tools import ROOT
+from concert_tools.page.offline import OfflinePage
 
 
 def build(
@@ -76,7 +76,7 @@ def build(
                     "transpose": structure["transpose"],
                 }
     OfflinePage().write(
-        "src/concert/prosody/productions.html",
+        "web/prosody/productions.html",
         output,
         version=version,
         catalogues=catalogues,
@@ -89,7 +89,7 @@ def build(
         engine=b64encode(
             gzip.compress(engine.read_bytes(), compresslevel=9, mtime=0)
         ).decode(),
-        worker=(root / "src/concert/prosody/source-worker.js").read_text(),
+        worker=(root / "web/prosody/source-worker.js").read_text(),
     )
 
 

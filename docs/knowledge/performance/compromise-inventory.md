@@ -6,7 +6,7 @@ description: The declared vocal compromises, their costs and how they reach the 
 
 # Compromise inventory
 
-[The inventory](../../../src/concert/diction/connected_speech.json) declares each compromise's id, source, cost and examples. Costs are relative. Each additional compromise on a word adds a penalty to the candidate's base cost. A change across a word boundary pays the penalty on each word it changes.
+[The inventory](../../../shared/diction/connected_speech.json) declares each compromise's id, source, cost and examples. Costs are relative. Each additional compromise on a word adds a penalty to the candidate's base cost. A change across a word boundary pays the penalty on each word it changes.
 
 | Family | Entries |
 |---|---|

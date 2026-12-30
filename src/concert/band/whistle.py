@@ -2,18 +2,15 @@
 breath pressure), the breath itself is turbulence ringing in the same pipe modes (narrow resonators that follow the pitch), and every attack
 starts as chiff: turbulence hits the upper modes before the fundamental has locked."""
 
-import json
 import math
 import random
-from importlib.resources import files
 
+from concert.band import model
 from concert.band.dsp import *
 
 CR = 441
 BLK = 100
-_PIPE = json.loads(
-    files(__package__).joinpath("whistle.json").read_text(encoding="utf-8")
-)
+_PIPE = model("whistle.json")
 NZ, AIR = _PIPE["turbulence"], _PIPE["air"]
 
 

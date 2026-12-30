@@ -2,7 +2,7 @@
 
 import struct
 
-from concert.capture import shot
+from concert_tools.capture import shot
 
 
 def png_size(path):

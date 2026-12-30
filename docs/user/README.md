@@ -1,6 +1,6 @@
 # Produce a song with Concert
 
-Run `make native-cli` after [developer setup](../../README.md#developing). Put the checkout’s `build/editor-engine/release` directory on `PATH` to run `concert` from your song folder. The virtual environment’s `concert` command also launches this binary.
+Run `make native-cli` after [developer setup](../../README.md#developing). Put the checkout’s `build/editor-engine/release` directory on `PATH` to run `concert` from your song folder. The virtual environment’s [`concert` launcher](../../tools/concert_tools/__init__.py) also runs this binary. After updating an existing checkout, run `uv sync --locked` to refresh the command paths.
 
 [Making your lyrics sing](making-lyrics-sing.md) is a short listening exercise for songwriters. It introduces stress, joined vowels and emphasis, using the pronunciation controls in the offline editor.
 

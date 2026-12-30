@@ -9,10 +9,9 @@ from struct import pack
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from concert_tools.page.offline import OfflinePage
 from i31_targets import PACKET, WORKER
 from i31_voice import PCM, read_json
-
-from concert.page.offline import OfflinePage
 
 
 def saved_packet(score: dict, line: dict, index: int) -> bytes:
@@ -164,7 +163,7 @@ def build_page(
             },
         }
     OfflinePage().write(
-        "src/concert/prosody/editor.html",
+        "web/prosody/editor.html",
         output,
         page_title=f"{catalogue['title']} · Prosody editor",
         catalogues=[catalogue],

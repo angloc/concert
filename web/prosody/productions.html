@@ -1,15 +1,15 @@
-{% extends "src/concert/page/base.html" %}
+{% extends "web/base.html" %}
 {% set language = "en-GB" %}
 {% set title = "Concert production editor" %}
 {% block head %}
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'">
-{{ stylesheet("src/concert/prosody/editor.css") }}
+{{ stylesheet("web/prosody/editor.css") }}
 {% endblock %}
 {% block body %}
 <main><h1>Production prosody editor</h1>
 <p>Version {{ version }}</p>
-{% include "src/concert/prosody/song.html" %}
-{% include "src/concert/prosody/line.html" %}
+{% include "web/prosody/song.html" %}
+{% include "web/prosody/line.html" %}
 <script id="catalogues" type="application/json">{{ catalogues | tojson }}</script>
 <script id="singers" type="application/json">{{ singers | tojson }}</script>
 <script id="voices" type="application/json">{{ voices | tojson }}</script>
@@ -17,6 +17,6 @@
 <script id="sources" type="application/json">{{ sources | tojson }}</script>
 <script id="engine" type="application/octet-stream">{{ engine }}</script>
 <script id="source-worker" type="application/json">{{ worker | tojson }}</script>
-{{ script("src/concert/prosody/editor.js", "src/concert/prosody/source.js", "src/concert/prosody/performances.js", "src/concert/prosody/song.js", module=true) }}
+{{ script("web/prosody/editor.js", "web/prosody/source.js", "web/prosody/performances.js", "web/prosody/song.js", module=true) }}
 </main>
 {% endblock %}

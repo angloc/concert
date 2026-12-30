@@ -87,7 +87,7 @@ impl Note {
 
 pub(super) fn packet(phrases: Vec<Passage>, frames: u32, shift: f64) -> Result<Packet, String> {
     static MODEL: LazyLock<Model> = LazyLock::new(|| {
-        serde_json::from_str(include_str!("../../../../../src/concert/band/whistle.json"))
+        serde_json::from_str(include_str!("../../../../../shared/band/whistle.json"))
             .expect("bundled whistle")
     });
     let mut p = Packet(b"WHI1".to_vec());

@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from concert.mix import flac
+from concert_tools import flac
+
 from concert.performance import audition as listen
 from concert.performance import check as checking
 from concert.performance import remix, render

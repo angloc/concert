@@ -12,7 +12,7 @@ The root [Cargo workspace](../../Cargo.toml) contains the [Rust packages](../../
 
 During verification, Make runs the instrumented singer compiler for baritone and soprano-2 before packaging. Its two voice files join the six ordinary fits in the editor and the byte comparisons against approved calibrations. The harness merges the two fresh profiles with the native test and playback profiles using the matching fitter executable. The room unit tests run in this instrumented suite and remain available separately through `make room-verify`. Release builds use the ordinary compiler.
 
-The Python reference and tools share one package, `concert`, under `src/concert/`, with one subpackage for each module below. Each command-line stage is a console script (`concert-perform`, `concert-sing` and so on) that calls one `main` function. The data folders (`songs/`, `singers/`, `accents/`), the film (`film/`) and the build directory (`build/`) stay at the repository root, which the package finds as `concert.ROOT`.
+The [Python reference](../../src/concert/) uses the same [data](../../shared/) as the comparison tools and native build. The [launcher and packaging tools](../../tools/concert_tools/) and [repository checks](../../tools/repochecks/) run independently of that application. The [page shell](../../web/base.html) and editor assets live in `web/`.
 
 The [Rust runtime decision](../decisions/0034-rust-application-runtime.md) assigns musical operations to a shared library. Python packages the pages and supplies independent comparison results. The [project plan](../../PROJECT_PLAN.md) tracks the remaining operations.
 
@@ -112,13 +112,13 @@ Hides the score and how a human performs it. `score` resolves the declared score
 
 ### Prosody editor
 
-The [offline editor](../../src/concert/prosody/) owns selection, history and portable edits. The worker plans both comparisons and reports boundaries, vowel budgets and stress. The [proposed interaction of singer and direction](expression/design.md) is deferred. [Research](../expressive-singing-research.md) stays outside builds and releases. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
+The [offline editor](../../web/prosody/) owns selection, history and portable edits. The worker plans both comparisons and reports boundaries, vowel budgets and stress. The [proposed interaction of singer and direction](expression/design.md) is deferred. [Research](../expressive-singing-research.md) stays outside builds and releases. Version 2 saves complete ruler positions with the score. Version 3 also supports sparse edits and articulation. The Python adapter reads ruler edits. The [embedded engine](../../crates/engine/) previews bundled singers and the Row Home mix using compiled voices, guide choices and authored sources.
 
 The [assignment module](../../crates/engine/src/assignment/) partitions written spans for the shared planner. The [performance map](performance/performance-map.md) describes its interface, editor history and [decision](../decisions/0039-sung-assignments.md). Version 4 carries the cast. Local saves add history and selection.
 
 ### Offline HTML assembly
 
-The film and editor have separate source templates, with a shared Jinja2 page shell and local asset inlining. The film template declares the playback scripts and receives base64 audio. The editor template declares its component, song controller, stylesheet and worker; it embeds score catalogues, authored resources, compiled voices and the compressed Wasm engine. Packaging writes one versioned HTML file for each. See [decision 0029](../decisions/0029-offline-html-assembly.md). Code: [src/concert/page/](../../src/concert/page/).
+The film and editor have separate source templates, with a shared Jinja2 page shell and local asset inlining. The film template declares the playback scripts and receives base64 audio. The editor template declares its component, song controller, stylesheet and worker; it embeds score catalogues, authored resources, compiled voices and the compressed Wasm engine. Packaging writes one versioned HTML file for each. See [decision 0029](../decisions/0029-offline-html-assembly.md). Code: [tools/concert_tools/page/](../../tools/concert_tools/page/).
 
 ### Voice
 
@@ -134,7 +134,7 @@ The [player](../../crates/engine/src/production/player.rs) folds ties, plans bow
 
 ### Mix
 
-Hides how the parts become one recording: a linear stereo mix with slow gains, direct stem placement and an optional stone-chapel room (`mix`, `room`; `concert-mix`), and a pure-Python FLAC encoder that requantises gently when the file must fit a size limit (`flac`; `concert-flac`). The mixer takes a voice file, stem directory, duration, [mix settings](description/model.md#mix-settings) and optional effect timing. The audio build takes its duration and the declared effect timings from the resolved timeline, then writes `build/mix.wav` and `build/report.json`. The page build encodes the mix as `build/song.flac`. Code: [src/concert/mix/](../../src/concert/mix/).
+The [reference mixer](../../src/concert/mix/) combines the voice and stems with slow gains, placement, optional effects and a stone-chapel room. It takes the duration and effect timing from the resolved timeline. The separate [page encoder](../../tools/concert_tools/flac.py) tags the lossless download and requantises the embedded song to fit 9,000,000 bytes. Native export stays lossless.
 
 The [room renderer experiment](../../crates/room/) builds the same Rust functions into a native executable and a WebAssembly module hosted in a browser worker. Both hosts decode captured 44.1 kHz stem slices and resolved room settings, then return planar stereo reflections or tails in binary64. Verification uses saved Python outputs for seeded inputs. The separate timing experiment runs the Python mixer. Benchmark packaging and transfer sit outside the timed DSP boundary. See [room processor parity](room-parity.md) for the boundary, measurements and reproduction commands.
 
@@ -144,19 +144,19 @@ Hides how the picture is drawn: a WebGL2 and Canvas2D engine that paints pastel,
 
 ### Page assembly
 
-Hides how the film and song become one self-contained page with nothing fetched. `build` (`concert-page`) inlines the film code and the song (as base64 FLAC), and writes the version (`--version`, which `make package` takes from `VERSION_TAG`) as visible text in the page shell ([decision 0014](../decisions/0014-version-on-page.md)). `timeline` (`concert-timeline`) projects the shared timing and controls into `build/timeline.json` and `build/timeline.js`. Interface: `build/` in, one HTML file out. Code: [src/concert/page/](../../src/concert/page/).
+Hides how the film and song become one self-contained page with nothing fetched. `build` (`concert-page`) inlines the film code and the song (as base64 FLAC), and writes the version (`--version`, which `make package` takes from `VERSION_TAG`) as visible text in the page shell ([decision 0014](../decisions/0014-version-on-page.md)). `timeline` (`concert-timeline`) projects the shared timing and controls into `build/timeline.json` and `build/timeline.js`. Interface: `build/` in, one HTML file out. Code: [tools/concert_tools/page/](../../tools/concert_tools/page/).
 
 ### Review and capture tools
 
 - `concert-preflight <build dir>` ([src/concert/review/](../../src/concert/review/)): a read-only review of a render against the voice's physical limits (pitch against F1, harmonic spacing, presence, level over the band, consonant energy) per vowel nucleus. Writes no audio; writes its rows to `preflight_rows.json` in the build directory.
 - `concert-feasibility <build dir>` ([src/concert/performance/](../../src/concert/performance/)) reads the vocal plan and fitted shapes, samples the model's gestures and writes one row of measurements per syllable to `feasibility.json`. See [performance feasibility](performance/feasibility.md).
-- Capture ([src/concert/capture/](../../src/concert/capture/)) hides how the film is drawn in a headless browser: `film/dev.html` open in Chromium through Playwright at 1920×1080, with SwiftShader where there is no GPU.
+- Capture ([tools/concert_tools/capture/](../../tools/concert_tools/capture/)) hides how the film is drawn in a headless browser: `film/dev.html` open in Chromium through Playwright at 1920×1080, with SwiftShader where there is no GPU.
   - `concert-shot` draws chosen times (`--at`, `--strip`) or test sheets (`--fn`, `--k`) as one captioned contact sheet, JPEG or PNG.
   - `concert-record out.mp4 song.flac [--from s] [--to s]` draws every drawing in order and streams it as JPEG to ffmpeg, which writes 1920×1080 H.264 at 24 fps (each drawing held for two frames) with the song as AAC ([decision 0011](../decisions/0011-ffmpeg-video-export.md)). `make export` runs it over the whole film into `build/bide.mp4`.
 
 ### Repository checks
 
-Hides the repository's own rules: the documentation check (`doccheck`), the release tag check (`tagcheck`) and the Baseline check of the built page (`baselinecheck`). `baselinecheck` splits the page into its markup, styles and scripts and runs ESLint over them with the Baseline rule of each language, from the pinned Node toolchain and configuration in [baseline/](../../baseline/) ([decision 0013](../decisions/0013-browser-target.md), [decision 0022](../decisions/0022-baseline-exceptions.md)). Interface: command-line programs run by `make docs-check`, `make verify` and the release workflow. Code: [src/repochecks/](../../src/repochecks/).
+Hides the repository's own rules: the documentation check (`doccheck`), the release tag check (`tagcheck`) and the Baseline check of the built page (`baselinecheck`). `baselinecheck` splits the page into its markup, styles and scripts and runs ESLint over them with the Baseline rule of each language, from the pinned Node toolchain and configuration in [baseline/](../../baseline/) ([decision 0013](../decisions/0013-browser-target.md), [decision 0022](../decisions/0022-baseline-exceptions.md)). Interface: command-line programs run by `make docs-check`, `make verify` and the release workflow. Code: [tools/repochecks/](../../tools/repochecks/).
 
 ## Target platforms
 

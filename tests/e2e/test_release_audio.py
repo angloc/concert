@@ -7,8 +7,7 @@ import wave
 from pathlib import Path
 
 import imageio_ffmpeg
-
-from concert import ROOT
+from concert_tools import ROOT
 
 
 def test_packaged_audio_is_lossless(built, tmp_path):
